@@ -149,6 +149,16 @@
           { "name": "君王之剑", "role": "储君", "caption": "骨手还压着剑牌的一角。再往前推一点，就该出这一剑了。" },
           { "name": "出击", "role": "亡灵契约师", "caption": "奥斯提的指尖伸到牌边。人还在犹豫，这只手已经替大家选好了路。" }
         ],
+        "layerSpec": {
+          "viewBox": [2720, 1530],
+          "sourceLayersRef": "assets_raw/one-more-floor/hero/v04/layers.json",
+          "tuckedOffsetPx": [-15, 80],
+          "swordClipPath": "M744 1086 Q749 1063 770 1068 L994 1110 Q1013 1114 1008 1136 L942 1484 Q937 1505 916 1500 L692 1459 Q672 1456 676 1436 Z",
+          "handClipPath": "M968 1223 Q976 1196 1003 1206 L1211 1273 Q1236 1281 1226 1308 L1151 1530 L855 1530 Z",
+          "vacatedParchmentPatchPath": "M718 1044 L1036 1094 L1012 1255 L930 1290 L724 1245 L732 1160 L726 1148 L714 1126 Z",
+          "parchmentSampleOffsetY": 290,
+          "note": "单图合成底稿下收起剑牌时必须用精确 2720×1530 路径并覆盖抽出态顶部与右侧投影，或直接使用 v04 独立分层 PNG，防止原抽出牌边外露。"
+        },
         "reducedMotionFallback": "在「蓄势抽出」与「收回牌堆」两个静态位直接切换，紫色骨手始终压在剑牌前方。"
       }
     },
