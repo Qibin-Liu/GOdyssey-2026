@@ -1,9 +1,31 @@
 {
   "asOf": "2026-12-24",
-  "scope": "已选十张静帧。一月首选 F「今日宜度假」用于全年预览，暂未定稿。二月 A「雨窗侧影」、六月 C「她也在看」、九月 A「窗里有窗」已选。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
-  "source": "assets_review/year-2026-base-v10/candidates.json",
+  "scope": "已选十一张静帧。一月《乐园照常营业》选 F「今日宜度假」。二月 A「雨窗侧影」、六月 C「她也在看」、九月 A「窗里有窗」已选。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
+  "source": "assets_review/year-2026-base-v11/candidates.json",
   "releaseEligible": false,
   "selected": [
+    {
+      "month": 1,
+      "choice": "F",
+      "title": "乐园照常营业",
+      "previousTitle": "天外来电",
+      "id": "theme.2026.m01.background.arcadia02-f",
+      "version": "v02",
+      "key": "F",
+      "variant": "今日宜度假",
+      "status": "用户已选静帧",
+      "source": "assets_review/arcadia-v02/candidates.json",
+      "preview": "assets_review/arcadia-v02/index.html#01/F",
+      "review": {
+        "file": "assets_review/arcadia-v02/F.webp",
+        "bytes": 252690,
+        "sha256": "89e78595601506722d3041b4b086e7d0bd91526432ab499a05b1bc91c9506456",
+        "width": 1600,
+        "height": 900,
+        "format": "webp"
+      },
+      "releaseEligible": false
+    },
     {
       "month": 2,
       "choice": "A",
