@@ -1,34 +1,36 @@
 # GOdyssey 2026 · 月度制作顺序建议
 
-2026-12-24 · 二月选 A，六月选 C，九月选 A。全年已有十个月选定静帧，十月选定声画稿。只剩一月待选。选稿不代表个人游玩记录，展示顺序仍按月份排列。
+2026-12-24 · 二月选 A，六月选 C，九月选 A。全年已有十个月选定静帧，十月选定声画稿。一月首选 F「今日宜度假」，先用于全年预览。选稿不代表个人游玩记录，展示顺序仍按月份排列。
 
 ## 已选静帧
 
-[第九版画册](../../assets_review/year-2026-base-v09/index.html#year)可逐月查看，[全年一览](../../assets_review/year-2026-base-v09/year.jpg)可对照十二个月的构图。[静帧选稿记录](2026-artwork.json)保存十张画面的资产 ID、版本和校验值。这十章的交互、声音及最终发行仍要分别验收。
+[第十版画册](../../assets_review/year-2026-base-v10/index.html#year)可逐月查看，[全年一览](../../assets_review/year-2026-base-v10/year.jpg)可对照十二个月的构图。[静帧选稿记录](2026-artwork.json)保存十张画面的资产 ID、版本和校验值。这十章的交互、声音及最终发行仍要分别验收。
 
-- [二月《谁在替我存档》](../../assets_review/year-2026-base-v09/index.html#02/A)选 A「雨窗侧影」。窗外只露出里昂的侧影与翻领，绿罩灯下的打字机仍是视线落点。
+- [二月《谁在替我存档》](../../assets_review/year-2026-base-v10/index.html#02/A)选 A「雨窗侧影」。窗外只露出里昂的侧影与翻领，绿罩灯下的打字机仍是视线落点。
 - [三月《再贪一层》](../../assets_review/one-more-floor-v04/index.html)选第四稿「五张底牌 · 蓄势」。沿用 A 的羊皮纸路线图和 C 的五张手牌。储君的大剑从电球牌上方抽出，紫色骨手牌仍压住剑牌右下角。使用分层合成后的画面。旧题[《驮春过山口》](../../assets_review/year-2026-base-v05/index.html#03)保留在第五版画册。
 - [四月《月背照相馆》](../../assets_review/year-2026-base-v05/index.html#04/sleeve)选第四稿「宽袖小手」。保留浅金长发、短圆指尖、蓝色腕环和靠近相纸的宽袖。
 - [五月《出弯见雪山》](../../assets_review/year-2026-base-v05/index.html#05/panda)选第五稿「熊猫配色」。保留黑白双色的 AE86 风格三门斜背车、青枫与雪山。
-- [六月《第七扇窗》](../../assets_review/year-2026-base-v09/index.html#06/C)选 C「她也在看」。双筒镜的两点反光藏在红窗里。
+- [六月《第七扇窗》](../../assets_review/year-2026-base-v10/index.html#06/C)选 C「她也在看」。双筒镜的两点反光藏在红窗里。
 - 七月保留第三稿的小黑旗与满帆，八月保留第三稿的五座彩塔、橙色帐篷与隔谷招手的同伴。
-- [九月《秋天往上落》](../../assets_review/year-2026-base-v09/index.html#09/A)选 A「窗里有窗」。红光藏进重复的窗格，保留银杏和向上翻起的斑马线。
+- [九月《秋天往上落》](../../assets_review/year-2026-base-v10/index.html#09/A)选 A「窗里有窗」。红光藏进重复的窗格，保留银杏和向上翻起的斑马线。
 - [十一月《日落调频》](../../assets_review/year-2026-base-v08/index.html#11/L)选第五版 L「赃款有主」。保留黄车窗边的两个劫匪、鳄鱼嘴里的包带和右下角电台。
 - [十二月《十二声开饭》](../../assets_review/year-2026-base-v08/index.html#12/B2)选第二版 B2「零点开席 · 十二道彩蛋」。十二道小食及四点钟的蓝白相机按原画保留。旧 B 与茶杯小镇可按 V 对照。
 
 ## 一月《乐园照常营业》· 天外世界 2
 
-[一月再选](../../assets_review/arcadia-v02/index.html#01/D) · [三幅合看](../../assets_review/arcadia-v02/contact.jpg) · [首轮 A 与新稿对照](../../assets_review/year-2026-base-v09/index.html#pending) · [候选与校验值](../../assets_review/arcadia-v02/candidates.json)
+[一月首选 F](../../assets_review/year-2026-base-v10/index.html#01/F) · [从海湾到雨窗](../../assets_review/year-2026-base-v10/opening.jpg) · [三幅合看](../../assets_review/arcadia-v02/contact.jpg) · [首轮 A 与新稿对照](../../assets_review/year-2026-base-v10/index.html#pending) · [候选与校验值](../../assets_review/arcadia-v02/candidates.json)
 
 [《天外世界 2》的 Xbox 主视觉](https://www.xbox.com/en-US/games/the-outer-worlds-2)用歪礼帽、悬在衣领上方的圆月笑脸和红色背心塑造推销员。结合[制作团队谈阵营设计](https://www.cgmagonline.com/interviews/the-outer-worlds-2-expands-universe)时提到的菱纹与工业造型，这次让同一张笑脸分别出现在魔术师、罐头包装和度假气球上。魔术、罐头、度假广告都是原创情节。题名暂定，一月作为策展位置，不改变发行记录和个人记录。
 
 | 稿件 | 故事 | 月报与交互设想 |
 | --- | --- | --- |
-| [D · 帽里有天](../../assets_review/arcadia-v02/index.html#01/D) | 魔术师从帽子里变出一座殖民地，帽檐却已经开裂。 | **推荐。** 月报在左侧星空收行。掀帽后才读到保修条款。 |
+| [D · 帽里有天](../../assets_review/arcadia-v02/index.html#01/D) | 魔术师从帽子里变出一座殖民地，帽檐却已经开裂。 | 月报在左侧星空收行。掀帽后才读到保修条款。 |
 | [E · 乐园罐头](../../assets_review/arcadia-v02/index.html#01/E) | 一整座乐园装进罐头，异兽抢先咬住了盖子。 | 让出右侧金属卷盖与月亮标签，尝试转动开罐钥匙。 |
-| [F · 今日宜度假](../../assets_review/arcadia-v02/index.html#01/F) | 天空裂开，海滩仍在营业。气球拴着一张无人的躺椅。 | 借左侧树影放字，保留气球、椅子和裂隙的连线。 |
+| [F · 今日宜度假](../../assets_review/arcadia-v02/index.html#01/F) | 天空裂开，海滩仍在营业。气球拴着一张无人的躺椅。 | **首选。** 借左侧树影放字，保留气球、椅子和裂隙的连线。 |
 
-三个新提案都移除了电话。旧题[《雪线来电》](../../assets_review/year-2026-base-v08/index.html#01)与首轮[《天外来电》](../../assets_review/four-months-v01/index.html#01/all)保留对照。十二月 B2 的橘子听筒糖按已选画面保留。年度预览暂用 D，一月尚未写入已选清单。按 V 对照上一轮 A，按 R 试排合成月报。
+三个新提案都移除了电话。旧题[《雪线来电》](../../assets_review/year-2026-base-v08/index.html#01)与首轮[《天外来电》](../../assets_review/four-months-v01/index.html#01/all)保留对照。十二月 B2 的橘子听筒糖按已选画面保留。年度预览以 F 开场，D、E 留作对照。一月尚未写入已选清单。[首轮对照页](../../assets_review/arcadia-v02/index.html#01/F)可按 R 试排合成月报。
+
+**一月接二月**　视线从右侧的红黄阳伞移到二月的绿罩灯。两个弧顶落在相近的位置。试排时保留海湾全景，让明亮的室外直接切到昏暗的存档室。
 
 OpenCode 重新授权后，通过 Google AI Ultra plan 的 Gemini 4 Neon High 完成公开构图草案。采用企业推销和度假遇险的反差。核对主视觉后重新安排主体与机位。Google Flow Ultra 使用 Nano Banana 3，三张均为独立文字委托，提交前逐项显示 0 点数、16∶9、2K、高、单张。选稿页嵌入 1600 × 900 图库副本。尚未核验 2K 原片。
 
@@ -151,7 +153,7 @@ Google Flow Ultra 使用 Nano Banana 3，只引用图库中的 B，提交一张 
 | 连章试验 | 九月 B · 秋天往上落 | 按上行键，整条街折起，叶片逆落 | 窗框和文字保持稳定，减少动态时仍看得出反常 |
 | 速度与停顿 | 五月 A · 出弯见雪山 | 沿弯心滑动，出弯看见整座雪山 | 低机位交代车身重心，雪峰留到最后，独立呈现 Forza 题材 |
 | 速度与停顿 | 六月 A · 第七扇窗 | 调焦后发现对面也在看你 | 隔街反光合拢后才揭晓，007 的观察感单独成章 |
-| 微小动作 | 一月 · 乐园照常营业（暂名） | 若选 D，掀开礼帽后露出小镇与裂隙 | 条款可读，星空留白足够，不遮挡裂隙 |
+| 微小动作 | 一月 · 乐园照常营业（暂名） | 松开月亮气球，让视线沿牵线移向裂隙 | 保留阳伞、空椅和星环，月报靠左避开裂隙 |
 | 微小动作 | 四月 A · 月背照相馆 | 蓝袖小手沿相纸轻划，梨花小院显影 | 近处动作与远端光束有清晰因果 |
 | 接力与回声 | 七月 B · 满港等一拍 | 拉缆绳，白帆依次鼓起，合唱从远处回来 | 错过节拍也能得到回应 |
 | 接力与回声 | 八月 A · 五塔传声 | 点塔传声，回音沿路跑回，对岸的朋友举手回应 | 五塔用轮廓和声音区分，静音时用门灯和手势回应 |
