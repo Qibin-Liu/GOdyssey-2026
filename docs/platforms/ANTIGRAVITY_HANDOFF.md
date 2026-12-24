@@ -1,6 +1,11 @@
 # GOdyssey 个人版接力单 · PSN 与 Xbox
 
-2026-12-24（UTC+8）整理。研究基线为本地提交 `1eb82a2`。本文可单独阅读，外链指向公开原文，文末相对链接供有本机工程访问权时复查。
+2026-12-24（UTC+8）整理，研究基线为本地提交 `1eb82a2`。**同日 Antigravity 已在公开原文、源码与纯合成判例范围内完成下述四项复核（未联网调用玩家接口、未读私人文件、未改动应用与契约）：**
+- **首要问题结论**：普通 Windows 个人工具使用自建 Microsoft Entra ID 应用身份，**没有获微软明文批准的途径**直接读取跨发行商 Xbox 单作累计分钟与历史成就并在本机长期保存（受《[标题网站 Xbox 服务登录](https://learn.microsoft.com/en-us/gaming/gdk/xbox-services-sign-in-for-title-websites)》Managed Partner 适用对象、UDC 跨作隔离及 `live-policies-pc` / `XR-048` 禁止永久本地缓存与 30 天删除名单义务约束；详见 [Xbox 分册](XBOX_PERSONAL.md)）。
+- **PSN 复核与表头纠偏**：查明 `psn-api` 2.18.1 与 `PSNAWP` 3.1.0 均硬编码借用索尼 PlayStation Android 应用 `CLIENT_ID`（`09515159-7237-4370-9b40-3806e67c0891`）并提取 `npsso` 会话 Cookie，个人版亦排除调用；补齐 `(档案, npServiceName, npCommunicationId, trophyGroupId, trophyId)` 归属与官方导出 `Gameplay Online` / `Transaction Detail` 合成准入判据（详见 [PSN 分册](PSN_PERSONAL.md) 与 [渠道增量总表](PERSONAL.md)）。
+- **合成回归**：保留原有全部反例并新增 4 项判例，[个人版 14 项](check.personal.synthetic.mjs)、[平台全量 41 项](check.synthetic.mjs)及 `./tools/check-quiet.ps1` 全部后台静默通过。
+
+本文可单独阅读，外链指向公开原文，文末相对链接供有本机工程访问权时复查。
 
 ## 给 Antigravity 的任务
 
