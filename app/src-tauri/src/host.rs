@@ -1,0 +1,205 @@
+use godyssey_desktop::DesktopHost;
+use std::path::Path;
+use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
+
+fn bundled_page(url: &Url) -> bool {
+    matches!(
+        url.as_str(),
+        "http://tauri.localhost/" | "http://tauri.localhost/index.html"
+    )
+}
+
+pub fn run(root: Option<&Path>) {
+    launch(root, tauri::generate_context!(), "GOdyssey");
+}
+
+pub fn launch(root: Option<&Path>, context: tauri::Context<tauri::Wry>, title: &'static str) {
+    let mut host = DesktopHost::new().expect("invalid embedded demo");
+    // 只配置宿主控制的目标。没有可信目录时，保留只读演示并让个人命令拒绝访问。
+    if let Some(path) = root {
+        host.configure_manual(path, "local").expect("invalid local profile target");
+    }
+    host.install(tauri::Builder::default())
+        .setup(move |app| {
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title(title)
+                .inner_size(1280.0, 720.0)
+                .min_inner_size(960.0, 600.0)
+                .center()
+                .devtools(false)
+                .disable_drag_drop_handler()
+                .on_navigation(bundled_page)
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .build()?;
+            Ok(())
+        })
+        .run(context)
+        .expect("failed to run GOdyssey");
+    drop(host);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 用本应用的真实权限清单和模拟运行时检验 IPC。真实 WebView2 测试另由脚本执行。
+    #[test]
+    fn bundled_capability_is_local_and_lazy() {
+        use serde_json::{Value, json};
+        use tauri::{
+            WebviewWindow,
+            ipc::{CallbackFn, InvokeBody},
+            test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
+            webview::InvokeRequest,
+        };
+
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("isolated");
+        let mut host = DesktopHost::new().unwrap();
+        host.configure_manual(&root, "local").unwrap();
+        let app = host
+            .install(mock_builder())
+            .build(tauri::generate_context!())
+            .unwrap();
+        let open = |label| WebviewWindowBuilder::new(&app, label, WebviewUrl::default())
+            .build()
+            .unwrap();
+        let main = open("main");
+        let invoke = |view: &WebviewWindow<MockRuntime>, origin: &str, cmd: &str, body: Value| {
+            get_ipc_response(view, InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: origin.parse().unwrap(),
+                body: InvokeBody::Json(body),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.into(),
+            })
+        };
+        let local = "http://tauri.localhost/";
+        let reply = invoke(&main, local, "read_demo", json!({})).unwrap();
+        let snapshot: Value = reply.deserialize().unwrap();
+        assert_eq!(snapshot["mode"], "synthetic");
+        assert_eq!(snapshot["schemaVersion"], 2);
+        for cmd in [
+            "library_status", "login", "bind", "open_file", "manual_export",
+            "manual_import", "restore_file", "export_to", "plugin:fs|read_file", "plugin:sql|execute",
+        ] {
+            assert!(invoke(&main, local, cmd, json!({})).is_err());
+        }
+        assert!(invoke(&main, local, "read_demo", json!({"extra":1})).is_err());
+        assert!(invoke(&open("other"), local, "read_demo", json!({})).is_err());
+        assert!(invoke(&main, "http://localhost:5173/", "read_demo", json!({})).is_err());
+        let other = open("secondary");
+        for cmd in [
+            "manual_list", "manual_apply", "read_library",
+            "manual_backup_status", "manual_backup", "manual_restore",
+        ] {
+            assert!(invoke(&other, local, cmd, json!({})).is_err());
+            assert!(invoke(&main, "http://localhost:5173/", cmd, json!({})).is_err());
+            assert!(invoke(&main, local, cmd, json!({"path":"not-accepted"})).is_err());
+        }
+        assert!(!root.exists(), "demo and rejected requests must not open a profile");
+        let status = || {
+            invoke(&main, local, "manual_backup_status", json!({}))
+                .unwrap().deserialize::<Value>().unwrap()
+        };
+        let empty = status();
+        assert_eq!(empty["primary"], "empty");
+        assert!(empty["entries"].is_null());
+        assert!(!root.join("profiles/p-local/manual.sqlite3").exists());
+        let list = invoke(&main, local, "manual_list", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(list["entries"], json!([]));
+        let body = json!({
+            "requestId": "isolated-create", "expectedVersion": list["version"], "action": "create",
+            "entry": {"title":"测试航线","device":"PC","source":"合成甲","minutes":135,
+                      "precision":"month","date":"2026-08","note":"fixture-only"}
+        });
+        for _ in 0..2 {
+            let after = invoke(&main, local, "manual_apply", body.clone()).unwrap()
+                .deserialize::<Value>().unwrap();
+            assert_eq!(after["entries"].as_array().unwrap().len(), 1);
+            assert_eq!(after["entries"][0]["minutes"], 135);
+        }
+        let current = status();
+        assert_eq!(current["automatic"], "current");
+        let save = json!({"expectedVersion":current["version"]});
+        for (cmd, request) in [
+            ("manual_backup_status", json!({})),
+            ("manual_backup", save.clone()),
+            ("manual_restore", json!({
+                "expectedVersion":current["version"], "slot":"autoA", "confirm":true
+            })),
+        ] {
+            assert!(invoke(&other, local, cmd, request.clone()).is_err());
+            // ACL 检查请求来源。后端还会独立核对当前文档，模拟运行时需单独设置该地址。
+            assert!(invoke(&main, "http://localhost:5173/", cmd, request.clone()).is_err());
+            for document in [
+                "http://tauri.localhost/untrusted", "http://tauri.localhost/index.html?file=1",
+                "http://tauri.localhost/index.html#other",
+            ] {
+                main.navigate(document.parse().unwrap()).unwrap();
+                assert!(invoke(&main, local, cmd, request.clone()).is_err(), "{cmd} {document}");
+            }
+            main.navigate(local.parse().unwrap()).unwrap();
+            for name in ["path", "sql", "file", "alias", "profile"] {
+                let mut extra = request.clone();
+                extra[name] = json!("not-accepted");
+                assert!(invoke(&main, local, cmd, extra).is_err());
+            }
+        }
+        assert_eq!(status(), current);
+        let pinned = invoke(&main, local, "manual_backup", save).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert!(pinned["points"].as_array().unwrap().iter().any(|p| p["slot"] == "saved"));
+        let restore = json!({"slot":"saved","expectedVersion":pinned["version"],"confirm":true});
+        for bad in [
+            json!({"slot":"saved","expectedVersion":pinned["version"],"confirm":false}),
+            json!({"slot":"saved","expectedVersion":pinned["version"]}),
+            json!({"slot":"file","expectedVersion":pinned["version"],"confirm":true}),
+            json!({"slot":"saved","expectedVersion":current["version"],"confirm":true}),
+        ] {
+            assert!(invoke(&main, local, "manual_restore", bad).is_err());
+        }
+        assert_eq!(status(), pinned);
+        let restored = invoke(&main, local, "manual_restore", restore.clone()).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(restored["primary"], "ready");
+        assert_eq!(restored["entries"], 1);
+        assert_ne!(restored["version"], pinned["version"]);
+        assert!(invoke(&main, local, "manual_restore", restore).is_err());
+        let entries = invoke(&main, local, "manual_list", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(entries["entries"][0]["minutes"], 135);
+        let library = invoke(&main, local, "read_library", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert!(library["snapshot"].is_null());
+        let demo = invoke(&main, local, "read_demo", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(demo, snapshot);
+        host.unbind();
+        assert!(invoke(&main, local, "manual_list", json!({})).is_err());
+        assert!(invoke(&main, local, "manual_apply", body).is_err());
+        assert!(invoke(&main, local, "manual_backup_status", json!({})).is_err());
+    }
+
+    #[test]
+    fn only_bundled_main_document_can_navigate() {
+        for path in ["http://tauri.localhost/", "http://tauri.localhost/index.html"] {
+            assert!(bundled_page(&path.parse().unwrap()));
+        }
+        for path in [
+            "file:///index.html",
+            "http://localhost:5173/",
+            "https://tauri.localhost/",
+            "http://tauri.localhost:5000/",
+            "http://tauri.localhost.invalid/",
+            "http://user@tauri.localhost/",
+            "http://tauri.localhost/other.html",
+            "http://tauri.localhost/?next=other",
+        ] {
+            assert!(!bundled_page(&path.parse().unwrap()));
+        }
+    }
+}

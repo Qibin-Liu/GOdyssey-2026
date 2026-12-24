@@ -1,0 +1,51 @@
+// 仅检查构建器允许的产物和普通桌面 EXE，不访问档案或测试运行目录。
+import { strict as assert } from 'node:assert'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import media from '../demo-art.json' with { type: 'json' }
+
+const expected = ['app.js', 'index.html', 'app.css', ...Object.keys(media).map(name => 'media/' + name)].sort()
+const markers = ['纸月航行', '自定义甲', '虚构备注', 'fixture-only', 'isolated-test-data', 'test-token',
+  'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe',
+  'ink-rain.hero.v', '墨雨试演', '水先拔刀', 'B-plate.webp', 'rain-loop.mp4', 'review/sound.js','review/drawing.js']
+function check(file) {
+  const data = readFileSync(file)
+  for (const marker of markers) {
+    assert(!data.includes(Buffer.from(marker)) && !data.includes(Buffer.from(marker, 'utf16le')),
+      '发现隔离测试标记，停止验收 ' + file)
+  }
+}
+for (const dir of ['dist', 'preview']) {
+  const paths = readdirSync(dir, { recursive: true }).map(s => s.replaceAll('\\', '/')).filter(s => s !== 'media')
+  assert.deepEqual(paths.sort(), expected)
+  for (const file of expected) check(dir + '/' + file)
+}
+check('src-tauri/target/debug/godyssey-demo.exe')
+// 读取 Tauri 构建器已解析的权限，避免把“业务检查拒绝”误当成“窗口没有权限”。
+const regular = ['read_demo', 'read_library', 'manual_list', 'manual_apply', 'manual_backup_status',
+  'manual_backup', 'manual_restore']
+const permissionMap = JSON.parse(readFileSync('src-tauri/gen/schemas/acl-manifests.json', 'utf8'))['__app-acl__']
+assert.equal(permissionMap.default_permission, null)
+for (const [prefix, permission, commands] of [
+  ['', 'local-reports', regular],
+  ['review/', 'local-showcase', ['read_demo']]
+]) {
+  const config = JSON.parse(readFileSync('src-tauri/' + prefix + 'tauri.conf.json', 'utf8'))
+  const caps = config.app.security.capabilities
+  assert.equal(caps.length, 1)
+  assert.deepEqual(caps[0].webviews, ['main'])
+  assert.equal(caps[0].windows, undefined)
+  assert.equal(caps[0].remote, undefined)
+  assert.deepEqual(caps[0].permissions, [permission])
+  assert.deepEqual(permissionMap.permissions[permission].commands.allow.toSorted(), commands.toSorted())
+}
+const desktop = readFileSync('dist/app.js', 'utf8')
+for (const cmd of regular) assert(desktop.includes('"' + cmd + '"'))
+assert.doesNotMatch(desktop, /潮汐之外|长风原野/)
+for (const file of ['preview/app.js', 'experience/app.js', '.checks/experience-native/app.js']) {
+  if (!existsSync(file)) continue
+  assert.doesNotMatch(readFileSync(file, 'utf8'),
+    /manual_apply|manual_list|manual_backup|manual_restore|read_library|__archiveHarness|bothAutosUnusable|backup-fixture-only|备份与恢复|确认整库恢复/)
+}
+assert.doesNotMatch(desktop, /manual_export|manual_import|restore_file|export_to|plugin:fs|plugin:sql|plugin:dialog/)
+console.log('PASS 普通窗口只开放 7 条报告命令。声画试演窗口只开放 read_demo。')
+console.log('PASS 两个前端目录均为 ' + expected.length + ' 个白名单文件。普通 EXE 与前端产物未发现隔离测试标记。')

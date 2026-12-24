@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "scope": "creative-selection",
+  "releaseEligible": false,
+  "selectedOn": "2026-12-23",
+  "chapter": {
+    "year": 2026,
+    "month": 10,
+    "topic": "B",
+    "title": "比雨快一刀",
+    "shot": "02",
+    "composition": "B",
+    "name": "水先拔刀",
+    "version": "v07",
+    "mix": "清锋",
+    "taskId": "ink-rain.hero.v07",
+    "id": "theme.ink-rain.background.b"
+  },
+  "decision": "用户已选定第七版作为十月当前声画稿。选定一处构图与一版声音，不变更发行状态或游玩记录。",
+  "source": {
+    "file": "assets_review/ink-rain-v07/candidates.json",
+    "sha256": "96e886f97b83b26ec85ac85e384d49aecf3c113b671c1d5eda8c42342afd8d42"
+  },
+  "review": {
+    "path": "assets_review/ink-rain-v07/index.html",
+    "sha256": "b4b5cd632c3daaf04f382d6e21a556bb5c58ef4b88f3d77544d0271ef2703cfc",
+    "bytes": 13828637
+  },
+  "rollback": {
+    "file": "assets_review/ink-rain-v06/candidates.json",
+    "sha256": "6fd87f8374dd088c9306f8b1835aacbab567fea3f32afab9ecb0c0fc858dba70"
+  },
+  "artwork": {
+    "idle": {
+      "path": "assets_review/ink-rain-v07/B.webp",
+      "sha256": "70b85d39c04a439438cb1a1a15a6a0337a964001ef7c03cf3da20b03988377dc",
+      "bytes": 1115402
+    },
+    "plate": {
+      "path": "assets_review/ink-rain-v07/B-plate.webp",
+      "sha256": "60cb25f45119e1d82aeede3cb24356496bab9160131cea5e9a095a946322b4e6",
+      "bytes": 1125050
+    },
+    "ambientLoop": {
+      "id": "theme.ink-rain.motion.b",
+      "path": "assets_review/ink-rain-v07/rain-loop.mp4",
+      "sha256": "cc821d4f4091683118a887010d98c9e8fef6031580e8a81f79193779927f3dbd",
+      "bytes": 4609651
+    },
+    "modules": [
+      {
+        "path": "assets_raw/ink-rain/hero/v07/duel.js",
+        "sha256": "79532e2b006514f729505adfa7e8f4bb9d9f6c08380caf03096a56a68078aff7",
+        "bytes": 15566
+      },
+      {
+        "path": "assets_raw/ink-rain/hero/v07/actors.js",
+        "sha256": "f18c60d611eeb07ca9698aa4ec7087941c262d5900f470a906408d1b6962531e",
+        "bytes": 24673
+      },
+      {
+        "path": "assets_raw/ink-rain/hero/v07/rain.js",
+        "sha256": "b0823b725ae1c69443d7f96af66a69fa110b0ec290b14e091fcb80ed3f4ee03c",
+        "bytes": 6095
+      }
+    ]
+  },
+  "interaction": {
+    "anchors": {
+      "moon": [
+        0.717,
+        0.854
+      ],
+      "tip": [
+        0.829,
+        0.327
+      ],
+      "splash": [
+        0.808,
+        0.805
+      ]
+    },
+    "clashAt": [
+      0.730568,
+      0.779935
+    ],
+    "fromPressMs": {
+      "draw": 20,
+      "clash": [
+        1500
+      ],
+      "autoRelease": 4200
+    },
+    "holdMs": 2700,
+    "fromReleaseMs": {
+      "return": 410,
+      "landing": 490,
+      "clear": 1910
+    },
+    "autoReleaseNote": "仅单次播放自动松开。手动按住倒月保持定格，失焦时取消。"
+  },
+  "mix": {
+    "musicDelayMs": 680,
+    "tracks": [
+      {
+        "key": "score",
+        "id": "theme.ink-rain.bgm",
+        "path": "assets_review/ink-rain-v07/audio/score.ogg",
+        "sha256": "6425accec068839266ca1422fff4848c34d3776d5b656bce5d8246c9fc9f01f1",
+        "bytes": 1927486
+      },
+      {
+        "key": "rain",
+        "id": "theme.ink-rain.sfx.rain",
+        "path": "assets_review/ink-rain-v07/audio/rain.ogg",
+        "sha256": "2da25b1f0b0d3b56d730e1e4013c02ad0a46667fe984ca18f0deec6331c1120e",
+        "bytes": 1393598
+      },
+      {
+        "key": "draw",
+        "id": "theme.ink-rain.sfx.draw",
+        "path": "assets_review/ink-rain-v07/audio/draw.ogg",
+        "sha256": "d085e0bfc27d6d59f85bb492e43e620b1a4f3770086205180313a0d7c1f059fa",
+        "bytes": 31670,
+        "gain": 0.43,
+        "rate": 1
+      },
+      {
+        "key": "clash",
+        "id": "theme.ink-rain.sfx.clash",
+        "path": "assets_review/ink-rain-v07/audio/clash.ogg",
+        "sha256": "df05c899e158a1002532e4a13cfcda6cf1d13e1c70db861b0ccc30a7a3e12f20",
+        "bytes": 22053,
+        "gain": 0.64,
+        "rate": 1
+      },
+      {
+        "key": "drop",
+        "id": "theme.ink-rain.sfx.drop",
+        "path": "assets_review/ink-rain-v07/audio/drop.ogg",
+        "sha256": "55cc8ce48e33e5d2a8ed8ee9f2eb5d7b8544cd8114ce2c0c366861180e2c7cb4",
+        "bytes": 16630,
+        "gain": 0.44,
+        "rate": 1.03
+      }
+    ]
+  },
+  "reviewOnly": {
+    "close": {
+      "path": "assets_review/ink-rain-v07/duel-close.mp4",
+      "sha256": "7f220c9f038ff3cdcbde6fc74327a6fe903c69abffa6d38fc9b1bcdd2d4fd446",
+      "bytes": 3212318
+    },
+    "wide": {
+      "path": "assets_review/ink-rain-v07/duel.mp4",
+      "sha256": "0f6d7c3022f37b147290e33ead29ef9deb3397aa23868a6ed07d032408ffbdd6",
+      "bytes": 4156798
+    },
+    "still": {
+      "path": "assets_review/ink-rain-v07/crossing.jpg",
+      "sha256": "f78908274738d4714583921475800960ef7e6a5a4426ab9865f9e441d1b09458",
+      "bytes": 381177
+    },
+    "comparison": {
+      "path": "assets_review/ink-rain-v07/compare.wav",
+      "sha256": "9c2255c4bbf9f05986b02bc9283e67eeea0067efcad05c5a30676c3170c8e04b",
+      "bytes": 1248078
+    },
+    "sound": {
+      "path": "assets_review/ink-rain-v07/steel.wav",
+      "sha256": "36c310740d0ced39bdd57e436dd4f17c5d4441a5139f80b507e00d09d8b11cd0",
+      "bytes": 487758
+    }
+  }
+}

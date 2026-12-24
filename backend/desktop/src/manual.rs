@@ -1,0 +1,272 @@
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, RwLock},
+};
+
+use godyssey_core::store::{
+    ProfileStore, StoreError,
+    manual::{
+        ArchiveSlot, ArchiveStatus, ManualArchive, ManualError, ManualList, ManualRequest, ManualStore,
+    },
+};
+use serde::Deserialize;
+use tauri::{
+    Runtime, State, Webview,
+    ipc::{InvokeBody, Request},
+};
+
+use super::{Cache, IpcError, Library, LibraryState, authorize_origin, empty_body};
+
+struct Opened {
+    store: ManualStore,
+    // 仅惰性打开已有平台库时占用档案锁。正常 bind 时锁归 DesktopHost。
+    _profile: Option<ProfileStore>,
+}
+
+struct Target {
+    session: Arc<()>,
+    root: PathBuf,
+    alias: String,
+    bound: bool,
+    opened: Mutex<Option<Opened>>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Service {
+    active: Arc<RwLock<Option<Target>>>,
+}
+
+impl Service {
+    pub fn clear(&self) {
+        let mut active = self.active.write().unwrap_or_else(|e| e.into_inner());
+        *active = None;
+    }
+
+    pub fn configure(&self, root: &Path, alias: &str, bound: bool) -> Result<(), StoreError> {
+        ManualStore::validate_target(root, alias)?;
+        let mut active = self.active.write().map_err(|_| StoreError::InvalidProfile)?;
+        *active = Some(Target {
+            session: Arc::new(()),
+            root: root.to_owned(),
+            alias: alias.to_owned(),
+            bound,
+            opened: Mutex::new(None),
+        });
+        Ok(())
+    }
+
+    fn session(&self) -> Result<Arc<()>, ManualError> {
+        let active = self.active.read().map_err(|_| ManualError::Unavailable)?;
+        Ok(Arc::clone(&active.as_ref().ok_or(ManualError::Unbound)?.session))
+    }
+
+    fn execute(
+        &self, cache: &Cache, session: Arc<()>, request: Option<ManualRequest>,
+    ) -> Result<ManualList, ManualError> {
+        self.with_target(&session, |target| target.entries(cache, request))
+    }
+
+    fn with_target<T>(
+        &self, session: &Arc<()>, run: impl FnOnce(&Target) -> Result<T, ManualError>,
+    ) -> Result<T, ManualError> {
+        // 排队期间可能已换档。持有当前绑定的读锁到事务完成，旧任务不能落到新档案。
+        let active = self.active.read().map_err(|_| ManualError::Unavailable)?;
+        let target = active.as_ref().filter(|t| Arc::ptr_eq(session, &t.session))
+            .ok_or(ManualError::Unbound)?;
+        run(target)
+    }
+}
+
+impl Target {
+    fn entries(&self, cache: &Cache, request: Option<ManualRequest>) -> Result<ManualList, ManualError> {
+        let mut handle = self.opened.lock().map_err(|_| ManualError::Unavailable)?;
+        if handle.is_none() {
+            if self.bound && matches!(
+                cache.current().map_err(permission)?.status.state, LibraryState::Unavailable
+            ) {
+                return Err(ManualError::Unavailable);
+            }
+            let (store, mut profile) = if self.bound {
+                (ManualStore::open(&self.root, &self.alias)?, None)
+            } else {
+                ManualStore::open_local(&self.root, &self.alias)?
+            };
+            if let Some(profile) = profile.as_mut() {
+                cache.replace(Library::load(profile)?);
+            }
+            *handle = Some(Opened { store, _profile: profile });
+        }
+        // reload 只能在事务之外切换确认版。不可用的档案不能当成没有平台历史。
+        let library = cache.library.read().map_err(|_| ManualError::Unavailable)?;
+        if matches!(library.status.state, LibraryState::Unavailable) {
+            return Err(ManualError::Unavailable);
+        }
+        let store = &mut handle.as_mut().ok_or(ManualError::Unavailable)?.store;
+        match request {
+            Some(request) => store.apply(request, library.snapshot.as_ref()),
+            None => store.list(library.snapshot.as_ref()),
+        }
+    }
+
+    fn backup(&self, cache: &Cache, action: BackupAction) -> Result<ArchiveStatus, ManualError> {
+        let mut handle = self.opened.lock().map_err(|_| ManualError::Unavailable)?;
+        let archive = ManualArchive::new(&self.root, &self.alias)?;
+        match action {
+            BackupAction::Status => archive.status(),
+            BackupAction::Save(request) => archive.save(&request.expected_version),
+            BackupAction::Restore(request) => {
+                if archive.status()?.version != request.expected_version {
+                    return Err(ManualError::VersionConflict);
+                }
+                // 先撤下旧手填连接。未显式绑定平台库的宿主，下次读取时重新核对同档平台。
+                *handle = None;
+                let archive = if self.bound {
+                    // 已绑定的宿主持有档案写锁。
+                    archive
+                } else {
+                    cache.replace(Library::without_profile(LibraryState::Unbound));
+                    // 仅配置手填时，放下旧连接会连同档案写锁一起释放。恢复须重新取得它，
+                    // 防止并行的旧版宿主还持有一个不会申请手填连接锁的写端。
+                    ManualArchive::standalone(&self.root, &self.alias)?
+                };
+                archive.restore(request.slot, &request.expected_version)
+            }
+        }
+    }
+}
+
+async fn dispatch(cache: Cache, request: Option<ManualRequest>) -> Result<ManualList, ManualError> {
+    let session = cache.manual.session()?;
+    tauri::async_runtime::spawn_blocking(move || cache.manual.execute(&cache, session, request))
+        .await.map_err(|_| ManualError::Unavailable)?
+}
+
+fn permission(error: IpcError) -> ManualError {
+    match error {
+        IpcError::Forbidden => ManualError::Forbidden,
+        IpcError::InvalidRequest => ManualError::invalid("request"),
+        IpcError::Unavailable => ManualError::Unavailable,
+    }
+}
+
+fn bundled_page<R: Runtime>(webview: &Webview<R>) -> Result<(), ManualError> {
+    let url = authorize_origin(webview).map_err(permission)?;
+    if !matches!(url.path(), "/" | "/index.html") || url.query().is_some() || url.fragment().is_some() {
+        return Err(ManualError::Forbidden);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(super) async fn manual_list<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ManualList, ManualError> {
+    bundled_page(&webview)?;
+    empty_body(&request).map_err(permission)?;
+    dispatch(cache.inner().clone(), None).await
+}
+
+#[tauri::command]
+pub(super) async fn manual_apply<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ManualList, ManualError> {
+    bundled_page(&webview)?;
+    let InvokeBody::Json(value) = request.body() else {
+        return Err(ManualError::invalid("request"));
+    };
+    let input = ManualRequest::deserialize(value).map_err(|_| ManualError::invalid("request"))?;
+    input.validate()?;
+    dispatch(cache.inner().clone(), Some(input)).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SaveRequest {
+    expected_version: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RestoreRequest {
+    slot: ArchiveSlot,
+    expected_version: String,
+    confirm: bool,
+}
+
+enum BackupAction {
+    Status,
+    Save(SaveRequest),
+    Restore(RestoreRequest),
+}
+
+fn backup_input<T: serde::de::DeserializeOwned>(request: &Request<'_>) -> Result<T, ManualError> {
+    let InvokeBody::Json(value) = request.body() else {
+        return Err(ManualError::invalid("request"));
+    };
+    T::deserialize(value).map_err(|_| ManualError::invalid("request"))
+}
+
+async fn backup_dispatch(cache: Cache, action: BackupAction) -> Result<ArchiveStatus, ManualError> {
+    let version = match &action {
+        BackupAction::Status => None,
+        BackupAction::Save(r) => Some(&r.expected_version),
+        BackupAction::Restore(r) if r.confirm => Some(&r.expected_version),
+        BackupAction::Restore(_) => return Err(ManualError::invalid("confirm")),
+    };
+    if version.is_some_and(|v| v.len() != 64 || !v.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Err(ManualError::invalid("expectedVersion"));
+    }
+    let session = cache.manual.session()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        cache.manual.with_target(&session, |target| target.backup(&cache, action))
+    }).await.map_err(|_| ManualError::Unavailable)?
+}
+
+#[tauri::command]
+pub(super) async fn manual_backup_status<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ArchiveStatus, ManualError> {
+    bundled_page(&webview)?;
+    empty_body(&request).map_err(permission)?;
+    backup_dispatch(cache.inner().clone(), BackupAction::Status).await
+}
+
+#[tauri::command]
+pub(super) async fn manual_backup<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ArchiveStatus, ManualError> {
+    bundled_page(&webview)?;
+    backup_dispatch(cache.inner().clone(), BackupAction::Save(backup_input(&request)?)).await
+}
+
+#[tauri::command]
+pub(super) async fn manual_restore<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ArchiveStatus, ManualError> {
+    bundled_page(&webview)?;
+    backup_dispatch(cache.inner().clone(), BackupAction::Restore(backup_input(&request)?)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::DesktopHost;
+
+    #[test]
+    fn queued_jobs_from_a_revoked_binding_cannot_open_a_new_or_reselected_profile() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("isolated");
+        let mut host = DesktopHost::new().unwrap();
+        host.configure_manual(&root, "first").unwrap();
+        let cache = host.cache.clone();
+        let queued = cache.manual.session().unwrap();
+        for alias in ["second", "first"] {
+            host.configure_manual(&root, alias).unwrap();
+            assert!(matches!(
+                cache.manual.execute(&cache, Arc::clone(&queued), None),
+                Err(ManualError::Unbound)
+            ));
+        }
+        assert!(!root.exists());
+    }
+}

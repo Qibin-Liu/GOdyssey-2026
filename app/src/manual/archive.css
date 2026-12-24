@@ -1,0 +1,85 @@
+/* 手填档案的恢复页和确认页共用当前总览色板。 */
+.archive-open .archive-dot { width: .5em; height: .5em; border-radius: 50%; background: var(--accent); }
+.archive-rescue { max-width: min(560px, 52vw); }
+.archive-rescue h1 { margin: .65em 0 .35em; font: 600 clamp(2.2rem,4vw,4.5rem)/1.22 var(--serif); }
+.archive-rescue p { line-height: 1.85; }
+.archive-rescue .actions { justify-content: flex-start; margin-top: 1.8rem; }
+.archive-link, .archive-tools, .pin-row, .archive-points li {
+  display: flex; gap: 1rem; align-items: center; justify-content: space-between;
+}
+.archive-link, .archive-health, .archive-compare {
+  background: color-mix(in srgb, var(--panel), var(--ink) 5%);
+  padding: 1em 1.1em; border-radius: 10px; margin-block: 1rem;
+}
+.collector :is(.archive-link, .archive-health, .archive-compare) { border-radius: 0; }
+.archive-link small, .archive-health small, .archive-compare small {
+  display: block; font-size: .92em; line-height: 1.45; opacity: .78;
+}
+.archive-link small { margin-top: .25em; }
+.archive-link button, .archive-points button, .pin-row button { flex: none; }
+.records.archive { width: min(740px,94vw); }
+.archive .sheet, .archive-confirm .sheet { padding: clamp(19px,3vh,32px) clamp(20px,3vw,36px); }
+.archive .sheet h2 { margin: 0; }
+.archive-tools { margin: .35em 0 .8em; }
+.archive-tools > span { color: var(--accent); letter-spacing: .06em; }
+.archive-tools button { min-height: 36px; padding-block: .3em; }
+.archive-body [tabindex="-1"]:focus { outline: none; }
+.archive-body .result { line-height: 1.6; }
+.archive-health, .archive-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.3em; }
+.archive-health > section, .archive-compare > div { min-width: 0; overflow-wrap: anywhere; }
+.archive-health > section + section, .archive-compare > div + div { border-left: 1px solid var(--line); padding-left: 1.3em; }
+.archive-health strong, .archive-compare strong { display: block; margin: .3em 0; font-size: 1.08em; line-height: 1.55; }
+.archive-health p, .pin-row p, .archive-caption, .archive-note { line-height: 1.58; font-size: .94em; opacity: .85; }
+.archive-good { color: #83e0ca; }
+.collector .archive-good { color: #155b50; }
+.pin-row { margin-bottom: 1.35em; }
+.archive h3 { font: 600 1.18em/1.5 var(--serif); letter-spacing: .06em; margin: 0; }
+.archive-caption { margin: .25em 0 .65em; }
+.archive-points li { border-top: 1px solid var(--line); padding: .58em 0; }
+.archive-points li:last-child { border-bottom: 1px solid var(--line); }
+.archive-points button { padding: .4em .85em .4em 1.1em; min-height: 38px; }
+.archive-points li { display: grid; grid-template-columns: minmax(0, 1fr) 8.8em; }
+.archive-points button { justify-self: end; }
+.archive-identity {
+  display: grid; flex: 1; min-width: 0; grid-template-columns: minmax(114px,1fr) minmax(118px,1.25fr) minmax(176px,1.35fr);
+  align-items: baseline; column-gap: .7em; row-gap: .15em;
+}
+.archive-identity strong { font-weight: 600; }
+.archive-identity time, .archive-compare time { font-size: .94em; opacity: .83; }
+.archive-identity time, .archive-compare time, .archive-count { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.archive-compare :is(time, .archive-count) { display: block; line-height: 1.65; }
+.archive-confirm .warning + .subtle { margin-top: .75em; }
+.archive-confirm .warning strong { display: block; }
+.archive-note { margin-top: 1.05em; }
+@media (max-height: 680px) {
+  .archive .sheet { padding-block: 16px; }
+  .archive-tools { margin-bottom: .4rem; }
+  .archive-health { margin: .65rem 0; padding-block: .65em; }
+  .pin-row { margin-bottom: .8em; }
+  .archive-points li { padding-block: .4em; }
+}
+@media (max-width: 740px) {
+  .archive-rescue { max-width: 100%; }
+  .archive-points li { grid-template-columns: minmax(0,1fr) auto; }
+  .archive-identity { grid-template-columns: 1fr; }
+  .archive-points li, .archive-link, .pin-row { gap: .6rem; }
+  .archive-points button, .archive-link button, .pin-row button { font-size: .93em; padding-inline: .75em; }
+  .archive-identity time { font-size: .88em; }
+}
+@media (max-width: 540px) {
+  .archive-health, .archive-compare { grid-template-columns: 1fr; gap: .75em; }
+  .archive-health > section + section, .archive-compare > div + div {
+    border-left: 0; padding-left: 0; padding-top: .75em; border-top: 1px solid var(--line);
+  }
+  .archive-link, .pin-row { flex-wrap: wrap; }
+  .archive-points .secondary svg { display: none; }
+  .archive .sheet, .archive-confirm .sheet { padding-inline: 16px; }
+  .archive-confirm .warning { padding: .5rem .75rem; }
+  .archive-confirm .archive-compare { margin-block: .65rem; padding: .65em .8em; }
+  .archive-confirm .actions {
+    position: sticky; bottom: 0; padding: 12px 0; background: var(--panel);
+    border-top: 1px solid var(--line); gap: .45rem;
+  }
+  .archive-confirm .actions button { padding-inline: .85em; }
+  .archive-confirm .sheet { padding-bottom: 0; }
+}

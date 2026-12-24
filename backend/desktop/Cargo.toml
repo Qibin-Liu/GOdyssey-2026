@@ -1,0 +1,15 @@
+[package]
+name = "godyssey-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+godyssey-core = { path = ".." }
+serde = { version = "1", features = ["derive", "rc"] }
+tauri = { version = "2", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+tauri = { version = "2", default-features = false, features = ["test"] }
+tempfile = "3"

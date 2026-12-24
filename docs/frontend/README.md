@@ -1,0 +1,69 @@
+# GOdyssey Windows 演示与本机个人报告
+
+**先体验声画**　双击 [GOdyssey-Experience.exe](../../app/GOdyssey-Experience.exe)，也可[在浏览器离线打开](../../app/experience/index.html)。年度页可连续看八、九月，右下角可进入「墨雨试演」。这两个入口只读合成演示，不打开个人档案。详见[玩法、预览工具和验证记录](experience.md)。
+
+本机联调版，2026-12-23。可打开 [Windows EXE](../../app/src-tauri/target/debug/godyssey-demo.exe) 或[只读演示预览](../../app/preview/index.html)。桌面版从「我的报告」进入手动补录，无需平台账号。只试交互时可打开[隔离合成预览](../../app/.checks/manual/index.html)，刷新后清空。首次检出时先按下文构建。
+
+[P0 补录与联调记录](manual-entry.md)包含本机档案边界、统计口径、桌面实测与复跑命令。从「我的报告」或「管理记录」进入[备份与恢复](manual-backup.md)，可固定一个还原点、整库恢复和回到恢复前。主库无法读取时，失败页也可独立查看还原点。开发验收请用隔离脚本，普通 EXE 进入「我的报告」会打开本机档案。
+
+## 看什么
+
+默认进入 A1 沉浸，选中八月。鼠标移到胶片、按左右方向键或点两端箭头可换月。点击胶片或「进入」打开章节。按 Esc 或点「年度总览」返回，保持当前月和总览主题。总览支持 1、2 切换沉浸和典藏。
+
+在演示或个人年度页点「连续回顾」，按已有记录顺序每月看 9 秒。按 M 切换完整、简版与纯画面。深海和原野章节可按住月亮或风筝，点音量图标开启触点音效。生涯累计数据不参与播放，个人报告只使用自己的章节。
+
+点击「查看全部」打开当月游戏列表，弹窗打开时方向键不会翻月。右上角可为当前月手选主题，也可恢复自动。偏好仅存于当前窗口内存。系统减少动效、窗口隐藏或手动关闭动效时，页面停用过渡。游戏数据和故事独立于主题。
+
+| 范围 | 已核对的数据 |
+| --- | --- |
+| 2026 年 8 月、9 月小计 | 10 款游戏，127 小时。Steam 56 h、Switch 31 h、PSN 22 h、Xbox 18 h |
+| 8 月 | 9 款、86 小时。《潮汐之外》38 小时，该作解锁 16 项。5 月 6 日到 8 月 8 日相隔 94 天 |
+| 9 月 | 6 款、41 小时。《长风原野》9 月 3 日首玩，19 小时、游玩 12 天。Switch 2 不显示成就 |
+
+演示只有八、九月有完整的月时长。5 月的日期证据只用于核实重返。演示的月页「查看全部」可预填个人补录月份，演示记录本身始终只读。
+
+## 复跑
+
+从项目根目录打开 PowerShell。本机验证使用 Node.js 24.14、npm 11、Rust MSVC 1.100.1、Windows SDK、Edge 和 WebView2。浏览器测试使用已安装的 Edge 和临时配置。首次获取依赖需要访问 npm 与 crates.io，运行演示无需开发服务器。
+
+```powershell
+Set-Location -LiteralPath .\app
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+npm run preview
+npm run test:ui
+npm run test:manual
+npm run test:backup
+npm run test:desktop
+npm run test:backup:desktop
+cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
+npm run test:outputs
+```
+
+- `npm run preview` 用 [preview.tsx](../../app/src/preview.tsx) 将[合成快照](../contracts/example.synthetic.json)内联到浏览器入口。构建会检查个人报告的运行模块未进入只读预览。可双击 `preview/index.html`，也可直接在离线浏览器中打开。
+- `npm run build` 只构建桌面前端。构建器校验演示媒体的 SHA-256 和文件白名单，并确认桌面 JS 依赖图中没有浏览器快照。单独打开 `dist/index.html` 应显示读取失败。
+- `npm run desktop` 先构建桌面前端，再用独立的 [Cargo.toml](../../app/src-tauri/Cargo.toml) 与锁文件生成调试 EXE。只通过本地路径依赖 [godyssey-desktop](../../backend/desktop/README.md)。未开启安装包构建。
+- `npm run test:desktop` 构建桌面程序和隔离测试程序，先走只读演示，再用独立临时档案测补录和关联。`npm run test:outputs` 检查普通 EXE 与两个前端目录中的测试标记。
+- `npm run test:backup` 在离线 Edge 中按 11 组纯合成状态逐一核对还原点。`npm run test:backup:desktop` 用独立临时 SQLite 档案实际验证保存、取消、过期、重启、恢复、回退和主库异常。详情见[专项记录](manual-backup.md)。
+- 依赖齐备后，亦可执行 `npm run build` 和 `cargo build --offline --locked --manifest-path src-tauri/Cargo.toml`。
+
+## 已实测与模拟覆盖
+
+| 检查 | 本机结果 |
+| --- | --- |
+| TypeScript 和 Node | 严格类型检查与 44 项用例通过，涵盖演示、手填日期、去重、主角、缺失与零、累计、备份状态和版本校验、主题、快照模式、布局、输入、转场与声画调度 |
+| [浏览器脚本](../../app/scripts/check-ui.mjs) | 真实 Edge 离线上下文通过，覆盖 1600×900、1280×720、960×600、390×844。验证切月、返回、两套总览、按月换肤、恢复自动、完整列表、减少动效、缺图字体及无宿主错误页。页面没有发起非文件请求 |
+| [手填交互脚本](../../app/scripts/check-manual.mjs) | 离线 Edge 使用内存适配器，覆盖三种时间精度、关联、核对、编辑、删除撤销、版本变化、重试、切回演示和迟到响应 |
+| [Rust 测试](../../app/src-tauri/src/host.rs) | 2 项通过。导航白名单和 Tauri 模拟运行时加载实际应用配置。拒绝其他窗口、开发服务器、额外参数和未授权命令。演示不创建个人库，重复提交只写入一次 |
+| [桌面脚本](../../app/scripts/check-desktop.ps1) | 真实 Tauri 2 和 WebView2 通过。仅复制 EXE 到独立测试目录，用 Windows UI Automation 核对小计、八九月主角与指标、无成就、返回后切典藏并保持九月。只截取该程序客户区 |
+
+本机截图位于忽略目录，复跑会更新。桌面实拍可看 [A1](../../app/.checks/desktop-A1.png)、[八月](../../app/.checks/desktop-08.png)、[九月](../../app/.checks/desktop-09.png)、[A2](../../app/.checks/desktop-A2.png)。浏览器另有[完整列表](../../app/.checks/screens/08-list.png)与[小窗口](../../app/.checks/screens/A1-960.png)。
+
+## 接口与边界
+
+- [桌面入口](../../app/src/desktop.tsx)启动时只调用 `read_demo`。进入个人报告后，按需调用 `manual_list`、`manual_apply`、`read_library` 和 `manual_backup_status`。保存还原点或整库恢复须再次确认，再调用 `manual_backup` 或 `manual_restore`。[宿主](../../app/src-tauri/src/host.rs)让 `DesktopHost` 存活至事件循环退出，沿用后端注册。仅创建标签为 `main` 的窗口，允许 Windows 随包来源 `http://tauri.localhost/` 与 `/index.html`。禁开新窗口，无开发服务器。[普通权限](../../app/src-tauri/permissions/reports.toml)只开放上述七条命令。[声画试演权限](../../app/src-tauri/permissions/showcase.toml)仅允许 `read_demo`。[CSP 与窗口能力](../../app/src-tauri/tauri.conf.json)限定本地资源和 Tauri IPC。拒绝或校验失败显示错误，不返回浏览器样本。
+- [演示视图派生](../../app/src/report.ts)处理单年、报告时区一致的完整月窗。按来源和游戏键保留明细，确认同一作品时用 `workId` 去重。总时长须有全部来源完整覆盖，缺失时隐藏。明确零值保留。日期范围、生涯秒数和成就不贡献月时长。[个人视图派生](../../app/src/manual/report.ts)另按日历年月分组，支持跨年切换和生涯范围。
+- [主题](../../app/src/theme.ts)、[动效](../../app/src/motion.ts)、[媒体](../../app/src/media.ts)分开管理。普通应用按[媒体约定](../media/README.md)预留墨雨的 `theme.ink-rain.background`、`.thumbnail`、`.loop`、`.bgm`。均无正式文件绑定。独立体验构建在月度报告以外加载候选，不新增十月。
+- [演示资源表](../../app/demo-art.json)记录四张 WebP 主图、十张 320 像素宽缩略图、两款 WOFF2 和字体许可的来源与哈希。仅需重建这组本机演示图时，从 `app/` 执行 `node scripts/extract-demo.mjs`，需要 FFmpeg 和本机审阅页，会重写演示副本和哈希。普通构建不读取审阅 HTML，也不写正式清单。
+
+当前仅用于本机工程验收。尚未验证另一台干净 Windows 设备、物理断网下的 WebView2 启动、正式媒体、安装或签名。未发起真实平台请求，未读写真实个人记录，未发布。

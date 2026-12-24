@@ -1,0 +1,367 @@
+{
+  "uninitialized": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000001",
+    "primary": "empty",
+    "automatic": "empty",
+    "revision": null,
+    "entries": null,
+    "points": [],
+    "unusable": []
+  },
+  "initialized": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000002",
+    "primary": "ready",
+    "automatic": "empty",
+    "revision": "0",
+    "entries": 0,
+    "points": [],
+    "unusable": []
+  },
+  "saved": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000003",
+    "primary": "ready",
+    "automatic": "current",
+    "revision": "1",
+    "entries": 1,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "afterDelete": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000004",
+    "primary": "ready",
+    "automatic": "current",
+    "revision": "2",
+    "entries": 0,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "restored": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000005",
+    "primary": "ready",
+    "automatic": "current",
+    "revision": "3",
+    "entries": 1,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "returned": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000006",
+    "primary": "ready",
+    "automatic": "current",
+    "revision": "4",
+    "entries": 0,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "4",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "missing": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000007",
+    "primary": "missing",
+    "automatic": "recoverable",
+    "revision": null,
+    "entries": null,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "4",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "damaged": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000008",
+    "primary": "damaged",
+    "automatic": "recoverable",
+    "revision": null,
+    "entries": null,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "4",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "behind": {
+    "version": "0000000000000000000000000000000000000000000000000000000000000009",
+    "primary": "behind",
+    "automatic": "recoverable",
+    "revision": "3",
+    "entries": 1,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "autoB",
+        "revision": "4",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": []
+  },
+  "outdated": {
+    "version": "000000000000000000000000000000000000000000000000000000000000000a",
+    "primary": "ready",
+    "automatic": "outdated",
+    "revision": "4",
+    "entries": 0,
+    "points": [
+      {
+        "slot": "autoA",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": [
+      "autoB"
+    ]
+  },
+  "bothAutosUnusable": {
+    "version": "000000000000000000000000000000000000000000000000000000000000000b",
+    "primary": "ready",
+    "automatic": "unavailable",
+    "revision": "4",
+    "entries": 0,
+    "points": [
+      {
+        "slot": "saved",
+        "revision": "1",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeRestore",
+        "revision": "2",
+        "entries": 0,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "beforeReturn",
+        "revision": "3",
+        "entries": 1,
+        "canUndo": true,
+        "modifiedAt": "2026-12-23T00:00:00Z"
+      }
+    ],
+    "unusable": [
+      "autoA",
+      "autoB"
+    ]
+  }
+}

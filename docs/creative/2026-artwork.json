@@ -1,0 +1,79 @@
+{
+  "asOf": "2026-12-24",
+  "scope": "四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。此处不改变发行资格。",
+  "source": "assets_review/year-2026-base-v05/candidates.json",
+  "releaseEligible": false,
+  "selected": [
+    {
+      "month": 4,
+      "choice": "A",
+      "title": "月背照相馆",
+      "id": "theme.2026.m04.background.base04b",
+      "version": "v04",
+      "variant": "宽袖小手",
+      "status": "用户已选静帧",
+      "review": {
+        "file": "assets_review/year-2026-base-v04/m04.webp",
+        "format": "webp",
+        "width": 1600,
+        "height": 900,
+        "bytes": 175280,
+        "sha256": "5b2f56321edefcf933cdd7405ebde0dad0c585a89978389d599b89e93e0ee3ac"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 5,
+      "choice": "A",
+      "title": "出弯见雪山",
+      "id": "theme.2026.m05.background.base05",
+      "version": "v05",
+      "variant": "熊猫配色",
+      "status": "用户已选静帧",
+      "review": {
+        "file": "assets_review/year-2026-base-v05/m05.webp",
+        "format": "webp",
+        "width": 1600,
+        "height": 900,
+        "bytes": 233916,
+        "sha256": "9d60ad9cdc0475c7fe65a5a2439686e3d2f47ac13eee6cb9270ac7a3baa3248f"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 7,
+      "choice": "B",
+      "title": "满港等一拍",
+      "id": "theme.2026.m07.background.base03",
+      "version": "v03",
+      "status": "用户已选静帧",
+      "review": {
+        "file": "assets_review/year-2026-base-v03/m07.webp",
+        "format": "webp",
+        "width": 1600,
+        "height": 900,
+        "bytes": 433560,
+        "sha256": "90ff14ca61f6519cc3ec94342a8b17a5eb560b6eb3084e028b48798b0ba7edfb"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 8,
+      "choice": "A",
+      "title": "五塔传声",
+      "previousTitle": "巨叶传声筒",
+      "id": "theme.2026.m08.background.base03",
+      "version": "v03",
+      "status": "用户已选静帧",
+      "review": {
+        "file": "assets_review/year-2026-base-v03/m08.webp",
+        "format": "webp",
+        "width": 1600,
+        "height": 900,
+        "bytes": 139672,
+        "sha256": "764057d62a026daad364c4abbd2a3e564b7e44502566f0a359058dd08407cf35"
+      },
+      "releaseEligible": false
+    }
+  ]
+}

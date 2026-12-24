@@ -1,0 +1,489 @@
+{
+  "version": 1,
+  "asOf": "2026-12-23",
+  "topic": {
+    "year": 2026,
+    "month": 10,
+    "id": "B",
+    "name": "比雨快一刀",
+    "palette": [
+      "#10151B",
+      "#E6E0D1",
+      "#C53727"
+    ],
+    "selection": "选题 B 已选。三张分镜、配乐和动作均待验收。",
+    "selectedCandidateId": null
+  },
+  "source": {
+    "reviewRoot": "assets_review/ink-rain-v01/",
+    "manifest": "candidates.json",
+    "page": "index.html",
+    "pageSha256": "c4028f0213feb7550631adc5c8a9c509b93f5dfa8e0b63b318fa1919cce44620",
+    "taskId": "ink-rain.hero.v01",
+    "topicFile": "docs/creative/2026-topics.json",
+    "sourceOfTruth": "候选路径相对 reviewRoot，资产引用沿用 candidates.json。本文件只描述交互，不发布或替换素材。"
+  },
+  "units": {
+    "point": "[x,y]，从左上角计，向右、向下为正。",
+    "rectangle": "[x,y,width,height]，按各自容器的宽和高分别归一化。",
+    "image": "未裁切的 WebP 主画面，含倒月、刀光基准、伞穗和入水点。",
+    "frame": "16∶9 的 #frame 内部。扣除视窗留边及审阅工具栏，不按整个窗口定位。",
+    "length": "带 Px 后缀的屏幕量为 CSS 像素。带 CanvasPx 后缀的位移基于 1600 × 900 绘制坐标。",
+    "time": "除样本帧数外，所有时间值均为毫秒。按下 P 与松手 R 均取 AudioContext.currentTime × 1000。",
+    "gain": "线性振幅，pan 取 -1 至 +1，rate 为倍速。"
+  },
+  "reference": {
+    "imagePx": [2560, 1440],
+    "canvasPx": [1600, 900],
+    "measuredFramePx": [1600, 900],
+    "project": "(u,v) → (1 − s + s·u, s·v)，s 为 mode.scale。再按实际 frame 的宽高换算成屏幕位置。",
+    "coordinateBasis": "image 是 #painting 的有效图像，背景补边 .inset 不参与投影。"
+  },
+  "modes": {
+    "full": {
+      "scale": 0.78,
+      "artFrame": [0.22, 0, 0.78, 0.78],
+      "editorialCenterY": 0.423,
+      "measuredAtReference": {
+        "editorialFrame": [0.035, 0.251701, 0.36, 0.342569],
+        "guidanceFrame": [0.035, 0.64, 0.166338, 0.021111],
+        "trackFrame": [0.035, 0.7775, 0.93, 0.136701],
+        "monthsFrame": [0.035, 0.929896, 0.93, 0.045104]
+      },
+      "bottomShadeHeight": 0.235,
+      "content": "日期、标题与短句、主角及平台、单作时长和成就，下方有本月足迹及月份条。"
+    },
+    "short": {
+      "scale": 0.93,
+      "artFrame": [0.07, 0, 0.93, 0.93],
+      "editorialCenterY": 0.487,
+      "measuredAtReference": {
+        "editorialFrame": [0.035, 0.315712, 0.36, 0.342569],
+        "guidanceFrame": [0.035, 0.71, 0.166338, 0.021111],
+        "trackFrame": null,
+        "monthsFrame": [0.035, 0.929896, 0.93, 0.045104]
+      },
+      "bottomShadeHeight": 0.086,
+      "content": "保留日期、标题、短句和主角，改用月合计，不显示平台、单作统计或足迹列表。保留月份条。"
+    },
+    "raw": {
+      "scale": 1,
+      "artFrame": [0, 0, 1, 1],
+      "editorialCenterY": null,
+      "measuredAtReference": {
+        "editorialFrame": null,
+        "guidanceFrame": [0.035, 0.919479, 0.183623, 0.040521],
+        "trackFrame": null,
+        "monthsFrame": null
+      },
+      "bottomShadeHeight": 0,
+      "content": "隐藏合成数据、遮罩和月份条，试演中仍有倒月和左下提示。"
+    }
+  },
+  "moonHit": {
+    "control": "#moon",
+    "active": "试演正在运行且为单图时才可见。",
+    "shape": "circle",
+    "centerField": "candidates[].moonFrame[mode]",
+    "diameterBasis": "frameWidth",
+    "wide": {
+      "viewportWidthGreaterThanPx": 690,
+      "diameter": 0.054,
+      "radiiFrame": [0.027, 0.048]
+    },
+    "narrow": {
+      "viewportWidthAtMostPx": 690,
+      "diameter": 0.095,
+      "radiiFrame": [0.0475, 0.084444444]
+    },
+    "paintedRingDiameterRatios": [0.72, 0.87],
+    "rule": "按 CSS 像素判断距圆心是否小于等于半径。圆直径不随主画的 s 再次缩放。",
+    "proposedGuard": "优先保护可操作底栏。若圆下缘越界，将该次命中区域与可用画面求交，保留原月心与键盘入口。触控面积不足时优先上移主画并同步重算锚点。"
+  },
+  "candidates": [
+    {
+      "id": "theme.ink-rain.background.a",
+      "composition": "A",
+      "slot": "01",
+      "name": "拱下三步",
+      "reviewFile": "A.webp",
+      "sourceView": "隔街平视",
+      "anchorsImage": {
+        "moon": [0.702, 0.853],
+        "strike": [0.7, 0.9],
+        "tip": [0.827, 0.585],
+        "splash": [0.794, 0.903]
+      },
+      "rain": {
+        "floorImageY": 0.782,
+        "wind": -0.254
+      },
+      "moonFrame": {
+        "full": [0.76756, 0.66534],
+        "short": [0.72286, 0.79329],
+        "raw": [0.702, 0.853]
+      },
+      "measuredHitClearancePx": {
+        "frame1600": {
+          "full": 57.758,
+          "short": 79.758
+        },
+        "frame390": {
+          "full": 6.086,
+          "short": 9.68
+        }
+      },
+      "proposed": {
+        "focusImage": [0.702, 0.545],
+        "subjectBoundsImage": [0.565, 0.412, 0.3, 0.53],
+        "safeTextFrame": {
+          "full": [0.035, 0.24, 0.36, 0.37],
+          "short": [0.035, 0.3, 0.36, 0.37],
+          "raw": null
+        },
+        "note": "借左侧桥墩放字。保留拱洞白雨、相向两伞和下方月牙。水面亮刃容易看成实物，精修时让刀光接回人影。"
+      }
+    },
+    {
+      "id": "theme.ink-rain.background.b",
+      "composition": "B",
+      "slot": "02",
+      "name": "水先拔刀",
+      "reviewFile": "B.webp",
+      "sourceView": "低机位",
+      "anchorsImage": {
+        "moon": [0.715, 0.851],
+        "strike": [0.746, 0.747],
+        "tip": [0.832, 0.328],
+        "splash": [0.793, 0.79]
+      },
+      "rain": {
+        "floorImageY": 0.575,
+        "wind": -0.065
+      },
+      "moonFrame": {
+        "full": [0.7777, 0.66378],
+        "short": [0.73495, 0.79143],
+        "raw": [0.715, 0.851]
+      },
+      "measuredHitClearancePx": {
+        "frame1600": {
+          "full": 59.164,
+          "short": 81.43
+        },
+        "frame390": {
+          "full": 6.43,
+          "short": 10.086
+        }
+      },
+      "proposed": {
+        "focusImage": [0.719, 0.607],
+        "subjectBoundsImage": [0.577, 0.194, 0.303, 0.754],
+        "safeTextFrame": {
+          "full": [0.035, 0.24, 0.35, 0.37],
+          "short": [0.035, 0.3, 0.34, 0.37],
+          "raw": null
+        },
+        "note": "文字避开湿石阶的亮边，水中两道映像与裂月不可裁掉。两人同向行走，叙事更像同行者。"
+      }
+    },
+    {
+      "id": "theme.ink-rain.background.c",
+      "composition": "C",
+      "slot": "03",
+      "name": "檐间一线",
+      "reviewFile": "C.webp",
+      "sourceView": "檐上俯视",
+      "anchorsImage": {
+        "moon": [0.655, 0.913],
+        "strike": [0.667, 0.796],
+        "tip": [0.8, 0.592],
+        "splash": [0.742, 0.88]
+      },
+      "rain": {
+        "floorImageY": 0.755,
+        "wind": -0.149
+      },
+      "moonFrame": {
+        "full": [0.7309, 0.71214],
+        "short": [0.67915, 0.84909],
+        "raw": [0.655, 0.913]
+      },
+      "measuredHitClearancePx": {
+        "frame1600": {
+          "full": 15.633,
+          "short": 29.539
+        },
+        "frame390": {
+          "full": -4.18,
+          "short": -2.57
+        }
+      },
+      "proposed": {
+        "focusImage": [0.691, 0.496],
+        "subjectBoundsImage": [0.557, 0.341, 0.273, 0.624],
+        "safeTextFrame": {
+          "full": [0.035, 0.24, 0.33, 0.37],
+          "short": [0.035, 0.3, 0.32, 0.37],
+          "raw": null
+        },
+        "note": "黑瓦细节多，标题避开瓦当高光，保留左侧压暗。倒月靠底，注意窄窗下的足迹和月份条。"
+      }
+    }
+  ],
+  "safeAreaPolicy": "measuredAtReference 为实际 DOM 盒。proposed 为视觉建议，按左对齐的可读文字而非列盒或整幅原图估计。focusImage 是重构图时的视觉焦点，moonFrame 是唯一交互焦点。净空从圆底到完整版足迹上沿或简版月份条上沿，负数表示重叠。",
+  "audio": {
+    "title": "雨歇半拍",
+    "clock": "Web Audio 秒值转毫秒。下列偏移基于输入回调，不表示扬声器实际出声延迟。未检测节拍同步。",
+    "format": {
+      "codec": "Opus",
+      "sampleRateHz": 48000,
+      "channels": 2,
+      "opusPreSkipSamples": 312
+    },
+    "tracks": [
+      {
+        "id": "theme.ink-rain.bgm",
+        "key": "score",
+        "file": "audio/score.ogg",
+        "decodedDurationMs": 90000,
+        "decodedSampleFrames": 4320000,
+        "loopFrames": [0, 4320000]
+      },
+      {
+        "id": "theme.ink-rain.sfx.rain",
+        "key": "rain",
+        "file": "audio/rain.ogg",
+        "decodedDurationMs": 8000,
+        "decodedSampleFrames": 384000,
+        "loopFrames": [0, 384000]
+      },
+      {
+        "id": "theme.ink-rain.sfx.draw",
+        "key": "draw",
+        "file": "audio/draw.ogg",
+        "decodedDurationMs": 900,
+        "decodedSampleFrames": 43200,
+        "loopFrames": null
+      },
+      {
+        "id": "theme.ink-rain.sfx.clash",
+        "key": "clash",
+        "file": "audio/clash.ogg",
+        "decodedDurationMs": 1240,
+        "decodedSampleFrames": 59520,
+        "loopFrames": null
+      },
+      {
+        "id": "theme.ink-rain.sfx.drop",
+        "key": "drop",
+        "file": "audio/drop.ogg",
+        "decodedDurationMs": 1260,
+        "decodedSampleFrames": 60480,
+        "loopFrames": null
+      }
+    ],
+    "loopRule": "[起点,终点) 按解码后每声道样本帧计。两条循环同时起播，独立回绕。",
+    "previewOnly": {
+      "file": "audition.mp3",
+      "durationMs": 90000,
+      "holdsStartMs": [7500, 52500],
+      "role": "独立试听混音，含固定示范，不能再叠加实时动作音效。"
+    },
+    "play": {
+      "afterDecodeMs": 40,
+      "loops": [
+        "theme.ink-rain.bgm",
+        "theme.ink-rain.sfx.rain"
+      ],
+      "masterTarget": 0.8,
+      "masterRampMs": 420,
+      "scoreGain": 0.8,
+      "rainGain": 0.4,
+      "detailGain": 1,
+      "compressor": {
+        "thresholdDb": -3,
+        "kneeDb": 2,
+        "ratio": 10,
+        "attackMs": 3,
+        "releaseMs": 170
+      }
+    },
+    "mute": {
+      "masterTarget": 0,
+      "restoreTarget": 0.8,
+      "rampMs": 90,
+      "keepsClock": true,
+      "keepsVisuals": true
+    },
+    "stop": {
+      "fadeMasterMs": 120,
+      "stopVoicesMs": 140,
+      "autoResume": false
+    }
+  },
+  "hold": {
+    "origin": "P，为主键或键盘首次按下的回调时刻。G = P + 20 ms。",
+    "guard": "试演已启用且当前没有按住。按下即预约出鞘和三次交锋，无长按门槛。",
+    "schedulingLeadMs": 20,
+    "score": {
+      "target": 0.31,
+      "rampMs": 170
+    },
+    "rain": {
+      "target": 0.13,
+      "rampMs": 210
+    },
+    "draw": {
+      "assetId": "theme.ink-rain.sfx.draw",
+      "fromPressMs": 20,
+      "rate": 1,
+      "gain": 0.86,
+      "pan": -0.17
+    },
+    "strikeOrigin": "anchorsImage.strike 在原画上的位置换算为 canvas 坐标后，加 offsetCanvasPx，再随画面投影。",
+    "strikes": [
+      {
+        "index": 1,
+        "assetId": "theme.ink-rain.sfx.clash",
+        "fromDrawMs": 290,
+        "fromPressMs": 310,
+        "slashFromPressMs": [140, 520],
+        "rippleFromPressMs": [310, 940],
+        "offsetCanvasPx": [-22, -12],
+        "horizontalDirection": 1,
+        "rate": 1.13,
+        "gain": 0.87,
+        "pan": -0.17
+      },
+      {
+        "index": 2,
+        "assetId": "theme.ink-rain.sfx.clash",
+        "fromDrawMs": 730,
+        "fromPressMs": 750,
+        "slashFromPressMs": [580, 960],
+        "rippleFromPressMs": [750, 1380],
+        "offsetCanvasPx": [0, -24],
+        "horizontalDirection": -1,
+        "rate": 0.87,
+        "gain": 0.68,
+        "pan": 0.21
+      },
+      {
+        "index": 3,
+        "assetId": "theme.ink-rain.sfx.clash",
+        "fromDrawMs": 1150,
+        "fromPressMs": 1170,
+        "slashFromPressMs": [1000, 1380],
+        "rippleFromPressMs": [1170, 1800],
+        "offsetCanvasPx": [22, -7],
+        "horizontalDirection": 1,
+        "rate": 1,
+        "gain": 1,
+        "pan": 0.04
+      }
+    ],
+    "earlyRelease": "松开立刻停止绘制刀光。出鞘与三击共用的增益淡出，已预约音源不逐一取消。极短按也会落水，超长按不会重复三招。"
+  },
+  "release": {
+    "origin": "R，普通松开。仅从按住态进入。",
+    "strokeFadeMs": 120,
+    "tipToSplashMs": [0, 490],
+    "motion": "从 tip 下坠，纵向用进度平方，横向带摆动。490 ms 后按 splash 绘制水纹。",
+    "drop": {
+      "assetId": "theme.ink-rain.sfx.drop",
+      "fromReleaseMs": 490,
+      "rate": 1.03,
+      "gain": 1.08,
+      "pan": 0.22
+    },
+    "inkAndRippleMs": [490, 1840],
+    "clearAfterMs": 1850,
+    "score": {
+      "delayMs": 410,
+      "rampMs": 580,
+      "target": 0.8
+    },
+    "rain": {
+      "delayMs": 460,
+      "rampMs": 520,
+      "target": 0.4
+    },
+    "repress": "可直接再按，旧涟漪会清空，前次已排程的落水仍可能发声。"
+  },
+  "interrupt": {
+    "reset": {
+      "strokeFadeMs": 60,
+      "scoreRestoreMs": 240,
+      "rainRestoreMs": 250,
+      "whenHeld": [
+        "pointercancel",
+        "#moon blur"
+      ],
+      "heldOrReleased": [
+        "换稿",
+        "改变实际显示模式，含临时查看原画"
+      ],
+      "newDrop": false,
+      "keepsLoops": true
+    },
+    "fullStop": [
+      "停止试演",
+      "进入并排",
+      "document.hidden",
+      "pagehide"
+    ],
+    "notHandledDirectly": [
+      "lostpointercapture",
+      "窗口失焦时的指针按住",
+      "普通视图按 Esc 取消交锋"
+    ],
+    "proposed": "全局失焦、丢捕获或换月时取消本轮，回收旧动作及延迟落水音源。若更换章节，停止旧页循环。"
+  },
+  "input": {
+    "pointer": "主指针且 button=0，按下捕获指针，主指针抬起落穗。命中区隔离画布上的原画预览和切稿手势。",
+    "keyboard": {
+      "button": "Tab 聚焦 #moon 后用 Enter 或 Space 按住，忽略重复 keydown，keyup 正常松手。",
+      "other": "1 / 2 / 3 与左右方向键换稿，M 换视图，C 并排，F 放大。普通画面空格临时看原画，Esc 退出放大、并排或临时原画。"
+    },
+    "pointerOutside": "鼠标在圆外按住可临时看原画。横滑距离大于 48 CSS 像素，且超过纵向距离的 1.5 倍时换稿。"
+  },
+  "render": {
+    "weatherLoopMs": 8000,
+    "weatherDensity": {
+      "idle": 1,
+      "hold": 0.26,
+      "releasedBeforeDrop": 0.4,
+      "fromDrop": 1
+    },
+    "reducedMotion": "遵循 prefers-reduced-motion。保留按住时横半径 52 画布像素的静止椭圆、提示和音频时序，跳过雨、刀光、红穗和涟漪的动态绘制。",
+    "idle": "未启动试演时，图和合成界面可直接查看，命中区、气象层及声音关闭。",
+    "decodeFailure": "任一音轨解码失败会退出试演，可重试。静帧和合成数据继续显示。",
+    "proposedFallback": "正式版依次回退到对应候选静帧、内置占位和可读文字层。音频不可用时可单独启用视觉反馈。未提供独立结尾静帧或正式视频。"
+  },
+  "verification": {
+    "environment": "Edge 159.0.4402.78，隔离离线运行，放大画框后读取 DOM。",
+    "viewportsPx": [
+      [1600, 900],
+      [690, 410],
+      [691, 401],
+      [390, 844]
+    ],
+    "geometryCases": 36,
+    "measured": [
+      "36 组呈现的主图与倒月位置、圆中心及边缘命中、数据栏净空",
+      "5 条音频解码样本数、音源 start 预约时间",
+      "键盘长短按、取消、焦点移出、静音与减少动态、切稿及并排停止"
+    ],
+    "derived": [
+      "moonFrame 和两档半径按源码投影",
+      "刀光和水纹的标称窗口按函数计算，实际帧受刷新率影响"
+    ],
+    "pending": [
+      "三幅候选的最终取舍及倒影修整",
+      "原选题的两声金铁与试演的三次碰撞如何取舍",
+      "最终配乐听审、合成音色和循环接缝",
+      "两伞擦肩与倒影独立过招的正式动作、静态首尾图"
+    ]
+  }
+}

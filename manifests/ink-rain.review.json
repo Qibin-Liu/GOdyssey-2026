@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "taskId": "ink-rain.hero.v01",
+  "scope": "review",
+  "status": "passed",
+  "releaseEligible": false,
+  "candidates": [
+    {
+      "id": "theme.ink-rain.background.a",
+      "src": "assets_review/ink-rain-v01/A.webp",
+      "width": 2560,
+      "height": 1440,
+      "thumbnail": "assets_review/pipeline-check/thumbs/A-209200f4fce0.webp"
+    },
+    {
+      "id": "theme.ink-rain.background.b",
+      "src": "assets_review/ink-rain-v01/B.webp",
+      "width": 2560,
+      "height": 1440,
+      "thumbnail": "assets_review/pipeline-check/thumbs/B-df3d090faf51.webp"
+    },
+    {
+      "id": "theme.ink-rain.background.c",
+      "src": "assets_review/ink-rain-v01/C.webp",
+      "width": 2560,
+      "height": 1440,
+      "thumbnail": "assets_review/pipeline-check/thumbs/C-571663d7fe48.webp"
+    }
+  ],
+  "auditionOnly": [
+    {
+      "id": "review.ink-rain-v01.audition",
+      "src": "assets_review/ink-rain-v01/audition.mp3",
+      "seconds": 90
+    }
+  ]
+}

@@ -1,0 +1,586 @@
+{
+  "asOf": "2026-12-23",
+  "months": [
+    {
+      "month": 1,
+      "games": [
+        {
+          "title": "Cairn",
+          "date": "2026-01-29",
+          "scope": "PC（Steam）正式首发，按商店发行日",
+          "source": "https://store.steampowered.com/app/1588550",
+          "motifs": "冰壁支点、绷紧的绳索、换气"
+        },
+        {
+          "title": "MIO: Memories in Orbit",
+          "date": "2026-01-20",
+          "scope": "PC、PS5、Xbox Series X/S、Switch、Switch 2 正式首发",
+          "source": "https://www.focus-entmt.com/en/news/mio-memories-in-orbit-is-out-now-on-consoles-pc",
+          "motifs": "休眠机舱、脉冲、藤蔓"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "雪线来电",
+          "inspiration": "以《Cairn》的攀登为主，把《MIO》的休眠机械藏在峰顶。",
+          "scene": "雪脊从右下斜切到天顶，一根橘色电话线穿过冰钉，连到朝向星空的听筒。",
+          "sound": "高处只有风和换气声，接通后传来两声隔着电流的木琴。",
+          "interaction": "沿山脊拉紧电话线，听筒接通，远处的中继站逐盏亮灯应答。",
+          "palette": [
+            "#142F45",
+            "#CEE6EE",
+            "#FA743E"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "失重花房",
+          "inspiration": "从《MIO》的机械生态出发，用《Cairn》的落脚点安排视线。",
+          "scene": "仰望半截悬空温室，一圈玻璃花床围住深色天井，藤根攀住检修梯。",
+          "sound": "低音单簧管吹长音，玻璃珠随水滴轻碰。",
+          "interaction": "扳动重力拨杆，水珠从地板升回花床，藤蔓随即开出倒悬的花。",
+          "palette": [
+            "#102F32",
+            "#72CDB3",
+            "#F5DCAA"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "从一根绷紧的线望向群峰，开年第一声回音就有了距离。"
+    },
+    {
+      "month": 2,
+      "games": [
+        {
+          "title": "Resident Evil Requiem",
+          "date": "2026-02-27",
+          "scope": "PS5、Xbox Series X/S、Switch 2、PC 正式首发",
+          "source": "https://www.capcom.co.jp/ir/english/news/pdf/e260304.pdf#page=1",
+          "motifs": "安全屋打字机、隔离病区、有限供电"
+        },
+        {
+          "title": "Mewgenics",
+          "date": "2026-02-10",
+          "scope": "PC（Steam）正式首发",
+          "source": "https://store.steampowered.com/app/686060/",
+          "motifs": "猫爪印、通风口、去向不明的足迹"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "谁在替我存档",
+          "inspiration": "从《Resident Evil Requiem》的生存恐怖出发，把最让人安心的存档时刻变成疑点。《Mewgenics》只留下一行爪印。",
+          "scene": "隔离病区的值班室，绿罩台灯照着一台旧打字机。猫爪印从通风口延伸到纸边，背后的门已经反锁。",
+          "sound": "钢琴只弹三个音。回车铃响，门外的脚步停了。身后又传来一声回车铃。",
+          "interaction": "按下回车，打字机自行敲出「上次存档时，屋里只有你。」抬眼看窗玻璃，身后多了一道人影。",
+          "palette": [
+            "#0C1B1A",
+            "#4D967B",
+            "#F4D49A"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "最后一枚保险丝",
+          "inspiration": "把《Resident Evil Requiem》的资源取舍压进一条走廊。看清追来的东西和打开逃生门，只能选一个。",
+          "scene": "病床横在狭长的隔离走廊里，冷白灯一直接到尽头的防火门。手边的配电箱只剩一枚保险丝。",
+          "sound": "灯管嗡鸣里夹着一只坏轮子的拖响。断电后一声门锁弹开，轮子已经挨到耳边。",
+          "interaction": "把供电从照明切到门锁。走廊陷入暗红，尽头的门开了一线。切回照明，刚才还在远处的病床已停在面前。",
+          "palette": [
+            "#121820",
+            "#9DC5C8",
+            "#EC3F37"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "存档原本是让人松一口气的时刻。打字机多敲出一行字，连安全屋都变得可疑了。"
+    },
+    {
+      "month": 3,
+      "games": [
+        {
+          "title": "Pokémon Pokopia",
+          "date": "2026-03-05",
+          "scope": "Switch 2 独占正式首发",
+          "source": "https://press.pokemon.com/en-AU/Create-Your-Own-Pokemon-Paradise-with-Pokemon-Pokopia-Available-Now",
+          "motifs": "整理栖地、引水、邻里"
+        },
+        {
+          "title": "Crimson Desert",
+          "date": "2026-03-19",
+          "scope": "PS5、Xbox Series X/S、PC、Mac 正式首发，公告为 3 月 19 日 22:00 UTC（北京时间 20 日 06:00）",
+          "source": "https://crimsondesert.pearlabyss.com/en-US/News/Notice/Detail?_boardNo=70",
+          "motifs": "高原远行、骑乘、辽阔山势"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "借水开春",
+          "inspiration": "把《Pokémon Pokopia》的栖地营造放进《Crimson Desert》般开阔的高地。",
+          "scene": "高处俯看鱼鳞状梯田，山坳里只剩一片积雪，几处新巢挂在水车上。",
+          "sound": "融水从远到近，每一层田蓄满水，竹管就多吹一个音。",
+          "interaction": "转动分水竹槽，选择先灌哪侧梯田，水面映出不同的归鸟。",
+          "palette": [
+            "#274C41",
+            "#9FCE78",
+            "#FAE4A7"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "驮春过山口",
+          "inspiration": "借《Crimson Desert》的高原远行，把《Pokémon Pokopia》的家园想象成驮队背上的果园。",
+          "scene": "侧看绵延的红土山口，驮队背着小果园，白花一路落到身后的荒坡上。",
+          "sound": "驼铃落在三拍子的弱拍，短笛接住穿过枝头的风。",
+          "interaction": "掀开驮筐的布盖，让风卷走筐里的种子，来路逐段长成开花的路标。",
+          "palette": [
+            "#823F33",
+            "#E79A58",
+            "#FFF1CD"
+          ]
+        }
+      ],
+      "pick": "B",
+      "why": "让一座果园横穿画面，春天有了脚步，也有了去向。"
+    },
+    {
+      "month": 4,
+      "games": [
+        {
+          "title": "PRAGMATA",
+          "date": "2026-04-17",
+          "scope": "PS5、Xbox Series X/S、PC 正式首发，Switch 2 版在日本及亚洲部分地区为 4 月 24 日",
+          "source": "https://www.capcom.co.jp/ir/english/news/pdf/e260420.pdf#page=1",
+          "motifs": "月面工场、低重力、协同操作"
+        },
+        {
+          "title": "OPUS: Prism Peak",
+          "date": "2026-04-16",
+          "scope": "Switch 2、Switch、PC 正式首发，日本发行商记 4 月 16 日，Steam 页面列 4 月 15 日",
+          "source": "https://shueisha-games.com/news/20260416_opus/",
+          "motifs": "相机取景、暮色、记忆显影"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "月背照相馆",
+          "inspiration": "从《PRAGMATA》的月面搭档出发，用《OPUS: Prism Peak》的摄影把两个人的分工连起来。",
+          "scene": "隔着月面暗房的弧形玻璃，巨幅相纸悬在黑天和白色山脊之间。两端各有一只手，一只戴着沾满月尘的手套，一只是小小的机械手。",
+          "sound": "头盔里的呼吸与细小的伺服声交替。快门落下，电钢琴轻轻接住尾音。",
+          "interaction": "横移近处的遮光板，远端的小机械手跟着调焦。两束光重合时，相纸上显出地球上一座开满梨花的院子。",
+          "palette": [
+            "#1A2042",
+            "#A29ED8",
+            "#FFEAC9"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "把晚霞装箱",
+          "inspiration": "从《PRAGMATA》的搭档配合取意，借《OPUS: Prism Peak》的黄昏做一场光学接力。",
+          "scene": "两台小吊车分站橙红盆地两端，一面折镜把远山的夕照投进透明货箱。",
+          "sound": "伺服电机一高一低轮答，合盖时响起短促的铜片颤音。",
+          "interaction": "旋转吊臂上的折镜，另一台吊车跟随接光，箱盖合上后整排夜灯点亮。",
+          "palette": [
+            "#462852",
+            "#F37C53",
+            "#FFE497"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "隔着一张相纸配合，最后一起看到故乡，月球的空旷反而让这份默契更亲近。"
+    },
+    {
+      "month": 5,
+      "games": [
+        {
+          "title": "Forza Horizon 6",
+          "date": "2026-05-19",
+          "scope": "Xbox Series X/S、PC 标准版 5 月 19 日正式首发，高级版权益可从 5 月 15 日提前游玩",
+          "source": "https://news.xbox.com/en-us/2026/05/19/xbox-game-pass-may-2026-wave-2/",
+          "motifs": "山路攻弯、开阔远景、车友聚会"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "出弯见雪山",
+          "inspiration": "取《Forza Horizon 6》沿山道自由驾驶的乐趣，把最好的风景留在最后一道弯后。",
+          "scene": "镜头贴着黄色跑车的后轮。初夏的青枫在头顶合拢，山道沿着白色护栏向右急转，树梢间只露出一线雪峰。",
+          "sound": "进弯前降一挡，转速骤升。出弯后树丛里的回声散开，清亮的电吉他接上风声。",
+          "interaction": "沿路面弧线滑过弯心，车身回正时林荫从两侧退开，整座雪山铺满挡风玻璃。",
+          "palette": [
+            "#103434",
+            "#82BEA1",
+            "#FFD34D"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "桥下夜车会",
+          "inspiration": "从《Forza Horizon 6》的个性改装和车友聚会取材，把高架桥下的空地变成夜间车展。",
+          "scene": "蓝紫色的桥墩一排排延伸到远处，几辆改装车围成半圈。最前面一辆低底盘跑车的漆面映着长条灯管。",
+          "sound": "怠速声起伏，车友轻点油门互相招呼，合成器贝斯和碎拍从车窗里漏出来。",
+          "interaction": "横移检修灯，让珠光漆从靛蓝转成橙红。松手时相邻几辆车依次亮起同色底灯。",
+          "palette": [
+            "#1C1C40",
+            "#8176EA",
+            "#FF7741"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "把最开阔的全景留到出弯，哪怕没有名次和计时，也值得再开一遍。"
+    },
+    {
+      "month": 6,
+      "games": [
+        {
+          "title": "007 初露锋芒",
+          "date": "2026-05-27",
+          "scope": "跨月策展，按 5 月 27 日正式首发归档，6 月选题。PS5、Xbox Series X/S、PC 数字预购可提前 24 小时，Steam 页面列 5 月 26 日。Switch 2 版计划于 2027 年 3 月 18 日发售",
+          "source": "https://ioi.dk/007firstlightgame/news/2026/007-first-light-launches-globally",
+          "motifs": "隐蔽观察、伪装、无声接头"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "第七扇窗",
+          "inspiration": "从《007 初露锋芒》的观察与潜入取意，让一场无声接头发生在隔街两座酒店之间。",
+          "scene": "夜幕落在山城酒店，一排琥珀色长窗亮起。对街钟楼的分针正走向十二，只有第七扇窗的百叶帘在逆风摆动。",
+          "sound": "闷音小号与低音提琴交替，远处的晚宴声被玻璃压低，整点前只剩机械表的滴答。",
+          "interaction": "转动望远镜的调焦环，窗上两道错开的反光合拢，才看清帘后有人正举着望远镜看向你。",
+          "palette": [
+            "#111D32",
+            "#517793",
+            "#F1BD71"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "请柬去了哪",
+          "inspiration": "借《007 初露锋芒》的社交伪装，让舞伴的每次换位都成为接头的机会。",
+          "scene": "从酒店挑廊俯视奶油色舞池，深蓝礼服交错旋转，一封橘色请柬在白手套间传递。",
+          "sound": "低音提琴走三拍，银勺轻敲杯口时，近处掠过一声纸张轻响。",
+          "interaction": "拖动吊灯的光斑追随请柬。舞伴散开时，光落在一张空椅上，椅背挂着与请柬同色的钥匙。",
+          "palette": [
+            "#162541",
+            "#EB783F",
+            "#FFE7BC"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "镜头一对焦，观察者成了被观察的人。这个反转只需要一扇窗。"
+    },
+    {
+      "month": 7,
+      "games": [
+        {
+          "title": "刺客信条：黑旗 记忆重置",
+          "date": "2026-07-09",
+          "scope": "PS5、Xbox Series X/S、PC 正式发售，系 2013 年《刺客信条 IV：黑旗》的重制版（Black Flag Resynced）",
+          "source": "https://zh-cn.ubisoft.com/assassins_creed/news_detail?id=4380",
+          "motifs": "迎风转帆、索具、甲板合唱"
+        },
+        {
+          "title": "Rhythm Heaven Groove",
+          "date": "2026-07-02",
+          "scope": "Switch 正式首发，按任天堂美国站发售公告",
+          "source": "https://www.nintendo.com/us/whatsnew/find-your-flow-in-rhythm-heaven-groove/",
+          "motifs": "听拍、停顿、荒诞日常"
+        },
+        {
+          "title": "Denshattack!",
+          "date": "2026-07-15",
+          "scope": "PC、PS5、Xbox Series X/S、Switch 2 正式首发",
+          "source": "https://fireshinegames.co.uk/denshattack-launches-today-on-pc-and-consoles/",
+          "motifs": "特技列车、轨道腾跃、街头色块"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "末班车踩空了",
+          "inspiration": "让《Denshattack!》的列车碰上《Rhythm Heaven Groove》里故意空出的一拍。",
+          "scene": "鱼眼镜头贴着天台，亮黄列车顺着高架爬向满月，最后一节轨道忽然卷成弹簧。",
+          "sound": "铜管吹出切分节奏，车轮敲完前三拍，第四拍突然安静，落地时补一声大鼓。",
+          "interaction": "在空拍轻敲一下，列车翻过月亮落回高架。错过就随下一小节自动起跳。",
+          "palette": [
+            "#222061",
+            "#FFCA32",
+            "#FF5673"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "满港等一拍",
+          "inspiration": "把《刺客信条：黑旗 记忆重置》的集体扬帆和《Rhythm Heaven Groove》的空拍编成一段原创号子。",
+          "scene": "从桅杆高处俯看盛夏群岛，近处一根粗缆斜穿画幅，沿弧形港湾排开的几十面帆全都松垂着。",
+          "sound": "脚掌跺响甲板，粗嗓领唱、远处齐答，最后一拍留给绳索绷紧的响声。",
+          "interaction": "在领唱停顿时拉一下缆绳，白帆沿港湾逐排鼓起，最远的一排吃满风时传回合唱。错过节拍也会有人帮忙接力。",
+          "palette": [
+            "#054467",
+            "#1CC6BC",
+            "#FFF1CA"
+          ]
+        }
+      ],
+      "pick": "B",
+      "why": "年度总览的海面很安静，七月让整座港口一起发力，一阵风就能把盛夏唱出来。"
+    },
+    {
+      "month": 8,
+      "games": [
+        {
+          "title": "Big Walk",
+          "date": "2026-08-04",
+          "scope": "PC（Steam）、PS5、Switch 2、Mac App Store 正式首发",
+          "source": "https://games.panic.com/bigwalk/platforms/",
+          "motifs": "徒步结伴、隔空喊话、协作寻路"
+        },
+        {
+          "title": "Beast of Reincarnation",
+          "date": "2026-08-04",
+          "scope": "PS5 正式首发，按美国 PS Store 记 8 月 4 日，Steam 页面列 8 月 3 日",
+          "source": "https://store.playstation.com/en-us/product/UB1599-PPSA29343_00-AIBOUSIEA0000000",
+          "motifs": "异生植被、同行兽、相互掩护"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "五塔传声",
+          "inspiration": "从《Big Walk》的五座地标和隔空交流取材，把《Beast of Reincarnation》启发的巨叶留在营地旁。",
+          "scene": "山路绕过五座彩塔，火车过桥，缆车悬在谷口，两名徒步者隔着峡谷挥手。",
+          "sound": "口哨沿山谷传开，蓝塔捎回一声汽笛，绿塔传来缆车过轮的轻响。",
+          "interaction": "点一座塔向对岸传声。塔门亮起，回音沿小路跑回营地，同伴举起手回应。",
+          "palette": [
+            "#164E66",
+            "#71CED1",
+            "#F2A349"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "借你四只脚",
+          "inspiration": "从《Beast of Reincarnation》的异兽同伴出发，借《Big Walk》的协同寻路设计两种视角。",
+          "scene": "从齐胸的红穗丛望向雨后的盐沼，一双兽耳刚没入草间，远处的滩涂看不出入口。",
+          "sound": "泥地吸拔声靠近耳边，低弦与木梆分别走两拍和四拍。",
+          "interaction": "按住爪印切到同伴的低视角，茎秆下露出一条干燥小径，松手时草尖分开指路。",
+          "palette": [
+            "#293949",
+            "#B74443",
+            "#EBC78B"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "七月听一整船人应和，八月把视线落在峡谷对岸，等一个朋友挥手。"
+    },
+    {
+      "month": 9,
+      "games": [
+        {
+          "title": "控制：共振",
+          "date": "2026-09-24",
+          "scope": "PS5、Xbox Series X/S、PC 正式首发（CONTROL Resonant）",
+          "source": "https://www.remedygames.com/article/control-resonant-is-out-now",
+          "motifs": "重力偏转、城市折叠、物体共振"
+        },
+        {
+          "title": "Fire Emblem: Fortune’s Weave",
+          "date": "2026-09-17",
+          "scope": "Switch 2 正式首发，按任天堂美国站发售公告",
+          "source": "https://www.nintendo.com/us/whatsnew/fire-emblem-fortunes-weave-is-out-now-take-on-the-apocalypse-in-an-rpg-epic/",
+          "motifs": "阵形、回合、竞技场"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "云上列阵",
+          "inspiration": "从《Fire Emblem》的回合布阵取意，让《控制：共振》的悬浮街区变成能移动的看台。",
+          "scene": "俯瞰一座分成数块的环形剧场，青绿看台悬在晴空里，每块边沿都垂着一面金色长旗。",
+          "sound": "圆号从不同高度轮流吹响，石阶合拢时，散落的鼓点汇成齐奏。",
+          "interaction": "把一段悬空石阶推入缺口，其余看台依次转向，长旗在下方广场投出一只展翅的金鹰。",
+          "palette": [
+            "#164544",
+            "#76BBA5",
+            "#F6C652"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "秋天往上落",
+          "inspiration": "取《控制：共振》的空间折叠和重力偏转，用一片银杏叶标出城市里看不见的方向。",
+          "scene": "九月午后，一座玻璃电梯立在街心。斑马线顺着写字楼外墙一路爬高，金色银杏叶悬在行人的肩头。",
+          "sound": "电梯铃只响一声，街边的车流声移到头顶，叶片擦过玻璃的沙沙声从脚下升起。",
+          "interaction": "按下电梯的上行键，轿厢留在原地，整条街却折起九十度。落叶向上飘回树梢，只有一片贴在玻璃上。",
+          "palette": [
+            "#183863",
+            "#FDBA39",
+            "#FFF3CA"
+          ]
+        }
+      ],
+      "pick": "B",
+      "why": "按下最熟悉的电梯键，动的却是整座城。最后那片贴在眼前的叶子，让人看清了重力的变化。"
+    },
+    {
+      "month": 10,
+      "games": [
+        {
+          "title": "影之刃零",
+          "date": "2026-10-29",
+          "scope": "PS5、PC 正式首发，中国官网公布的发售日从 9 月 9 日延至 10 月 29 日。美区 PlayStation 和 Steam 页面列 10 月 28 日",
+          "source": "https://pbz.s-game.com/zh-CN/",
+          "motifs": "贴身拆招、兵刃错响、动静反差"
+        },
+        {
+          "title": "Castlevania: Belmont’s Curse",
+          "date": "2026-10-15",
+          "scope": "PS5、Switch、Xbox Series X/S、PC 正式首发，按科乐美美国站公告",
+          "source": "https://www.konami.com/games/us/en/topics/3538/",
+          "motifs": "尖拱、垂直穿行、夜行怪影"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "檐上有脚步",
+          "inspiration": "用《影之刃零》的轻功与虚招串起《Castlevania》式的高低拱廊，把追逐藏在雨声里。",
+          "scene": "俯看雨夜的层层墨瓦，连廊绕过一座高塔。三盏纸灯隔着天井，只有最远一盏在晃。",
+          "sound": "檐雨连成细密的底声，瓦片轻响从近到远，脚步停处传来一声极轻的风铃。",
+          "interaction": "挑亮天井里的灯，三道掠过屋脊的影子同时显形。只有一道踩碎了瓦上的积水，留下一串白色水花。",
+          "palette": [
+            "#141E26",
+            "#809B99",
+            "#F3C77F"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "比雨快一刀",
+          "inspiration": "用水墨的飞白表现《影之刃零》贴身拆招的速度，借《Castlevania》的高拱框住整条雨巷。",
+          "scene": "浓墨横扫出深夜长街的屋檐，纸白留作斜雨。石拱下两把油纸伞还隔着三步，积水里的刀影已经相接，只有伞穗一点朱红。",
+          "sound": "雨点密敲瓦面，京胡绷住一根长音。两声短促的金铁相击，雨声迟半拍才回来。",
+          "interaction": "按住水中倒月，伞下人静止，倒影先过三招。松手时两伞擦肩，半截红穗坠水，墨痕沿涟漪洇开。",
+          "palette": [
+            "#10151B",
+            "#E6E0D1",
+            "#C53727"
+          ]
+        }
+      ],
+      "pick": "B",
+      "why": "让倒影抢先过招，雨夜里只落下一截红穗，就交代了整场交锋。"
+    },
+    {
+      "month": 11,
+      "games": [
+        {
+          "title": "Grand Theft Auto VI",
+          "date": "2026-11-19",
+          "scope": "PS5、Xbox Series X/S 正式首发，曾定于 5 月 26 日，按 11 月实际发售公告归月",
+          "source": "https://www.take2games.com/ir/news/grand-theft-auto-vi-now-available",
+          "motifs": "海滨车流、车载电台、街头讽刺"
+        },
+        {
+          "title": "Spirit Crossing",
+          "date": "2026-11-16",
+          "scope": "PC、iOS、Switch、Switch 2 正式首发，按开发商列明的平台",
+          "source": "https://support.spryfox.com/hc/en-us/articles/44899966941719-How-do-I-get-Spirit-Crossing",
+          "motifs": "云上聚落、引路、陌生人互助"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "霓虹候鸟",
+          "inspiration": "取《Grand Theft Auto VI》的海滨街景，让《Spirit Crossing》的引路故事发生在店招之间。",
+          "scene": "沿街低望，旅馆的霓虹候鸟只剩轮廓，天边同样的鸟群正沿粉色高云远去。",
+          "sound": "闷音小号混着路口怠速声，鸟群起飞时高音变成口风琴。",
+          "interaction": "沿断开的灯管补完最后一笔，亮起的鸟脱离招牌，领着几只小鸟追上队伍。",
+          "palette": [
+            "#291E56",
+            "#FC608C",
+            "#65EDDA"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "日落调频",
+          "inspiration": "以《Grand Theft Auto VI》（GTA 6）的海滨街头和车载电台为主，借《Spirit Crossing》里陌生人的偶遇串起一桩趣事。",
+          "scene": "坐在敞篷车后座望向海湾，棕榈长堤尽头的吊桥正缓缓升起。一辆扎满白花的跑车停在桥头，后视镜里闪起红蓝灯。",
+          "sound": "手鼓和低沉的贝斯透过车门传来，旋钮转过一段杂音，三位播音员各说半句。",
+          "interaction": "拧动车载收音机，路况台报堵车，点歌台替新娘找新郎，新闻台说警车在追一辆婚车。每换一台，画面里就亮起一条线索。",
+          "palette": [
+            "#251746",
+            "#FF626C",
+            "#FFC678"
+          ]
+        }
+      ],
+      "pick": "B",
+      "why": "五月让人享受开车，十一月让人舍不得下车，想把三个电台里的同一桩闹剧听完。"
+    },
+    {
+      "month": 12,
+      "games": [
+        {
+          "title": "Professor Layton and the New World of Steam",
+          "date": "2026-12-10",
+          "scope": "Switch、Switch 2、PS5、PC 正式首发，由 2025 年延期至日本时间 2026 年 12 月 10 日，Steam 页面列 12 月 9 日",
+          "source": "https://www.layton.jp/jouki/topics/261210/",
+          "motifs": "蒸汽机关、连锁谜题、街巷"
+        },
+        {
+          "title": "Hela: of Mice & Magic",
+          "date": "2026-12-01",
+          "scope": "PC、PS5、Xbox Series X/S、Switch 2 正式首发",
+          "source": "https://store.steampowered.com/app/3161310/Hela_of_Mice__Magic/",
+          "motifs": "小鼠视角、合力搬运、日常魔法"
+        }
+      ],
+      "topics": [
+        {
+          "id": "A",
+          "name": "十二声开饭",
+          "inspiration": "让《Hela》的微小视角钻进《Professor Layton》启发的蒸汽机关。",
+          "scene": "贴着胡桃木桌面看，茶壶接着十二只倒扣的瓷杯，细铜管在杯底之间绕成一条街。",
+          "sound": "蒸汽轻嘶，十二声瓷响敲成一句旋律，末尾听见两把小勺轻碰。",
+          "interaction": "把一块方糖推上翘起的杠杆，瓷杯依次掀开，杯下十二张小餐桌连成一席。",
+          "palette": [
+            "#382323",
+            "#C47739",
+            "#FFECC4"
+          ]
+        },
+        {
+          "id": "B",
+          "name": "雪落在纽扣城",
+          "inspiration": "把《Professor Layton》的街巷谜题缩到《Hela》里小动物能搬动的尺寸。",
+          "scene": "俯瞰一只开着盖的针线盒，线团是雪丘，纽扣是广场，两截绣线桥隔着盒扣。",
+          "sound": "钢片琴隔着毛毡响起，棉线绷直时加入细细的拨弦。",
+          "interaction": "转动四孔纽扣接起两截桥，搬棉絮的小队踏过广场，抖落满城初雪。",
+          "palette": [
+            "#193556",
+            "#8FAFD1",
+            "#FFF8EC"
+          ]
+        }
+      ],
+      "pick": "A",
+      "why": "十二声瓷响把十二个月请到同一桌，最后一声碰勺后就可以回到年度全景。"
+    }
+  ]
+}

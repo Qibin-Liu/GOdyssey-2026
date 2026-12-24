@@ -1,0 +1,7 @@
+# 此目录仅用于本机离线复核与单独的维护工具，不进工程发布清单。
+/.offline-build/
+/local-tools/
+*.godyssey-backup
+*.godyssey-backup-*
+.godyssey-*.part
+.godyssey-*.part-*

@@ -1,0 +1,70 @@
+{
+  "horizon.webp": {
+    "source": "annual-overview-v3/horizon_hero.jpg",
+    "sha256": "9395faab786dec42dd17a827654ceb4091bb5e994a3d0e24a8c25d10e2f8c330"
+  },
+  "collector.webp": {
+    "source": "annual-overview-v3/collector_hero.jpg",
+    "sha256": "e65944d0ef83401cb4a21dff29a49a92ceb1687528b353ee05c099cc6bf74d62"
+  },
+  "ruins.webp": {
+    "source": "monthly-v1/chapter08.jpg",
+    "sha256": "a7bff736ddc7c4504ebdd8b4bb214c55e0a05a52e74bedbf9967f32dc993b85b"
+  },
+  "field.webp": {
+    "source": "monthly-v1/chapter09.jpg",
+    "sha256": "6dfa7a42d226ff126047976ba1537902ae5e08d35bf901959f6910c7b576a095"
+  },
+  "cover-tides.webp": {
+    "source": "monthly-v1/m08.jpg",
+    "sha256": "ae49156d880210fce99e526f9214322490aba2181f4fb24cae429166db414b86"
+  },
+  "cover-sand.webp": {
+    "source": "monthly-v1/m07.jpg",
+    "sha256": "e490a026f0cc175513f9f31583651778d1883de97e96cecaf156225ed7ab3b7f"
+  },
+  "cover-harbor.webp": {
+    "source": "monthly-v1/m04.jpg",
+    "sha256": "55db8e18c20d1073bbe4fc771cf2d565132da1fc0197513d215496b1daf9569c"
+  },
+  "cover-clouds.webp": {
+    "source": "monthly-v1/m05.jpg",
+    "sha256": "4a2c26da35381882855b00c00ac4982fe62e7a30593f382ba1fa258a94f8e4d5"
+  },
+  "cover-moss.webp": {
+    "source": "monthly-v1/m02.jpg",
+    "sha256": "b6f0a41ede70b7f087fbf3cf5f854a38de19cda20ab324ae54cc65bd6eb7730d"
+  },
+  "cover-garden.webp": {
+    "source": "monthly-v1/m03.jpg",
+    "sha256": "54d93f7b589996c461d5d5fed6f30121ace4947e9f3a8e1a49bb072608d14288"
+  },
+  "cover-frost.webp": {
+    "source": "monthly-v1/m01.jpg",
+    "sha256": "684a7f446da4b42c3d29dd541463eb36fc9f20cd59f36c331adf1d4f91424cdb"
+  },
+  "cover-sunken.webp": {
+    "source": "monthly-v1/m06.jpg",
+    "sha256": "6ce02cd7800d892d42edc653319a31f1492181fefb08c9188750c580038bef1b"
+  },
+  "cover-castle.webp": {
+    "source": "monthly-v1/m11.jpg",
+    "sha256": "eb3f2361343976b88b88e1d88ee5aa1977deb94d53a78382697f71087463f040"
+  },
+  "cover-prairie.webp": {
+    "source": "monthly-v1/m09.jpg",
+    "sha256": "c7d6d7b30aeb72a7923ea0a3674a8e0e68227d7ee0df6fb56c3ef3ce74126185"
+  },
+  "outfit.woff2": {
+    "source": "annual-overview-v3/screens[0]",
+    "sha256": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887"
+  },
+  "bebas-neue.woff2": {
+    "source": "annual-overview-v3/screens[1]",
+    "sha256": "a7c90c89240c134f7fdd33d40c000ec90b79d675ea53e8cc5a6d423c073de412"
+  },
+  "OFL.txt": {
+    "source": "annual-overview-v3/licenses",
+    "sha256": "570337419921d55451f401daca6aef7870763edeea30ef878258e9a646c45580"
+  }
+}

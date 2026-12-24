@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "local-showcase"
+description = "本机声画试演仅允许随包主窗口读取合成演示"
+commands.allow = ["read_demo"]

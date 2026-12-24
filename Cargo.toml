@@ -1,0 +1,4 @@
+[workspace]
+members = ["backend", "backend/desktop"]
+default-members = ["backend"]
+resolver = "3"

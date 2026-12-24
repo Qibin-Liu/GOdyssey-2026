@@ -1,0 +1,22 @@
+# 构建与编译产物
+/target/
+
+# 原始生成素材与本地多轮审阅包（独立备份，不进入 Git / LFS）
+/assets_raw/
+/assets_review/
+
+# 仅本机保存的玩家档案，包括数据库、游标、快照与恢复副本
+**/profiles/p-*/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# 本地开发凭据、临时日志与系统元数据
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store
+Thumbs.db

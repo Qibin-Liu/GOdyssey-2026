@@ -1,0 +1,1910 @@
+{
+  "_meta": {
+    "note": "仅供隔离联调。personal 与 user-import 均为合成测试数据。不得随应用发行。",
+    "syntheticOnly": true,
+    "testOnly": true
+  },
+  "cases": {
+    "empty": {
+      "expect": {
+        "clearPersonal": true,
+        "hasSnapshot": false,
+        "showPersonal": false
+      },
+      "library_status": {
+        "backup": "empty",
+        "failures": [],
+        "state": "empty"
+      },
+      "read_library": {
+        "snapshot": null,
+        "status": {
+          "backup": "empty",
+          "failures": [],
+          "state": "empty"
+        }
+      }
+    },
+    "ready": {
+      "expect": {
+        "clearPersonal": false,
+        "hasSnapshot": true,
+        "showPersonal": true
+      },
+      "library_status": {
+        "backup": "current",
+        "failures": [],
+        "state": "ready"
+      },
+      "read_library": {
+        "snapshot": {
+          "generatedAt": "2026-10-01T00:05:00Z",
+          "mode": "personal",
+          "reportZone": "Asia/Shanghai",
+          "schemaVersion": 2,
+          "sources": [
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "tides",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-05-06",
+                        "2026-08-08"
+                      ],
+                      "window": "returnDates"
+                    },
+                    {
+                      "seconds": 136800,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "深海",
+                    "科幻",
+                    "探索"
+                  ],
+                  "title": "联调·潮汐之外",
+                  "unlocks": [
+                    {
+                      "events": [
+                        {
+                          "at": "2026-08-08T12:09:00Z",
+                          "id": "u01",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-08T13:53:00Z",
+                          "id": "u02",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T02:16:00Z",
+                          "id": "u03",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T04:01:00Z",
+                          "id": "u04",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-11T12:41:00Z",
+                          "id": "u05",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-12T13:04:00Z",
+                          "id": "u06",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-14T14:48:00Z",
+                          "id": "u07",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T02:30:00Z",
+                          "id": "u08",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T08:07:00Z",
+                          "id": "u09",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-17T13:33:00Z",
+                          "id": "u10",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-19T12:22:00Z",
+                          "id": "u11",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-21T15:11:00Z",
+                          "id": "u12",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-22T03:28:00Z",
+                          "id": "u13",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-25T12:04:00Z",
+                          "id": "u14",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-29T12:47:00Z",
+                          "id": "u15",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-30T16:02:00Z",
+                          "id": "u16",
+                          "kind": "achievement"
+                        }
+                      ],
+                      "window": "aug"
+                    }
+                  ]
+                },
+                {
+                  "id": "clouds",
+                  "play": [
+                    {
+                      "seconds": 28800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 28800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "幻想",
+                    "冒险"
+                  ],
+                  "title": "联调·云端遗迹"
+                },
+                {
+                  "id": "sunken",
+                  "play": [
+                    {
+                      "seconds": 7200,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "解谜"
+                  ],
+                  "title": "联调·沉海之城"
+                }
+              ],
+              "id": "demo-a",
+              "lastSuccessAt": "2026-10-01T00:01:00Z",
+              "platform": "steam",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "device": "Switch 2",
+                  "firstPlayedOn": "2026-09-03",
+                  "id": "prairie",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-09-03",
+                        "2026-09-04",
+                        "2026-09-05",
+                        "2026-09-08",
+                        "2026-09-10",
+                        "2026-09-12",
+                        "2026-09-13",
+                        "2026-09-17",
+                        "2026-09-19",
+                        "2026-09-22",
+                        "2026-09-26",
+                        "2026-09-29"
+                      ],
+                      "seconds": 68400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "田园",
+                    "治愈",
+                    "探索"
+                  ],
+                  "title": "联调·长风原野"
+                },
+                {
+                  "device": "Switch",
+                  "id": "moss",
+                  "play": [
+                    {
+                      "seconds": 21600,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 21600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "治愈",
+                    "冒险"
+                  ],
+                  "title": "联调·苔光森林"
+                }
+              ],
+              "id": "demo-b",
+              "lastSuccessAt": "2026-10-01T00:02:00Z",
+              "platform": "nintendo",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "sand",
+                  "play": [
+                    {
+                      "seconds": 50400,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 10800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "动作",
+                    "奇幻"
+                  ],
+                  "title": "联调·赤砂纪事"
+                },
+                {
+                  "id": "garden",
+                  "play": [
+                    {
+                      "seconds": 14400,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "策略"
+                  ],
+                  "title": "联调·风起花庭"
+                },
+                {
+                  "id": "castle",
+                  "play": [
+                    {
+                      "seconds": 3600,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "暗黑奇幻"
+                  ],
+                  "title": "联调·永夜城堡"
+                }
+              ],
+              "id": "demo-c",
+              "lastSuccessAt": "2026-10-01T00:03:00Z",
+              "platform": "psn",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "harbor",
+                  "play": [
+                    {
+                      "seconds": 36000,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 14400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "悬疑",
+                    "叙事"
+                  ],
+                  "title": "联调·雾港来信"
+                },
+                {
+                  "id": "frost",
+                  "play": [
+                    {
+                      "seconds": 10800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 3600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "战术"
+                  ],
+                  "title": "联调·霜线"
+                }
+              ],
+              "id": "demo-d",
+              "lastSuccessAt": "2026-10-01T00:04:00Z",
+              "platform": "xbox",
+              "state": "ok"
+            }
+          ],
+          "windows": {
+            "aug": {
+              "coverage": "complete",
+              "from": "2026-08-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-09-01",
+              "zone": "Asia/Shanghai"
+            },
+            "returnDates": {
+              "coverage": "complete",
+              "from": "2026-05-06",
+              "grain": "range",
+              "origin": "user-import",
+              "until": "2026-08-09",
+              "zone": "Asia/Shanghai"
+            },
+            "sep": {
+              "coverage": "complete",
+              "from": "2026-09-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-10-01",
+              "zone": "Asia/Shanghai"
+            }
+          }
+        },
+        "status": {
+          "backup": "current",
+          "failures": [],
+          "state": "ready"
+        }
+      }
+    },
+    "recovery": {
+      "expect": {
+        "clearPersonal": false,
+        "hasSnapshot": true,
+        "showPersonal": true
+      },
+      "library_status": {
+        "backup": "readOnly",
+        "failures": [],
+        "state": "recovery"
+      },
+      "read_library": {
+        "snapshot": {
+          "generatedAt": "2026-10-01T00:05:00Z",
+          "mode": "personal",
+          "reportZone": "Asia/Shanghai",
+          "schemaVersion": 2,
+          "sources": [
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "tides",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-05-06",
+                        "2026-08-08"
+                      ],
+                      "window": "returnDates"
+                    },
+                    {
+                      "seconds": 136800,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "深海",
+                    "科幻",
+                    "探索"
+                  ],
+                  "title": "联调·潮汐之外",
+                  "unlocks": [
+                    {
+                      "events": [
+                        {
+                          "at": "2026-08-08T12:09:00Z",
+                          "id": "u01",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-08T13:53:00Z",
+                          "id": "u02",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T02:16:00Z",
+                          "id": "u03",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T04:01:00Z",
+                          "id": "u04",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-11T12:41:00Z",
+                          "id": "u05",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-12T13:04:00Z",
+                          "id": "u06",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-14T14:48:00Z",
+                          "id": "u07",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T02:30:00Z",
+                          "id": "u08",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T08:07:00Z",
+                          "id": "u09",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-17T13:33:00Z",
+                          "id": "u10",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-19T12:22:00Z",
+                          "id": "u11",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-21T15:11:00Z",
+                          "id": "u12",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-22T03:28:00Z",
+                          "id": "u13",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-25T12:04:00Z",
+                          "id": "u14",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-29T12:47:00Z",
+                          "id": "u15",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-30T16:02:00Z",
+                          "id": "u16",
+                          "kind": "achievement"
+                        }
+                      ],
+                      "window": "aug"
+                    }
+                  ]
+                },
+                {
+                  "id": "clouds",
+                  "play": [
+                    {
+                      "seconds": 28800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 28800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "幻想",
+                    "冒险"
+                  ],
+                  "title": "联调·云端遗迹"
+                },
+                {
+                  "id": "sunken",
+                  "play": [
+                    {
+                      "seconds": 7200,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "解谜"
+                  ],
+                  "title": "联调·沉海之城"
+                }
+              ],
+              "id": "demo-a",
+              "lastSuccessAt": "2026-10-01T00:01:00Z",
+              "platform": "steam",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "device": "Switch 2",
+                  "firstPlayedOn": "2026-09-03",
+                  "id": "prairie",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-09-03",
+                        "2026-09-04",
+                        "2026-09-05",
+                        "2026-09-08",
+                        "2026-09-10",
+                        "2026-09-12",
+                        "2026-09-13",
+                        "2026-09-17",
+                        "2026-09-19",
+                        "2026-09-22",
+                        "2026-09-26",
+                        "2026-09-29"
+                      ],
+                      "seconds": 68400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "田园",
+                    "治愈",
+                    "探索"
+                  ],
+                  "title": "联调·长风原野"
+                },
+                {
+                  "device": "Switch",
+                  "id": "moss",
+                  "play": [
+                    {
+                      "seconds": 21600,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 21600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "治愈",
+                    "冒险"
+                  ],
+                  "title": "联调·苔光森林"
+                }
+              ],
+              "id": "demo-b",
+              "lastSuccessAt": "2026-10-01T00:02:00Z",
+              "platform": "nintendo",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "sand",
+                  "play": [
+                    {
+                      "seconds": 50400,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 10800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "动作",
+                    "奇幻"
+                  ],
+                  "title": "联调·赤砂纪事"
+                },
+                {
+                  "id": "garden",
+                  "play": [
+                    {
+                      "seconds": 14400,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "策略"
+                  ],
+                  "title": "联调·风起花庭"
+                },
+                {
+                  "id": "castle",
+                  "play": [
+                    {
+                      "seconds": 3600,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "暗黑奇幻"
+                  ],
+                  "title": "联调·永夜城堡"
+                }
+              ],
+              "id": "demo-c",
+              "lastSuccessAt": "2026-10-01T00:03:00Z",
+              "platform": "psn",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "harbor",
+                  "play": [
+                    {
+                      "seconds": 36000,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 14400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "悬疑",
+                    "叙事"
+                  ],
+                  "title": "联调·雾港来信"
+                },
+                {
+                  "id": "frost",
+                  "play": [
+                    {
+                      "seconds": 10800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 3600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "战术"
+                  ],
+                  "title": "联调·霜线"
+                }
+              ],
+              "id": "demo-d",
+              "lastSuccessAt": "2026-10-01T00:04:00Z",
+              "platform": "xbox",
+              "state": "ok"
+            }
+          ],
+          "windows": {
+            "aug": {
+              "coverage": "complete",
+              "from": "2026-08-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-09-01",
+              "zone": "Asia/Shanghai"
+            },
+            "returnDates": {
+              "coverage": "complete",
+              "from": "2026-05-06",
+              "grain": "range",
+              "origin": "user-import",
+              "until": "2026-08-09",
+              "zone": "Asia/Shanghai"
+            },
+            "sep": {
+              "coverage": "complete",
+              "from": "2026-09-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-10-01",
+              "zone": "Asia/Shanghai"
+            }
+          }
+        },
+        "status": {
+          "backup": "readOnly",
+          "failures": [],
+          "state": "recovery"
+        }
+      }
+    },
+    "sourceFailure": {
+      "expect": {
+        "clearPersonal": false,
+        "hasSnapshot": true,
+        "showPersonal": true
+      },
+      "library_status": {
+        "backup": "current",
+        "failures": [
+          {
+            "reason": "timeout",
+            "sourceId": "demo-a"
+          }
+        ],
+        "state": "ready"
+      },
+      "read_library": {
+        "snapshot": {
+          "generatedAt": "2026-10-02T00:05:00Z",
+          "mode": "personal",
+          "reportZone": "Asia/Shanghai",
+          "schemaVersion": 2,
+          "sources": [
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "tides",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-05-06",
+                        "2026-08-08"
+                      ],
+                      "window": "returnDates"
+                    },
+                    {
+                      "seconds": 136800,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "深海",
+                    "科幻",
+                    "探索"
+                  ],
+                  "title": "联调·潮汐之外",
+                  "unlocks": [
+                    {
+                      "events": [
+                        {
+                          "at": "2026-08-08T12:09:00Z",
+                          "id": "u01",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-08T13:53:00Z",
+                          "id": "u02",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T02:16:00Z",
+                          "id": "u03",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T04:01:00Z",
+                          "id": "u04",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-11T12:41:00Z",
+                          "id": "u05",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-12T13:04:00Z",
+                          "id": "u06",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-14T14:48:00Z",
+                          "id": "u07",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T02:30:00Z",
+                          "id": "u08",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T08:07:00Z",
+                          "id": "u09",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-17T13:33:00Z",
+                          "id": "u10",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-19T12:22:00Z",
+                          "id": "u11",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-21T15:11:00Z",
+                          "id": "u12",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-22T03:28:00Z",
+                          "id": "u13",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-25T12:04:00Z",
+                          "id": "u14",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-29T12:47:00Z",
+                          "id": "u15",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-30T16:02:00Z",
+                          "id": "u16",
+                          "kind": "achievement"
+                        }
+                      ],
+                      "window": "aug"
+                    }
+                  ]
+                },
+                {
+                  "id": "clouds",
+                  "play": [
+                    {
+                      "seconds": 28800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 28800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "幻想",
+                    "冒险"
+                  ],
+                  "title": "联调·云端遗迹"
+                },
+                {
+                  "id": "sunken",
+                  "play": [
+                    {
+                      "seconds": 7200,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "解谜"
+                  ],
+                  "title": "联调·沉海之城"
+                }
+              ],
+              "id": "demo-a",
+              "lastSuccessAt": "2026-10-01T00:01:00Z",
+              "platform": "steam",
+              "state": "failed"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "device": "Switch 2",
+                  "firstPlayedOn": "2026-09-03",
+                  "id": "prairie",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-09-03",
+                        "2026-09-04",
+                        "2026-09-05",
+                        "2026-09-08",
+                        "2026-09-10",
+                        "2026-09-12",
+                        "2026-09-13",
+                        "2026-09-17",
+                        "2026-09-19",
+                        "2026-09-22",
+                        "2026-09-26",
+                        "2026-09-29"
+                      ],
+                      "seconds": 68400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "田园",
+                    "治愈",
+                    "探索"
+                  ],
+                  "title": "联调·长风原野"
+                },
+                {
+                  "device": "Switch",
+                  "id": "moss",
+                  "play": [
+                    {
+                      "seconds": 21600,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 21600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "治愈",
+                    "冒险"
+                  ],
+                  "title": "联调·苔光森林"
+                }
+              ],
+              "id": "demo-b",
+              "lastSuccessAt": "2026-10-02T00:05:00Z",
+              "platform": "nintendo",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "sand",
+                  "play": [
+                    {
+                      "seconds": 50400,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 10800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "动作",
+                    "奇幻"
+                  ],
+                  "title": "联调·赤砂纪事"
+                },
+                {
+                  "id": "garden",
+                  "play": [
+                    {
+                      "seconds": 14400,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "策略"
+                  ],
+                  "title": "联调·风起花庭"
+                },
+                {
+                  "id": "castle",
+                  "play": [
+                    {
+                      "seconds": 3600,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "暗黑奇幻"
+                  ],
+                  "title": "联调·永夜城堡"
+                }
+              ],
+              "id": "demo-c",
+              "lastSuccessAt": "2026-10-02T00:05:00Z",
+              "platform": "psn",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "harbor",
+                  "play": [
+                    {
+                      "seconds": 36000,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 14400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "悬疑",
+                    "叙事"
+                  ],
+                  "title": "联调·雾港来信"
+                },
+                {
+                  "id": "frost",
+                  "play": [
+                    {
+                      "seconds": 10800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 3600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "战术"
+                  ],
+                  "title": "联调·霜线"
+                }
+              ],
+              "id": "demo-d",
+              "lastSuccessAt": "2026-10-02T00:05:00Z",
+              "platform": "xbox",
+              "state": "ok"
+            }
+          ],
+          "windows": {
+            "aug": {
+              "coverage": "complete",
+              "from": "2026-08-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-09-01",
+              "zone": "Asia/Shanghai"
+            },
+            "returnDates": {
+              "coverage": "complete",
+              "from": "2026-05-06",
+              "grain": "range",
+              "origin": "user-import",
+              "until": "2026-08-09",
+              "zone": "Asia/Shanghai"
+            },
+            "sep": {
+              "coverage": "complete",
+              "from": "2026-09-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-10-01",
+              "zone": "Asia/Shanghai"
+            }
+          }
+        },
+        "status": {
+          "backup": "current",
+          "failures": [
+            {
+              "reason": "timeout",
+              "sourceId": "demo-a"
+            }
+          ],
+          "state": "ready"
+        }
+      }
+    },
+    "stale": {
+      "expect": {
+        "clearPersonal": false,
+        "hasSnapshot": true,
+        "showPersonal": true
+      },
+      "library_status": {
+        "backup": "pending",
+        "failures": [],
+        "state": "stale"
+      },
+      "read_library": {
+        "snapshot": {
+          "generatedAt": "2026-10-01T00:05:00Z",
+          "mode": "personal",
+          "reportZone": "Asia/Shanghai",
+          "schemaVersion": 2,
+          "sources": [
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "tides",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-05-06",
+                        "2026-08-08"
+                      ],
+                      "window": "returnDates"
+                    },
+                    {
+                      "seconds": 136800,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "深海",
+                    "科幻",
+                    "探索"
+                  ],
+                  "title": "联调·潮汐之外",
+                  "unlocks": [
+                    {
+                      "events": [
+                        {
+                          "at": "2026-08-08T12:09:00Z",
+                          "id": "u01",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-08T13:53:00Z",
+                          "id": "u02",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T02:16:00Z",
+                          "id": "u03",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-09T04:01:00Z",
+                          "id": "u04",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-11T12:41:00Z",
+                          "id": "u05",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-12T13:04:00Z",
+                          "id": "u06",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-14T14:48:00Z",
+                          "id": "u07",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T02:30:00Z",
+                          "id": "u08",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-15T08:07:00Z",
+                          "id": "u09",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-17T13:33:00Z",
+                          "id": "u10",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-19T12:22:00Z",
+                          "id": "u11",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-21T15:11:00Z",
+                          "id": "u12",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-22T03:28:00Z",
+                          "id": "u13",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-25T12:04:00Z",
+                          "id": "u14",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-29T12:47:00Z",
+                          "id": "u15",
+                          "kind": "achievement"
+                        },
+                        {
+                          "at": "2026-08-30T16:02:00Z",
+                          "id": "u16",
+                          "kind": "achievement"
+                        }
+                      ],
+                      "window": "aug"
+                    }
+                  ]
+                },
+                {
+                  "id": "clouds",
+                  "play": [
+                    {
+                      "seconds": 28800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 28800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "幻想",
+                    "冒险"
+                  ],
+                  "title": "联调·云端遗迹"
+                },
+                {
+                  "id": "sunken",
+                  "play": [
+                    {
+                      "seconds": 7200,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "解谜"
+                  ],
+                  "title": "联调·沉海之城"
+                }
+              ],
+              "id": "demo-a",
+              "lastSuccessAt": "2026-10-01T00:01:00Z",
+              "platform": "steam",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "device": "Switch 2",
+                  "firstPlayedOn": "2026-09-03",
+                  "id": "prairie",
+                  "play": [
+                    {
+                      "activeDates": [
+                        "2026-09-03",
+                        "2026-09-04",
+                        "2026-09-05",
+                        "2026-09-08",
+                        "2026-09-10",
+                        "2026-09-12",
+                        "2026-09-13",
+                        "2026-09-17",
+                        "2026-09-19",
+                        "2026-09-22",
+                        "2026-09-26",
+                        "2026-09-29"
+                      ],
+                      "seconds": 68400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "田园",
+                    "治愈",
+                    "探索"
+                  ],
+                  "title": "联调·长风原野"
+                },
+                {
+                  "device": "Switch",
+                  "id": "moss",
+                  "play": [
+                    {
+                      "seconds": 21600,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 21600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "治愈",
+                    "冒险"
+                  ],
+                  "title": "联调·苔光森林"
+                }
+              ],
+              "id": "demo-b",
+              "lastSuccessAt": "2026-10-01T00:02:00Z",
+              "platform": "nintendo",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "sand",
+                  "play": [
+                    {
+                      "seconds": 50400,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 10800,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "动作",
+                    "奇幻"
+                  ],
+                  "title": "联调·赤砂纪事"
+                },
+                {
+                  "id": "garden",
+                  "play": [
+                    {
+                      "seconds": 14400,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "策略"
+                  ],
+                  "title": "联调·风起花庭"
+                },
+                {
+                  "id": "castle",
+                  "play": [
+                    {
+                      "seconds": 3600,
+                      "window": "aug"
+                    }
+                  ],
+                  "tags": [
+                    "暗黑奇幻"
+                  ],
+                  "title": "联调·永夜城堡"
+                }
+              ],
+              "id": "demo-c",
+              "lastSuccessAt": "2026-10-01T00:03:00Z",
+              "platform": "psn",
+              "state": "ok"
+            },
+            {
+              "completePlayWindows": [
+                "aug",
+                "sep"
+              ],
+              "games": [
+                {
+                  "id": "harbor",
+                  "play": [
+                    {
+                      "seconds": 36000,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 14400,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "悬疑",
+                    "叙事"
+                  ],
+                  "title": "联调·雾港来信"
+                },
+                {
+                  "id": "frost",
+                  "play": [
+                    {
+                      "seconds": 10800,
+                      "window": "aug"
+                    },
+                    {
+                      "seconds": 3600,
+                      "window": "sep"
+                    }
+                  ],
+                  "tags": [
+                    "战术"
+                  ],
+                  "title": "联调·霜线"
+                }
+              ],
+              "id": "demo-d",
+              "lastSuccessAt": "2026-10-01T00:04:00Z",
+              "platform": "xbox",
+              "state": "ok"
+            }
+          ],
+          "windows": {
+            "aug": {
+              "coverage": "complete",
+              "from": "2026-08-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-09-01",
+              "zone": "Asia/Shanghai"
+            },
+            "returnDates": {
+              "coverage": "complete",
+              "from": "2026-05-06",
+              "grain": "range",
+              "origin": "user-import",
+              "until": "2026-08-09",
+              "zone": "Asia/Shanghai"
+            },
+            "sep": {
+              "coverage": "complete",
+              "from": "2026-09-01",
+              "grain": "month",
+              "origin": "user-import",
+              "until": "2026-10-01",
+              "zone": "Asia/Shanghai"
+            }
+          }
+        },
+        "status": {
+          "backup": "pending",
+          "failures": [],
+          "state": "stale"
+        }
+      }
+    },
+    "unavailable": {
+      "expect": {
+        "clearPersonal": true,
+        "hasSnapshot": false,
+        "showPersonal": false
+      },
+      "library_status": {
+        "backup": null,
+        "failures": [],
+        "state": "unavailable"
+      },
+      "read_library": {
+        "snapshot": null,
+        "status": {
+          "backup": null,
+          "failures": [],
+          "state": "unavailable"
+        }
+      }
+    },
+    "unbound": {
+      "expect": {
+        "clearPersonal": true,
+        "hasSnapshot": false,
+        "showPersonal": false
+      },
+      "library_status": {
+        "backup": null,
+        "failures": [],
+        "state": "unbound"
+      },
+      "read_library": {
+        "snapshot": null,
+        "status": {
+          "backup": null,
+          "failures": [],
+          "state": "unbound"
+        }
+      }
+    }
+  },
+  "read_demo": {
+    "generatedAt": "2026-10-01T00:05:00Z",
+    "mode": "synthetic",
+    "reportZone": "Asia/Shanghai",
+    "schemaVersion": 2,
+    "sources": [
+      {
+        "completePlayWindows": [
+          "aug",
+          "sep"
+        ],
+        "games": [
+          {
+            "id": "tides",
+            "play": [
+              {
+                "activeDates": [
+                  "2026-05-06",
+                  "2026-08-08"
+                ],
+                "window": "returnDates"
+              },
+              {
+                "seconds": 136800,
+                "window": "aug"
+              }
+            ],
+            "tags": [
+              "深海",
+              "科幻",
+              "探索"
+            ],
+            "title": "潮汐之外",
+            "unlocks": [
+              {
+                "events": [
+                  {
+                    "at": "2026-08-08T12:09:00Z",
+                    "id": "u01",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-08T13:53:00Z",
+                    "id": "u02",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-09T02:16:00Z",
+                    "id": "u03",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-09T04:01:00Z",
+                    "id": "u04",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-11T12:41:00Z",
+                    "id": "u05",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-12T13:04:00Z",
+                    "id": "u06",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-14T14:48:00Z",
+                    "id": "u07",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-15T02:30:00Z",
+                    "id": "u08",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-15T08:07:00Z",
+                    "id": "u09",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-17T13:33:00Z",
+                    "id": "u10",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-19T12:22:00Z",
+                    "id": "u11",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-21T15:11:00Z",
+                    "id": "u12",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-22T03:28:00Z",
+                    "id": "u13",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-25T12:04:00Z",
+                    "id": "u14",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-29T12:47:00Z",
+                    "id": "u15",
+                    "kind": "achievement"
+                  },
+                  {
+                    "at": "2026-08-30T16:02:00Z",
+                    "id": "u16",
+                    "kind": "achievement"
+                  }
+                ],
+                "window": "aug"
+              }
+            ]
+          },
+          {
+            "id": "clouds",
+            "play": [
+              {
+                "seconds": 28800,
+                "window": "aug"
+              },
+              {
+                "seconds": 28800,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "幻想",
+              "冒险"
+            ],
+            "title": "云端遗迹"
+          },
+          {
+            "id": "sunken",
+            "play": [
+              {
+                "seconds": 7200,
+                "window": "aug"
+              }
+            ],
+            "tags": [
+              "解谜"
+            ],
+            "title": "沉海之城"
+          }
+        ],
+        "id": "demo-a",
+        "lastSuccessAt": "2026-10-01T00:01:00Z",
+        "platform": "steam",
+        "state": "ok"
+      },
+      {
+        "completePlayWindows": [
+          "aug",
+          "sep"
+        ],
+        "games": [
+          {
+            "device": "Switch 2",
+            "firstPlayedOn": "2026-09-03",
+            "id": "prairie",
+            "play": [
+              {
+                "activeDates": [
+                  "2026-09-03",
+                  "2026-09-04",
+                  "2026-09-05",
+                  "2026-09-08",
+                  "2026-09-10",
+                  "2026-09-12",
+                  "2026-09-13",
+                  "2026-09-17",
+                  "2026-09-19",
+                  "2026-09-22",
+                  "2026-09-26",
+                  "2026-09-29"
+                ],
+                "seconds": 68400,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "田园",
+              "治愈",
+              "探索"
+            ],
+            "title": "长风原野"
+          },
+          {
+            "device": "Switch",
+            "id": "moss",
+            "play": [
+              {
+                "seconds": 21600,
+                "window": "aug"
+              },
+              {
+                "seconds": 21600,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "治愈",
+              "冒险"
+            ],
+            "title": "苔光森林"
+          }
+        ],
+        "id": "demo-b",
+        "lastSuccessAt": "2026-10-01T00:02:00Z",
+        "platform": "nintendo",
+        "state": "ok"
+      },
+      {
+        "completePlayWindows": [
+          "aug",
+          "sep"
+        ],
+        "games": [
+          {
+            "id": "sand",
+            "play": [
+              {
+                "seconds": 50400,
+                "window": "aug"
+              },
+              {
+                "seconds": 10800,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "动作",
+              "奇幻"
+            ],
+            "title": "赤砂纪事"
+          },
+          {
+            "id": "garden",
+            "play": [
+              {
+                "seconds": 14400,
+                "window": "aug"
+              }
+            ],
+            "tags": [
+              "策略"
+            ],
+            "title": "风起花庭"
+          },
+          {
+            "id": "castle",
+            "play": [
+              {
+                "seconds": 3600,
+                "window": "aug"
+              }
+            ],
+            "tags": [
+              "暗黑奇幻"
+            ],
+            "title": "永夜城堡"
+          }
+        ],
+        "id": "demo-c",
+        "lastSuccessAt": "2026-10-01T00:03:00Z",
+        "platform": "psn",
+        "state": "ok"
+      },
+      {
+        "completePlayWindows": [
+          "aug",
+          "sep"
+        ],
+        "games": [
+          {
+            "id": "harbor",
+            "play": [
+              {
+                "seconds": 36000,
+                "window": "aug"
+              },
+              {
+                "seconds": 14400,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "悬疑",
+              "叙事"
+            ],
+            "title": "雾港来信"
+          },
+          {
+            "id": "frost",
+            "play": [
+              {
+                "seconds": 10800,
+                "window": "aug"
+              },
+              {
+                "seconds": 3600,
+                "window": "sep"
+              }
+            ],
+            "tags": [
+              "战术"
+            ],
+            "title": "霜线"
+          }
+        ],
+        "id": "demo-d",
+        "lastSuccessAt": "2026-10-01T00:04:00Z",
+        "platform": "xbox",
+        "state": "ok"
+      }
+    ],
+    "windows": {
+      "aug": {
+        "coverage": "complete",
+        "from": "2026-08-01",
+        "grain": "month",
+        "origin": "synthetic",
+        "until": "2026-09-01",
+        "zone": "Asia/Shanghai"
+      },
+      "returnDates": {
+        "coverage": "complete",
+        "from": "2026-05-06",
+        "grain": "range",
+        "origin": "synthetic",
+        "until": "2026-08-09",
+        "zone": "Asia/Shanghai"
+      },
+      "sep": {
+        "coverage": "complete",
+        "from": "2026-09-01",
+        "grain": "month",
+        "origin": "synthetic",
+        "until": "2026-10-01",
+        "zone": "Asia/Shanghai"
+      }
+    }
+  }
+}

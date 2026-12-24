@@ -1,0 +1,41 @@
+import { build } from 'esbuild'
+import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { strict as assert } from 'node:assert'
+import media from '../demo-art.json' with { type: 'json' }
+
+const kind = process.argv[2]
+assert(['desktop', 'preview', 'manual-test'].includes(kind))
+const testing = kind === 'manual-test'
+const dir = testing ? '.checks/manual' : kind === 'desktop' ? 'dist' : 'preview'
+const files = new Map()
+for (const [name, entry] of Object.entries(media)) {
+  assert(/^[a-z0-9-]+\.(webp|woff2)$|^OFL\.txt$/.test(name))
+  const data = readFileSync('demo-art/' + name)
+  assert.equal(createHash('sha256').update(data).digest('hex'), entry.sha256, name)
+  files.set('media/' + name, data)
+}
+const result = await build({
+  entryPoints: [testing ? 'tests/manual-preview.tsx' : `src/${kind}.tsx`], format: 'iife', bundle: true, target: 'chrome105',
+  outfile: 'app.js', write: false, minify: true, metafile: true, charset: 'utf8'
+})
+const inputs = Object.keys(result.metafile.inputs)
+assert.equal(inputs.some(name => name.endsWith('example.synthetic.json')), kind !== 'desktop', '桌面前端禁止内置快照副本')
+assert.equal(inputs.some(name => name.startsWith('tests/')), testing, '隔离测试入口不得打入桌面或正式浏览器预览')
+assert.equal(inputs.some(name => name.startsWith('src/manual/')), kind !== 'preview', '只读预览不得加载个人报告模块')
+assert(!inputs.some(name => name.endsWith('manual-backup-fixtures.json')), '还原点样例不得进入应用')
+assert(!inputs.some(name => /desktop-fixtures|assets_review|assets_raw|\.checks|profiles\//.test(name)))
+assert(!inputs.some(name => name.startsWith('src/review/')), '候选体验模块不得进入普通构建')
+files.set('app.js', result.outputFiles[0].contents)
+const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css']
+if (kind !== 'preview') styles.push('src/manual/archive.css')
+files.set('app.css', styles.map(path => readFileSync(path, 'utf8')).join('\n'))
+files.set('index.html', readFileSync('src/index.html'))
+mkdirSync(dir + '/media', { recursive: true })
+for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+  const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/').slice(dir.length + 1)
+  assert(entry.isDirectory() ? path === 'media' : entry.isFile() && files.has(path),
+    `${dir} 中有白名单之外的内容 ${path}，已停止构建`)
+}
+for (const [name, data] of files) writeFileSync(dir + '/' + name, data)
+console.log(`${kind} · ${dir}/index.html · ${files.size} 个文件`)

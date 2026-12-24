@@ -1,0 +1,35 @@
+{
+  "name": "godyssey-offline-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "npm run check && node --test tests/*.test.ts",
+    "preview": "node scripts/build.mjs preview",
+    "experience": "npm run check && node scripts/build-experience.mjs",
+    "experience:desktop": "npm run build && node scripts/build-experience.mjs native && cargo build --offline --locked --features local-experience --example experience --manifest-path src-tauri/Cargo.toml && node scripts/stage-experience.mjs",
+    "test:experience": "npm run experience && node scripts/check-experience.mjs",
+    "test:experience:desktop": "npm run experience:desktop && cargo test --offline --locked --features local-experience --example experience --manifest-path src-tauri/Cargo.toml && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 -Experience",
+    "preview:manual": "node scripts/build.mjs manual-test",
+    "test:manual": "npm run preview:manual && node scripts/check-manual.mjs",
+    "test:backup": "npm run preview:manual && node scripts/check-backup.mjs",
+    "test:backup:desktop": "npm run build && cargo build --offline --locked --manifest-path src-tauri/Cargo.toml && cargo build --offline --locked --manifest-path src-tauri/Cargo.toml --example isolated && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 -Archive",
+    "test:outputs": "node scripts/check-outputs.mjs",
+    "test:desktop": "npm run desktop && cargo build --locked --manifest-path src-tauri/Cargo.toml --example isolated && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 -Manual",
+    "build": "npm run check && node scripts/build.mjs desktop",
+    "test:ui": "npm run build && npm run preview && node scripts/check-ui.mjs",
+    "desktop": "npm run build && cargo build --locked --manifest-path src-tauri/Cargo.toml"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.8.0",
+    "preact": "^10.27.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.27.0",
+    "playwright-core": "^1.55.0",
+    "typescript": "~5.9.3"
+  }
+}

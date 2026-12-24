@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GOdyssey 本地快照 v2 草案",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "mode", "generatedAt", "reportZone", "windows", "sources"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "mode": { "enum": ["synthetic", "personal"] },
+    "generatedAt": { "$ref": "#/$defs/instant" },
+    "reportZone": { "$ref": "#/$defs/text" },
+    "windows": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/text" },
+      "additionalProperties": { "$ref": "#/$defs/window" }
+    },
+    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } }
+  },
+  "if": { "properties": { "mode": { "const": "synthetic" } } },
+  "then": { "properties": { "windows": { "additionalProperties": { "properties": { "origin": { "const": "synthetic" } } } } } },
+  "else": { "properties": { "windows": { "additionalProperties": { "properties": { "origin": { "not": { "const": "synthetic" } } } } } } },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "seconds": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "date": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "instant": { "type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z$" },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "from", "until", "zone", "grain", "coverage"],
+      "properties": {
+        "origin": { "enum": ["synthetic", "official-api", "user-import", "local-observation"] },
+        "from": { "$ref": "#/$defs/date" },
+        "until": { "$ref": "#/$defs/date" },
+        "zone": { "$ref": "#/$defs/text" },
+        "grain": { "enum": ["day", "month", "year", "range"] },
+        "coverage": { "enum": ["complete", "partial"] }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "platform", "state", "games"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "platform": { "enum": ["steam", "nintendo", "psn", "xbox"] },
+        "state": { "enum": ["ok", "partial", "failed"] },
+        "lastSuccessAt": { "$ref": "#/$defs/instant" },
+        "completePlayWindows": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "timeShares": { "type": "array", "items": { "$ref": "#/$defs/timeShare" } },
+        "games": { "type": "array", "items": { "$ref": "#/$defs/game" } }
+      },
+      "if": { "properties": { "platform": { "const": "nintendo" } } },
+      "then": { "properties": { "games": { "items": { "not": { "required": ["unlocks"] } } } } }
+    },
+    "game": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "title": { "$ref": "#/$defs/text" },
+        "workId": { "$ref": "#/$defs/text" },
+        "tags": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "device": { "$ref": "#/$defs/text" },
+        "firstPlayedOn": { "$ref": "#/$defs/date" },
+        "lastPlayedOn": { "$ref": "#/$defs/date" },
+        "lifetimeSeconds": { "$ref": "#/$defs/seconds" },
+        "play": { "type": "array", "items": { "$ref": "#/$defs/play" } },
+        "unlocks": { "type": "array", "items": { "$ref": "#/$defs/unlockBatch" } }
+      }
+    },
+    "play": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window"],
+      "anyOf": [{ "required": ["seconds"] }, { "required": ["activeDates"] }],
+      "properties": {
+        "window": { "$ref": "#/$defs/text" },
+        "seconds": { "$ref": "#/$defs/seconds" },
+        "activeDates": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/date" } }
+      }
+    },
+    "timeShare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window", "ofWindow", "denominator", "fraction"],
+      "properties": {
+        "window": { "$ref": "#/$defs/text" },
+        "gameId": { "$ref": "#/$defs/text" },
+        "ofWindow": { "$ref": "#/$defs/text" },
+        "denominator": { "enum": ["source", "game"] },
+        "fraction": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "if": { "properties": { "denominator": { "const": "game" } } },
+      "then": { "required": ["gameId"] }
+    },
+    "unlockBatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window", "events"],
+      "properties": {
+        "window": { "$ref": "#/$defs/text" },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "kind": { "enum": ["achievement", "bronze", "silver", "gold", "platinum"] },
+        "title": { "$ref": "#/$defs/text" },
+        "at": { "$ref": "#/$defs/instant" }
+      }
+    }
+  }
+}
