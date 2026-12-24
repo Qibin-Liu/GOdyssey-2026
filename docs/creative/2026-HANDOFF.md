@@ -58,19 +58,19 @@
 
 ## 本机资产索引
 
-[第十一版清单](../../assets_review/year-2026-base-v11/candidates.json)的 `assets` 给出原始来源、预览、缩略图与 SHA-256。下表尺寸是画册审阅文件的像素。部分素材仅留有 Flow 图库副本，不能由生成时的 2K 选项推断本机原片尺寸。`choice` 记录选题或组合，优先按 `id`、`key`、版本与摘要找图。尤其注意六月是 **C**，九月是 **A**。十月另读专用清单的分层、动作和音轨。
+[第十一版清单](../../assets_review/year-2026-base-v11/candidates.json)的 `assets` 给出原始来源、预览、缩略图与 SHA-256。下表尺寸是画册审阅文件的像素（2026-12-25 已补齐 01/02/04/05/06/07/08/09 的 2720×1530 原片与 2560×1440 无元数据 WebP，全年 12 月 2K+ 母版齐备，详见[排版与交互规范第六节](2026-layout-interaction.md)）。`choice` 记录选题或组合，优先按 `id`、`key`、版本与摘要找图。尤其注意六月是 **C**，九月是 **A**。十月另读专用清单的分层、动作和音轨。
 
 | 月 | 画面 ID | 审阅图 | 十二月对应小食 |
 | --- | --- | --- | --- |
-| 01 | `theme.2026.m01.background.arcadia02-f` | [1600 × 900](../../assets_review/year-2026-base-v11/m01.webp) | 橘子听筒糖（旧题） |
-| 02 | `theme.2026.m02.background.review01-a` | [1600 × 900](../../assets_review/year-2026-base-v11/m02.webp) | 打字机黑巧 |
+| 01 | `theme.2026.m01.background.arcadia02-f` | [2560 × 1440](../../assets_review/year-2026-base-v11/m01.webp) | 橘子听筒糖（旧题） |
+| 02 | `theme.2026.m02.background.review01-a` | [2560 × 1440](../../assets_review/year-2026-base-v11/m02.webp) | 打字机黑巧 |
 | 03 | `theme.one-more-floor.background.ac-draw` | [1600 × 900](../../assets_review/year-2026-base-v11/m03.webp) | 金剑巧克力牌 |
-| 04 | `theme.2026.m04.background.base04b` | [1600 × 900](../../assets_review/year-2026-base-v11/m04.webp) | 蓝镜头方糖 |
-| 05 | `theme.2026.m05.background.base05` | [1600 × 900](../../assets_review/year-2026-base-v11/m05.webp) | 熊猫车曲奇 |
-| 06 | `theme.2026.m06.background.review01-c` | [1600 × 900](../../assets_review/year-2026-base-v11/m06.webp) | 金领结礼服巧克力 |
-| 07 | `theme.2026.m07.background.base03` | [1600 × 900](../../assets_review/year-2026-base-v11/m07.webp) | 黑旗帆船蛋糕 |
-| 08 | `theme.2026.m08.background.base03` | [1600 × 900](../../assets_review/year-2026-base-v11/m08.webp) | 五色糖塔挞 |
-| 09 | `theme.2026.m09.background.review01-a` | [1600 × 900](../../assets_review/year-2026-base-v11/m09.webp) | 银杏红晶冻 |
+| 04 | `theme.2026.m04.background.base04b` | [2560 × 1440](../../assets_review/year-2026-base-v11/m04.webp) | 蓝镜头方糖 |
+| 05 | `theme.2026.m05.background.base05` | [2560 × 1440](../../assets_review/year-2026-base-v11/m05.webp) | 熊猫车曲奇 |
+| 06 | `theme.2026.m06.background.review01-c` | [2560 × 1440](../../assets_review/year-2026-base-v11/m06.webp) | 金领结礼服巧克力 |
+| 07 | `theme.2026.m07.background.base03` | [2560 × 1440](../../assets_review/year-2026-base-v11/m07.webp) | 黑旗帆船蛋糕 |
+| 08 | `theme.2026.m08.background.base03` | [2560 × 1440](../../assets_review/year-2026-base-v11/m08.webp) | 五色糖塔挞 |
+| 09 | `theme.2026.m09.background.review01-a` | [2560 × 1440](../../assets_review/year-2026-base-v11/m09.webp) | 银杏红晶冻 |
 | 10 | `theme.ink-rain.background.b` | [2560 × 1440](../../assets_review/year-2026-base-v11/m10.webp) | 倒月双刃酥 |
 | 11 | `theme.sunset-radio.background.l` | [2560 × 1440](../../assets_review/year-2026-base-v11/m11.webp) | 鳄鱼软糖 |
 | 12 | `theme.2026.m12.background.chimes02b` | [2720 × 1530](../../assets_review/year-2026-base-v11/m12.jpg) | 星树姜饼 |

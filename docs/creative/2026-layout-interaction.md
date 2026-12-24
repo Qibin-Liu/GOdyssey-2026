@@ -45,8 +45,8 @@
 
 | 章节与审阅图 | 布局与安全区（建议） | 必须避让的核心主体 | 画内触点与特色动作 | 减少动态 / 静音 / 离开回退 |
 | --- | --- | --- | --- | --- |
-| **01 乐园照常营业**<br>`F · 今日宜度假`<br>`m01.webp` (1600×900) | `overlay` + 底栏避让贴右<br>安全区 `[0.045, 0.14, 0.33, 0.54]` | 行星环 `[0.495, 0.055, 0.39, 0.415]`<br>紫裂隙 `[0.595, 0.0, 0.355, 0.49]`<br>月亮气球 `[0.848, 0.365, 0.095, 0.195]`<br>阳伞与躺椅 `[0.735, 0.61, 0.14, 0.275]` | **松开气球** · 锚点 `[0.880, 0.585]`（细绳上段，不挡气球笑脸与阳伞）。触发后原画气球升向紫裂隙 `[0.76, 0.21]`，原位垂落绳头，躺椅右下空地亮起「躺椅计时中 · 照常计费」，4.6s 自动拉回或手动复位。 | 减少动态跳过升空动画，直接展示虚线路径与静态状态提示；静音仅视觉呈现；切月/失焦/`Esc` 立即复位。 |
-| **02 谁在替我存档**<br>`A · 雨窗侧影`<br>`m02.webp` (1600×900) | `overlay` + 底栏避让贴右<br>安全区 `[0.045, 0.15, 0.33, 0.54]` | 木门门闩 `[0.405, 0.415, 0.095, 0.18]`<br>雨窗侧影 `[0.63, 0.0, 0.135, 0.375]`<br>绿罩台灯 `[0.733, 0.285, 0.21, 0.145]`<br>打字机 `[0.658, 0.525, 0.295, 0.39]` | **按回车续写** · 锚点 `[0.714, 0.583]`（金属回车拨杆端头）。点击或按回车后，在纸页 `[0.796, 0.552, 0.106, 0.066]` 沿 `+7.2°` 纸张倾角逐字打出 1 行氛围手记（3 句循环，不改月报数据）；**雨窗内里昂侧影全程绝对静止**。 | 减少动态跳过逐字敲击，瞬间静态显现完整墨字；静音无突然巨响提示；5.2s 或 `Esc`/切月清除计时器。 |
+| **01 乐园照常营业**<br>`F · 今日宜度假`<br>`m01.webp` (已升至 2560×1440) | `overlay` + 底栏避让贴右<br>安全区 `[0.045, 0.14, 0.33, 0.54]` | 行星环 `[0.495, 0.055, 0.39, 0.415]`<br>紫裂隙 `[0.595, 0.0, 0.355, 0.49]`<br>月亮气球 `[0.848, 0.365, 0.095, 0.195]`<br>阳伞与躺椅 `[0.735, 0.61, 0.14, 0.275]` | **松开气球** · 锚点 `[0.880, 0.585]`（细绳上段，不挡气球笑脸与阳伞）。触发后原画气球升向紫裂隙 `[0.76, 0.21]`，原位垂落绳头，躺椅右下空地亮起「躺椅计时中 · 照常计费」，4.6s 自动拉回或手动复位。 | 减少动态跳过升空动画，直接展示虚线路径与静态状态提示；静音仅视觉呈现；切月/失焦/`Esc` 立即复位。 |
+| **02 谁在替我存档**<br>`A · 雨窗侧影`<br>`m02.webp` (已升至 2560×1440) | `overlay` + 底栏避让贴右<br>安全区 `[0.045, 0.15, 0.33, 0.54]` | 木门门闩 `[0.405, 0.415, 0.095, 0.18]`<br>雨窗侧影 `[0.63, 0.0, 0.135, 0.375]`<br>绿罩台灯 `[0.733, 0.285, 0.21, 0.145]`<br>打字机 `[0.658, 0.525, 0.295, 0.39]` | **按回车续写** · 锚点 `[0.714, 0.583]`（金属回车拨杆端头）。点击或按回车后，在纸页 `[0.796, 0.552, 0.106, 0.066]` 沿 `+7.2°` 纸张倾角逐字打出 1 行氛围手记（3 句循环，不改月报数据）；**雨窗内里昂侧影全程绝对静止**。 | 减少动态跳过逐字敲击，瞬间静态显现完整墨字；静音无突然巨响提示；5.2s 或 `Esc`/切月清除计时器。 |
 | **11 日落调频**<br>`L · 赃款有主`<br>`m11.webp` (2560×1440) | `split`（左 35% 文案 / 右 65% 完整 16∶9 插画）<br>安全区 `[0.035, 0.14, 0.315, 0.68]` | 黄车与两劫匪 `[0.035, 0.285, 0.34, 0.66]`<br>短吻鳄与钱袋 `[0.36, 0.37, 0.56, 0.59]`<br>右下电台 `[0.745, 0.72, 0.235, 0.25]` | **旋钮切三台** · 锚点 `[0.801, 0.877]`（端面精测圆心 `[0.799, 0.873]`）。切台沿刻度窗 `-14.5°` 滑动真实暖橙指针，在「路况台 FM 89.4」「点歌台 FM 96.8」「新闻台 FM 104.2」间乱序播报同一劫案字幕，字幕坞固定在插画正下方画外。 | 减少动态直接切换指针与字幕无滑针动画；严禁 `hue-rotate`；旋钮聚焦按左右键切台不误翻月；离开自动关闭电台。 |
 
 ---
@@ -128,22 +128,35 @@
 
 ---
 
-## 六、8 个月 2K+ 母版核查进展与待决项
+## 六、8 个月 2K+ 母版取回落盘与全年零警告验收（已完成）
 
-运行 `node tools/asset-pipeline/audit-2026.mjs` 复核现状：`status: passed`、`failures: 0`、体积预算健康（14.08 MB / 150 MB），`2kWarnings: 8`（`03 / 10 / 11 / 12` 已有 2K+ 原片，`01 / 02 / 04 / 05 / 06 / 07 / 08 / 09` 当前仅 1600×900）。
+2026-12-25 续推。用户完成内置浏览器 Google Flow 登录后，已从项目 `四季来信 · 2026 月度基础稿` 通过 **`2K 原始大小 (2K)`** 免费原图通道（0 积分、未触发重生成、未做 4K/8K 放大）全部取回 8 幅 `2720 × 1530` 定稿原片，并完成逐幅像素一致度校验、同级落盘（完整保留既有 1600×900 `.webp` 不覆盖）、无元数据 `2560 × 1440` 审阅 WebP 转码、清单更新与全链路验收。所有资产仍维持 `releaseEligible: false`，未改动 `manifests/assets.json`、`public/assets/` 或 `app/public/assets/`。
 
-1. **本机全盘核查结论**：已扫描 `assets_raw/` 与 `assets_review/` 全部高分辨率文件，确认这 8 幅最终定稿在本机确实只有 `1600 × 900` Google Flow 图库审阅副本（`year-2026-base/hero/v01/` 中的 2720×1530 `m01/m02/m04.jpg` 为已淘汰首轮旧稿，不可混用）。
-2. **云端 Google Flow 通道检查**：通过内置浏览器只读访问 `https://labs.google/fx/tools/flow` 后跳转至 `https://flow.google.com/about` 未登录着陆页（`batchexecute` 返回 `HTTP 401`），点击进入时需跳转至受保护的 `accounts.google.com` 登录页（安全边界拦截，留给用户自行登录）。未尝试绕过登录，也未触发任何生成或积分扣费。
-3. **8 幅待取回 2K 原片的精准 Flow 图库检索清单**（全部于 2026-12-24 以 Ultra / Nano Banana 3 / 2K / 16:9 / 0 积分生成，用户完成浏览器登录即可逐一 0 积分下载原图并复跑 `audit-2026.mjs`）：
+### 1. 8 幅 2K+ 原片与 2560×1440 审阅 WebP 落盘明细
 
-| 月 | 资产 ID | 本地当前文件（1600×900） | Google Flow 图库 `flowTitle` 检索名 |
-| --- | --- | --- | --- |
-| 01 | `theme.2026.m01.background.arcadia02-f` | `assets_raw/arcadia/hero/v02/F.webp` | `Travel lithograph of alien lands…` |
-| 02 | `theme.2026.m02.background.review01-a` | `assets_raw/four-months/hero/v01/02A.webp` | `Typewriter on desk in rain` |
-| 04 | `theme.2026.m04.background.base04b` | `assets_raw/year-2026-base/hero/v04/m04b.webp` | `Modify girl holding photograph` |
-| 05 | `theme.2026.m05.background.base05` | `assets_raw/year-2026-base/hero/v05/m05.webp` | `Replacing car in racing poster` |
-| 06 | `theme.2026.m06.background.review01-c` | `assets_raw/four-months/hero/v01/06C.webp` | `Spy poster with woman in window…` |
-| 07 | `theme.2026.m07.background.base03` | `assets_raw/year-2026-base/hero/v03/m07.webp` | `Retouching Caribbean woodcut print` |
-| 08 | `theme.2026.m08.background.base03` | `assets_raw/year-2026-base/hero/v03/m08.webp` | `Refining hand-drawn island map i…` |
-| 09 | `theme.2026.m09.background.review01-a` | `assets_raw/four-months/hero/v01/09A.webp` | `Architectural etching of twiligh…` |
+| 月 | 资产 ID | 原片落盘路径（2720×1530 JPEG） | 原片体积 / SHA-256（前 16 位） | 相对旧 1600×900 MAE | 审阅图（2560×1440 无元数据 WebP） | WebP 体积 / SHA-256（前 16 位） |
+| --- | --- | --- | --- | --- | --- | --- |
+| **01** | `theme.2026.m01.background.arcadia02-f` | `assets_raw/arcadia/hero/v02/F.jpg` | `3,107,051 B` / `e68883bee39799e9` | `3.38 / 255` | `assets_review/year-2026-base-v11/m01.webp` | `593,308 B` / `154f53a9838e930f` |
+| **02** | `theme.2026.m02.background.review01-a` | `assets_raw/four-months/hero/v01/02A.jpg` | `2,931,326 B` / `4b7e92601516969e` | `3.03 / 255` | `assets_review/year-2026-base-v11/m02.webp` | `545,550 B` / `b7d73be5232ddefe` |
+| **04** | `theme.2026.m04.background.base04b` | `assets_raw/year-2026-base/hero/v04/m04b.jpg` | `2,425,908 B` / `8b66fb64a9eb531b` | `2.28 / 255` | `assets_review/year-2026-base-v11/m04.webp` | `308,716 B` / `caae381fd2dfb1e5` |
+| **05** | `theme.2026.m05.background.base05` | `assets_raw/year-2026-base/hero/v05/m05.jpg` | `2,530,679 B` / `519ed32bf13763f9` | `2.95 / 255` | `assets_review/year-2026-base-v11/m05.webp` | `501,206 B` / `b8dbebb6876818a4` |
+| **06** | `theme.2026.m06.background.review01-c` | `assets_raw/four-months/hero/v01/06C.jpg` | `2,472,056 B` / `c0c3eed535662cfd` | `2.29 / 255` | `assets_review/year-2026-base-v11/m06.webp` | `330,408 B` / `af1ac7c71602ca13` |
+| **07** | `theme.2026.m07.background.base03` | `assets_raw/year-2026-base/hero/v03/m07.jpg` | `3,559,244 B` / `ea1b1d2c08d9d014` | `5.44 / 255` | `assets_review/year-2026-base-v11/m07.webp` | `1,215,096 B` / `08a9416c7f78756e` |
+| **08** | `theme.2026.m08.background.base03` | `assets_raw/year-2026-base/hero/v03/m08.jpg` | `2,225,000 B` / `50cdfd74e4e6f38b` | `2.06 / 255` | `assets_review/year-2026-base-v11/m08.webp` | `226,890 B` / `160bba54ea6b0b5d` |
+| **09** | `theme.2026.m09.background.review01-a` | `assets_raw/four-months/hero/v01/09A.jpg` | `3,965,069 B` / `8e0fdfeb202848b3` | `5.08 / 255` | `assets_review/year-2026-base-v11/m09.webp` | `1,073,314 B` / `33d545633769a073` |
+
+> 完整 64 位 SHA-256 校验值已同步写入 [2026-artwork.json](2026-artwork.json) 与本机 [assets_review/year-2026-base-v11/candidates.json](../../assets_review/year-2026-base-v11/candidates.json)。转码沿用 `promote-2026.mjs` 统一参数（`ffmpeg -map_metadata -1 -vf scale=2560:1440:flags=lanczos -c:v libwebp -quality 86`），逐文件复核 `hasWebpMetadata === false`。
+
+### 2. 全链路复验结论（全绿零警告）
+
+1. **全年资产体检（`node tools/asset-pipeline/audit-2026.mjs` 与 `--verify`）**：
+   - `status: "passed"`、`failures: []`、`warningCount: 0`、`releaseEligible: false`
+   - `monthsAudited: 12`、`master2kCount: 12`、`gallery1600Count: 0`、`octoberTracksAudited: 5`
+   - `currentCandidateBundleBytes: 16,813,545 B`（`16.03 MiB / 150 MiB`，`withinSoftLimitCurrent: true`）
+2. **只读晋升演练（`node tools/asset-pipeline/promote-2026.mjs --dry-run`）**：
+   - `status: "ready"`、`readyForApply: true`、`failures: []`、`warnings: []`
+   - 31 项发行级资产（12 张 `2560×1440` 净版 WebP + 12 张 `384×216` 缩略图 + 十月 `plate.webp` + `loop.mp4` + 5 条 48kHz 立体声 OGG）合计 **`17,610,946 B`（`16.80 MiB / 150 MiB`，占比 `11.2%`）**。当前未执行 `--apply`，等待用户正式批准后由资产管线受控晋升。
+3. **两轮离线无头排版试排复验（换入 2K 审阅 WebP 后重跑）**：
+   - `node assets_review/layout-review-v01/verify.mjs`：**PASS**（3 张审阅图 SHA-256 核验、54 组矩阵 0 桌面碰撞 / 0 横向溢出 / 严格 16∶9、6 组合成月报逐字不变）
+   - `node assets_review/layout-review-v02/verify.mjs`：**PASS**（8 张审阅图 SHA-256 核验、144 组矩阵 0 桌面碰撞 / 0 横向溢出 / 严格 16∶9、6 组合成月报逐字不变、05 月叠字 vs 分栏复测一致）
 

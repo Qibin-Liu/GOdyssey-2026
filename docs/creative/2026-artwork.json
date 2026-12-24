@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-12-24",
-  "scope": "已选十一张静帧。一月《乐园照常营业》选 F「今日宜度假」。二月 A「雨窗侧影」、六月 C「她也在看」、九月 A「窗里有窗」已选。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
+  "asOf": "2026-12-25",
+  "scope": "已选十一张静帧。一月《乐园照常营业》选 F「今日宜度假」。二月 A「雨窗侧影」、六月 C「她也在看」、九月 A「窗里有窗」已选。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。2026-12-25 已补齐 01/02/04/05/06/07/08/09 八个月 2720×1530 原片及 2560×1440 无元数据画册审阅 WebP，全年 12 月 2K+ 母版齐备。选稿与补齐母版均不改变发行资格。",
   "source": "assets_review/year-2026-base-v11/candidates.json",
   "releaseEligible": false,
   "selected": [
@@ -24,6 +24,22 @@
         "height": 900,
         "format": "webp"
       },
+      "original": {
+        "file": "assets_raw/arcadia/hero/v02/F.jpg",
+        "bytes": 3107051,
+        "sha256": "e68883bee39799e9ce387aa751450d33907c0106d9c8bbc6dd30e42591e5212a",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m01.webp",
+        "bytes": 593308,
+        "sha256": "154f53a9838e930f28d3f704909775f5a7d93a21557f1a524ff45aea99bf544a",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
+      },
       "releaseEligible": false
     },
     {
@@ -43,6 +59,22 @@
         "sha256": "b2614ea0288b65c1317f365da1af664f45291e9ee96cada1d9844cf82486a5db",
         "width": 1600,
         "height": 900,
+        "format": "webp"
+      },
+      "original": {
+        "file": "assets_raw/four-months/hero/v01/02A.jpg",
+        "bytes": 2931326,
+        "sha256": "4b7e92601516969e2931fa06a5b69e4ce0a7181c449ff8aaa19465945e73ca4e",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m02.webp",
+        "bytes": 545550,
+        "sha256": "b7d73be5232ddefe66fc958b09516d23e5d45a02d331818e6f73f774a5a7f36e",
+        "width": 2560,
+        "height": 1440,
         "format": "webp"
       },
       "releaseEligible": false
@@ -66,6 +98,14 @@
         "bytes": 552864,
         "sha256": "d0234598b06681ab09b84d8cfb1ff88bc30a54dbbb768791bf27103ab65888cf"
       },
+      "original": {
+        "file": "assets_review/one-more-floor-v04/AC.jpg",
+        "bytes": 1698097,
+        "sha256": "ce0eca72a8ad34dc00d892a6bf017f28c2a174e00b8aae443d1859f390540215",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
       "releaseEligible": false
     },
     {
@@ -84,6 +124,22 @@
         "bytes": 175280,
         "sha256": "5b2f56321edefcf933cdd7405ebde0dad0c585a89978389d599b89e93e0ee3ac"
       },
+      "original": {
+        "file": "assets_raw/year-2026-base/hero/v04/m04b.jpg",
+        "bytes": 2425908,
+        "sha256": "8b66fb64a9eb531b8660b1df06a8f5aeb0e4f768d5d72bc2d9a799c2c7ee0af3",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m04.webp",
+        "bytes": 308716,
+        "sha256": "caae381fd2dfb1e543a3b8e04be6de7dcddeb7df2aaa45848fe03f82285a942d",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
+      },
       "releaseEligible": false
     },
     {
@@ -101,6 +157,22 @@
         "height": 900,
         "bytes": 233916,
         "sha256": "9d60ad9cdc0475c7fe65a5a2439686e3d2f47ac13eee6cb9270ac7a3baa3248f"
+      },
+      "original": {
+        "file": "assets_raw/year-2026-base/hero/v05/m05.jpg",
+        "bytes": 2530679,
+        "sha256": "519ed32bf13763f9f0a6bc8f809af6e3ac874ecca9c5b6ee760c7e134297e64d",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m05.webp",
+        "bytes": 501206,
+        "sha256": "b8dbebb6876818a4b80ebbd66697399db080d02fe8d3da92d0009675d8c533dd",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
       },
       "releaseEligible": false
     },
@@ -123,6 +195,22 @@
         "height": 900,
         "format": "webp"
       },
+      "original": {
+        "file": "assets_raw/four-months/hero/v01/06C.jpg",
+        "bytes": 2472056,
+        "sha256": "c0c3eed535662cfd559a3b542ba5e4cc5e7e853b150bb892271084ed4b0e84af",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m06.webp",
+        "bytes": 330408,
+        "sha256": "af1ac7c71602ca13eab01fb18f2402cc2ab72622c2693090d6aad2e37ba01b76",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
+      },
       "releaseEligible": false
     },
     {
@@ -139,6 +227,22 @@
         "height": 900,
         "bytes": 433560,
         "sha256": "90ff14ca61f6519cc3ec94342a8b17a5eb560b6eb3084e028b48798b0ba7edfb"
+      },
+      "original": {
+        "file": "assets_raw/year-2026-base/hero/v03/m07.jpg",
+        "bytes": 3559244,
+        "sha256": "ea1b1d2c08d9d014453de5561f132ea5eb548544257dab32517ec099f84643e5",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m07.webp",
+        "bytes": 1215096,
+        "sha256": "08a9416c7f78756eb106aefa040a066ab2ce0b6798af9f9f16070cf8f8fcb595",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
       },
       "releaseEligible": false
     },
@@ -157,6 +261,22 @@
         "height": 900,
         "bytes": 139672,
         "sha256": "764057d62a026daad364c4abbd2a3e564b7e44502566f0a359058dd08407cf35"
+      },
+      "original": {
+        "file": "assets_raw/year-2026-base/hero/v03/m08.jpg",
+        "bytes": 2225000,
+        "sha256": "50cdfd74e4e6f38b38e7e33a5f5fe5a82e9c6fcb50aa5b32c995ef31273c7736",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m08.webp",
+        "bytes": 226890,
+        "sha256": "160bba54ea6b0b5d0aa6e7d6cbc0bc3629f2a83b95aa3cf6d3358dec63ade0bf",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
       },
       "releaseEligible": false
     },
@@ -177,6 +297,22 @@
         "sha256": "f28f47744a744373c6a7939c3fc3fc72d589be4bde984a93c7e3ce154430c921",
         "width": 1600,
         "height": 900,
+        "format": "webp"
+      },
+      "original": {
+        "file": "assets_raw/four-months/hero/v01/09A.jpg",
+        "bytes": 3965069,
+        "sha256": "8e0fdfeb202848b3df5dbd9b03bfd3d20852864f12030f7e02aefbeded6f2000",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "galleryReview2k": {
+        "file": "assets_review/year-2026-base-v11/m09.webp",
+        "bytes": 1073314,
+        "sha256": "33d545633769a073e2bdf64993f9f1d23e5c514dcf8ab3d2cbf9645a6dbf8b37",
+        "width": 2560,
+        "height": 1440,
         "format": "webp"
       },
       "releaseEligible": false
@@ -200,6 +336,14 @@
         "height": 1440,
         "format": "webp"
       },
+      "original": {
+        "file": "assets_raw/sunset-radio/hero/v05/L.jpg",
+        "bytes": 3082488,
+        "sha256": "948786b52765aebf5a8c559787ef0c4cad63e7ad94ec89b4ffe1a3f75b9ef10b",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
       "releaseEligible": false
     },
     {
@@ -215,6 +359,14 @@
       "preview": "assets_review/twelve-chimes-v02/index.html#B2",
       "review": {
         "file": "assets_review/twelve-chimes-v02/B2-full.jpg",
+        "bytes": 2643564,
+        "sha256": "2696acff1aec4b2721c791585471512d8b203c15c4b4e98f97c10cc2f49604f9",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
+      },
+      "original": {
+        "file": "assets_raw/twelve-chimes/hero/v02/B2.jpg",
         "bytes": 2643564,
         "sha256": "2696acff1aec4b2721c791585471512d8b203c15c4b4e98f97c10cc2f49604f9",
         "width": 2720,
