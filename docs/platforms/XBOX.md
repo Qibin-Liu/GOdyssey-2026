@@ -2,7 +2,7 @@
 
 [回到决策表](FEASIBILITY.md) · 以下逐条查证于 **2026-12-23**。以美国英文消费者条款、Microsoft 支持与 GDK 公开开发文档为准。开发文档未给出全球账号可用名单。无日期的常设页以查证日记录，未公布活动式截止。[Xbox 地区目录](https://www.xbox.com/en-US/regions/)需按具体产品与市场查看，消费者服务在某地可用不代表开发者也有相应权限。
 
-**2026-12-24 补查**　TrueAchievements 的成就 CSV 与 GameActivity 的 PC 会话记录分别评估。前者的时间列仍待验，后者只能补已记录的游玩。见[第三方方案与原始出处](THIRD_PARTY.md)。
+**2026-12-24 补查**　TrueAchievements 的成就 CSV 时间列仍待验。[GameActivity 3.7 的 PC 会话汇总](LOCAL_HISTORY.md)有开始时间和秒数，性能采样明细会重复整段时长。仅适合已有记录，不能推定主机历史。GameTrack 和 GameTome 的免 Key 公开接口未见私人逐次会话。见[第三方方案](THIRD_PARTY.md)。
 
 ## 本人副本和官方展示
 

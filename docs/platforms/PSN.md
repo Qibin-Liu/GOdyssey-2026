@@ -1,6 +1,8 @@
 # PlayStation 取数依据
 
-[回到决策表](FEASIBILITY.md) · 每条证据查于 **2026-12-23**。下文区分站点语言、账号地区和活动资格。未标年份的常设支持页按查证日计，未公布统一下线日。只核对公开说明，未打开活动个人页、账号或文件。
+[回到决策表](FEASIBILITY.md) · 首查 **2026-12-23**，**2026-12-24** 复核活动与奖杯说明。下文区分站点语言、账号地区和活动资格。未标年份的常设支持页按查证日计，未公布统一下线日。只核对公开说明，未打开活动个人页、账号或文件。
+
+**先留年度回顾，再核单作和奖杯。** [首轮核验卡](FIRST_CHECK.md)给出二次查看同一年、保留显示精度、单杯只有日期的例子。年度汇总和单杯录入尚未接入产品。确认某月玩过一款游戏但时长未知，可按月手填足迹。
 
 **2026-12-24 补查**　部分地区的资料可能另有 `Gameplay Detail` 表页，Sony 未承诺每份 Excel 都有。TrueTrophies 的奖杯 CSV 另作事件候选。见[第三方方案与原始出处](THIRD_PARTY.md)。
 
@@ -35,10 +37,10 @@
 | 时长 | 上述 PS5 页面列 PS5 总小时，包括 Portal 远程游玩。2026 Wrap-Up 有年总小时。 | 看是否有单作累计、精确单位、四舍五入与重复统计说明。平台总数、年度数字不写作单作 `lifetimeSeconds`，PS5 和 Portal 不双计。 |
 | 按月 | [美国 PlayStation Family 支持页](https://www.playstation.com/en-us/support/account/ps-family-app/)说明监护人可看儿童近七天摘要和常玩游戏及应用。该场景排除。 | 需有每款实际日历月的明确时长，或可证明不重叠的对应日明细。另核时区、切月规则、最早日期、空月份、漏记和全量范围。没有证据的月份保持空白。 |
 | 历史奖杯 | [美区 PS4、PS5 奖杯说明](https://www.playstation.com/en-us/support/games/how-to-earn-trophies-on-playstation--consoles/)支持逐作查看和手动同步奖杯。年度里程碑只作汇总。 | 核对逐杯稳定 ID、游戏和奖杯组、等级、已获得标志、是否含旧机型及离线未同步奖杯。个数不足以生成 `events`。 |
-| 解锁时间 | 支持页的“可查详情”没有保证可导出每一杯的 UTC 时刻。 | 必须区分获得、同步、修改时间及仅日期。有效绝对时刻按报告时区归月。缺时刻只保留有证明的窗口，缺窗口则不写月度事件。单杯事件不能生成时长、天数或游玩款数。 |
+| 解锁时间 | [香港奖杯支持页](https://www.playstation.com/zh-hant-hk/support/games/how-to-earn-trophies-on-playstation--consoles/)的 PS4 段明确可按获得日期排序，PS5 段说明逐杯查看详情。两点均不能保证每杯有 UTC 时刻或可导出。 | 必须区分获得、同步、修改时间及仅日期。有效绝对时刻按报告时区归月。缺时刻只保留有证明的窗口，缺窗口则不写月度事件。单杯事件不能生成时长、天数或游玩款数。 |
 
 ## 桌面授权和分发
 
 - [香港条款第 10.6 条](https://www.playstation.com/zh-hant-hk/legal/terms-of-service/)和[大陆条款第 10.6 条](https://www.playstation.com/zh-hans-cn/legal/terms-of-service/)为 2026 年 4 月版。[港区通知](https://www.playstation.com/zh-hant-hk/legal/update-notice/)与[大陆通知](https://www.playstation.com/zh-hans-cn/legal/changes-to-terms/)均列 2026-04-23 生效。[美国条款第 10.7 条，2026-04 修订](https://www.playstation.com/en-us/legal/terms-of-service/)也限制机器人或脚本与内容或账户交互。禁止程序登录、代申请、抓网页、读取会话或轮询活动。个人查看和本机文件处理分开审查。
 - [SIE 合作方说明，2026-04-07](https://sonyinteractive.com/en/news/blog/showing-your-game-to-playstation/)描述合作方注册、项目审核及签署 GDPA 后的开发资源。未在这些公开资料中查到普通 Windows 编年史可自助获取的跨游戏读取授权、可嵌入的凭据或发行许可。通过官方账号验证本人、获批某款游戏、可以发布含该读取功能的软件须各自证明。
-- **优先验证官方单作统计和奖杯详情。** 先确认页面能否区分单作累计、解锁日、时间戳和设备范围，继续把 Wrap-Up 作为限时年度展示。只允许在本人授权后由本人查看指定信息。只有明确出现包含游戏标识、发生日期和可解释时长的新文件证据，才重排本机导入优先级。不同区或不同用途的设备数据单独审查。
+- **先核对限时年度展示，再看常设的单作统计和奖杯详情。** 分清单作累计、解锁日、时间戳和设备范围。只允许在本人授权后由本人查看指定信息。只有明确出现包含游戏标识、发生日期和可解释时长的新文件证据，才重排本机导入优先级。不同区或不同用途的设备数据单独审查。

@@ -2,7 +2,7 @@
 
 [回到决策表](FEASIBILITY.md) · 每条查于 **2026-12-23**。无单独日期的支持页以查证日记，未列统一截止。地区按各站点和账号服务区核对。日本应用介绍和欧洲访问条款的新版措辞采用任天堂官方页检索正文，直开有空页或旧版缓存。下列“可看”一律指任天堂或当地运营方自己的产品。
 
-**2026-12-24 补查**　GameTrack 已说明可将 Switch 和 Switch 2 历史纳入日记。其历史完整性、日记推算方法和可否取得本机文件要分别核实。见[第三方方案与原始出处](THIRD_PARTY.md)。
+**2026-12-24 补查**　[香港](https://support.nintendo.com/hk/switch/support/parentalcontrols/index.html)和[台湾](https://support.nintendo.com/tw/switch/support/parentalcontrols/index.html)明确列出家长监护月总结。[美洲 Switch 2](https://en-americas-support.nintendo.com/app/answers/detail/a_id/68301/c/184)有按用户筛选与月报。分别出现不等于存在逐用户、逐游戏、逐月的交叉明细。GameTrack 支持日记，GameTome 称按用户与游戏保留月份记录。其历史范围受监护配对和同步时间影响。两者的公开 API 均未核到私人逐次日记。见[第三方说明与原始出处](THIRD_PARTY.md)。
 
 ## 哪个入口能追溯多久
 

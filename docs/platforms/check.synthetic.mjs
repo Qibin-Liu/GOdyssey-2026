@@ -6,6 +6,8 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { derive } from '../../app/src/report.ts'
 import { personalReport, conflictOrigin } from '../../app/src/manual/report.ts'
+// 保持项目静默回归入口不变，同时复核旧年回顾、单款预览和本机时长资料。
+import './check.history.synthetic.mjs'
 
 const demo = JSON.parse(readFileSync(new URL('../contracts/example.synthetic.json', import.meta.url), 'utf8'))
 const { cases } = JSON.parse(readFileSync(new URL('../backend/desktop-fixtures.json', import.meta.url), 'utf8'))

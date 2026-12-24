@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>30% 到底是多少小时？ · GOdyssey 合成判例</title>
+<style>
+:root { color-scheme:dark; --paper:#101922; --ink:#f7f3e9; --muted:#bac8d2; --line:#3a4d5c; --sea:#70e6ce; --sun:#ffca77 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif; font-variant-numeric:tabular-nums }
+main { max-width:1040px; margin:auto; padding:24px clamp(16px,4vw,44px) 36px }
+header, .control, .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+header { font-size:13px; letter-spacing:.07em; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:14px }
+header strong { color:var(--sea); font-size:16px }
+h1 { font-size:clamp(26px,4vw,42px); letter-spacing:.01em; line-height:1.35; margin:24px 0 6px }
+p { margin:0; color:var(--muted) }
+b { color:var(--ink) }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px 26px; margin:21px 0 19px }
+.metrics div { border-top:2px solid var(--line); padding-top:9px }
+.metrics div:nth-child(2) { border-color:var(--sun) }
+dt { font-size:14px; color:var(--muted) }
+dd { font-size:29px; font-weight:700; margin:0 }
+dd span { font-size:14px; font-weight:400 }
+button { font:inherit; font-size:14px; padding:6px 14px; background:transparent; border:1px solid var(--line); color:var(--muted); cursor:pointer; border-radius:6px }
+button[aria-pressed=true] { background:var(--sea); border-color:var(--sea); color:#0d2d2a; font-weight:bold }
+button:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
+.control { font-size:15px }
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0 }
+article { --accent:var(--sea); border:1px solid var(--line); border-radius:14px; padding:18px clamp(14px,2.7vw,24px); background:#172431 }
+article + article { --accent:var(--sun) }
+h2 { margin:0 0 4px; font-size:18px; font-weight:600 }
+h2 span { color:var(--accent); margin-right:8px; font-size:14px }
+.calc { color:var(--muted); font-size:14px }
+.row { margin-top:15px; font-size:14px }
+.row b, .result { color:var(--accent) }
+.track { display:flex; margin-top:4px; background:#263846; height:12px; border-radius:5px; overflow:hidden }
+.track i { background:var(--accent) }
+.track span { background:#637d91 }
+.result { font-weight:bold; font-size:18px; border-top:1px solid var(--line); margin-top:18px; padding-top:12px }
+.note { padding:14px 17px; border-left:3px solid var(--sun); background:#1e2c36; margin-top:13px }
+small { color:var(--muted); display:block; margin-top:13px }
+@media (max-width:690px) { .metrics { grid-template-columns:repeat(2,1fr) } .cards { grid-template-columns:1fr } .row { gap:4px } header { gap:4px } .result { font-size:16px } }
+</style>
+</head>
+<body>
+<main>
+<header><strong>GOdyssey</strong><span>历史数据研究　/　纯合成 · 离线</span></header>
+<h1>月卡上的 30% 到底是多少小时？</h1>
+<p>假设一个回顾期只在八月、九月玩过两款游戏。下方四个数字固定。试着改变回顾期总时长，看看两种解释能否同时成立。</p>
+<dl class="metrics">
+<div><dt>八月占回顾期</dt><dd>20%</dd></div>
+<div><dt>甲的八月卡片</dt><dd>30%</dd></div>
+<div><dt>甲占回顾期</dt><dd>10%</dd></div>
+<div><dt>甲的生涯累计</dt><dd>120 <span>小时</span></dd></div>
+</dl>
+<section class="control" aria-label="设定虚构时长">
+<b>假设这两个月合计</b>
+<div role="group" aria-label="虚构总时长">
+<button type="button" aria-pressed="false" data-total="50">50 小时</button>
+<button type="button" aria-pressed="true" data-total="100">100 小时</button>
+<button type="button" aria-pressed="false" data-total="200">200 小时</button>
+</div>
+</section>
+<noscript>请启用本地 JavaScript 查看示例。假设合计 100 小时，两种解释分别得到 6 小时和 3 小时。</noscript>
+<section class="cards" aria-live="polite" aria-atomic="true">
+<article>
+<h2><span>01</span>甲占八月全部游戏的 30%</h2>
+<p class="calc"></p><div class="bars"></div><div class="result"></div>
+</article>
+<article>
+<h2><span>02</span>八月占甲整段回顾期的 30%</h2>
+<p class="calc"></p><div class="bars"></div><div class="result"></div>
+</article>
+</section>
+<p id="context"></p>
+<div class="note"><b>回到真实回顾</b>　确认某月玩过某款游戏，就能按月记下足迹，勾选「时长未知」。不能确定分母时先保留疑问，已知生涯总时长也不能替代当期时长。</div>
+<small>两种解释均为虚构。图中两条的共同满刻度是当前假设的回顾期总时长。示例不代表 Valve 的实际公式，不读取账号、文件或个人记录。</small>
+</main>
+<script type="application/json" id="synthetic">
+{"referenceHours":100,"lifetime":120,"cases":[[[6,14],[4,76]],[[3,17],[7,73]]]}
+</script>
+<script>
+'use strict'
+const data = JSON.parse(document.querySelector('#synthetic').textContent)
+const buttons = document.querySelectorAll('button')
+function render(total) {
+  for (const button of buttons) button.setAttribute('aria-pressed', String(Number(button.dataset.total) === total))
+  const scale = total / data.referenceHours
+  document.querySelectorAll('article').forEach((card, i) => {
+    const rows = data.cases[i].map(pair => pair.map(h => h * scale))
+    const [[a,b],[c]] = rows
+    const denom = i === 0 ? a + b : a + c
+    card.querySelector('.calc').textContent = (i === 0 ? '八月共 ' : '甲共 ') + denom + ' 小时 × 30% = ' + a + ' 小时'
+    const bars = card.querySelector('.bars')
+    bars.replaceChildren()
+    rows.forEach(([first, second], j) => {
+      const line = document.createElement('div')
+      line.className = 'row'
+      line.innerHTML = '<span></span><b></b><span></span>'
+      line.children[0].textContent = (j === 0 ? '八月' : '九月') + ' · ' + (first + second) + ' 小时'
+      line.children[1].textContent = '甲 ' + first + ' 小时'
+      line.children[2].textContent = '乙 ' + second + ' 小时'
+      const bar = document.createElement('div')
+      bar.className = 'track'
+      bar.setAttribute('aria-hidden', 'true')
+      bar.innerHTML = '<i></i><span></span>'
+      bar.children[0].style.width = first * 100 / total + '%'
+      bar.children[1].style.width = second * 100 / total + '%'
+      bars.append(line, bar)
+    })
+    card.querySelector('.result').textContent = '甲在' + (a > c ? '八月' : '九月') + '玩得更久，多 ' + Math.abs(a-c) + ' 小时'
+  })
+  const within = total / 10
+  document.querySelector('#context').textContent = '两组都符合四个数字，连哪个月玩甲更久都能得出相反答案。两组的甲都是期内 ' + within + ' 小时，加上早先的 ' + (data.lifetime - within) + ' 小时，生涯共 120 小时。'
+}
+for (const btn of buttons) btn.addEventListener('click', () => render(Number(btn.dataset.total)))
+render(data.referenceHours)
+</script>
+</body>
+</html>
