@@ -80,3 +80,70 @@
 3. **其余九个月（03–09、12 月）真实画幅试排**：下轮优先按 [制作顺序建议](2026-production.md) 推进 **三月（手牌拖拽叠加）**、**九月（街道折起并串联九至十一月连章节奏）** 及 **十二月 B2（左侧红桌布与十二道小食钟点回看）**。
 4. **真实 WebView2 原生窗口、系统缩放、实机触屏与声效混音**：当前试排全离线静音，01 / 02 / 11 的真实音效/配音及 WebView2 原生窗口表现待对应环节验收。
 5. **原片 2K 核验与发行准入**：01 / 02 等仅留有 1600×900 Flow 图库副本的素材及全部授权/校验/发行白名单，交由资产工程负责人独立复核。
+
+---
+
+## 五、第二轮联合设计：全年 12 月统一契约、三母版接入与重点章实测（03–09 / 12）
+
+2026-12-24 晚续推。第一轮规范已由主工程合入 `app/src/topics/`（`49a7a4d`）与十月 v07 体验版（`c12106b`）。按三项正式拍板（支持 `tone: 'dark' | 'light'` 三母版、三梯队特色交互、跨年前除 10 月外统一静音），已完成全年 12 月舞台注册表定稿与剩余 8 章离线联合试排。
+
+- **全年统一结构化契约**：[docs/creative/2026-stage-registry.json](2026-stage-registry.json)（覆盖 `01–12` 全部 `topicId`、`layout`、`tone`、`contentAlign`、`bleedCrop`、色板、`safeArea`、`keepOutRegions` 与三梯队触点/文案，供主工程一次性合入 `app/src/topics/`）
+- **第二轮离线联合试排入口**：[assets_review/layout-review-v02/index.html](../../assets_review/layout-review-v02/index.html)（含 `03 / 04 / 05 / 06 / 07 / 08 / 09 / 12` 全部 8 章、`05` 暗崖叠字 vs 35/65 分栏一键对照、6 组同构合成样本、三阅读态、减少动态与 `G` 键碰撞遥测）
+- **第二轮校验与实测报告**：[candidates.json](../../assets_review/layout-review-v02/candidates.json) · [verify.mjs](../../assets_review/layout-review-v02/verify.mjs) · [verify-report.json](../../assets_review/layout-review-v02/verify-report.json)
+
+### 1. 全年三母版与三梯队归类总表
+
+| 月份 | `topicId`（对齐 `app/src/topics.ts`） | 母版 (`layout` / `tone`) | 交互梯队 | 安全区 `[x, y, w, h]` | 主触点 `[u, v]` 与核心动作 |
+| --- | --- | --- | --- | --- | --- |
+| **01** | `arcadia-open`（兼容 `snow-line`） | `overlay` / `dark` | 轻量机关 | `[0.045, 0.14, 0.33, 0.54]` | `[0.880, 0.585]` 松开气球，躺椅留原地计费 |
+| **02** | `auto-save` | `overlay` / `dark` | 轻量机关 | `[0.045, 0.15, 0.33, 0.54]` | `[0.714, 0.583]` 按回车纸面斜向续写，侧影静止 |
+| **03** | `one-more-floor` | `overlay` / `light` (`align: top`) | 轻量机关 | `[0.04, 0.11, 0.34, 0.43]` | `[0.312, 0.818]` 储君大剑牌蓄势/收回（骨手压前） |
+| **04** | `lunar-studio` | `split` / `light` | 轻巧微交互 | `[0.035, 0.14, 0.315, 0.68]` | `[0.605, 0.445]` 相纸显影梨花小院与蓝腕环微亮 |
+| **05** | `snow-turn` | `overlay` / `dark`（实测胜出） | 轻巧微交互 | `[0.04, 0.15, 0.285, 0.54]` | `[0.518, 0.725]` 沿弯心出弯露雪峰与青枫流线 |
+| **06** | `seventh-window` | `overlay` / `dark` | 轻巧微交互 | `[0.045, 0.16, 0.285, 0.54]` | `[0.635, 0.448]` 调焦微旋点亮红窗双筒镜两点反光 |
+| **07** | `full-sail` | `overlay` / `light` (`align: top`) | 轻巧微交互 | `[0.04, 0.12, 0.32, 0.46]` | `[0.562, 0.618]` 拉紧主缆，三道白帆受风微亮 |
+| **08** | `five-towers` | `overlay` / `light` | 轻巧微交互 | `[0.045, 0.15, 0.295, 0.54]` | `[0.545, 0.615]` 五座彩塔依次灯号接力，对岸挥手回应 |
+| **09** | `autumn-rise` | `overlay` / `dark` (`bleedCrop: 0.025`) | 轻巧微交互 | `[0.045, 0.15, 0.32, 0.50]` | `[0.815, 0.495]` 老楼七扇分形红窗逐层上行、银杏逆升 |
+| **10** | `ink-rain` | `overlay` / `dark` | **旗舰声画** | `[0.045, 0.16, 0.33, 0.54]` | `[0.717, 0.854]` 按住倒月单次碰刃定格（v07 清锋） |
+| **11** | `sunset-radio` | `split` / `dark` | 轻量机关 | `[0.035, 0.14, 0.315, 0.68]` | `[0.801, 0.877]` 旋钮三频道调频指针 + 画外安全坞 |
+| **12** | `twelve-chimes` | `overlay` / `dark` | **旗舰收官** | `[0.045, 0.16, 0.33, 0.54]` | `[0.678, 0.503]` 盘心总览 + 盘沿 12 道小食钟点回看 |
+
+### 2. 第二轮实测暴露并根治的 5 项前端接入关键细节
+
+供主工程将 `tone: 'light'` 与剩余 9 章合入 `app/src/topics/` 时直接复用，避免踩坑：
+
+1. **05 月择优实测结论（推荐 `overlay` 暗崖叠字）**：
+   - 在 `1600×900`（简版）、`1280×720`（完整）、`960×600`（极限长标题）三组实测对照中，`overlay` 方案画框面积分别达 `968,256 / 584,428 / 348,198 px²`，比 `split`（`505,948 / 324,319 / 182,269 px²`）大 **80%–91%**，低机位山道速度感压倒性胜出，且三组全部 **0 px² 碰撞**。
+   - **前提约束**：简版（`view === 'short'`）下底部足迹卡片收起后，必须给 `overlay` 贴右画框设置 **最大宽上限 `0.82 × W`**（保留左侧安全阅读走廊）并把 `05 / 06 / 08` 安全区宽收在 `0.285 / 0.285 / 0.295`，否则 1600×900 简版画框过度左扩会擦碰 05 富士山左坡、06 第一道金弧和 08 小岛岬角。
+2. **浅色画卷 `tone: 'light'` 与 `contentAlign: 'top'`（03 / 04 / 07 / 08）**：
+   - `stage.css` 中 `.book.monthly-stage` 当前写死 `--ink: #fffaee` 与 `color-scheme: dark`，合入 `tone: 'light'` 时按 `2026-stage-registry.json` 中的 `toneTokens.light` 切换深色墨字与浅纸融边，**严禁在 03/07/08 上叠黑渐变**。
+   - `03`（左下五张底牌顶至 `y = 69.5%`）与 `07`（左下甲板滑轮）须将文案靠左上对齐（`align-items: flex-start`）并略微收紧标题与指标间距；在 `03` 遇极限长标题同时展开大剑牌字幕坞时，字幕坞自动收敛进画框左侧纯羊皮纸真空走廊（`image.x - copyLeft - 14px`），**0 像素盖正文、0 像素盖手牌**。
+3. **09 月原图四周印刷白边裁切（`bleedCrop: 0.025`）**：
+   - 审阅图 `09A.webp` 四周带约 1.4% 浅米白扫描边，在深靛蓝暗夜叠字下会露出白框；展示层对 `09` 施加 `transform: scale(1.045)`（置于 `overflow: hidden` 画框内、纯画面除外）即可无损去白边，不改原图。
+4. **12 月盘沿十二道小食的热区透传与主触点避顶**：
+   - 原 `12` 点星树姜饼 `[0.678, 0.168]` 在矮屏双行顶栏下易贴顶降级落至右上香槟杯；将主触点稳妥移至**盘心金叉金匙枢纽 `[0.678, 0.503]`**，同时将 12 枚盘沿小食热区作为独立于 `aria-hidden` 背景层的可访问按钮组，并把 `.intro`（`stage-main`）设为 `pointer-events: none`（仅 `.chapter-copy` 恢复 `auto`），防止右侧空白遮挡盘沿点击。
+   - **01 点橘子听筒糖**保留《雪线来电》纪念外观，回看目标严格指向已定稿 **F《乐园照常营业》(`arcadia-open`)**。
+5. **第二轮无头验收结果**：
+   - `node assets_review/layout-review-v02/verify.mjs` 全绿通过：8 张审阅图 SHA-256 核验通过；**144 组布局矩阵**（6 视口 × 3 阅读态 × 8 章）0 桌面主体碰撞、0 横向溢出（含 320×568）、严格 16∶9；6 组合成样本跨 8 章切换正文与足迹逐字一致；03/04/05/06/07/08/09/12 全部交互与 12 月键盘方向键巡览不误翻月通过；0 控制台错误、0 外部网络请求。
+
+---
+
+## 六、8 个月 2K+ 母版核查进展与待决项
+
+运行 `node tools/asset-pipeline/audit-2026.mjs` 复核现状：`status: passed`、`failures: 0`、体积预算健康（14.08 MB / 150 MB），`2kWarnings: 8`（`03 / 10 / 11 / 12` 已有 2K+ 原片，`01 / 02 / 04 / 05 / 06 / 07 / 08 / 09` 当前仅 1600×900）。
+
+1. **本机全盘核查结论**：已扫描 `assets_raw/` 与 `assets_review/` 全部高分辨率文件，确认这 8 幅最终定稿在本机确实只有 `1600 × 900` Google Flow 图库审阅副本（`year-2026-base/hero/v01/` 中的 2720×1530 `m01/m02/m04.jpg` 为已淘汰首轮旧稿，不可混用）。
+2. **云端 Google Flow 通道检查**：通过内置浏览器只读访问 `https://labs.google/fx/tools/flow` 后跳转至 `https://flow.google.com/about` 未登录着陆页（`batchexecute` 返回 `HTTP 401`），点击进入时需跳转至受保护的 `accounts.google.com` 登录页（安全边界拦截，留给用户自行登录）。未尝试绕过登录，也未触发任何生成或积分扣费。
+3. **8 幅待取回 2K 原片的精准 Flow 图库检索清单**（全部于 2026-12-24 以 Ultra / Nano Banana 3 / 2K / 16:9 / 0 积分生成，用户完成浏览器登录即可逐一 0 积分下载原图并复跑 `audit-2026.mjs`）：
+
+| 月 | 资产 ID | 本地当前文件（1600×900） | Google Flow 图库 `flowTitle` 检索名 |
+| --- | --- | --- | --- |
+| 01 | `theme.2026.m01.background.arcadia02-f` | `assets_raw/arcadia/hero/v02/F.webp` | `Travel lithograph of alien lands…` |
+| 02 | `theme.2026.m02.background.review01-a` | `assets_raw/four-months/hero/v01/02A.webp` | `Typewriter on desk in rain` |
+| 04 | `theme.2026.m04.background.base04b` | `assets_raw/year-2026-base/hero/v04/m04b.webp` | `Modify girl holding photograph` |
+| 05 | `theme.2026.m05.background.base05` | `assets_raw/year-2026-base/hero/v05/m05.webp` | `Replacing car in racing poster` |
+| 06 | `theme.2026.m06.background.review01-c` | `assets_raw/four-months/hero/v01/06C.webp` | `Spy poster with woman in window…` |
+| 07 | `theme.2026.m07.background.base03` | `assets_raw/year-2026-base/hero/v03/m07.webp` | `Retouching Caribbean woodcut print` |
+| 08 | `theme.2026.m08.background.base03` | `assets_raw/year-2026-base/hero/v03/m08.webp` | `Refining hand-drawn island map i…` |
+| 09 | `theme.2026.m09.background.review01-a` | `assets_raw/four-months/hero/v01/09A.webp` | `Architectural etching of twiligh…` |
+

@@ -1,0 +1,486 @@
+{
+  "schemaVersion": 2,
+  "asOf": "2026-12-24",
+  "scope": "GOdyssey 2026 全年十二个月舞台排版与三梯队特色交互统一契约。供主工程一次性合入 app/src/topics/。所有候选用图仍为 releaseEligible: false，跨年前除 10 月 v07 外其余 11 章保持静音。",
+  "releaseEligible": false,
+  "stackedBreakpointPx": 900,
+  "toneTokens": {
+    "dark": {
+      "colorScheme": "dark",
+      "ink": "#fffaee",
+      "mute": "rgba(255, 250, 238, 0.74)",
+      "line": "rgba(255, 243, 219, 0.24)",
+      "tint": "rgba(8, 12, 22, 0.72)",
+      "hover": "rgba(255, 255, 255, 0.13)",
+      "dockBg": "rgba(11, 13, 22, 0.90)",
+      "dockInk": "#fff7e8"
+    },
+    "light": {
+      "colorScheme": "light",
+      "ink": "#1c1814",
+      "mute": "rgba(28, 24, 20, 0.72)",
+      "line": "rgba(28, 24, 20, 0.20)",
+      "tint": "rgba(252, 248, 240, 0.80)",
+      "hover": "rgba(28, 24, 20, 0.08)",
+      "dockBg": "rgba(248, 244, 236, 0.94)",
+      "dockInk": "#1c1814"
+    }
+  },
+  "tiers": {
+    "flagship": ["10", "12"],
+    "mechanism": ["01", "02", "03", "11"],
+    "subtle": ["04", "05", "06", "07", "08", "09"]
+  },
+  "soundPolicy": {
+    "default": "silent-pre-2027",
+    "exceptions": {
+      "10": "ink-rain.hero.v07"
+    }
+  },
+  "months": [
+    {
+      "month": "01",
+      "topicId": "arcadia-open",
+      "legacyAliases": ["snow-line"],
+      "title": "乐园照常营业",
+      "variant": "F · 今日宜度假",
+      "assetId": "theme.2026.m01.background.arcadia02-f",
+      "reviewFile": "assets_review/year-2026-base-v11/m01.webp",
+      "tier": "mechanism",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#120d16",
+        "sky": "#6d3d56",
+        "accent": "#ffd074",
+        "glow": "#a95cff",
+        "tuple": ["#120d16", "#6d3d56", "#ffd074"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.14, "width": 0.33, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "行星与星环", "rect": [0.495, 0.055, 0.39, 0.415] },
+        { "name": "紫色时空裂隙", "rect": [0.595, 0.0, 0.355, 0.49] },
+        { "name": "月亮气球", "rect": [0.848, 0.365, 0.095, 0.195] },
+        { "name": "红黄阳伞与空躺椅", "rect": [0.735, 0.61, 0.14, 0.275] }
+      ],
+      "touch": {
+        "anchor": [0.880, 0.585],
+        "label": "松开气球",
+        "activeLabel": "拉回气球",
+        "caption": "绳结松开，气球飘向紫色裂隙——沙滩上的躺椅仍在按分钟计费。",
+        "resetMs": 4600,
+        "reducedMotionFallback": "原位展示虚线升空轨迹与计费提示，不播放飞行位移动画。"
+      }
+    },
+    {
+      "month": "02",
+      "topicId": "auto-save",
+      "title": "谁在替我存档",
+      "variant": "A · 雨窗侧影",
+      "assetId": "theme.2026.m02.background.review01-a",
+      "reviewFile": "assets_review/year-2026-base-v11/m02.webp",
+      "tier": "mechanism",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#060e0f",
+        "sky": "#274736",
+        "accent": "#e6d4a2",
+        "glow": "#4fa86c",
+        "tuple": ["#060e0f", "#274736", "#e6d4a2"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.15, "width": 0.33, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "木门门闩", "rect": [0.405, 0.415, 0.095, 0.18] },
+        { "name": "雨窗静止侧影", "rect": [0.63, 0.0, 0.135, 0.375] },
+        { "name": "绿罩台灯", "rect": [0.733, 0.285, 0.21, 0.145] },
+        { "name": "墨绿打字机", "rect": [0.658, 0.525, 0.295, 0.39] }
+      ],
+      "touch": {
+        "anchor": [0.714, 0.583],
+        "label": "按回车续写",
+        "activeLabel": "续写一行",
+        "caption": "02:14 · 门闩已扣紧，墨带尚余半卷。",
+        "resetMs": 5200,
+        "lines": [
+          "02:14 · 门闩已扣紧，墨带尚余半卷。",
+          "02:15 · 窗外雨声未停，灯下纸页仍暖。",
+          "02:16 · 上一份进度已妥善归档。"
+        ],
+        "reducedMotionFallback": "跳过逐字敲击动画直接显现完整墨字；雨窗侧影始终静止。"
+      }
+    },
+    {
+      "month": "03",
+      "topicId": "one-more-floor",
+      "title": "再贪一层",
+      "variant": "v04 · 五张底牌 · 蓄势",
+      "assetId": "theme.one-more-floor.background.ac-draw",
+      "reviewFile": "assets_review/year-2026-base-v11/m03.webp",
+      "tier": "mechanism",
+      "layout": "overlay",
+      "tone": "light",
+      "contentAlign": "top",
+      "palette": {
+        "paper": "#f2e6cf",
+        "sky": "#d9c5a0",
+        "accent": "#9e301d",
+        "glow": "#c4842f",
+        "inkOverride": "#2c1e16",
+        "tuple": ["#f2e6cf", "#d9c5a0", "#9e301d"]
+      },
+      "safeArea": { "x": 0.04, "y": 0.11, "width": 0.34, "height": 0.43 },
+      "keepOutRegions": [
+        { "name": "左下五张手牌", "rect": [0.015, 0.695, 0.44, 0.305] },
+        { "name": "右侧路线图与尖塔", "rect": [0.425, 0.03, 0.555, 0.94] }
+      ],
+      "touch": {
+        "anchor": [0.312, 0.818],
+        "label": "收起剑牌",
+        "activeLabel": "抽出蓄势",
+        "caption": "骨手仍压住大剑牌右下角——再往前推一点，就该出这一剑了。",
+        "resetMs": 0,
+        "cards": [
+          { "name": "火焰屏障", "role": "铁甲战士", "caption": "盾缘那圈火从纸背烧了上来。队友圈了篝火，有人却觉得自己已经带了一个。" },
+          { "name": "刀刃之舞", "role": "静默猎手", "caption": "三把银刀顺着绿风排开。顺着刀尖望过去，路上也正好有三只精英。" },
+          { "name": "电击", "role": "故障机器人", "caption": "铜壳已经裂成几瓣，蓝白色电弧还把它们拴在一起。牌堆最亮的地方，恰好是那道裂缝。" },
+          { "name": "君王之剑", "role": "储君", "caption": "骨手还压着剑牌的一角。再往前推一点，就该出这一剑了。" },
+          { "name": "出击", "role": "亡灵契约师", "caption": "奥斯提的指尖伸到牌边。人还在犹豫，这只手已经替大家选好了路。" }
+        ],
+        "reducedMotionFallback": "在「蓄势抽出」与「收回牌堆」两个静态位直接切换，紫色骨手始终压在剑牌前方。"
+      }
+    },
+    {
+      "month": "04",
+      "topicId": "lunar-studio",
+      "title": "月背照相馆",
+      "variant": "v04 · 宽袖小手",
+      "assetId": "theme.2026.m04.background.base04b",
+      "reviewFile": "assets_review/year-2026-base-v11/m04.webp",
+      "tier": "subtle",
+      "layout": "split",
+      "tone": "light",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#e7edf3",
+        "sky": "#c6d6e8",
+        "accent": "#1864ab",
+        "glow": "#5eb8ff",
+        "inkOverride": "#142030",
+        "tuple": ["#e7edf3", "#c6d6e8", "#1864ab"]
+      },
+      "safeArea": { "x": 0.035, "y": 0.14, "width": 0.315, "height": 0.68 },
+      "keepOutRegions": [
+        { "name": "宇航手套", "rect": [0.175, 0.485, 0.42, 0.515] },
+        { "name": "梨花小院相纸", "rect": [0.475, 0.265, 0.26, 0.36] },
+        { "name": "宽袖小手与蓝腕环", "rect": [0.695, 0.0, 0.305, 1.0] }
+      ],
+      "touch": {
+        "anchor": [0.605, 0.445],
+        "label": "轻擦显影",
+        "activeLabel": "恢复相纸",
+        "caption": "蓝腕环微亮，洁白月面舱里的相纸缓缓显出一座梨花小院。",
+        "resetMs": 4600,
+        "reducedMotionFallback": "跳过扫光显影过渡，直接切换相纸温润显影与蓝腕环高亮静帧。"
+      }
+    },
+    {
+      "month": "05",
+      "topicId": "snow-turn",
+      "title": "出弯见雪山",
+      "variant": "v05 · 熊猫配色",
+      "assetId": "theme.2026.m05.background.base05",
+      "reviewFile": "assets_review/year-2026-base-v11/m05.webp",
+      "tier": "subtle",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "layoutDecisionNote": "经 1600x900 / 1280x720 / 960x600 实测对照：暗崖叠字版（右界收紧至 34.5%）既保持 0 像素遮挡雪峰与熊猫车，又比 65% 分栏画幅多出约 32% 视野面积，低机位山道速度感显著更强，择优采用 overlay。",
+      "palette": {
+        "paper": "#0a0e16",
+        "sky": "#235c84",
+        "accent": "#9be37a",
+        "glow": "#7ad0ff",
+        "tuple": ["#0a0e16", "#235c84", "#9be37a"]
+      },
+      "safeArea": { "x": 0.04, "y": 0.15, "width": 0.285, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "富士山雪峰", "rect": [0.23, 0.15, 0.43, 0.27] },
+        { "name": "熊猫三门斜背车", "rect": [0.565, 0.13, 0.435, 0.82] }
+      ],
+      "touch": {
+        "anchor": [0.518, 0.725],
+        "label": "出弯见雪",
+        "activeLabel": "收油回稳",
+        "caption": "贴着山道弯心掠过，青枫飞起的一刻，整座雪山在出口展开。",
+        "resetMs": 4400,
+        "reducedMotionFallback": "不播速度流线与枫叶飘移，静态标出弯心出弯弧线与雪山微光。"
+      }
+    },
+    {
+      "month": "06",
+      "topicId": "seventh-window",
+      "title": "第七扇窗",
+      "variant": "C · 她也在看",
+      "assetId": "theme.2026.m06.background.review01-c",
+      "reviewFile": "assets_review/year-2026-base-v11/m06.webp",
+      "tier": "subtle",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#04050a",
+        "sky": "#2a2736",
+        "accent": "#e5ba67",
+        "glow": "#d94330",
+        "tuple": ["#04050a", "#2a2736", "#e5ba67"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.16, "width": 0.285, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "第一道金弧与膛线", "rect": [0.277, 0.0, 0.46, 0.99] },
+        { "name": "红窗与双筒镜反光", "rect": [0.595, 0.395, 0.07, 0.105] },
+        { "name": "礼服剪影与酒杯", "rect": [0.71, 0.08, 0.24, 0.92] }
+      ],
+      "touch": {
+        "anchor": [0.635, 0.448],
+        "label": "转动调焦",
+        "activeLabel": "收起镜筒",
+        "caption": "金环刚刚拧清，对面红窗里也亮起两点镜片反光——她也在看着你。",
+        "resetMs": 4600,
+        "reducedMotionFallback": "不旋转膛线光环，静态点亮红窗双筒镜两点反光与准星框。"
+      }
+    },
+    {
+      "month": "07",
+      "topicId": "full-sail",
+      "title": "满港等一拍",
+      "variant": "v03 · 小黑旗与满帆",
+      "assetId": "theme.2026.m07.background.base03",
+      "reviewFile": "assets_review/year-2026-base-v11/m07.webp",
+      "tier": "subtle",
+      "layout": "overlay",
+      "tone": "light",
+      "contentAlign": "top",
+      "palette": {
+        "paper": "#d8e1e2",
+        "sky": "#89a5ad",
+        "accent": "#a63222",
+        "glow": "#2f6b7c",
+        "inkOverride": "#11252e",
+        "tuple": ["#d8e1e2", "#89a5ad", "#a63222"]
+      },
+      "safeArea": { "x": 0.04, "y": 0.12, "width": 0.32, "height": 0.46 },
+      "keepOutRegions": [
+        { "name": "左下前景甲板与滑轮", "rect": [0.0, 0.72, 0.45, 0.28] },
+        { "name": "小黑旗与满帆主船", "rect": [0.44, 0.045, 0.515, 0.81] }
+      ],
+      "touch": {
+        "anchor": [0.562, 0.618],
+        "label": "拉紧缆绳",
+        "activeLabel": "松缆回稳",
+        "caption": "缆绳一紧，白帆依次鼓满海风，桅顶那面小黑旗跟着浪线出发。",
+        "resetMs": 4400,
+        "reducedMotionFallback": "静态提亮三道鼓帆受风轮廓，跳过帆布波浪动画。"
+      }
+    },
+    {
+      "month": "08",
+      "topicId": "five-towers",
+      "title": "五塔传声",
+      "variant": "v03 · 五座彩塔",
+      "assetId": "theme.2026.m08.background.base03",
+      "reviewFile": "assets_review/year-2026-base-v11/m08.webp",
+      "tier": "subtle",
+      "layout": "overlay",
+      "tone": "light",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#c7ecef",
+        "sky": "#55bacb",
+        "accent": "#c84f1d",
+        "glow": "#f2a93b",
+        "inkOverride": "#0c2d38",
+        "tuple": ["#c7ecef", "#55bacb", "#c84f1d"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.15, "width": 0.295, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "五塔群岛与橙色帐篷", "rect": [0.295, 0.13, 0.675, 0.85] }
+      ],
+      "touch": {
+        "anchor": [0.545, 0.615],
+        "label": "点塔传声",
+        "activeLabel": "重置灯号",
+        "caption": "红、黄、黑、绿、蓝五座信号塔依次接力亮灯，峡谷对岸的同伴挥手回应。",
+        "resetMs": 4800,
+        "towers": [
+          { "name": "红塔", "color": "#eb5244", "pos": [0.545, 0.615] },
+          { "name": "黄塔", "color": "#f6bf42", "pos": [0.555, 0.235] },
+          { "name": "黑塔", "color": "#d6e5ee", "pos": [0.730, 0.165] },
+          { "name": "绿塔", "color": "#6bd16b", "pos": [0.705, 0.455] },
+          { "name": "蓝塔", "color": "#55b8ff", "pos": [0.855, 0.610] }
+        ],
+        "companionPos": [0.755, 0.720],
+        "reducedMotionFallback": "五座塔灯与对岸回应气泡同步静亮，静音不依赖声音也可完整读懂接力。"
+      }
+    },
+    {
+      "month": "09",
+      "topicId": "autumn-rise",
+      "title": "秋天往上落",
+      "variant": "A · 窗里有窗",
+      "assetId": "theme.2026.m09.background.review01-a",
+      "reviewFile": "assets_review/year-2026-base-v11/m09.webp",
+      "tier": "subtle",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "bleedCrop": 0.025,
+      "palette": {
+        "paper": "#07111e",
+        "sky": "#1e3750",
+        "accent": "#f4c762",
+        "glow": "#d8382e",
+        "tuple": ["#07111e", "#1e3750", "#f4c762"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.15, "width": 0.32, "height": 0.50 },
+      "keepOutRegions": [
+        { "name": "翻折斑马线与银杏流", "rect": [0.35, 0.03, 0.33, 0.92] },
+        { "name": "老楼分形红窗群", "rect": [0.75, 0.22, 0.22, 0.55] }
+      ],
+      "touch": {
+        "anchor": [0.815, 0.495],
+        "label": "窗光上行",
+        "activeLabel": "平息街景",
+        "caption": "银杏逆着重力往上落，老楼重复窗格里的红光逐层传递到天际。",
+        "resetMs": 4600,
+        "windows": [
+          [0.816, 0.642], [0.878, 0.642],
+          [0.784, 0.532], [0.878, 0.518],
+          [0.816, 0.415], [0.919, 0.408],
+          [0.878, 0.288]
+        ],
+        "reducedMotionFallback": "不播银杏逆升动画，静态点亮老楼七扇红窗的分形递归光框。"
+      }
+    },
+    {
+      "month": "10",
+      "topicId": "ink-rain",
+      "title": "比雨快一刀",
+      "variant": "02 B · v07 清锋",
+      "assetId": "theme.ink-rain.background.b",
+      "reviewFile": "assets_review/year-2026-base-v11/m10.webp",
+      "tier": "flagship",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#091218",
+        "sky": "#2b4952",
+        "accent": "#e7d4a8",
+        "glow": "#c53727",
+        "tuple": ["#091218", "#2b4952", "#e7d4a8"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.16, "width": 0.33, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "并肩伞客与石拱", "rect": [0.56, 0.12, 0.34, 0.54] },
+        { "name": "水中倒月与交锋区", "rect": [0.52, 0.56, 0.40, 0.38] }
+      ],
+      "touch": {
+        "anchor": [0.717, 0.854],
+        "label": "按住倒月",
+        "activeLabel": "松开落穗",
+        "caption": "水面之上始终并肩，水中双刃只拼这一刀；松手后半截红穗落水。",
+        "v07Ref": "docs/creative/ink-rain/selection.json",
+        "reducedMotionFallback": "保留静帧、静止倒月轮廓与文字状态，体验版完整声画以 v07 清锋为准。"
+      }
+    },
+    {
+      "month": "11",
+      "topicId": "sunset-radio",
+      "title": "日落调频",
+      "variant": "L · 赃款有主",
+      "assetId": "theme.sunset-radio.background.l",
+      "reviewFile": "assets_review/year-2026-base-v11/m11.webp",
+      "tier": "mechanism",
+      "layout": "split",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#1b1021",
+        "sky": "#8f3c55",
+        "accent": "#ffbe6b",
+        "glow": "#ff5436",
+        "tuple": ["#1b1021", "#8f3c55", "#ffbe6b"]
+      },
+      "safeArea": { "x": 0.035, "y": 0.14, "width": 0.315, "height": 0.68 },
+      "keepOutRegions": [
+        { "name": "黄车与两名劫匪", "rect": [0.035, 0.285, 0.34, 0.66] },
+        { "name": "短吻鳄与钱袋", "rect": [0.36, 0.37, 0.56, 0.59] },
+        { "name": "右下老式电台", "rect": [0.745, 0.72, 0.235, 0.25] }
+      ],
+      "touch": {
+        "anchor": [0.801, 0.877],
+        "label": "换台",
+        "activeLabel": "下一台",
+        "caption": "FM 89.4 路况台：请绕开棕榈大道。两名劫匪把车停在了案发现场。",
+        "resetMs": 4600,
+        "forbidHueRotate": true,
+        "channels": [
+          { "key": "traffic", "name": "路况台", "freq": "FM 89.4", "line": "请绕开棕榈大道。两名劫匪把车停在了案发现场。" },
+          { "key": "music", "name": "点歌台", "freq": "FM 96.8", "line": "黄车上的两位想点一首摇篮曲，最好马上见效。" },
+          { "key": "news", "name": "新闻台", "freq": "FM 104.2", "line": "警方找到了失款。目前还没有人愿意去拿。" }
+        ],
+        "reducedMotionFallback": "直接切换刻度指针与三台字幕，严禁对插画执行 hue-rotate。"
+      }
+    },
+    {
+      "month": "12",
+      "topicId": "twelve-chimes",
+      "title": "十二声开饭",
+      "variant": "B2 · 零点开席 · 十二道彩蛋",
+      "assetId": "theme.2026.m12.background.chimes02b",
+      "reviewFile": "assets_review/year-2026-base-v11/m12.jpg",
+      "tier": "flagship",
+      "layout": "overlay",
+      "tone": "dark",
+      "contentAlign": "center",
+      "palette": {
+        "paper": "#3b0c11",
+        "sky": "#6d1b22",
+        "accent": "#f6d27a",
+        "glow": "#ffebaa",
+        "tuple": ["#3b0c11", "#6d1b22", "#f6d27a"]
+      },
+      "safeArea": { "x": 0.045, "y": 0.16, "width": 0.33, "height": 0.54 },
+      "keepOutRegions": [
+        { "name": "餐盘左侧烛光与丝带", "rect": [0.358, 0.13, 0.095, 0.72] },
+        { "name": "整圈瓷盘与十二道小食", "rect": [0.433, 0.07, 0.49, 0.862] }
+      ],
+      "touch": {
+        "anchor": [0.678, 0.503],
+        "label": "按钟点回看",
+        "activeLabel": "下一道小食",
+        "caption": "十二点 · 星树姜饼：叉和勺快碰到树顶了。十二个月都到齐，开饭。",
+        "resetMs": 0,
+        "pivot": [0.67875, 0.503333],
+        "hotspots": [
+          { "month": "01", "targetTopicId": "arcadia-open", "targetTitle": "乐园照常营业", "snack": "橘子听筒糖", "uv": [0.774, 0.216], "story": "保留旧题《雪线来电》纪念糖果；点击回看一月打开已定稿 F《乐园照常营业》。" },
+          { "month": "02", "targetTopicId": "auto-save", "targetTitle": "谁在替我存档", "snack": "打字机黑巧", "uv": [0.844, 0.334], "story": "白纸露出半截。按下最后一粒巧克力键，这个月就存好了。" },
+          { "month": "03", "targetTopicId": "one-more-floor", "targetTitle": "再贪一层", "snack": "金剑巧克力牌", "uv": [0.865, 0.506], "story": "把那张大剑牌抽出来一点。再往上一层，还是先吃掉它？" },
+          { "month": "04", "targetTopicId": "lunar-studio", "targetTitle": "月背照相馆", "snack": "蓝镜头方糖", "uv": [0.843, 0.667], "story": "蓝袖边的一抹光落到镜头上。四月的小相机，正好占了方糖的位置。" },
+          { "month": "05", "targetTopicId": "snow-turn", "targetTitle": "出弯见雪山", "snack": "熊猫车曲奇", "uv": [0.776, 0.786], "story": "白糖霜盖住车顶，黑巧沿车门拉出一道直线。下一道弯就能看见雪山。" },
+          { "month": "06", "targetTopicId": "seventh-window", "targetTitle": "第七扇窗", "snack": "金领结礼服巧克力", "uv": [0.679, 0.833], "story": "黑礼服藏在人群里，只有领结闪了一下。对面那扇窗也亮了。" },
+          { "month": "07", "targetTopicId": "full-sail", "targetTitle": "满港等一拍", "snack": "黑旗帆船蛋糕", "uv": [0.587, 0.782], "story": "把白帆一张张撑满。桅顶留一面小黑旗，等港口一起出发。" },
+          { "month": "08", "targetTopicId": "five-towers", "targetTitle": "五塔传声", "snack": "五色糖塔挞", "uv": [0.514, 0.666], "story": "五座彩塔挤在一只小挞上。隔着山谷喊一声，这回能听清了。" },
+          { "month": "09", "targetTopicId": "autumn-rise", "targetTitle": "秋天往上落", "snack": "银杏红晶冻", "uv": [0.490, 0.501], "story": "猩红的楼折成一块果冻。一片金黄的银杏叶，正从上面往天上落。" },
+          { "month": "10", "targetTopicId": "ink-rain", "targetTitle": "比雨快一刀", "snack": "倒月双刃酥", "uv": [0.513, 0.339], "story": "月亮落在白色酥皮上。两道锋刃只碰这一次，红穗还没落下。" },
+          { "month": "11", "targetTopicId": "sunset-radio", "targetTitle": "日落调频", "snack": "鳄鱼软糖", "uv": [0.578, 0.217], "story": "劫匪忙着分赃，鳄鱼已经咬住了金色钱袋。电台有了今晚的头条。" },
+          { "month": "12", "targetTopicId": "twelve-chimes", "targetTitle": "十二声开饭", "snack": "星树姜饼", "uv": [0.678, 0.168], "story": "叉和勺快碰到树顶了。十二个月都到齐，开饭。" }
+        ],
+        "reducedMotionFallback": "盘沿十二道小食直接静亮可选，点击即显故事卡与跳转入口，不播放钟摆旋转动画。"
+      }
+    }
+  ]
+}
