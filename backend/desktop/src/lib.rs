@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 mod manual;
+mod platform;
+pub mod steam_live;
 
 use std::{
     collections::BTreeSet,
@@ -101,6 +103,7 @@ struct Cache {
     demo: Arc<CheckedV2>,
     library: Arc<RwLock<Arc<Library>>>,
     manual: manual::Service,
+    platform: platform::PlatformRuntime,
 }
 
 impl Cache {
@@ -130,9 +133,18 @@ impl DesktopHost {
                     LibraryState::Unbound,
                 )))),
                 manual: manual::Service::default(),
+                platform: platform::PlatformRuntime::default(),
             },
             profile: None,
         })
+    }
+
+    /// 注入自定义 Steam 传输与凭据实现（供离线测试模拟官方 Web API 与凭据保管，不触碰真实网络或系统凭据库）。
+    pub fn set_steam_transport(&mut self, transport: Arc<dyn steam_live::SteamTransport>) {
+        self.cache.platform.transport = transport;
+        if let Ok(mut guard) = self.cache.platform.cached_key_saved.lock() {
+            *guard = None;
+        }
     }
 
     /// 一次注册全部命令。默认不允许访问个人档案。
@@ -142,6 +154,8 @@ impl DesktopHost {
             .invoke_handler(tauri::generate_handler![
                 read_demo, read_library, library_status, manual::manual_list, manual::manual_apply,
                 manual::manual_backup_status, manual::manual_backup, manual::manual_restore,
+                platform::platform_status, platform::platform_steam_key,
+                platform::platform_preview, platform::platform_apply,
             ])
     }
 

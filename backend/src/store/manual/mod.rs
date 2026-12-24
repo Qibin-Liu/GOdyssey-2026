@@ -93,6 +93,16 @@ impl ManualStore {
         Ok((manual, None))
     }
 
+    /// 将 open_local 持有的排他档案锁无间隙移交给同目录的 ProfileStore。
+    pub fn attach_profile(
+        &mut self, root: &Path, alias: &str,
+    ) -> std::result::Result<ProfileStore, StoreError> {
+        Self::validate_target(root, alias)?;
+        let directory = files::profile_directory(root, alias)?;
+        let lock = self._lock.take().ok_or(StoreError::Busy)?;
+        ProfileStore::open_locked(directory, lock, alias, Mode::Personal, false)
+    }
+
     pub fn list(&mut self, platform: Option<&CheckedV2>) -> Result<ManualList> {
         let platform_version = platform_version(platform)?;
         self.archive.verify_live(&self.instance)?;

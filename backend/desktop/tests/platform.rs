@@ -1,0 +1,449 @@
+use std::sync::{Arc, Mutex};
+
+use godyssey_core::store::{Failure, platform::PlatformError};
+use godyssey_desktop::{DesktopHost, steam_live::SteamTransport};
+use serde_json::{Value, json};
+use tauri::{
+    WebviewWindow, WebviewWindowBuilder,
+    ipc::{CallbackFn, InvokeBody},
+    test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets},
+    webview::InvokeRequest,
+};
+use tempfile::tempdir;
+
+const LOCAL: &str = if cfg!(windows) {
+    "http://tauri.localhost/"
+} else {
+    "tauri://localhost/"
+};
+
+type Window = WebviewWindow<MockRuntime>;
+
+fn invoke(window: &Window, cmd: &str, origin: &str, body: InvokeBody) -> Result<Value, Value> {
+    let request = InvokeRequest {
+        cmd: cmd.into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: origin.parse().unwrap(),
+        body,
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.into(),
+    };
+    get_ipc_response(window, request).map(|body| body.deserialize().unwrap())
+}
+
+fn read(window: &Window, cmd: &str) -> Value {
+    invoke(window, cmd, LOCAL, InvokeBody::Json(json!({}))).unwrap()
+}
+
+#[derive(Default)]
+struct MemorySteamTransport {
+    saved_key: Mutex<Option<String>>,
+    deny: Mutex<bool>,
+}
+
+impl SteamTransport for MemorySteamTransport {
+    fn has_saved_key(&self) -> Result<bool, PlatformError> {
+        Ok(self.saved_key.lock().unwrap().is_some())
+    }
+
+    fn read_saved_key(&self) -> Result<Option<String>, PlatformError> {
+        Ok(self.saved_key.lock().unwrap().clone())
+    }
+
+    fn save_key(&self, api_key: &str) -> Result<(), PlatformError> {
+        *self.saved_key.lock().unwrap() = Some(api_key.to_owned());
+        Ok(())
+    }
+
+    fn clear_key(&self) -> Result<(), PlatformError> {
+        *self.saved_key.lock().unwrap() = None;
+        Ok(())
+    }
+
+    fn fetch_owned_games(
+        &self,
+        _api_key: &str,
+        _steam_id: u64,
+        single_app_id: Option<u32>,
+    ) -> Result<String, Failure> {
+        if *self.deny.lock().unwrap() {
+            return Err(Failure::Denied);
+        }
+        let body = match single_app_id {
+            Some(app_id) => json!({
+                "response": {
+                    "game_count": 1,
+                    "games": [{
+                        "appid": app_id,
+                        "name": "Phantom Blade Synthetic",
+                        "playtime_forever": 150
+                    }]
+                }
+            }),
+            None => json!({
+                "response": {
+                    "game_count": 2,
+                    "games": [
+                        { "appid": 4115450, "name": "Phantom Blade Synthetic", "playtime_forever": 150 },
+                        { "appid": 990102, "name": "Silent Beacon", "playtime_forever": 0 }
+                    ]
+                }
+            }),
+        };
+        Ok(serde_json::to_string(&body).unwrap())
+    }
+
+    fn fetch_player_achievements(
+        &self,
+        _api_key: &str,
+        steam_id: u64,
+        app_id: u32,
+    ) -> Result<Option<String>, Failure> {
+        let body = json!({
+            "playerstats": {
+                "steamID": steam_id.to_string(),
+                "appid": app_id,
+                "success": true,
+                "achievements": [
+                    { "apiname": "FIRST_STEP", "achieved": 1, "unlocktime": 1773558000 },
+                    { "apiname": "LEGACY_ZERO", "achieved": 1, "unlocktime": 0 }
+                ]
+            }
+        });
+        Ok(Some(serde_json::to_string(&body).unwrap()))
+    }
+}
+
+fn setup_with_mock_steam() -> (
+    DesktopHost,
+    tauri::App<tauri::test::MockRuntime>,
+    Window,
+    Arc<MemorySteamTransport>,
+) {
+    let mut host = DesktopHost::new().unwrap();
+    let transport = Arc::new(MemorySteamTransport::default());
+    host.set_steam_transport(transport.clone());
+    let app = host
+        .install(mock_builder())
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    let window = WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    (host, app, window, transport)
+}
+
+#[test]
+fn platform_commands_enforce_main_window_bundled_origin_and_forbid_path_or_secret_fields() {
+    let root = tempdir().unwrap();
+    let target = root.path().join("isolated");
+    let (mut host, app, main, _transport) = setup_with_mock_steam();
+    host.configure_manual(&target, "local").unwrap();
+    let other = WebviewWindowBuilder::new(&app, "other", Default::default())
+        .build()
+        .unwrap();
+
+    for (cmd, body) in [
+        ("platform_status", json!({})),
+        ("platform_steam_key", json!({ "action": "status" })),
+        (
+            "platform_preview",
+            json!({
+                "kind": "xboxStructured",
+                "titles": [{ "scid": "scid-1", "title": "Driftwood Signal", "minutesPlayed": 60 }]
+            }),
+        ),
+        (
+            "platform_apply",
+            json!({
+                "previewToken": "a".repeat(64),
+                "expectedManualVersion": "b".repeat(64)
+            }),
+        ),
+    ] {
+        assert_eq!(
+            invoke(&other, cmd, LOCAL, InvokeBody::Json(body.clone()))
+                .unwrap_err()["code"],
+            "forbidden"
+        );
+        assert!(
+            invoke(
+                &main,
+                cmd,
+                "http://localhost:5173/",
+                InvokeBody::Json(body.clone())
+            )
+            .is_err()
+        );
+        main.navigate("http://tauri.localhost/index.html?x=1".parse().unwrap())
+            .unwrap();
+        assert_eq!(
+            invoke(&main, cmd, LOCAL, InvokeBody::Json(body.clone()))
+                .unwrap_err()["code"],
+            "forbidden"
+        );
+        main.navigate(LOCAL.parse().unwrap()).unwrap();
+    }
+
+    // 平台预览与状态不会在未打开档案时提前建库（platform_status 保持惰性）
+    let status = read(&main, "platform_status");
+    assert_eq!(status["sources"], json!([]));
+    assert!(!target.exists());
+
+    // 禁止路径、Cookie、PSN 财务表及 Nintendo 成就字段
+    for bad in [
+        json!({
+            "kind": "psnGameplay",
+            "path": "C:/private/export.xlsx",
+            "rows": [{ "title": "Glass Harbor", "playedAt": "2026-08-01", "durationSeconds": 600 }]
+        }),
+        json!({
+            "kind": "psnGameplay",
+            "Transaction Detail": [],
+            "rows": [{ "title": "Glass Harbor", "playedAt": "2026-08-01", "durationSeconds": 600 }]
+        }),
+        json!({
+            "kind": "nintendoActivity",
+            "titles": [{ "title": "Clockwork Orchard", "activeDates": ["2026-08-01"], "unlocks": [] }]
+        }),
+    ] {
+        assert_eq!(
+            invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(bad))
+                .unwrap_err()["code"],
+            "forbiddenField"
+        );
+    }
+}
+
+#[test]
+fn end_to_end_four_platforms_preview_commit_key_vault_and_manual_overlap_via_ipc() {
+    let root = tempdir().unwrap();
+    let target = root.path().join("isolated");
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(&target, "local").unwrap();
+
+    // 1. 先创建一条同名手填记录（用于验证平台预览与入库后的重叠核对）
+    let list0 = read(&main, "manual_list");
+    let list1 = invoke(
+        &main,
+        "manual_apply",
+        LOCAL,
+        InvokeBody::Json(json!({
+            "requestId": "manual-1",
+            "expectedVersion": list0["version"],
+            "action": "create",
+            "entry": {
+                "title": "Phantom Blade Synthetic",
+                "device": "PC",
+                "source": "Steam",
+                "minutes": 60,
+                "precision": "month",
+                "date": "2026-08"
+            }
+        })),
+    )
+    .unwrap();
+    let mut manual_ver = list1["version"].as_str().unwrap().to_owned();
+
+    // 2. Steam 官方 Key 保管：保存合法 32 位 Hex，不回显密钥，只返回布尔状态
+    assert_eq!(
+        invoke(
+            &main,
+            "platform_steam_key",
+            LOCAL,
+            InvokeBody::Json(json!({ "action": "save", "apiKey": "not-32-hex" }))
+        )
+        .unwrap_err()["code"],
+        "invalidInput"
+    );
+    let key_hex = "0123456789ABCDEF0123456789ABCDEF";
+    let key_saved = invoke(
+        &main,
+        "platform_steam_key",
+        LOCAL,
+        InvokeBody::Json(json!({ "action": "save", "apiKey": key_hex })),
+    )
+    .unwrap();
+    assert_eq!(key_saved, json!({ "steamKeySaved": true }));
+    assert!(!key_saved.to_string().contains(key_hex));
+
+    // 3. Steam 单作官方 API 预览（使用已存 Key，单 AppID 4115450）-> 此时未写盘，read_library 仍无平台快照
+    let steam_preview = invoke(
+        &main,
+        "platform_preview",
+        LOCAL,
+        InvokeBody::Json(json!({
+            "kind": "steamOfficialLive",
+            "steamId": "76561198000000042",
+            "useSavedKey": true,
+            "scope": { "mode": "singleWithAchievements", "appId": 4115450 }
+        })),
+    )
+    .unwrap();
+    assert_eq!(steam_preview["platform"], "steam");
+    assert_eq!(steam_preview["summary"]["newGames"], 1);
+    assert_eq!(steam_preview["summary"]["manualOverlaps"], 1);
+    assert!(read(&main, "read_library")["snapshot"].is_null());
+
+    // 确认入库 Steam 官方单作
+    let applied_steam = invoke(
+        &main,
+        "platform_apply",
+        LOCAL,
+        InvokeBody::Json(json!({
+            "previewToken": steam_preview["previewToken"],
+            "expectedManualVersion": manual_ver
+        })),
+    )
+    .unwrap();
+    assert_eq!(applied_steam["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(applied_steam["list"]["entries"][0]["counting"], "review");
+    manual_ver = applied_steam["list"]["version"].as_str().unwrap().to_owned();
+
+    // 同一预览令牌不可重放
+    assert_eq!(
+        invoke(
+            &main,
+            "platform_apply",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "previewToken": steam_preview["previewToken"],
+                "expectedManualVersion": manual_ver
+            }))
+        )
+        .unwrap_err()["code"],
+        "stalePreview"
+    );
+
+    // 4. 继续接入 Steam Replay（免 Key 补充占比）+ PSN + Xbox + Nintendo
+    for payload in [
+        json!({
+            "kind": "steamReplay",
+            "year": 2026,
+            "decemberPartial": true,
+            "cutoffDate": "2026-12-14",
+            "monthlyShares": [
+                { "month": "2026-08", "fraction": 0.6 },
+                { "month": "2026-12", "fraction": 0.4 }
+            ]
+        }),
+        json!({
+            "kind": "psnGameplay",
+            "ignoredSheets": ["Transaction Detail", "Stars"],
+            "rows": [
+                { "title": "Glass Harbor", "playedAt": "2026-08-19T20:00:00+08:00", "durationSeconds": 5400 }
+            ]
+        }),
+        json!({
+            "kind": "xboxStructured",
+            "titles": [
+                {
+                    "scid": "00000000-0000-4000-a000-000000000401",
+                    "title": "Driftwood Signal",
+                    "device": "Xbox Series X",
+                    "minutesPlayed": 240,
+                    "achievements": [
+                        { "id": "ach-1", "timeUnlocked": "2026-08-21T10:00:00Z" },
+                        { "id": "ach-360", "timeUnlocked": null }
+                    ]
+                }
+            ]
+        }),
+        json!({
+            "kind": "nintendoActivity",
+            "titles": [
+                {
+                    "titleId": "0100999000001000",
+                    "title": "Clockwork Orchard",
+                    "device": "Switch 2",
+                    "cumulativeMinutes": 180,
+                    "daily": [{ "date": "2026-09-05", "minutes": 45 }]
+                }
+            ]
+        }),
+    ] {
+        let prev = invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(payload)).unwrap();
+        let res = invoke(
+            &main,
+            "platform_apply",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "previewToken": prev["previewToken"],
+                "expectedManualVersion": manual_ver
+            })),
+        )
+        .unwrap();
+        manual_ver = res["list"]["version"].as_str().unwrap().to_owned();
+    }
+
+    // 5. 核对最终 read_library 快照与 platform_status：4 大平台全部就绪且持久化到 SQLite
+    let lib = read(&main, "read_library");
+    assert_eq!(lib["status"]["state"], "ready");
+    let sources = lib["snapshot"]["sources"].as_array().unwrap();
+    assert_eq!(sources.len(), 4);
+    let hub = read(&main, "platform_status");
+    assert_eq!(hub["sources"].as_array().unwrap().len(), 4);
+
+    // 模拟远端 403 拒绝时不会破坏已确认的四平台快照
+    *transport.deny.lock().unwrap() = true;
+    assert_eq!(
+        invoke(
+            &main,
+            "platform_preview",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "kind": "steamOfficialLive",
+                "steamId": "76561198000000042",
+                "useSavedKey": true,
+                "scope": { "mode": "singleOwned", "appId": 4115450 }
+            }))
+        )
+        .unwrap_err()["code"],
+        "remoteFailed"
+    );
+    assert_eq!(
+        read(&main, "read_library")["snapshot"]["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+
+    // 清除已存 Key 后再次要求 useSavedKey 返回 missingApiKey
+    let cleared = invoke(
+        &main,
+        "platform_steam_key",
+        LOCAL,
+        InvokeBody::Json(json!({ "action": "clear" })),
+    )
+    .unwrap();
+    assert_eq!(cleared, json!({ "steamKeySaved": false }));
+    assert_eq!(
+        invoke(
+            &main,
+            "platform_preview",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "kind": "steamOfficialLive",
+                "steamId": "76561198000000042",
+                "useSavedKey": true,
+                "scope": { "mode": "singleOwned", "appId": 4115450 }
+            }))
+        )
+        .unwrap_err()["code"],
+        "missingApiKey"
+    );
+
+    // 重启绑定后四平台数据完整恢复，合成演示不受污染
+    host.configure_manual(&target, "local").unwrap();
+    let _ = read(&main, "manual_list");
+    assert_eq!(
+        read(&main, "read_library")["snapshot"]["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(read(&main, "read_demo")["mode"], "synthetic");
+}

@@ -1,0 +1,669 @@
+//! 四平台（Steam / PSN / Xbox / Nintendo）合规导入、两阶段内存预览与事务入库。
+//!
+//! 所有输入先在内存归一化并经与 [`ProfileStore`] 完全一致的合并规则生成候选 [`CheckedV2`]，
+//! 核对与 [`ManualStore`] 既有手填记录的重叠，再凭一次性预览摘要令牌由宿主显式提交。
+
+mod psn;
+mod steam;
+mod xbox_nintendo;
+
+#[cfg(test)]
+mod tests;
+
+use std::{collections::BTreeMap, fmt, fmt::Write, sync::Arc};
+
+use chrono::{DateTime, NaiveDate, Utc};
+use chrono_tz::Tz;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use super::{
+    Failure, HistoryChange, ProfileStore, Refresh, StoreError,
+    manual::{Counting, ManualList, ManualStore},
+};
+use crate::{CheckedV2, Mode};
+
+pub use psn::{
+    PsnAnnualCard, PsnDisplayDuration, PsnEdition, PsnGameplayInput, PsnGameplayRow,
+    PsnLifetimeEntry, PsnMilestone, PsnTrophyEntry, PsnVersionEntry, PsnWrapUpInput,
+};
+pub use serde_json::Value as JsonValue;
+pub use steam::{
+    ReplayGame, ReplayGameMonth, ReplayMonthShare, SteamOfficialInput, SteamReplayInput,
+    SteamScope, extract_top_played_steam_apps,
+};
+pub use xbox_nintendo::{
+    NintendoActivityInput, NintendoDailyPlay, NintendoDeviceLog, NintendoTitleEntry,
+    XboxAchievementEntry, XboxSessionEntry, XboxStructuredInput, XboxTitleEntry,
+};
+
+pub const DEFAULT_REPORT_ZONE: &str = "Asia/Shanghai";
+
+pub fn utc_now() -> DateTime<Utc> {
+    DateTime::<Utc>::from(std::time::SystemTime::now())
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum PlatformError {
+    InvalidInput { field: &'static str },
+    ForbiddenField { field: &'static str },
+    Unbound,
+    Unavailable,
+    Forbidden,
+    VersionConflict,
+    StalePreview,
+    ConflictingHistory,
+    RemoteFailed { reason: Failure },
+    MissingApiKey,
+}
+
+impl PlatformError {
+    pub const fn invalid(field: &'static str) -> Self {
+        Self::InvalidInput { field }
+    }
+
+    pub const fn forbidden_field(field: &'static str) -> Self {
+        Self::ForbiddenField { field }
+    }
+}
+
+impl fmt::Display for PlatformError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidInput { field } => write!(f, "平台导入字段无效: {field}"),
+            Self::ForbiddenField { field } => write!(f, "平台导入包含禁止字段: {field}"),
+            other => write!(f, "{other:?}"),
+        }
+    }
+}
+
+impl std::error::Error for PlatformError {}
+
+impl From<StoreError> for PlatformError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::ConflictingHistory | StoreError::ConflictingWindow => {
+                Self::ConflictingHistory
+            }
+            StoreError::StaleRefresh => Self::StalePreview,
+            StoreError::InvalidSnapshot(_) | StoreError::InvalidSource => {
+                Self::invalid("snapshot")
+            }
+            _ => Self::Unavailable,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CommitMode {
+    Accept,
+    SupplementPlay,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum PlatformInput {
+    SteamOfficial(SteamOfficialInput),
+    SteamReplay(SteamReplayInput),
+    PsnGameplay(PsnGameplayInput),
+    PsnWrapUp(PsnWrapUpInput),
+    XboxStructured(XboxStructuredInput),
+    NintendoActivity(NintendoActivityInput),
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectedSource {
+    pub source_id: String,
+    pub platform: String,
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_success_at: Option<String>,
+    pub game_count: usize,
+    pub lifetime_games: usize,
+    pub period_games: usize,
+    pub unlock_events: usize,
+    pub time_shares: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewSummary {
+    pub new_games: usize,
+    pub updated_games: usize,
+    pub total_source_games: usize,
+    pub lifetime_games: usize,
+    pub period_play_rows: usize,
+    pub time_shares: usize,
+    pub dated_unlocks: usize,
+    pub undated_unlocks: usize,
+    pub manual_overlaps: usize,
+    pub unchanged: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewGameRow {
+    pub id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lifetime_seconds: Option<u64>,
+    pub period_rows: usize,
+    pub active_days: usize,
+    pub dated_unlocks: usize,
+    pub undated_unlocks: usize,
+    pub is_new: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformPreview {
+    pub preview_token: String,
+    pub platform: String,
+    pub source_id: String,
+    pub channel_label: String,
+    pub commit_mode: CommitMode,
+    pub summary: PreviewSummary,
+    pub games: Vec<PreviewGameRow>,
+    pub notes: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// 仅保存在宿主当前会话内存中的已核验待提交批次，不含任何密钥或原始第三方回包。
+#[derive(Clone)]
+pub struct StagedImport {
+    pub preview: PlatformPreview,
+    pub(crate) patch: Option<Arc<CheckedV2>>,
+    pub(crate) baseline_digest: String,
+    pub(crate) manual_version: Option<String>,
+}
+
+impl StagedImport {
+    pub fn baseline_digest(&self) -> &str {
+        &self.baseline_digest
+    }
+
+    pub fn manual_version(&self) -> Option<&str> {
+        self.manual_version.as_deref()
+    }
+}
+
+pub(crate) struct NormalizedPatch {
+    pub platform: &'static str,
+    pub source_id: String,
+    pub channel_label: &'static str,
+    pub commit_mode: CommitMode,
+    pub patch: Option<CheckedV2>,
+    pub notes: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+pub fn connected_sources(snapshot: Option<&CheckedV2>) -> Vec<ConnectedSource> {
+    let Some(snapshot) = snapshot else {
+        return Vec::new();
+    };
+    snapshot
+        .view()
+        .sources
+        .iter()
+        .map(|source| {
+            let lifetime_games = source
+                .games
+                .iter()
+                .filter(|g| g.lifetime_seconds.is_some())
+                .count();
+            let period_games = source
+                .games
+                .iter()
+                .filter(|g| g.play.as_ref().is_some_and(|p| !p.is_empty()))
+                .count();
+            let unlock_events = source
+                .games
+                .iter()
+                .flat_map(|g| g.unlocks.iter().flatten())
+                .map(|b| b.events.len())
+                .sum();
+            let time_shares = source.time_shares.as_ref().map_or(0, Vec::len);
+            ConnectedSource {
+                source_id: source.id.clone(),
+                platform: source.platform.clone(),
+                state: source.state.clone(),
+                last_success_at: source.last_success_at.clone(),
+                game_count: source.games.len(),
+                lifetime_games,
+                period_games,
+                unlock_events,
+                time_shares,
+            }
+        })
+        .collect()
+}
+
+/// 在反序列化之前先拦截严禁携带的隐私/越界属性（例如路径、SQL、PSN 交易/Stars、Nintendo 成就）。
+pub fn parse_platform_input(value: &Value) -> Result<PlatformInput, PlatformError> {
+    check_forbidden_json(value, None)?;
+    PlatformInput::deserialize(value).map_err(|_| PlatformError::invalid("payload"))
+}
+
+fn check_forbidden_json(value: &Value, kind_hint: Option<&str>) -> Result<(), PlatformError> {
+    let kind = kind_hint.or_else(|| value.get("kind").and_then(Value::as_str));
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                let lower = key.trim().to_ascii_lowercase();
+                if matches!(
+                    lower.as_str(),
+                    "path" | "filepath" | "file" | "sql" | "cookie" | "npsso"
+                ) {
+                    return Err(PlatformError::forbidden_field("pathOrSecret"));
+                }
+                if matches!(kind, Some("psnGameplay" | "psnWrapUp"))
+                    && matches!(
+                        lower.as_str(),
+                        "transaction detail"
+                            | "transactiondetail"
+                            | "transactions"
+                            | "purchases"
+                            | "stars"
+                            | "starspoints"
+                    )
+                {
+                    return Err(PlatformError::forbidden_field("psnDisallowedSection"));
+                }
+                if kind == Some("nintendoActivity") && lower == "unlocks" {
+                    return Err(PlatformError::forbidden_field("unlocks"));
+                }
+                check_forbidden_json(child, kind)?;
+            }
+            Ok(())
+        }
+        Value::Array(items) => {
+            for item in items {
+                check_forbidden_json(item, kind)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+pub fn snapshot_digest(snapshot: Option<&CheckedV2>) -> Result<String, PlatformError> {
+    let bytes = match snapshot {
+        Some(value) => {
+            if value.view().mode != Mode::Personal {
+                return Err(PlatformError::Forbidden);
+            }
+            let mut buf = Vec::new();
+            value.write_to(&mut buf).map_err(|_| PlatformError::Unavailable)?;
+            buf
+        }
+        None => Vec::new(),
+    };
+    Ok(hex_sha256(&[b"snapshot", &bytes]))
+}
+
+pub fn preview_import(
+    input: &PlatformInput,
+    baseline: Option<&CheckedV2>,
+    manual: Option<&mut ManualStore>,
+    now: DateTime<Utc>,
+    requested_zone: Option<&str>,
+) -> Result<StagedImport, PlatformError> {
+    if let Some(old) = baseline {
+        if old.view().mode != Mode::Personal {
+            return Err(PlatformError::Forbidden);
+        }
+        let generated = old
+            .generated_at()
+            .parse::<DateTime<Utc>>()
+            .map_err(|_| PlatformError::Unavailable)?;
+        if generated > now {
+            return Err(PlatformError::StalePreview);
+        }
+    }
+    let zone_name = match baseline {
+        Some(old) => {
+            if let Some(req) = requested_zone
+                && req != old.view().report_zone
+            {
+                return Err(PlatformError::ConflictingHistory);
+            }
+            old.view().report_zone.as_str()
+        }
+        None => requested_zone.unwrap_or(DEFAULT_REPORT_ZONE),
+    };
+    let zone: Tz = zone_name
+        .parse()
+        .map_err(|_| PlatformError::invalid("reportZone"))?;
+
+    let normalized = match input {
+        PlatformInput::SteamOfficial(v) => steam::normalize_official(v, baseline, now, zone)?,
+        PlatformInput::SteamReplay(v) => steam::normalize_replay(v, now, zone)?,
+        PlatformInput::PsnGameplay(v) => psn::normalize_gameplay(v, now, zone)?,
+        PlatformInput::PsnWrapUp(v) => psn::normalize_wrap_up(v, now, zone)?,
+        PlatformInput::XboxStructured(v) => xbox_nintendo::normalize_xbox(v, now, zone)?,
+        PlatformInput::NintendoActivity(v) => xbox_nintendo::normalize_nintendo(v, now, zone)?,
+    };
+
+    let baseline_digest = snapshot_digest(baseline)?;
+    let prior_source = baseline
+        .and_then(|b| b.view().sources.iter().find(|s| s.id == normalized.source_id));
+    if prior_source.is_some_and(|old| old.platform != normalized.platform) {
+        return Err(PlatformError::invalid("sourceId"));
+    }
+
+    let mut unchanged = false;
+    let proposed = if let Some(patch) = &normalized.patch {
+        let mut scratch = Refresh::preview_only(Mode::Personal, now, baseline);
+        match normalized.commit_mode {
+            CommitMode::Accept => scratch.accept(patch, &normalized.source_id, None)?,
+            CommitMode::SupplementPlay => {
+                if scratch.supplement_play(patch, &normalized.source_id)?
+                    == HistoryChange::Unchanged
+                {
+                    unchanged = true;
+                }
+            }
+        }
+        if unchanged {
+            baseline.map(|b| {
+                let mut bytes = Vec::new();
+                b.write_to(&mut bytes).ok();
+                crate::validate_v2(&bytes, Mode::Personal)
+            }).transpose().map_err(|_| PlatformError::Unavailable)?
+        } else {
+            scratch.into_proposed()?
+        }
+    } else {
+        unchanged = true;
+        None
+    };
+
+    let mut manual_version = None;
+    let mut manual_overlaps = 0usize;
+    if let Some(manual_store) = manual {
+        let current_list = manual_store
+            .list(baseline)
+            .map_err(|_| PlatformError::Unavailable)?;
+        manual_version = Some(current_list.version);
+        let candidate_ref = proposed.as_ref().or(baseline);
+        let projected: ManualList = manual_store
+            .list(candidate_ref)
+            .map_err(|_| PlatformError::Unavailable)?;
+        manual_overlaps = projected
+            .entries
+            .iter()
+            .filter(|e| e.counting == Counting::Review)
+            .count();
+    }
+
+    let (summary, games) = summarize_diff(
+        prior_source,
+        proposed.as_ref().or(baseline),
+        &normalized.source_id,
+        manual_overlaps,
+        unchanged,
+    );
+
+    let patch_bytes = match &normalized.patch {
+        Some(p) => {
+            let mut b = Vec::new();
+            p.write_to(&mut b).map_err(|_| PlatformError::Unavailable)?;
+            b
+        }
+        None => Vec::new(),
+    };
+    let preview_token = hex_sha256(&[
+        b"platform-preview-v1",
+        baseline_digest.as_bytes(),
+        manual_version.as_deref().unwrap_or("").as_bytes(),
+        normalized.source_id.as_bytes(),
+        &patch_bytes,
+    ]);
+
+    let preview = PlatformPreview {
+        preview_token,
+        platform: normalized.platform.to_owned(),
+        source_id: normalized.source_id,
+        channel_label: normalized.channel_label.to_owned(),
+        commit_mode: normalized.commit_mode,
+        summary,
+        games,
+        notes: normalized.notes,
+        warnings: normalized.warnings,
+    };
+
+    Ok(StagedImport {
+        preview,
+        patch: if unchanged { None } else { normalized.patch.map(Arc::new) },
+        baseline_digest,
+        manual_version,
+    })
+}
+
+/// 验证预览令牌和当前档案基线一致后，原子提交至 [`ProfileStore`] 并发布最新快照。
+pub fn commit_staged(
+    profile: &mut ProfileStore,
+    manual: Option<&mut ManualStore>,
+    staged: &StagedImport,
+    expected_token: &str,
+    expected_manual_version: Option<&str>,
+    now: DateTime<Utc>,
+) -> Result<Option<CheckedV2>, PlatformError> {
+    if staged.preview.preview_token != expected_token {
+        return Err(PlatformError::StalePreview);
+    }
+    let loaded = profile.load()?;
+    if loaded.pending_error.is_some() {
+        return Err(PlatformError::Unavailable);
+    }
+    let current_digest = snapshot_digest(loaded.snapshot.as_ref())?;
+    if current_digest != staged.baseline_digest {
+        return Err(PlatformError::StalePreview);
+    }
+    if let Some(manual_store) = manual {
+        let current = manual_store
+            .list(loaded.snapshot.as_ref())
+            .map_err(|_| PlatformError::Unavailable)?;
+        if let Some(expected) = expected_manual_version
+            && current.version != expected
+        {
+            return Err(PlatformError::VersionConflict);
+        }
+        if let Some(staged_ver) = &staged.manual_version
+            && &current.version != staged_ver
+        {
+            return Err(PlatformError::VersionConflict);
+        }
+    }
+    let Some(patch) = &staged.patch else {
+        return Ok(loaded.snapshot);
+    };
+    let mut refresh = profile.begin(now)?;
+    match staged.preview.commit_mode {
+        CommitMode::Accept => {
+            refresh.accept(patch, &staged.preview.source_id, None)?;
+        }
+        CommitMode::SupplementPlay => {
+            let change = refresh.supplement_play(patch, &staged.preview.source_id)?;
+            if change == HistoryChange::Unchanged {
+                return Ok(loaded.snapshot);
+            }
+        }
+    }
+    profile.commit(refresh)?;
+    let reloaded = profile.load()?;
+    if reloaded.pending_error.is_some() {
+        return Err(PlatformError::Unavailable);
+    }
+    Ok(reloaded.snapshot)
+}
+
+fn summarize_diff(
+    prior: Option<&crate::Source>,
+    after_snapshot: Option<&CheckedV2>,
+    source_id: &str,
+    manual_overlaps: usize,
+    unchanged: bool,
+) -> (PreviewSummary, Vec<PreviewGameRow>) {
+    let prior_games: BTreeMap<&str, &crate::Game> = prior
+        .into_iter()
+        .flat_map(|s| &s.games)
+        .map(|g| (g.id.as_str(), g))
+        .collect();
+    let after_source = after_snapshot
+        .and_then(|s| s.view().sources.iter().find(|src| src.id == source_id));
+    let Some(source) = after_source else {
+        return (
+            PreviewSummary {
+                manual_overlaps,
+                unchanged: true,
+                ..PreviewSummary::default()
+            },
+            Vec::new(),
+        );
+    };
+
+    let mut new_games = 0usize;
+    let mut updated_games = 0usize;
+    let mut lifetime_games = 0usize;
+    let mut period_play_rows = 0usize;
+    let mut dated_unlocks = 0usize;
+    let mut undated_unlocks = 0usize;
+    let mut rows = Vec::with_capacity(source.games.len());
+
+    for game in &source.games {
+        let old = prior_games.get(game.id.as_str()).copied();
+        let is_new = old.is_none();
+        if !unchanged {
+            if is_new {
+                new_games += 1;
+            } else if old != Some(game) {
+                updated_games += 1;
+            }
+        }
+        if game.lifetime_seconds.is_some() {
+            lifetime_games += 1;
+        }
+        let p_rows = game.play.as_ref().map_or(0, Vec::len);
+        period_play_rows += p_rows;
+        let active_days: usize = game
+            .play
+            .iter()
+            .flatten()
+            .map(|p| p.active_dates.as_ref().map_or(usize::from(p.seconds.is_some_and(|n| n > 0)), Vec::len))
+            .sum();
+        let mut g_dated = 0usize;
+        let mut g_undated = 0usize;
+        for batch in game.unlocks.iter().flatten() {
+            for ev in &batch.events {
+                if ev.at.is_some() {
+                    g_dated += 1;
+                } else {
+                    g_undated += 1;
+                }
+            }
+        }
+        dated_unlocks += g_dated;
+        undated_unlocks += g_undated;
+        rows.push(PreviewGameRow {
+            id: game.id.clone(),
+            title: game.title.clone(),
+            device: game.device.clone(),
+            lifetime_seconds: game.lifetime_seconds,
+            period_rows: p_rows,
+            active_days,
+            dated_unlocks: g_dated,
+            undated_unlocks: g_undated,
+            is_new: !unchanged && is_new,
+        });
+    }
+
+    let time_shares = source.time_shares.as_ref().map_or(0, Vec::len);
+    let effectively_unchanged =
+        unchanged || (new_games == 0 && updated_games == 0 && prior == Some(source));
+    (
+        PreviewSummary {
+            new_games,
+            updated_games,
+            total_source_games: source.games.len(),
+            lifetime_games,
+            period_play_rows,
+            time_shares,
+            dated_unlocks,
+            undated_unlocks,
+            manual_overlaps,
+            unchanged: effectively_unchanged,
+        },
+        rows,
+    )
+}
+
+pub(crate) fn clean_text(
+    raw: &str,
+    field: &'static str,
+    max_chars: usize,
+) -> Result<String, PlatformError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > max_chars
+        || trimmed.chars().any(char::is_control)
+    {
+        return Err(PlatformError::invalid(field));
+    }
+    Ok(trimmed.to_owned())
+}
+
+pub(crate) fn slot_source_id(prefix: &str, slot: Option<u16>) -> Result<String, PlatformError> {
+    let slot = slot.unwrap_or(1);
+    if slot == 0 || slot > 64 {
+        return Err(PlatformError::invalid("slot"));
+    }
+    Ok(format!("{prefix}-local-{slot}"))
+}
+
+pub(crate) fn parse_date(
+    text: &str,
+    field: &'static str,
+    min_year: i32,
+    max_date: NaiveDate,
+) -> Result<NaiveDate, PlatformError> {
+    let normalized = text.trim().replace('/', "-");
+    let day: NaiveDate = normalized
+        .parse()
+        .map_err(|_| PlatformError::invalid(field))?;
+    if chrono::Datelike::year(&day) < min_year || day > max_date {
+        return Err(PlatformError::invalid(field));
+    }
+    Ok(day)
+}
+
+pub(crate) fn short_slug_hash(tag: &str, text: &str) -> String {
+    let normalized = text
+        .trim()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let hex = hex_sha256(&[tag.as_bytes(), normalized.as_bytes()]);
+    format!("{tag}-{}", &hex[..16])
+}
+
+pub(crate) fn hex_sha256(parts: &[&[u8]]) -> String {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update((part.len() as u64).to_le_bytes());
+        hasher.update(part);
+    }
+    let digest = hasher.finalize();
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}

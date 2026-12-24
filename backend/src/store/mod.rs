@@ -23,6 +23,7 @@ mod integrity;
 pub mod manual;
 mod merge;
 pub mod pages;
+pub mod platform;
 mod recovery;
 mod sql;
 
@@ -168,6 +169,26 @@ impl Refresh {
         }
         self.outcomes.insert(source_id.to_owned(), Outcome::Failed(reason));
         Ok(())
+    }
+
+    pub(crate) fn preview_only(
+        mode: Mode, at: DateTime<Utc>, baseline: Option<&CheckedV2>,
+    ) -> Self {
+        Self {
+            owner: Arc::new(()),
+            revision: 0,
+            mode,
+            at,
+            view: baseline.map(|snapshot| snapshot.view().clone()),
+            outcomes: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn into_proposed(self) -> Result<Option<CheckedV2>> {
+        match self.view {
+            Some(view) => Ok(Some(crate::build_v2(&view, self.at)?)),
+            None => Ok(None),
+        }
     }
 }
 

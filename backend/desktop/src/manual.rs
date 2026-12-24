@@ -8,6 +8,10 @@ use godyssey_core::store::{
     manual::{
         ArchiveSlot, ArchiveStatus, ManualArchive, ManualError, ManualList, ManualRequest, ManualStore,
     },
+    platform::{
+        PlatformError, PlatformInput, PlatformPreview, StagedImport, commit_staged,
+        connected_sources, preview_import, utc_now,
+    },
 };
 use serde::Deserialize;
 use tauri::{
@@ -15,12 +19,16 @@ use tauri::{
     ipc::{InvokeBody, Request},
 };
 
-use super::{Cache, IpcError, Library, LibraryState, authorize_origin, empty_body};
+use super::{
+    Cache, IpcError, Library, LibraryState, authorize_origin, empty_body,
+    platform::PlatformApplyResponse,
+};
 
 struct Opened {
     store: ManualStore,
     // 仅惰性打开已有平台库时占用档案锁。正常 bind 时锁归 DesktopHost。
-    _profile: Option<ProfileStore>,
+    profile: Option<ProfileStore>,
+    staged: Option<StagedImport>,
 }
 
 struct Target {
@@ -60,6 +68,52 @@ impl Service {
         Ok(Arc::clone(&active.as_ref().ok_or(ManualError::Unbound)?.session))
     }
 
+    pub(super) fn platform_session(&self) -> Result<Arc<()>, PlatformError> {
+        let active = self.active.read().map_err(|_| PlatformError::Unavailable)?;
+        Ok(Arc::clone(&active.as_ref().ok_or(PlatformError::Unbound)?.session))
+    }
+
+    pub(super) fn has_staged_preview(&self, session: &Arc<()>) -> Result<bool, PlatformError> {
+        self.with_platform_target(session, |target| {
+            let handle = target.opened.lock().map_err(|_| PlatformError::Unavailable)?;
+            Ok(handle.as_ref().is_some_and(|o| o.staged.is_some()))
+        })
+    }
+
+    pub(super) fn preview_platform(
+        &self,
+        cache: &Cache,
+        session: Arc<()>,
+        input: &PlatformInput,
+    ) -> Result<PlatformPreview, PlatformError> {
+        self.with_platform_target(&session, |target| target.preview_platform(cache, input))
+    }
+
+    pub(super) fn apply_platform(
+        &self,
+        cache: &Cache,
+        session: Arc<()>,
+        preview_token: &str,
+        expected_manual_version: &str,
+    ) -> Result<PlatformApplyResponse, PlatformError> {
+        self.with_platform_target(&session, |target| {
+            target.apply_platform(cache, preview_token, expected_manual_version)
+        })
+    }
+
+    fn with_platform_target<T>(
+        &self,
+        session: &Arc<()>,
+        run: impl FnOnce(&Target) -> Result<T, PlatformError>,
+    ) -> Result<T, PlatformError> {
+        let active = self.active.read().map_err(|_| PlatformError::Unavailable)?;
+        let target = active
+            .as_ref()
+            .filter(|t| Arc::ptr_eq(session, &t.session))
+            .ok_or(PlatformError::Unbound)?;
+        run(target)
+    }
+
     fn execute(
         &self, cache: &Cache, session: Arc<()>, request: Option<ManualRequest>,
     ) -> Result<ManualList, ManualError> {
@@ -94,18 +148,149 @@ impl Target {
             if let Some(profile) = profile.as_mut() {
                 cache.replace(Library::load(profile)?);
             }
-            *handle = Some(Opened { store, _profile: profile });
+            *handle = Some(Opened { store, profile, staged: None });
         }
         // reload 只能在事务之外切换确认版。不可用的档案不能当成没有平台历史。
         let library = cache.library.read().map_err(|_| ManualError::Unavailable)?;
         if matches!(library.status.state, LibraryState::Unavailable) {
             return Err(ManualError::Unavailable);
         }
-        let store = &mut handle.as_mut().ok_or(ManualError::Unavailable)?.store;
+        let opened = handle.as_mut().ok_or(ManualError::Unavailable)?;
         match request {
-            Some(request) => store.apply(request, library.snapshot.as_ref()),
-            None => store.list(library.snapshot.as_ref()),
+            Some(request) => {
+                opened.staged = None;
+                opened.store.apply(request, library.snapshot.as_ref())
+            }
+            None => opened.store.list(library.snapshot.as_ref()),
         }
+    }
+
+    fn ensure_platform_opened<'a>(
+        &self,
+        handle: &'a mut Option<Opened>,
+        cache: &Cache,
+    ) -> Result<&'a mut Opened, PlatformError> {
+        if handle.is_none() {
+            if self.bound
+                && matches!(
+                    cache.current().map_err(|_| PlatformError::Unavailable)?.status.state,
+                    LibraryState::Unavailable
+                )
+            {
+                return Err(PlatformError::Unavailable);
+            }
+            let (store, mut profile) = if self.bound {
+                (
+                    ManualStore::open(&self.root, &self.alias).map_err(|_| PlatformError::Unavailable)?,
+                    None,
+                )
+            } else {
+                ManualStore::open_local(&self.root, &self.alias)
+                    .map_err(|_| PlatformError::Unavailable)?
+            };
+            if let Some(profile) = profile.as_mut() {
+                cache.replace(Library::load(profile)?);
+            }
+            *handle = Some(Opened {
+                store,
+                profile,
+                staged: None,
+            });
+        }
+        handle.as_mut().ok_or(PlatformError::Unavailable)
+    }
+
+    fn preview_platform(
+        &self,
+        cache: &Cache,
+        input: &PlatformInput,
+    ) -> Result<PlatformPreview, PlatformError> {
+        let mut handle = self.opened.lock().map_err(|_| PlatformError::Unavailable)?;
+        let opened = self.ensure_platform_opened(&mut handle, cache)?;
+        let library = cache
+            .library
+            .read()
+            .map(|v| Arc::clone(&v))
+            .map_err(|_| PlatformError::Unavailable)?;
+        if matches!(
+            library.status.state,
+            LibraryState::Unavailable | LibraryState::Recovery
+        ) {
+            return Err(PlatformError::Unavailable);
+        }
+        let staged = preview_import(
+            input,
+            library.snapshot.as_ref(),
+            Some(&mut opened.store),
+            utc_now(),
+            None,
+        )?;
+        let preview = staged.preview.clone();
+        opened.staged = Some(staged);
+        Ok(preview)
+    }
+
+    fn apply_platform(
+        &self,
+        cache: &Cache,
+        preview_token: &str,
+        expected_manual_version: &str,
+    ) -> Result<PlatformApplyResponse, PlatformError> {
+        if self.bound {
+            return Err(PlatformError::Forbidden);
+        }
+        let mut handle = self.opened.lock().map_err(|_| PlatformError::Unavailable)?;
+        let opened = handle.as_mut().ok_or(PlatformError::StalePreview)?;
+        let staged = opened
+            .staged
+            .as_ref()
+            .filter(|s| s.preview.preview_token == preview_token)
+            .cloned()
+            .ok_or(PlatformError::StalePreview)?;
+
+        let library = cache
+            .library
+            .read()
+            .map(|v| Arc::clone(&v))
+            .map_err(|_| PlatformError::Unavailable)?;
+        if matches!(
+            library.status.state,
+            LibraryState::Unavailable | LibraryState::Recovery
+        ) {
+            return Err(PlatformError::Unavailable);
+        }
+        drop(library);
+
+        if opened.profile.is_none() {
+            match opened.store.attach_profile(&self.root, &self.alias) {
+                Ok(profile) => {
+                    opened.profile = Some(profile);
+                }
+                Err(err) => {
+                    *handle = None;
+                    cache.replace(Library::without_profile(LibraryState::Unavailable));
+                    return Err(PlatformError::from(err));
+                }
+            }
+        }
+        let profile = opened.profile.as_mut().ok_or(PlatformError::Unavailable)?;
+        let _ = commit_staged(
+            profile,
+            Some(&mut opened.store),
+            &staged,
+            preview_token,
+            Some(expected_manual_version),
+            utc_now(),
+        )?;
+        opened.staged = None;
+        let next_library = Library::load(profile)?;
+        let list = opened
+            .store
+            .list(next_library.snapshot.as_ref())
+            .map_err(|_| PlatformError::Unavailable)?;
+        let sources = connected_sources(next_library.snapshot.as_ref());
+        cache.replace(next_library);
+        Ok(PlatformApplyResponse { list, sources })
     }
 
     fn backup(&self, cache: &Cache, action: BackupAction) -> Result<ArchiveStatus, ManualError> {
