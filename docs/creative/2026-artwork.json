@@ -1,9 +1,30 @@
 {
   "asOf": "2026-12-24",
-  "scope": "四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。此处不改变发行资格。",
-  "source": "assets_review/year-2026-base-v05/candidates.json",
+  "scope": "三月改选《再贪一层》第四稿。四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。此处不改变发行资格。",
+  "source": "assets_review/year-2026-base-v06/candidates.json",
   "releaseEligible": false,
   "selected": [
+    {
+      "month": 3,
+      "choice": "AC",
+      "title": "再贪一层",
+      "previousTitle": "驮春过山口",
+      "id": "theme.one-more-floor.background.ac-draw",
+      "version": "v04",
+      "variant": "五张底牌 · 蓄势",
+      "status": "用户已选静帧",
+      "source": "assets_review/one-more-floor-v04/candidates.json",
+      "preview": "assets_review/one-more-floor-v04/index.html",
+      "review": {
+        "file": "assets_review/one-more-floor-v04/view.webp",
+        "format": "webp",
+        "width": 1600,
+        "height": 900,
+        "bytes": 552864,
+        "sha256": "d0234598b06681ab09b84d8cfb1ff88bc30a54dbbb768791bf27103ab65888cf"
+      },
+      "releaseEligible": false
+    },
     {
       "month": 4,
       "choice": "A",

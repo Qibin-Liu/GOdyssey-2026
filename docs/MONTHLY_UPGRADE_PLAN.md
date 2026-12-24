@@ -61,7 +61,7 @@
 
 总览仍选 A1 沉浸或 A2 典藏。两套胶片及月页共用注册表，按月号索引，不能用当前可见月份的数组位置。右上角可换到任意其他 Topic 或「恢复本月默认」。无记录月不凭素材创建章节。首版先用 12 份轻量程序占位，复用[现有布局](../app/src/experience/layout.ts)、[阅读控制](../app/src/experience/reader.tsx)和[转场](../app/src/experience/passage.ts)，只预载相邻场景。
 
-[四、五、七、八月静帧](creative/2026-artwork.json)与[十月选稿](creative/ink-rain/selection.json)均标为不可发行。可在本机审阅层按 ID 对照。普通版沿用[构建白名单](../app/scripts/build.mjs)，不导入选题原作清单、审阅路径、原片或试演代码。正式批准前不修改 [manifests/assets.json](../manifests/assets.json)。仅有十月素材不增加十月游玩。
+[三、四、五、七、八月静帧](creative/2026-artwork.json)与[十月选稿](creative/ink-rain/selection.json)均标为不可发行。可在本机审阅层按 ID 对照。普通版沿用[构建白名单](../app/scripts/build.mjs)，不导入选题原作清单、审阅路径、原片或试演代码。正式批准前不修改 [manifests/assets.json](../manifests/assets.json)。仅有十月素材不增加十月游玩。
 
 ## 四、实施与验收顺序
 
