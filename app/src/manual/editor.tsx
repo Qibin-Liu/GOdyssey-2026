@@ -54,19 +54,26 @@ function workText(work: Work, list: ManualList) {
   return [work.title, ...sources].join(' · ')
 }
 
-export function Editor({ entry, month, list, busy, temporary, submit, cancel, feedback, clearError }: {
-  entry?: Entry, month?: string, list: ManualList, busy: boolean, temporary: boolean,
+export function Editor({ entry, month, list, busy, temporary, submit, cancel, feedback, clearError, reviewing }: {
+  entry?: Entry, month?: string, list: ManualList, busy: boolean, temporary: boolean, reviewing: boolean,
   submit: (a: Action) => void, cancel: () => void, feedback: ComponentChildren, clearError: () => void
 }) {
   const [draft, setDraft] = useState(() => makeDraft(month, entry))
   const [error, setError] = useState<{ field: keyof Draft, message: string }>()
   const form = useRef<HTMLFormElement>(null)
+  const wasReviewing = useRef(false)
+  useLayoutEffect(() => {
+    if (wasReviewing.current && !reviewing) {
+      form.current?.querySelector<HTMLInputElement>(draft.unknownTime ? '[name=unknownTime]' : '[name=hours]')?.focus()
+    }
+    wasReviewing.current = reviewing
+  }, [reviewing])
   function change(patch: Partial<Draft>) {
     clearError()
     setError(undefined)
     setDraft(d => ({ ...d, ...patch }))
   }
-  function input(field: keyof Draft) {
+  function input(field: Exclude<keyof Draft, 'unknownTime'>) {
     return {
       name: field, value: draft[field], 'aria-invalid': error?.field === field,
       onInput: (event: Event) => change({ [field]: (event.currentTarget as HTMLInputElement).value })
@@ -112,7 +119,9 @@ export function Editor({ entry, month, list, busy, temporary, submit, cancel, fe
         </div>
         <div class="precision" role="group" aria-label="时间精度">
           {(['month', 'day', 'lifetime'] as Precision[]).map(p => <button type="button" key={p}
-            aria-pressed={selected === p} onClick={() => change({ precision: p })}>{precisionNames[p]}</button>)}
+            aria-pressed={selected === p} onClick={() => change({ precision: p,
+              ...(p === 'lifetime' && draft.unknownTime && { unknownTime: false, hours: '', minutes: '' })
+            })}>{precisionNames[p]}</button>)}
         </div>
         {selected === 'lifetime' &&
           <p class="subtle advisory">仅计入生涯，不分摊到年份或月份，也不推断游玩天数。</p>}
@@ -122,8 +131,15 @@ export function Editor({ entry, month, list, busy, temporary, submit, cancel, fe
             <label>游玩天数（选填）<input {...input('days')} inputMode="numeric" placeholder="未知可留空" /></label>
           </>}
           {selected === 'day' && <label class="wide">游玩日期<input {...input('day')} type="date" required /></label>}
-          <label>小时<input {...input('hours')} inputMode="numeric" placeholder="0" /></label>
-          <label>分钟<input {...input('minutes')} inputMode="numeric" placeholder="0 – 59" /></label>
+          {selected !== 'lifetime' && <div class="time-option">
+            <label><input type="checkbox" name="unknownTime" checked={draft.unknownTime} aria-describedby="time-hint"
+              onChange={e => change({ unknownTime: e.currentTarget.checked })} />时长未知</label>
+            <span id="time-hint">{selected === 'day' ? '记下游玩日期，稍后可补时长。' : '只记玩过也可以，天数可留空。'}</span>
+          </div>}
+          {!draft.unknownTime && <>
+            <label>小时<input {...input('hours')} inputMode="numeric" placeholder="0" /></label>
+            <label>分钟<input {...input('minutes')} inputMode="numeric" placeholder="0 – 59" /></label>
+          </>}
           <label>游戏状态（选填）<input {...input('status')} placeholder="如通关，仅作自述" /></label>
           <label>备注（选填）<textarea {...input('note')} rows={1} placeholder="仅自己可见" /></label>
         </div>
@@ -168,15 +184,18 @@ export function Review({ conflict, list, input, report, confirm, back, busy }: {
 }) {
   const cancel = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => { cancel.current?.focus() }, [])
+  const trace = input.minutes === null || conflict.conflicts.some(c =>
+    list.entries.some(other => other.id === c.entryId && other.minutes === null))
   return <>
-    <p class="subtle">本次更改尚未保存，请核对时长是否已包含在其他记录中。</p>
+    <p class="subtle">{trace ? '本次更改尚未保存，请核对是否重复记录了同一段游玩经历。'
+      : '本次更改尚未保存，请核对时长是否已包含在其他记录中。'}</p>
     <div class="entry-summary"><EntryLabel entry={input} /></div>
     <Conflicts conflicts={conflict.conflicts} list={list} input={input} report={report} />
     <p class="subtle">仅备查的记录会保留在列表中，不参与排名与时长统计。</p>
     <div class="actions">
       <button ref={cancel} disabled={busy} class="secondary" onClick={back}>返回修改</button>
       {conflict.choices.map(d => <button key={d} disabled={busy} class="secondary" onClick={() => confirm(d)}>
-        {choiceNames[d]}
+        {trace && d === 'independent' ? '确认记录互不重复' : choiceNames[d]}
       </button>)}
     </div>
   </>
@@ -211,7 +230,7 @@ export function Entries({ list, report, edit, remove, undo, busy, archive }: {
       <div class="entry-summary">
         <EntryLabel entry={e} />
         <span class={e.counting === 'include' ? 'accent' : 'flag'}>{countNames[e.counting]}
-          {e.counting === 'include' && !e.includeLifetime && ' · 生涯已含此时长'}
+          {e.counting === 'include' && !e.includeLifetime && (e.minutes === null ? ' · 生涯已含此记录' : ' · 生涯已含此时长')}
           {e.days !== undefined && ` · ${e.days} 天`}
           {e.status && ` · 自述「${e.status}」`}
         </span>

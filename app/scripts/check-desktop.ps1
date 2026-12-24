@@ -1,5 +1,6 @@
 ﻿# 在 Windows PowerShell 5.1 执行。仅操作本脚本启动的独立演示窗口。
-param([switch] $Manual, [switch] $Experience, [switch] $Archive)
+param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown)
+if ($Unknown) { $Manual = $true }
 if (($Manual -and $Experience) -or ($Archive -and ($Manual -or $Experience))) { throw 'Use one mode per process' }
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
@@ -44,7 +45,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 Copy-Item -LiteralPath $source -Destination $exe
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $check 'webview-test'
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--mute-audio --force-renderer-accessibility --disable-background-networking --disable-sync --disable-component-update'
-if ($Archive) {
+if ($Archive -or $Unknown) {
     # 只在离屏取证时使用软件合成，避免 PrintWindow 遗漏独立的 GPU 对话框图层。
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS += ' --disable-gpu --disable-backgrounding-occluded-windows'
 }
@@ -108,7 +109,7 @@ function Assert-DemoText([string[]] $expected, [string[]] $absent = @()) {
 }
 
 function Save-DemoWindow([string] $name) {
-    if ($Archive) { Start-Sleep -Milliseconds 620 }
+    if ($Archive -or $Unknown) { Start-Sleep -Milliseconds 620 }
     $rect = New-Object DemoWindow+Rect
     $handle = $process.MainWindowHandle
     if (![DemoWindow]::GetClientRect($handle, [ref]$rect)) { throw 'No client area' }
@@ -116,7 +117,7 @@ function Save-DemoWindow([string] $name) {
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $dc = $graphics.GetHdc()
     try {
-        if ($Archive) {
+        if ($Archive -or $Unknown) {
             [void][DemoWindow]::PrintWindow($handle, $dc, 3)
             Start-Sleep -Milliseconds 240
         }
@@ -152,6 +153,24 @@ function Restart-TestHost([string] $fixture = '') {
     $script:process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -WorkingDirectory $run
     [void](Find-DemoElement '我的报告' $true)
     Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲')
+}
+
+function Remove-IsolatedRun {
+    $target = (Resolve-Path -LiteralPath $run).Path
+    if ((Split-Path -Parent $target) -ne $check -or (Split-Path -Leaf $target) -notmatch '^isolated-[a-f0-9]{32}$' -or
+        (Get-Item -LiteralPath $target).Attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) {
+        throw 'Unexpected test directory.'
+    }
+    # WebView2 和系统扫描可能短暂持有退出程序的文件句柄。只重试本轮目录的清理。
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        try {
+            if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop }
+            return
+        } catch {
+            if ($attempt -eq 29) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 
 function Set-TestRecord {
@@ -328,6 +347,11 @@ try {
         Test-ArchiveFlow
         return
     }
+    if ($Unknown) {
+        . (Join-Path $PSScriptRoot 'check-unknown.ps1')
+        Test-UnknownFlow
+        return
+    }
     if ($Manual) { Test-ManualFlow; return }
     if ($Experience) { Test-ExperienceFlow; return }
     Start-Sleep -Milliseconds 650
@@ -348,15 +372,16 @@ try {
     Save-DemoWindow 'desktop-A2'
     Write-Output 'PASS: isolated EXE, WebView2, read_demo, August, September, preserved selection, collector.'
 } catch {
+    $testFailed = $true
+    Write-Warning ("Test step failed at line {0}: {1}" -f $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message)
     if ($Archive -and !$process.HasExited) { Save-DemoWindow 'archive-diagnostic' }
     if ($Manual -and !$process.HasExited) { Save-DemoWindow 'native-diagnostic' }
     if ($Experience -and !$process.HasExited) { Save-DemoWindow 'experience-diagnostic' }
     throw
 } finally {
     Close-TestHost
-    if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe }
-    $target = (Resolve-Path -LiteralPath $run).Path
-    if ((Split-Path -Parent $target) -eq $check -and (Split-Path -Leaf $target) -match '^isolated-[a-f0-9]{32}$') {
-        Remove-Item -LiteralPath $target -Recurse -Force
+    try { Remove-IsolatedRun } catch {
+        if (!$testFailed) { throw }
+        Write-Warning 'The failed test directory is still in use.'
     }
 }

@@ -65,7 +65,7 @@ export function period(input: Input) {
 }
 
 export type Draft = {
-  title: string, device: string, source: string, hours: string, minutes: string,
+  title: string, device: string, source: string, hours: string, minutes: string, unknownTime: boolean,
   precision: Precision, month: string, day: string, days: string, status: string, note: string, workId: string
 }
 export function localMonth(date = new Date()) {
@@ -77,6 +77,7 @@ export function makeDraft(month = localMonth(), entry?: Entry): Draft {
     title: entry?.title ?? '', device: entry?.device ?? '', source: entry?.source ?? '',
     hours: entry?.minutes != null ? String(Math.floor(entry.minutes / 60)) : '',
     minutes: entry?.minutes != null ? String(entry.minutes % 60) : '',
+    unknownTime: entry?.minutes === null,
     precision: entry?.precision ?? 'month', month: entry?.date?.slice(0, 7) ?? month,
     day: entry?.precision === 'day' ? entry.date! : '', days: entry?.days?.toString() ?? '',
     status: entry?.status ?? '', note: entry?.note ?? '', workId: entry?.workId ?? ''
@@ -115,15 +116,21 @@ export function validate(d: Draft): Input | Problem {
       +d.day.slice(-2) < 1 || +d.day.slice(-2) > monthDays(d.day.slice(0, 7)))) {
     return { field: 'day', message: '请选择有效日期' }
   }
-  if (!d.hours && !d.minutes) return { field: 'hours', message: '请填写时长，已知为零可填 0' }
-  if (d.hours && !integer(d.hours)) return { field: 'hours', message: '小时须为非负整数' }
-  if (d.minutes && (!integer(d.minutes) || +d.minutes > 59)) {
-    return { field: 'minutes', message: '分钟须为 0 到 59 的整数' }
+  let minutes: number | null = null
+  if (d.unknownTime) {
+    if (precision === 'lifetime') return { field: 'hours', message: '仅累计须填写已知时长' }
+  } else {
+    if (!d.hours && !d.minutes) return { field: 'hours', message: precision === 'lifetime'
+      ? '仅累计须填写已知时长，已知为零可填 0' : '请填写时长或选择「时长未知」，已知为零可填 0' }
+    if (d.hours && !integer(d.hours)) return { field: 'hours', message: '小时须为非负整数' }
+    if (d.minutes && (!integer(d.minutes) || +d.minutes > 59)) {
+      return { field: 'minutes', message: '分钟须为 0 到 59 的整数' }
+    }
+    minutes = +d.hours * 60 + +d.minutes
+    if (!Number.isSafeInteger(minutes * 60)) return { field: 'hours', message: '时长过大，请核对' }
   }
-  const minutes = +d.hours * 60 + +d.minutes
-  if (!Number.isSafeInteger(minutes * 60)) return { field: 'hours', message: '时长过大，请核对' }
   const given = precision === 'month' && d.days !== ''
-  const min = minutes > 0 ? 1 : 0
+  const min = minutes === 0 ? 0 : 1
   if (given && (!integer(d.days) || +d.days > max || +d.days < min)) {
     return { field: 'days', message: `本月游玩天数须为 ${min} 到 ${max} 的整数` }
   }

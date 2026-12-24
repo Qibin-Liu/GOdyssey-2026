@@ -26,6 +26,32 @@ test('时长按整数分钟往返，空值与明确零分开', () => {
   assert.ok('note' in draft({ note: '换行\n含有文本符号 < > & " \t 完毕' }))
 })
 
+test('仅日和月允许明确未知，隐藏数值不参与提交，月天数不推测', () => {
+  const unknown = { unknownTime: true, hours: '8', minutes: '17' }
+  const result = draft(unknown)
+  assert.ok('minutes' in result && result.minutes === null && !('days' in result))
+  assert.ok(Object.hasOwn(JSON.parse(JSON.stringify(result)), 'minutes'))
+  invalid({ ...unknown, precision: 'lifetime' })
+  invalid({ ...unknown, days: '0' })
+  invalid({ ...unknown, month: '2026-02', days: '29' })
+  const month = draft({ ...unknown, month: '2024-02', days: '29' })
+  assert.ok('minutes' in month && month.minutes === null && month.days === 29)
+  const day = draft({ ...unknown, precision: 'day', day: '2024-02-29', days: '12' })
+  assert.ok('minutes' in day && day.minutes === null && day.date === '2024-02-29' && !('days' in day))
+})
+
+test('编辑仅足迹可补入 90 分钟或显式 0，撤销后仍为空输入框', () => {
+  const old = example({ minutes: null })
+  const saved = makeDraft(undefined, old)
+  assert.deepEqual([saved.unknownTime, saved.hours, saved.minutes], [true, '', ''])
+  assert.ok('message' in validate({ ...saved, unknownTime: false }))
+  const changed = validate({ ...saved, unknownTime: false, hours: '1', minutes: '30' })
+  assert.ok('minutes' in changed && changed.minutes === 90)
+  const zero = makeDraft(undefined, example({ minutes: 0 }))
+  assert.deepEqual([zero.unknownTime, zero.hours, zero.minutes], [false, '0', '0'])
+  assert.deepEqual(makeDraft(undefined, old), saved)
+})
+
 test('闰日、年界与月天数使用本地日历，各精度不夹带其他字段', () => {
   for (const day of ['1900-02-29', '2024-02-30', '2025-02-29', '0000-12-31', '2025-13-01', '']) {
     invalid({ precision: 'day', day })

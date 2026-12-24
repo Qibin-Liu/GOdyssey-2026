@@ -92,6 +92,11 @@
 .fields textarea { resize: vertical; min-height: 42px; max-height: 10rem; line-height: 1.4; }
 .fields input::placeholder, .fields textarea::placeholder { color: currentColor; opacity: .64; }
 .fields [aria-invalid=true] { border-color: var(--accent); }
+.time-option { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .25em 1.2em; }
+.time-option label { display: inline-flex; align-items: center; gap: .6em; min-height: 32px; cursor: pointer; }
+.time-option input[type=checkbox] { width: 1.2em; height: 1.2em; min-height: 0; padding: 0; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.time-option span { opacity: .82; line-height: 1.55; font-size: .94em; }
+.time-option:has(input:checked) label { color: var(--accent); }
 .fields :focus-visible { outline-width: 2px; outline-offset: 1px; }
 .precision {
   padding: 3px; border-radius: 9px; background: color-mix(in srgb, var(--panel), var(--ink) 6%);

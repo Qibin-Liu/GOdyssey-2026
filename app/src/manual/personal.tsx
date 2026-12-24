@@ -262,7 +262,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         <button type="button" class="action" disabled={busy} onClick={() => void send(retry)}>重试同一操作</button>
       </div>}
     </div>}</>
-  const close = () => retry ? void reload(true) : changePanel()
+  const close = () => review ? setIssue(undefined) : retry ? void reload(true) : changePanel()
   const add = () => changePanel({ kind: 'edit', month: view.lifetime ? undefined : month?.key })
   const undo = () => submit({ action: 'undo' })
   const reviews = list.entries.filter(e => e.counting === 'review').length
@@ -334,7 +334,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         confirm={() => submit({ action: 'delete', id: panel.entry.id })} />}
       {panel.kind === 'edit' && <>
         <div hidden={!!review || !!retry}>
-          <Editor list={list} entry={panel.entry} month={panel.month} temporary={!!client.temporary}
+          <Editor list={list} entry={panel.entry} month={panel.month} temporary={!!client.temporary} reviewing={!!review}
             submit={submit} busy={busy} feedback={!retry && respond} clearError={() => setIssue(undefined)} cancel={cancel} />
         </div>
         {retry && respond}
