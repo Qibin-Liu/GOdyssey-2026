@@ -152,6 +152,28 @@ mod tests {
         let restored = ManualStore::open(&target, "isolated").unwrap().list(None).unwrap();
         assert_eq!(restored.entries[0].id, before.entries[0].id);
         assert_eq!(restored.entries[0].input.note.as_deref(), Some("fixture-only"));
+
+        // 同一份已恢复的 v1 档案接收 v2 文件，独立工具不得吞掉显式空值。
+        let mut store = ManualStore::open(&source, "isolated").unwrap();
+        let request = serde_json::from_value(json!({
+            "requestId":"isolated-footprint","expectedVersion":store.list(None).unwrap().version,
+            "action":"create","entry":{"title":"合成月记录","device":"PC","source":"测试来源",
+                "minutes":null,"precision":"month","date":"2026-09","days":12}
+        })).unwrap();
+        let updated = store.apply(request, None).unwrap();
+        drop(store);
+        let output_v2 = temp.path().join("含未知时长.godyssey-backup");
+        let file_v2 = output_v2.to_str().unwrap();
+        let status = invoke(&source, "status", &[], true);
+        let key = status["version"].as_str().unwrap();
+        assert_eq!(invoke(&source, "export", &[file_v2, key], true)["exported"], true);
+        let plan = invoke(&target, "preview", &[file_v2], true);
+        let key = plan["version"].as_str().unwrap();
+        assert_eq!(invoke(&target, "recover", &[file_v2, key, "--confirm"], true)["entries"], 2);
+        let restored = ManualStore::open(&target, "isolated").unwrap().list(None).unwrap();
+        assert_eq!(restored.entries[1].id, updated.entries[1].id);
+        assert_eq!(restored.entries[1].input.minutes, None);
+        assert_eq!(restored.entries[1].input.days, Some(12));
         assert!(!temp.path().join("GOdyssey").exists());
     }
 

@@ -37,7 +37,6 @@ fn verify_record(record: &Record, revision: i64) -> Checked<()> {
         || !(1..=revision).contains(&record.facts_revision)
         || record.platform_anchor.as_deref().is_some_and(|key| !hash(key))
         || record.approvals.keys().any(|key| !hash(key))
-        || record.input.validate().is_err()
     {
         return Err(Fault::Damaged);
     }
@@ -113,8 +112,9 @@ fn verify_candidate(
     db.busy_timeout(Duration::from_secs(2))?;
     db.execute_batch("PRAGMA trusted_schema = OFF; PRAGMA query_only = ON;")?;
     let tx = db.unchecked_transaction()?;
-    let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version != 1 {
+    // 保留损坏文件的 SQLITE_NOTADB / SQLITE_CORRUPT 分类，不能吞成通用的不可用。
+    let format: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if !matches!(format, db::V1 | db::V2) {
         return Err(Fault::Protected);
     }
     known_schema(&tx)?;
@@ -150,7 +150,7 @@ fn verify_candidate(
     let ledger = Ledger::read_verified(&tx)?;
     verify_ledger(&ledger)?;
     let stamp = Stamp {
-        revision: ledger.revision, checksum: db::stored_checksum(&tx)?,
+        format, revision: ledger.revision, checksum: db::stored_checksum(&tx)?,
         entries: ledger.entries.len(), can_undo: ledger.undo.is_some(),
     };
     tx.commit()?;

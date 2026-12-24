@@ -12,6 +12,52 @@ fn restore(point: &Value, slot: &str) -> Value {
     json!({"slot":slot,"expectedVersion":point["version"],"confirm":true})
 }
 
+#[test]
+fn restore_v1_and_return_to_v2_keep_explicit_null_after_restart_and_undo() {
+    let root = tempdir().unwrap();
+    let (old, unknown, edit) = {
+        let (mut host, _app, window) = setup();
+        host.configure_manual(root.path(), ALIAS).unwrap();
+        let old = apply(&window, &create(&list(&window), "known", month())).unwrap();
+        call(&window, "manual_backup", json!({"expectedVersion":status(&window)["version"]})).unwrap();
+        let mut entry = month();
+        entry["minutes"] = Value::Null;
+        let update = json!({"action":"update","id":old["entries"][0]["id"],
+            "expectedVersion":old["version"],"requestId":"unknown","entry":entry});
+        let unknown = apply(&window, &update).unwrap();
+        assert_eq!(unknown["entries"][0].get("minutes"), Some(&Value::Null));
+        assert_eq!(unknown["entries"][0]["days"], 3);
+        let mut edit = update;
+        edit["expectedVersion"] = unknown["version"].clone();
+        edit["requestId"] = json!("fill-90");
+        edit["entry"]["minutes"] = json!(90);
+        let filled = apply(&window, &edit).unwrap();
+        assert_eq!(filled["entries"][0]["minutes"], 90);
+        let restored = call(&window, "manual_restore", restore(&status(&window), "saved")).unwrap();
+        assert_status_fields(&restored);
+        assert_eq!(list(&window)["entries"], old["entries"]);
+        (old, unknown, edit)
+    };
+    {
+        let (mut host, _app, window) = setup();
+        host.configure_manual(root.path(), ALIAS).unwrap();
+        assert_eq!(apply(&window, &edit).unwrap()["entries"], old["entries"]);
+        let returned = call(&window, "manual_restore", restore(&status(&window), "beforeRestore")).unwrap();
+        assert_status_fields(&returned);
+        let current = list(&window);
+        assert_eq!(current["entries"][0]["minutes"], 90);
+        let undone = apply(&window, &json!({
+            "action":"undo","expectedVersion":current["version"],"requestId":"undo-fill"
+        })).unwrap();
+        assert_eq!(undone["entries"], unknown["entries"]);
+        assert_eq!(undone["entries"][0].get("minutes"), Some(&Value::Null));
+    }
+    let (mut host, _app, window) = setup();
+    host.configure_manual(root.path(), ALIAS).unwrap();
+    assert_eq!(list(&window)["entries"], unknown["entries"]);
+    assert_eq!(read(&window, "read_demo"), serde_json::from_slice::<Value>(DEMO).unwrap());
+}
+
 fn assert_status_fields(status: &Value) {
     // 限定整个响应及所有还原点的字段，避免未来误把表单、目录或原始标识传入页面。
     let fields = |value: &Value| {

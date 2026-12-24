@@ -41,12 +41,12 @@ fn recurring_daily_entries() {
     assert!(saved.entries.iter().all(|e| e.counting == Counting::Include && e.include_lifetime));
     let mut edit = command(&saved, "modify-one-day", Action::Update, Some(3000));
     edit.entry = Some(saved.entries[3000].input.clone());
-    edit.entry.as_mut().unwrap().minutes = 25;
+    edit.entry.as_mut().unwrap().minutes = Some(25);
     let started = Instant::now();
     let after = store.apply(edit, None).unwrap();
     let change = started.elapsed().as_millis();
     assert_eq!(after.entries.len(), days as usize);
-    assert_eq!(after.entries.iter().map(|e| e.input.minutes).sum::<u64>(), days as u64 * 20 + 5);
+    assert_eq!(after.entries.iter().map(|e| e.input.minutes).sum::<Option<u64>>(), Some(days as u64 * 20 + 5));
     assert!(after.entries.iter().all(|e| e.counting == Counting::Include && e.conflicts.is_empty()));
     let mut month = input("month", Some("2024-02"), 90);
     month["workId"] = json!("m-test");

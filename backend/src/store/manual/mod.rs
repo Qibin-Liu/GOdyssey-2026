@@ -125,7 +125,16 @@ impl ManualStore {
             if request.expected_version != version {
                 return Err(ManualError::VersionConflict);
             }
+            let unknown = request.entry.as_ref().is_some_and(|input| input.minutes.is_none());
             let position = state.change(request, &key, platform)?;
+            // 表单、重放、过期版本和重叠核对先完成。旧版保全失败或事务中断时，
+            // 版本、记录、撤销、回执和校验值一起留在旧状态。
+            if unknown && db::format(&tx)? == db::V1 {
+                self.archive.protect_v1(&self.instance, revision, checksum)?;
+                tx.pragma_update(None, "user_version", db::V2)?;
+                #[cfg(test)]
+                super::tests::checkpoint("manual-after-format-upgrade");
+            }
             state.persist(&tx, position, &key, &payload)?;
             version = state.version(&self.instance, &platform_version, db::stored_checksum(&tx)?)?;
         }

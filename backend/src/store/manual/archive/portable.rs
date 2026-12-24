@@ -38,6 +38,44 @@ impl ManualArchive {
         let scan = self.scan()?;
         scan.ensure_version(expected_version)?;
         let (id, stamp) = scan.ready()?;
+        self.write_portable(output, parent, id, stamp)
+    }
+
+    /// 调用者已持有主库的 IMMEDIATE 写事务，尚未修改任何页。独立保留经核验的
+    /// 原版，自动轮换和用户保存的还原点均不占用。重试只接受同一份 v1。
+    pub(in crate::store::manual) fn protect_v1(
+        &self, instance: &[u8; 16], revision: i64, checksum: [u8; 32],
+    ) -> Result<()> {
+        let _publisher = self.publisher()?;
+        let scan = self.scan()?;
+        let (id, current) = scan.ready()?;
+        if id != instance || current.format != db::V1
+            || current.revision != revision || current.checksum != checksum
+        {
+            return Err(ManualError::VersionConflict);
+        }
+        let history = self.directory.join(V1_HISTORY);
+        files::check_directories(&history)?;
+        if !history.try_exists()? {
+            fs::create_dir(&history)?;
+            #[cfg(unix)]
+            File::open(&self.directory)?.sync_all()?;
+        }
+        let name = format!("{V1_HISTORY}/r{revision}.godyssey-backup");
+        let output = self.directory.join(&name);
+        let parent = file_parent(&output)?;
+        if !output.try_exists()? {
+            self.write_portable(&output, parent, id, current)?;
+        }
+        // 校验已发布的文件，不依赖暂存文件曾经成功写入。
+        files::check_directories(parent)?;
+        drop(self.source(&name, id, current)?);
+        Ok(())
+    }
+
+    fn write_portable(
+        &self, output: &Path, parent: &Path, id: &[u8; 16], stamp: &Stamp,
+    ) -> Result<()> {
         let source = self.source(db::FILE, id, stamp)?;
         let temp = tempfile::Builder::new().prefix(".godyssey-").suffix(".part")
             .tempfile_in(parent)?.into_temp_path();
@@ -93,6 +131,6 @@ impl ManualArchive {
             return Err(ManualError::VersionConflict);
         }
         self.restore_from(&scan, None, source, &id, &selected)?;
-        self.after_restore()
+        self.after_restore(None)
     }
 }

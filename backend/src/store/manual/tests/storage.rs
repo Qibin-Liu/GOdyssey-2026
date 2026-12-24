@@ -8,7 +8,7 @@ fn failing_after_entry_and_undo_writes_rolls_back_and_retry_still_works() {
     let state = save(&mut store, "original", month());
     let mut edit = command(&state, "edit", Action::Update, Some(0));
     edit.entry = Some(state.entries[0].input.clone());
-    edit.entry.as_mut().unwrap().minutes = 90;
+    edit.entry.as_mut().unwrap().minutes = Some(90);
     // 最后一步写回执时强制 ABORT，检查新内容、撤销、版本、回执和校验值一起回滚。
     store.db.execute_batch(
         "CREATE TEMP TRIGGER force_abort BEFORE INSERT ON receipts
@@ -22,9 +22,9 @@ fn failing_after_entry_and_undo_writes_rolls_back_and_retry_still_works() {
     let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
     assert_eq!(serde_json::to_value(store.list(None).unwrap()).unwrap(), serde_json::to_value(&state).unwrap());
     let saved = store.apply(edit.clone(), None).unwrap();
-    assert_eq!(saved.entries[0].input.minutes, 90);
+    assert_eq!(saved.entries[0].input.minutes, Some(90));
     let undone = store.apply(command(&saved, "undo-edit", Action::Undo, None), None).unwrap();
-    assert_eq!(undone.entries[0].input.minutes, 135);
+    assert_eq!(undone.entries[0].input.minutes, Some(135));
     assert_ne!(undone.version, state.version);
     assert!(!undone.can_undo);
     assert_eq!(store.apply(edit, None).unwrap().version, undone.version);
@@ -66,7 +66,7 @@ fn an_open_manual_store_must_stop_if_its_marker_is_removed_or_swapped() {
     let first = save(&mut store, "first", month());
     let mut modify = command(&first, "second", Action::Update, Some(0));
     modify.entry = Some(first.entries[0].input.clone());
-    modify.entry.as_mut().unwrap().minutes = 75;
+    modify.entry.as_mut().unwrap().minutes = Some(75);
     let dir = root.path().join("profiles").join(format!("p-{ALIAS}"));
     let file = dir.join("manual.sqlite3");
     let marker = dir.join("manual.id");
@@ -89,7 +89,7 @@ fn an_open_manual_store_must_stop_if_its_marker_is_removed_or_swapped() {
         assert_eq!(store.list(None).unwrap().version, first.version);
     }
     let updated = store.apply(modify, None).unwrap();
-    assert_eq!(updated.entries[0].input.minutes, 75);
+    assert_eq!(updated.entries[0].input.minutes, Some(75));
     assert_eq!(store.backup_status().unwrap().automatic, AutomaticState::Current);
 }
 
@@ -103,7 +103,7 @@ fn invalid_actions_reused_keys_and_wrong_profiles_do_not_mutate_the_ledger() {
     let original = create(&state, "first", month());
     let first = store.apply(original.clone(), None).unwrap();
     let mut invalid = original.clone();
-    invalid.entry.as_mut().unwrap().minutes = 30;
+    invalid.entry.as_mut().unwrap().minutes = Some(30);
     assert_eq!(rejected(store.apply(invalid, None)), ManualError::RequestConflict);
     let mut other = ManualStore::open(root.path(), "other").unwrap();
     assert_eq!(rejected(other.apply(original, None)), ManualError::VersionConflict);
@@ -214,7 +214,7 @@ fn crash_replay_recovers_exactly_one_committed_operation() {
         assert_eq!(recovered.entries.len(), usize::from(stage == "manual-after-commit"));
         let saved = store.apply(request.clone(), None).unwrap();
         assert_eq!(saved.entries.len(), 1);
-        assert_eq!(saved.entries[0].input.minutes, 135);
+        assert_eq!(saved.entries[0].input.minutes, Some(135));
         let erased = store.apply(command(&saved, "undo", Action::Undo, None), None).unwrap();
         assert!(erased.entries.is_empty());
         assert_eq!(store.apply(request, None).unwrap().version, erased.version);
@@ -244,5 +244,5 @@ fn a_full_sqlite_file_preserves_the_last_record_receipt_and_undo() {
     assert_eq!(saved.entries[0].input.note.as_ref().unwrap().chars().count(), 2000);
     let undone = store.apply(command(&saved, "undo", Action::Undo, None), None).unwrap();
     assert!(undone.entries[0].input.note.is_none());
-    assert_eq!(undone.entries[0].input.minutes, 135);
+    assert_eq!(undone.entries[0].input.minutes, Some(135));
 }

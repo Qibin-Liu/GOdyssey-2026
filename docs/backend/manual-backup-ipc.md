@@ -1,6 +1,6 @@
 # 手填备份的桌面协议与验证
 
-本机操作见[手填备份与恢复](MANUAL_BACKUP.md)。后端的 [`DesktopHost::install`](../../backend/desktop/src/lib.rs) 统一注册下列命令，已有 [`manual_list` 与 `manual_apply`](manual-ipc.md) 的参数和响应保持不变。自动备份随手填库打开或成功提交触发，不依赖新增的页面权限。
+本机操作见[手填备份与恢复](MANUAL_BACKUP.md)。后端的 [`DesktopHost::install`](../../backend/desktop/src/lib.rs) 统一注册下列命令。M1 只扩展了[手填分钟的取值](manual-ipc.md)，三个备份命令、固定槽位和状态结构均不变。自动备份随手填库打开或成功提交触发，不依赖新增的页面权限。
 
 ## 给桌面宿主与前端
 
@@ -53,6 +53,16 @@ type ArchiveStatus = {
 
 在项目根目录执行 `node --test app/tests/archive.test.ts` 可复核[前端对同一份样本的消费](../../app/tests/archive.test.ts)。本机 Node 24 下 7 项通过。另对 11 个场景分别模拟固定备份、5 个可选位置、5 个过期选择，共 121 组。43 组生成预期的专用命令参数，78 组在发送前拒绝。这项检查在内存中截获调用，不接触桌面档案。普通桌面版的权限共 7 条，试演版只保留读取演示的 1 条。独立维护工具和测试样本不随包。
 
+## 手填库版本与升级
+
+手填 SQLite 的 `PRAGMA user_version` 与平台 JSON 快照版本、手填修订号、IPC 的 `version` 相互独立。新建库仍从 v1 开始。两版共用表结构，已知分钟的 JSON、旧请求摘要与原确认保留。主库、五种还原点、独立文件及撤销内容统一检查归属、格式、校验值和字段约束。v1 只接受原整数。v2 还允许按日、按月显式填 `minutes: null`，并将库版本纳入内容校验。两版都拒绝缺键。未知格式的主库禁止写入，未知格式的槽位单列为不可用。
+
+1. 只读、整数写入、拒绝的请求和旧请求重放都不会升级。首次写入未知值时，后端先在 `BEGIN IMMEDIATE` 内校验版本、回执和冲突，获取备份发布锁后复核未修改的主库，保留一份独立 v1 副本。自动轮换仍在普通提交后进行。
+2. 受信任的后端只在当前档案的 `manual.before-v2/r<修订号>.godyssey-backup` 写入升级前副本。该文件不参加轮换，不占固定槽位，不在 `points` 中。校验完成且落盘后再核对已发布的副本。重试仅复用归属、格式、修订和内容匹配的文件，无法保全时拒绝升级。不能向 WebView 暴露文件名、路径参数或通用导入权限。
+3. 库版本、记录、撤销、修订、请求摘要和校验值一次提交。异常退出可能留下一份原版副本。未提交的升级由 SQLite 回滚，提交后中断可按原请求重试。若标识已丢失、仅剩升级前的目录，禁止就地重建。可用配套工具预览独立文件并恢复到空白新档案。
+4. 恢复取主库、所有有效还原点和所选副本中的最高已知格式，在暂存库内升级。仅有 v1 历史时继续使用 v1。恢复旧内容或撤销不会把现有 v2 降回 v1。跨版恢复不就地修改所选 v1 文件。若选中自动槽且另一槽保留唯一更新内容，本次可返回 `outdated`。下次打开或提交仍按通常的自动轮换规则处理。要长期保留某版，请先固定或另行导出。
+5. 恢复后重读列表，按当前平台快照重新计算待核对状态。仅有累计数字时不与未知分钟作数值比较，后来补填需重新核对。成功请求的回执随可读原库合入，旧请求重试不会重做变更或吃掉一次撤销。旧程序和旧版独立工具不能读取 v2。
+
 ## 恢复与存储保证
 
 [手填备份模块](../../backend/src/store/manual/archive/mod.rs)使用本机 SQLite 备份 API 生成同目录临时副本，校验后刷盘并原子替换。保留 `manual.auto-a.sqlite3`、`manual.auto-b.sqlite3`、`manual.saved.sqlite3`、`manual.before-restore.sqlite3` 和按需生成的 `manual.before-return.sqlite3`。同一修订的相同内容不重复轮换。平台库与 JSON 快照不参与手填恢复。
@@ -73,6 +83,8 @@ type ArchiveStatus = {
 ./backend/verify.ps1
 ./backend/verify.ps1 -Release
 cargo test --frozen -p godyssey-core --lib -- manual::tests::backups
+cargo test --frozen -p godyssey-core --lib -- manual::tests::unknown
+cargo test --frozen -p godyssey-core --lib -- restored_footprint
 cargo test --frozen -p godyssey-desktop --test ipc -- manual::backup
 cargo build --frozen --release -p godyssey-core --example manual_backup
 cargo test --frozen --release -p godyssey-core --example manual_backup -- --include-ignored
@@ -80,6 +92,16 @@ cargo test --frozen --release -p godyssey-core --lib -- --ignored --test-threads
 ```
 
 [数据层回归](../../backend/src/store/manual/tests/backups.rs)覆盖自动轮换、独立固定还原点、恢复后回退、备份失败重试、跨目录独立文件、错误归属、数值损坏、旧库落后、未知格式、替换前后进程中断和 Windows 占用。[桌面命令回归](../../backend/desktop/tests/manual/backup.rs)覆盖来源、权限参数、未绑定、恢复确认、防重放、主库完全丢失和平台重新核对。[命令行回归](../../backend/examples/manual_backup.rs)复制普通 EXE 到隔离目录实际调用，检查导入导出、旧宿主占用与输出脱敏。
+
+### M1 交接
+
+2026-12-24 在 Windows 本机运行上述复核。调试版与优化版各通过 186 项常规测试、2 项文档测试、2 项独立工具测试及共享 v2 样本和 Schema 检查。另行通过两组[规模回归](../../backend/README.md#在项目根目录复核)与一次 NTFS 联接点实测。状态样本生成器未运行。
+
+[升级专项](../../backend/src/store/manual/tests/unknown.rs)在临时目录以固定的合成实例和修订重建 v1，对照 `9610a03` 整数实现产生的原始校验值和列表版本。17 项用例包括空值与 0、旧批准和回执、跨版撤销、并发首次写入、事务失败、进程中断、版本头异常、还原点与独立文件双向恢复。[恢复后的证据核对](../../backend/src/store/manual/tests/evidence.rs)使用虚构的本机快照。可运行 `./backend/verify.ps1 -Junction` 在 Windows 临时目录验证联接点保护。
+
+前端联调使用[新旧请求与回包](manual-ipc.md)。用一条整数月记录设固定点，改为未知时长，再补填 90 分钟。恢复固定点并重开应显示原整数，回到恢复前应显示 90 分钟，再单步撤销应显示未知。重新读取平台证据并检查待核对状态。仅当 M2 表单和 E2 各时长消费端均兼容时，才在同一个桌面版本启用。后端命令测试使用 Tauri 模拟运行时，真实桌面交互由前端和主工程在隔离档案中复核。
+
+### 历史验证
 
 2026-12-23 在 Windows 本机首轮复核，调试版与优化版各通过 121 个常规测试、2 个文档测试和 2 个工具测试。常规测试包含 13 个备份数据层和 4 个备份命令专项用例。另行通过两组规模回归。优化版两次实测中，4,383 条合成日记录的首次重开含自动备份用时 66–129 毫秒，列表读取均为 23 毫秒，修改一条并发布自动副本 111–184 毫秒。数据层计时受本机磁盘和并发负载影响。新增状态样本和目录检查后的复核见[离线验收记录](OFFLINE_EVIDENCE.md)。
 

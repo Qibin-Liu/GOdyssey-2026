@@ -6,6 +6,7 @@ use tempfile::{TempDir, tempdir};
 mod backups;
 mod evidence;
 mod storage;
+mod unknown;
 mod volume;
 
 const ALIAS: &str = "manual-test";
@@ -90,7 +91,7 @@ fn exact_calendar_precision_leap_year_and_zero_are_preserved() {
         assert_eq!(entry.input.date.as_deref(), date);
         assert_eq!(entry.input.days, days);
         assert_eq!(entry.input.title, format!("虚构作品 {i}"));
-        assert_eq!(entry.input.minutes, minutes);
+        assert_eq!(entry.input.minutes, Some(minutes));
         assert_eq!(entry.counting, Counting::Include);
         assert!(entry.include_lifetime);
     }
@@ -181,7 +182,7 @@ fn overlapping_dates_need_a_fresh_bound_decision_and_same_titles_never_auto_link
     assert!(matches!(conflicts.as_slice(), [Conflict::PossibleDuplicate { .. }]));
     assert_eq!(choices, [Decision::Independent, Decision::Reference]);
     assert_eq!(store.list(None).unwrap().version, state.version);
-    request.entry.as_mut().unwrap().minutes = 60;
+    request.entry.as_mut().unwrap().minutes = Some(60);
     assert!(matches!(rejected(store.apply(request, None)), ManualError::Overlap { .. }));
     let (mut request, _, _) = challenge(&mut store, &duplicate, Decision::Independent);
     request.request_id = "another-id".into();
@@ -238,7 +239,7 @@ fn lifetime_covers_only_linked_same_source_details_in_both_insert_orders() {
         assert_eq!(saved.works.len(), 1);
         assert!(saved.entries.iter().all(|e| e.counting == Counting::Include));
         assert_eq!(saved.entries.iter().filter(|e| e.include_lifetime)
-            .map(|e| e.input.minutes).sum::<u64>(), 180);
+            .map(|e| e.input.minutes).sum::<Option<u64>>(), Some(180));
         let index = usize::from(!lifetime_first);
         assert_eq!(saved.entries[index].input.precision, Precision::Lifetime);
         let duplicate = create(&saved, "another", link(&saved, input("lifetime", None, 300)));
@@ -275,7 +276,7 @@ fn mixed_day_month_and_lifetime_require_two_distinct_decisions_without_partial_w
     assert_eq!(final_state.entries.len(), 3);
     assert!(final_state.entries.iter().all(|e| e.counting == Counting::Include));
     assert_eq!(final_state.entries.iter().filter(|e| e.include_lifetime)
-        .map(|e| e.input.minutes).sum::<u64>(), 200);
+        .map(|e| e.input.minutes).sum::<Option<u64>>(), Some(200));
     assert_eq!(store.apply(both, None).unwrap().version, final_state.version);
 }
 
@@ -288,7 +289,7 @@ fn a_material_change_cannot_reuse_an_old_coverage_approval_when_time_changes_bac
     let two = store.apply(confirmed, None).unwrap();
     let mut edit = command(&two, "reduce", Action::Update, Some(0));
     edit.entry = Some(two.entries[0].input.clone());
-    edit.entry.as_mut().unwrap().minutes = 50;
+    edit.entry.as_mut().unwrap().minutes = Some(50);
     let (confirmed, _, _) = challenge(&mut store, &edit, Decision::Covered);
     let reduced = store.apply(confirmed, None).unwrap();
     let another = create(&reduced, "another", link(&reduced, input("month", Some("2026-09"), 70)));

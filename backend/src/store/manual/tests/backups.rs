@@ -18,7 +18,7 @@ fn point(status: &ArchiveStatus, slot: ArchiveSlot) -> &ArchivePoint {
 fn edit(current: &ManualList, name: &str, minutes: u64) -> ManualRequest {
     let mut change = command(current, name, Action::Update, Some(0));
     change.entry = Some(current.entries[0].input.clone());
-    change.entry.as_mut().unwrap().minutes = minutes;
+    change.entry.as_mut().unwrap().minutes = Some(minutes);
     change
 }
 
@@ -57,7 +57,7 @@ fn a_newer_or_diverged_copy_arriving_after_open_blocks_stale_reads_and_commits()
         let recovered = archive(&root).restore(ArchiveSlot::Saved, &status.version).unwrap();
         assert_eq!(recovered.primary, PrimaryState::Ready);
         let result = ManualStore::open(root.path(), ALIAS).unwrap().list(None).unwrap();
-        assert_eq!(result.entries[0].input.minutes, 90);
+        assert_eq!(result.entries[0].input.minutes, Some(90));
     }
 }
 
@@ -75,7 +75,7 @@ fn a_corrupt_copy_claiming_a_newer_revision_cannot_block_a_healthy_ledger() {
     let current = store.list(None).unwrap();
     assert_eq!(current.version, first.version);
     let changed = store.apply(edit(&current, "still-writable", 75), None).unwrap();
-    assert_eq!(changed.entries[0].input.minutes, 75);
+    assert_eq!(changed.entries[0].input.minutes, Some(75));
     assert_eq!(fs::read(&fixed).unwrap(), broken);
 }
 
@@ -107,7 +107,7 @@ fn first_open_of_a_pre_backup_profile_preserves_its_bytes_and_undo_history() {
     assert_eq!(owner.save(&fixed.version).unwrap().version, fixed.version);
     assert_eq!(fs::read(dir.join("manual.sqlite3")).unwrap(), bytes);
     let undo = opened.apply(command(&current, "revert", Action::Undo, None), None).unwrap();
-    assert_eq!(undo.entries[0].input.minutes, 135);
+    assert_eq!(undo.entries[0].input.minutes, Some(135));
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn two_rotating_copies_an_independent_saved_point_and_reversible_restore() {
     assert!(matches!(archive.restore(ArchiveSlot::Saved, &snapshot.version), Err(ManualError::VersionConflict)));
     let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
     let now = store.list(None).unwrap();
-    assert_eq!(now.entries[0].input.minutes, 135);
+    assert_eq!(now.entries[0].input.minutes, Some(135));
     assert_eq!(now.entries[0].input.note, first.entries[0].input.note);
     assert_eq!(now.entries[0].id, first.entries[0].id);
     assert_eq!(now.entries[0].input.work_id, first.entries[0].input.work_id);
@@ -224,7 +224,7 @@ fn two_rotating_copies_an_independent_saved_point_and_reversible_restore() {
     let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
     let empty = store.list(None).unwrap();
     let previous = store.apply(command(&empty, "undo", Action::Undo, None), None).unwrap();
-    assert_eq!(previous.entries[0].input.minutes, 90);
+    assert_eq!(previous.entries[0].input.minutes, Some(90));
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn missing_truncated_corrupt_or_valid_but_changed_primary_needs_an_explicit_veri
         let mut live = ManualStore::open(root.path(), ALIAS).unwrap();
         let recovered = live.list(None).unwrap();
         assert_eq!(recovered.entries[0].id, saved.entries[0].id);
-        assert_eq!(recovered.entries[0].input.minutes, 135);
+        assert_eq!(recovered.entries[0].input.minutes, Some(135));
         assert_ne!(recovered.version, saved.version);
         if let Some(original) = original {
             let copy = fs::read_dir(&dir).unwrap().flatten()
@@ -339,7 +339,7 @@ fn portable_copy_requires_preview_and_preserves_the_original_instance_in_a_fresh
                fs::read(directory(&target).join("manual.id")).unwrap());
     let recovered = ManualStore::open(target.path(), ALIAS).unwrap().list(None).unwrap();
     assert_eq!(recovered.entries[0].id, first.entries[0].id);
-    assert_eq!(recovered.entries[0].input.minutes, 135);
+    assert_eq!(recovered.entries[0].input.minutes, Some(135));
     assert_ne!(recovered.version, first.version);
     assert!(matches!(restore.restore_file(&file, &preview.version), Err(ManualError::VersionConflict)));
     assert_eq!(fs::read(&file).unwrap(), bytes);
@@ -352,7 +352,7 @@ fn portable_copy_requires_preview_and_preserves_the_original_instance_in_a_fresh
     assert_eq!(owner.restore_file(&file, &check.version).unwrap().entries, Some(1));
     let mut back = ManualStore::open(root.path(), ALIAS).unwrap();
     let reverted = back.list(None).unwrap();
-    assert_eq!(reverted.entries[0].input.minutes, 135);
+    assert_eq!(reverted.entries[0].input.minutes, Some(135));
     assert_ne!(reverted.version, next.version);
     let info = owner.status().unwrap();
     assert_eq!(point(&info, ArchiveSlot::BeforeRestore).revision, "2");
@@ -385,7 +385,7 @@ fn restoring_external_data_rejects_swaps_extra_schema_and_preexisting_unrelated_
     fs::write(&file, b"invalid").unwrap();
     assert!(restore.preview_file(&file).is_err());
     assert!(!directory(&target).join("manual.id").exists());
-    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, 50);
+    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, Some(50));
     let inside = directory(&root).join("forbidden.godyssey-backup");
     assert!(owner.export_to(&inside, &owner.status().unwrap().version).is_err());
     for name in ["file.sqlite3", "relative.godyssey-backup", "..\\file.godyssey-backup"] {
@@ -409,7 +409,7 @@ fn failed_backup_keeps_a_successful_commit_and_catches_up_without_losing_the_las
     fs::create_dir(&blocker).unwrap();
     let change = edit(&state, "second", 90);
     let next = store.apply(change.clone(), None).unwrap();
-    assert_eq!(next.entries[0].input.minutes, 90);
+    assert_eq!(next.entries[0].input.minutes, Some(90));
     assert_eq!(store.backup_status().unwrap().automatic, AutomaticState::Outdated);
     assert_eq!(fs::read(dir.join("manual.auto-a.sqlite3")).unwrap(), original);
     drop(store);
@@ -450,7 +450,7 @@ fn stale_valid_primary_and_uncommitted_sidecars_cannot_overwrite_a_newer_backup(
     let fixed = archive.restore(ArchiveSlot::AutoB, &checked.version).unwrap();
     assert_eq!(fixed.primary, PrimaryState::Ready);
     let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
-    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, 90);
+    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, Some(90));
 }
 
 #[test]
@@ -509,7 +509,7 @@ fn interrupted_copy_and_restore_never_publish_a_partial_database() {
         let current = opened.list(None).unwrap();
         let expected = if stage == STAGES[2] { 135 } else { 90 };
         assert_eq!(current.entries.len(), 1);
-        assert_eq!(current.entries[0].input.minutes, expected);
+        assert_eq!(current.entries[0].input.minutes, Some(expected));
         assert_eq!(opened.backup_status().unwrap().automatic, AutomaticState::Current);
         for file in [".manual.backup.tmp", ".manual.restore.tmp"] {
             assert!(!directory(&root).join(file).exists());
@@ -533,7 +533,7 @@ fn windows_sharing_violation_keeps_live_and_backup_targets_intact() {
     let held = fs::OpenOptions::new().read(true).share_mode(3).open(&oldest).unwrap();
     let request = edit(&second, "third", 45);
     let third = store.apply(request.clone(), None).unwrap();
-    assert_eq!(third.entries[0].input.minutes, 45);
+    assert_eq!(third.entries[0].input.minutes, Some(45));
     assert_eq!(store.backup_status().unwrap().automatic, AutomaticState::Outdated);
     assert_eq!(fs::read(&oldest).unwrap(), copy);
     assert!(!dir.join(".manual.backup.tmp").exists());
@@ -553,7 +553,7 @@ fn windows_sharing_violation_keeps_live_and_backup_targets_intact() {
     let restored = archive.restore(ArchiveSlot::Saved, &archive.status().unwrap().version).unwrap();
     assert_eq!(restored.automatic, AutomaticState::Current);
     let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
-    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, 135);
+    assert_eq!(store.list(None).unwrap().entries[0].input.minutes, Some(135));
 }
 
 #[test]
@@ -566,7 +566,7 @@ fn a_closed_archive_with_both_copies_damaged_cannot_be_promoted_or_replaced_sile
         fs::write(dir.join(file), b"bad backup").unwrap();
     }
     let third = store.apply(edit(&second, "third", 75), None).unwrap();
-    assert_eq!(third.entries[0].input.minutes, 75);
+    assert_eq!(third.entries[0].input.minutes, Some(75));
     let status = store.backup_status().unwrap();
     assert_eq!(status.unusable, [ArchiveSlot::AutoA, ArchiveSlot::AutoB]);
     assert_eq!(status.automatic, AutomaticState::Unavailable);

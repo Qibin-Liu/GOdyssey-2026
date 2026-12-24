@@ -163,22 +163,25 @@ fn documented_requests_replies_and_overlap_match_the_registered_commands() {
     let samples: Vec<Value> = doc.split("```json").skip(1)
         .map(|block| serde_json::from_str(block.split("```").next().unwrap()).unwrap())
         .collect();
-    let [request, success, overlap] = samples.as_slice() else {
+    let [request, success, unknown, unknown_reply, overlap] = samples.as_slice() else {
         panic!("手填协议中的 JSON 示例数量已变化，请补充联调检查");
     };
     let root = tempdir().unwrap();
     let (mut host, _app, window) = setup();
-    host.configure_manual(root.path(), ALIAS).unwrap();
-    let empty = list(&window);
+    for (alias, input, reply) in [(ALIAS, request, success), ("unknown", unknown, unknown_reply)] {
+        host.configure_manual(root.path(), alias).unwrap();
+        let mut input = input.clone();
+        input["expectedVersion"] = list(&window)["version"].clone();
+        let delivered = apply(&window, &input).unwrap();
+        let mut expected = reply.clone();
+        expected["version"] = delivered["version"].clone();
+        expected["entries"][0]["id"] = delivered["entries"][0]["id"].clone();
+        expected["entries"][0]["workId"] = delivered["entries"][0]["workId"].clone();
+        expected["works"][0]["id"] = delivered["entries"][0]["workId"].clone();
+        assert_eq!(delivered, expected);
+        assert_eq!(list(&window), delivered);
+    }
     let mut request = request.clone();
-    request["expectedVersion"] = empty["version"].clone();
-    let delivered = apply(&window, &request).unwrap();
-    let mut expected = success.clone();
-    expected["version"] = delivered["version"].clone();
-    expected["entries"][0]["id"] = delivered["entries"][0]["id"].clone();
-    expected["entries"][0]["workId"] = delivered["entries"][0]["workId"].clone();
-    expected["works"][0]["id"] = delivered["entries"][0]["workId"].clone();
-    assert_eq!(delivered, expected);
     host.bind(root.path(), "linked").unwrap();
     commit_sources(&mut host, &platform_fixture(180, "2026-10-01T00:05:00Z"), None);
     let ready = list(&window);

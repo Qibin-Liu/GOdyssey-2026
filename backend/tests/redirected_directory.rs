@@ -50,16 +50,31 @@ fn no_store_or_export_may_follow_a_redirected_ancestor() {
         assert!(ManualArchive::standalone(root, ALIAS).is_err());
     }
     let safe = temp.path().join("normal");
-    let (_store, _platform) = ManualStore::open_local(&safe, ALIAS).unwrap();
+    let (mut store, _platform) = ManualStore::open_local(&safe, ALIAS).unwrap();
     let archive = ManualArchive::new(&safe, ALIAS).unwrap();
     let status = archive.status().unwrap();
     let outside = link.join("redirected.godyssey-backup");
     assert!(archive.export_to(&outside, &status.version).is_err());
     assert!(archive.preview_file(&outside).is_err());
     assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+
+    // 打开正常档案后，升级副本目录被重定向也不能写出文件或先改动主库。
+    let upgrade = safe.join("profiles").join(format!("p-{ALIAS}")).join("manual.before-v2");
+    assert!(upgrade.starts_with(temp.path()) && !upgrade.exists());
+    fs::rename(&link, &upgrade).unwrap();
+    assert_eq!(upgrade.canonicalize().unwrap(), target.canonicalize().unwrap());
+    let original = store.list(None).unwrap();
+    let request = serde_json::from_value(serde_json::json!({
+        "action":"create","requestId":"isolated","expectedVersion":original.version,
+        "entry":{"title":"合成记录","device":"PC","source":"测试",
+            "precision":"month","date":"2026-09","minutes":null}
+    })).unwrap();
+    assert!(store.apply(request, None).is_err());
+    assert_eq!(store.list(None).unwrap().version, original.version);
+    assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
     #[cfg(windows)]
-    fs::remove_dir(&link).unwrap();
+    fs::remove_dir(&upgrade).unwrap();
     #[cfg(unix)]
-    fs::remove_file(&link).unwrap();
+    fs::remove_file(&upgrade).unwrap();
     assert!(target.is_dir());
 }

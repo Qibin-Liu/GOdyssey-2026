@@ -9,7 +9,10 @@ use crate::store::{StoreError, files, integrity, sql};
 
 pub(super) const FILE: &str = "manual.sqlite3";
 pub(super) const MARKER: &str = "manual.id";
+pub(super) const V1: i64 = 1;
+pub(super) const V2: i64 = 2;
 const TABLES: &[&str] = &[
+    "PRAGMA user_version",
     "SELECT alias, instance, revision, undo FROM manual_profile",
     "SELECT position, body FROM entries ORDER BY position",
     "SELECT request_hash, payload_hash FROM receipts ORDER BY request_hash",
@@ -65,8 +68,19 @@ impl From<std::io::Error> for ManualError {
     }
 }
 
+pub(super) fn format(db: &Connection) -> Result<i64> {
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    match version {
+        V1 | V2 => Ok(version),
+        _ => Err(ManualError::Unavailable),
+    }
+}
+
 fn checksum(db: &Connection) -> Result<[u8; 32]> {
-    Ok(integrity::checksum(db, TABLES)?)
+    // v1 保持原字节和旧回执。v2 将格式版本也纳入校验，避免撤销后仅剩数字时
+    // 误将修改过头部的 v2 文件当成旧库。
+    let queries = if format(db)? == V1 { &TABLES[1..] } else { TABLES };
+    Ok(integrity::checksum(db, queries)?)
 }
 
 pub(super) fn update_checksum(db: &Connection) -> Result<()> {
@@ -129,7 +143,7 @@ pub(super) fn open(directory: &Path, alias: &str) -> Result<ManualStore> {
             )?;
             update_checksum(&tx)?;
         }
-        1 => {}
+        V1 | V2 => {}
         _ => return Err(ManualError::Unavailable),
     }
     sql::quick_check(&tx)?;
@@ -168,19 +182,29 @@ impl Ledger {
 
     /// 仅供同一读事务已核对过实例和校验值的调用方使用。
     pub(super) fn read_verified(db: &Connection) -> Result<Self> {
+        let version = format(db)?;
+        let validate = |record: &Record| -> Result<()> {
+            if record.input.work_id.is_none() || (version == V1 && record.input.minutes.is_none())
+                || record.input.validate().is_err()
+            {
+                return Err(ManualError::Unavailable);
+            }
+            Ok(())
+        };
         let (revision, previous): (i64, Option<String>) = db.query_row(
             "SELECT revision, undo FROM manual_profile", [], |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        let undo = previous.as_deref().map(serde_json::from_str).transpose()?;
+        let undo: Option<Undo> = previous.as_deref().map(serde_json::from_str).transpose()?;
+        if let Some(before) = undo.as_ref().and_then(|u| u.before.as_ref()) {
+            validate(before)?;
+        }
         let mut entries = BTreeMap::new();
         let mut statement = db.prepare("SELECT position, body FROM entries ORDER BY position")?;
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let body: String = row.get(1)?;
             let record: Record = serde_json::from_str(&body)?;
-            if record.input.work_id.is_none() {
-                return Err(ManualError::Unavailable);
-            }
+            validate(&record)?;
             entries.insert(row.get(0)?, record);
         }
         Ok(Self { revision, entries, undo })

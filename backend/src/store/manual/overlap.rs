@@ -97,7 +97,7 @@ impl Platform<'_> {
     fn evidence(&self, input: &Input) -> Result<Option<String>> {
         let game = self.game;
         let mut evidence = BTreeSet::new();
-        if let Some(seconds) = game.lifetime_seconds.filter(|&s| s > 0) {
+        if input.minutes.is_some() && let Some(seconds) = game.lifetime_seconds.filter(|&s| s > 0) {
             evidence.insert(digest(("lifetime", seconds))?);
         }
         for day in [&game.first_played_on, &game.last_played_on].into_iter().flatten() {
@@ -240,6 +240,13 @@ impl<'a> Catalog<'a> {
             let same_source = normalized(&input.source) == normalized(&other.input.source);
             let lifetime = input.precision == Precision::Lifetime;
             let other_lifetime = other.input.precision == Precision::Lifetime;
+            // 仅足迹没有可与生涯总量比较的数值。日/月之间仍核对重复和相交，
+            // 同名未关联的候选仍提示，后续补上分钟时按新证据重算。
+            if linked && (lifetime || other_lifetime)
+                && (input.minutes.is_none() || other.input.minutes.is_none())
+            {
+                continue;
+            }
             let entry_id = other.id.clone();
             let conflict = if !linked {
                 Conflict::PossibleDuplicate { entry_id }
@@ -288,12 +295,13 @@ impl<'a> Catalog<'a> {
                 && normalized(&other.input.source) == source
         });
         for item in std::iter::once(record).chain(others) {
+            let Some(minutes) = item.input.minutes else { continue };
             if item.input.precision == Precision::Lifetime {
-                if total.replace(item.input.minutes).is_some() {
+                if total.replace(minutes).is_some() {
                     return false;
                 }
             } else {
-                details += item.input.minutes as u128;
+                details += minutes as u128;
             }
         }
         total.is_some_and(|minutes| details <= minutes as u128)

@@ -20,6 +20,7 @@ use crate::store::{StoreError, files, recovery};
 
 const PUBLISH_LOCK: &str = "manual.backup.lock";
 const LIVE_LOCK: &str = "manual.live.lock";
+const V1_HISTORY: &str = "manual.before-v2";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +93,7 @@ pub struct ArchiveStatus {
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
 struct Stamp {
+    format: i64,
     revision: i64,
     checksum: [u8; 32],
     entries: usize,
@@ -167,7 +169,8 @@ impl ManualArchive {
     }
 
     fn publisher(&self) -> Result<File> {
-        // SQLite 已经提交才申请发布锁。并发提交可以相邻完成，较晚的发布者再读取最新主库。
+        // 常规轮换在提交后申请锁。首次升级在写入任何页之前持锁保全 v1，
+        // 发布者只读取主库，不在持锁期间申请主库写事务。
         let start = Instant::now();
         loop {
             match files::lock_file(&self.directory, PUBLISH_LOCK, false) {
@@ -181,6 +184,12 @@ impl ManualArchive {
     }
 
     pub(super) fn has_history(&self) -> Result<bool> {
+        // 只探测保留目录，不枚举用户文件。标识与常规槽位全丢失时仍不能认领旧档案。
+        let history = self.directory.join(V1_HISTORY);
+        files::check_directories(&history)?;
+        if history.try_exists()? {
+            return Ok(true);
+        }
         for slot in ArchiveSlot::ALL {
             // 即使主文件丢失，也不能在残留日志或无法辨认的链接旁初始化另一份同名档案。
             recovery::check_paths(&self.directory, slot.filename(), false)?;
@@ -218,28 +227,40 @@ impl ManualArchive {
         let id = scan.instance.as_ref().ok_or(ManualError::Unavailable)?;
         let source = self.source(slot.filename(), id, selected)?;
         self.restore_from(&scan, Some(slot), source, id, selected)?;
-        self.after_restore()
+        self.after_restore(Some(slot))
     }
 
-    fn after_restore(&self) -> Result<ArchiveStatus> {
+    fn after_restore(&self, selected: Option<ArchiveSlot>) -> Result<ArchiveStatus> {
         let updated = self.scan()?;
         // 主库替换已成功，补做自动备份不应把恢复报告成失败。
-        if self.rotate(&updated).is_ok() {
+        if self.rotate(&updated, selected).is_ok() {
             return Ok(self.scan()?.status);
         }
         Ok(updated.status)
     }
 
-    fn rotate(&self, scan: &Scan) -> Result<()> {
+    fn rotate(&self, scan: &Scan, selected: Option<ArchiveSlot>) -> Result<()> {
         let (_, current) = scan.ready()?;
         if current.revision == 0 || scan.status.automatic == AutomaticState::Current {
             return Ok(());
         }
-        // 先填空位，再替换较旧的一份。错放或无法核验的文件保持原状。
+        // 跨版本恢复不能用刚升级的 v2 覆盖所选的 v1 自动副本。同版本仍正常轮换。
+        // 若另一槽是唯一的更新版本（例如原库已丢失），本次不强行轮换。
+        let protected = selected.filter(|s| {
+            ArchiveSlot::AUTO.contains(s) && current.format == db::V2
+                && scan.copies.get(s).is_some_and(|old| old.format == db::V1)
+        });
         let slot = ArchiveSlot::AUTO.into_iter()
-            .filter(|s| !scan.status.unusable.contains(s))
+            .filter(|s| Some(*s) != protected && !scan.status.unusable.contains(s))
             .min_by_key(|s| scan.copies.get(s).map(|p| p.revision))
             .ok_or(ManualError::Unavailable)?;
+        if let Some(original) = protected.and_then(|s| scan.copies.get(&s))
+            && let Some(other) = scan.copies.get(&slot)
+            && other.revision > original.revision
+            && !scan.copies.iter().any(|(&s, p)| s != slot && p == other)
+        {
+            return Err(ManualError::Unavailable);
+        }
         self.publish(scan, slot)
     }
 }
@@ -258,7 +279,7 @@ impl ManualStore {
         }
         if publisher.is_some() {
             self.archive.clear_staging();
-            let _ = self.archive.rotate(&scan);
+            let _ = self.archive.rotate(&scan, None);
         }
         Ok(())
     }
@@ -268,7 +289,7 @@ impl ManualStore {
             && let Ok(scan) = self.archive.scan()
             && scan.instance == Some(self.instance)
         {
-            let _ = self.archive.rotate(&scan);
+            let _ = self.archive.rotate(&scan, None);
         }
     }
 }

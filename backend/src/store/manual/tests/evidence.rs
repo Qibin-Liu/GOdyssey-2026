@@ -46,13 +46,64 @@ fn only_relevant_play_evidence_triggers_review_and_never_supplies_minutes() {
         let platform = fixture(properties, shares);
         let list = store.list(Some(&platform)).unwrap();
         let record = &list.entries[0];
-        assert_eq!(record.input.minutes, 135);
+        assert_eq!(record.input.minutes, Some(135));
         assert_eq!(record.counting == Counting::Review, review);
         assert_eq!(!record.include_lifetime, review);
         assert_eq!(record.conflicts.len(), usize::from(review));
         assert_eq!(record.id, saved.entries[0].id);
     }
     assert_eq!(store.list(None).unwrap().version, saved.version);
+}
+
+#[test]
+fn restored_footprint_rechecks_current_platform_evidence_and_any_later_fill() {
+    let (root, mut store) = setup();
+    let mut footprint = month();
+    footprint["minutes"] = Value::Null;
+    let state = save(&mut store, "footprint", footprint);
+    let archive = ManualArchive::new(root.path(), ALIAS).unwrap();
+    archive.save(&archive.status().unwrap().version).unwrap();
+    store.apply(command(&state, "delete", Action::Delete, Some(0)), None).unwrap();
+    drop(store);
+    archive.restore(ArchiveSlot::Saved, &archive.status().unwrap().version).unwrap();
+
+    let mut store = ManualStore::open(root.path(), ALIAS).unwrap();
+    for (properties, shares, review) in [
+        (json!({"unlocks":[{"window":"range","events":[
+            {"id":"synthetic","kind":"achievement","at":"2026-08-10T12:00:00Z"}
+        ]}]}), None, false),
+        (json!({"play":[{"window":"range","activeDates":["2026-08-01"]}]}), None, true),
+        (json!({"play":[{"window":"range","seconds":60}]}), None, true),
+        (json!({}), Some(json!([{
+            "window":"range","ofWindow":"range","denominator":"source","fraction":0.25,
+            "gameId":"fictional"
+        }])), true),
+    ] {
+        let platform = fixture(properties, shares);
+        let list = store.list(Some(&platform)).unwrap();
+        let record = &list.entries[0];
+        assert_eq!(record.id, state.entries[0].id);
+        assert_eq!(record.input.minutes, None);
+        assert_eq!(record.counting == Counting::Review, review);
+        assert_eq!(record.include_lifetime, !review);
+        assert_eq!(record.conflicts.len(), usize::from(review));
+    }
+    let lifetime = fixture(json!({"lifetimeSeconds":7200}), None);
+    let restored = store.list(Some(&lifetime)).unwrap();
+    assert_eq!(restored.entries[0].counting, Counting::Include);
+    let mut fill = command(&restored, "fill-time", Action::Update, Some(0));
+    let mut entry = restored.entries[0].input.clone();
+    entry.minutes = Some(90);
+    fill.entry = Some(entry);
+    let ManualError::Overlap { token, .. } = rejected(store.apply(fill.clone(), Some(&lifetime)))
+    else { panic!("补时后必须核对平台累计") };
+    fill.confirm = Some(Confirmation { token, decision: Decision::Independent });
+    let filled = store.apply(fill, Some(&lifetime)).unwrap();
+    assert_eq!(filled.entries[0].input.minutes, Some(90));
+    let undo = command(&filled, "undo-fill", Action::Undo, None);
+    let earlier = store.apply(undo, Some(&lifetime)).unwrap();
+    assert_eq!(earlier.entries[0].input.minutes, None);
+    assert_eq!(earlier.entries[0].counting, Counting::Include);
 }
 
 #[test]
@@ -89,7 +140,7 @@ fn supplemental_history_reopens_with_overlapping_manual_minutes_held_for_review(
     let reviewed = manual.list(Some(&snapshot)).unwrap();
     assert_eq!(reviewed.entries[0].counting, Counting::Review);
     assert!(!reviewed.entries[0].include_lifetime);
-    assert_eq!(reviewed.entries[0].input.minutes, 135);
+    assert_eq!(reviewed.entries[0].input.minutes, Some(135));
     assert_eq!(reviewed.entries[0].id, saved.entries[0].id);
     assert_eq!(reviewed.entries[0].conflicts.len(), 1);
     drop(manual);
@@ -103,5 +154,5 @@ fn supplemental_history_reopens_with_overlapping_manual_minutes_held_for_review(
     let reopened = manual.list(Some(&snapshot)).unwrap();
     assert_eq!(reopened.version, reviewed.version);
     assert_eq!(reopened.entries[0].counting, Counting::Review);
-    assert_eq!(reopened.entries[0].input.minutes, 135);
+    assert_eq!(reopened.entries[0].input.minutes, Some(135));
 }

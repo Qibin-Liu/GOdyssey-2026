@@ -25,6 +25,51 @@ fn create(state: &Value, key: &str, entry: Value) -> Value {
 }
 
 #[test]
+fn only_an_explicit_null_on_a_valid_day_or_month_can_save_unknown_time() {
+    let root = tempdir().unwrap();
+    let target = root.path().join("isolated");
+    let (mut host, _app, window) = setup();
+    host.configure_manual(&target, ALIAS).unwrap();
+    let blank = json!({"version":"uninitialized"});
+    let mut entry = month();
+    entry.as_object_mut().unwrap().remove("minutes");
+    let invalid = |entry: &Value, field: &str| {
+        let request = create(&blank, "invalid", entry.clone());
+        assert_eq!(apply(&window, &request), Err(json!({"code":"invalidInput","field":field})));
+    };
+    invalid(&entry, "request");
+    for value in [json!(""), json!(-1), json!(0.5), json!(false)] {
+        entry["minutes"] = value;
+        invalid(&entry, "request");
+    }
+    entry["minutes"] = Value::Null;
+    entry["days"] = json!(0);
+    invalid(&entry, "days");
+    entry.as_object_mut().unwrap().remove("days");
+    entry.as_object_mut().unwrap().remove("date");
+    entry["precision"] = json!("lifetime");
+    invalid(&entry, "minutes");
+    assert!(!target.exists());
+    entry["precision"] = json!("day");
+    entry["date"] = json!("2024-02-29");
+    let request = create(&list(&window), "unknown-day", entry);
+    let saved = apply(&window, &request).unwrap();
+    assert_eq!(saved["entries"][0].get("minutes"), Some(&Value::Null));
+    assert_eq!(saved["entries"][0]["date"], "2024-02-29");
+    assert!(saved["entries"][0].get("days").is_none());
+    assert_eq!(apply(&window, &request).unwrap(), saved);
+    let mut reused = request;
+    reused["entry"]["minutes"] = json!(0);
+    assert_eq!(apply(&window, &reused), Err(json!({"code":"requestConflict"})));
+    let mut known = reused["entry"].clone();
+    known["date"] = json!("2024-02-28");
+    let both = apply(&window, &create(&saved, "known-zero", known)).unwrap();
+    assert_eq!(both["entries"][0].get("minutes"), Some(&Value::Null));
+    assert_eq!(both["entries"][1]["minutes"], 0);
+    assert_eq!(read(&window, "library_status")["state"], "unbound");
+}
+
+#[test]
 fn local_only_round_trip_restart_and_undo_leave_the_demo_untouched() {
     let parent = tempdir().unwrap();
     let root = parent.path().join("合成 测试");

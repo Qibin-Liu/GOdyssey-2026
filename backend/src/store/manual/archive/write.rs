@@ -186,8 +186,14 @@ impl ManualArchive {
                 add.execute((key, payload))?;
             }
         }
-        let revision = scan.current.iter().chain(scan.copies.values()).chain([selected])
-            .map(|s| s.revision).max().ok_or(ManualError::Unavailable)?
+        let stamps = scan.current.iter().chain(scan.copies.values()).chain([selected]);
+        // 恢复旧内容不能让已升级档案降版。只在已核验的暂存库中修改版本，
+        // 仅有 v1 历史的档案继续沿用 v1，所选副本始终只读。
+        let format = stamps.clone().map(|s| s.format).max().ok_or(ManualError::Unavailable)?;
+        if format != selected.format {
+            tx.pragma_update(None, "user_version", format)?;
+        }
+        let revision = stamps.map(|s| s.revision).max().ok_or(ManualError::Unavailable)?
             .checked_add(1).ok_or(ManualError::Unavailable)?;
         tx.execute("UPDATE manual_profile SET revision = ?1", [revision])?;
         // 恢复是一笔新操作。即使主库丢失且原修订号未知，旧窗口的版本也不会重新有效。
@@ -199,6 +205,6 @@ impl ManualArchive {
         db::update_checksum(&tx)?;
         let checksum = db::stored_checksum(&tx)?;
         tx.commit()?;
-        Ok(Stamp { revision, checksum, entries: selected.entries, can_undo: selected.can_undo })
+        Ok(Stamp { format, revision, checksum, entries: selected.entries, can_undo: selected.can_undo })
     }
 }

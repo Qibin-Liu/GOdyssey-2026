@@ -22,7 +22,10 @@ pub struct Input {
     pub title: String,
     pub device: String,
     pub source: String,
-    pub minutes: u64,
+    // 该键始终必传。自定义反序列化且不设 default，防止 Serde 将缺键视作 None。
+    // Some 仍序列化为原位置的整数，旧记录、确认与请求摘要无需重算。
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub minutes: Option<u64>,
     pub precision: Precision,
     #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
@@ -223,7 +226,9 @@ impl Input {
             return Err(ManualError::invalid("workId"));
         }
         // 传给页面后，即便换算成秒也保持 Number 的安全整数精度。
-        if self.minutes > 9_007_199_254_740_991 / 60 {
+        if self.minutes.is_some_and(|n| n > 9_007_199_254_740_991 / 60)
+            || (self.precision == Precision::Lifetime && self.minutes.is_none())
+        {
             return Err(ManualError::invalid("minutes"));
         }
         if self.precision != Precision::Month && self.days.is_some() {
@@ -248,7 +253,7 @@ impl Input {
             return Err(ManualError::invalid("date"));
         }
         if let Some(days) = self.days
-            && ((days == 0 && self.minutes > 0) || (days > 0 && date.with_day(days.into()).is_none()))
+            && ((days == 0 && self.minutes != Some(0)) || (days > 0 && date.with_day(days.into()).is_none()))
         {
             return Err(ManualError::invalid("days"));
         }
