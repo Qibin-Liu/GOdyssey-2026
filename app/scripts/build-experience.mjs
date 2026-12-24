@@ -2,6 +2,7 @@ import { build, transform } from 'esbuild'
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, lstatSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import media from '../demo-art.json' with { type:'json' }
+import { loadReleaseTopicMedia } from './release-media.mjs'
 import { readReview,sha256 } from './review-media.mjs'
 
 const native=process.argv[2]==='native'
@@ -13,6 +14,10 @@ for(const [name,entry] of Object.entries(media)){
   const data=readFileSync('demo-art/'+name)
   assert.equal(sha256(data),entry.sha256)
   files.set('media/'+name,data)
+}
+for(const [mediaPath,data] of loadReleaseTopicMedia()){
+  assert(!files.has(mediaPath),mediaPath)
+  files.set(mediaPath,data)
 }
 const result=await build({
   entryPoints:[native?'src/review/desktop.ts':'src/review/browser.ts'], format:'iife', bundle:true,

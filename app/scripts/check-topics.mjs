@@ -35,7 +35,11 @@ try {
     await page.screenshot({path:resolve(out,'topics-'+name+'.png'),animations:'disabled',fullPage:true})
   }
   const at=async(id,period='2026-08')=>{
-    await expect(`.book[data-topic="${id}"][data-period="${period}"] .topic-image svg[data-vector="${id}"]`)
+    await expect(`.book[data-topic="${id}"][data-period="${period}"] .topic-image img[data-still="theme.${id}.background"]`)
+    await page.waitForFunction(id=>{
+      const img=document.querySelector(`.topic-image img[data-still="theme.${id}.background"]`)
+      return !!img && img.complete && img.naturalWidth>=2560 && img.naturalHeight>=1440
+    },id)
     assert.equal(await page.locator('.topic-image').count(),1)
     assert.equal(await page.locator('video,audio').count(),0)
   }
@@ -125,8 +129,10 @@ try {
   await button('窗光上行').waitFor()
   await pick(2)
   await expect('.book[data-topic="one-more-floor"][data-tone="light"][data-align="top"]')
+  assert.equal(await page.locator('.sword-layer').getAttribute('data-tucked'),'false')
   await click('收起剑牌')
   await expect('.stage-touch[data-active]')
+  assert.equal(await page.locator('.sword-layer').getAttribute('data-tucked'),'true')
   await click('火焰屏障')
   assert.match(await page.locator('.stage-caption [role=status]').innerText(),/火焰屏障（铁甲战士）/)
   assert.ok(await page.evaluate(()=>{
@@ -246,9 +252,9 @@ try {
   await expect('[data-passage=enter]')
   await page.locator('[data-passage]').waitFor({state:'detached'})
   await key('ArrowRight')
-  await expect('[data-passage=forward] svg')
+  await expect('[data-passage=forward] img')
   await key('ArrowLeft')
-  await expect('[data-passage=backward] svg')
+  await expect('[data-passage=backward] img')
   for(let i=0;i<10;i++){await key('ArrowRight');await key('ArrowLeft')}
   await at('five-towers')
   assert.ok(await page.locator('[data-passage]').count()<=1)

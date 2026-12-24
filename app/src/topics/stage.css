@@ -48,10 +48,18 @@
 .book.chapter.monthly-stage .art.topic-art { inset: 0; width: 100%; height: 100%; mask-image: none; opacity: 1; }
 .book.monthly-stage .topic-art::after { content: none; }
 .topic-image { position: absolute; overflow: hidden; }
+.topic-image > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .topic-image[data-bleed=true] > img { transform: scale(1.045); transform-origin: center; }
-.topic-image video, .topic-image .radio-needle {
+.topic-image video, .topic-image .radio-needle, .topic-image .sword-layer {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
 }
+.sword-layer { opacity: 0; }
+.sword-layer[data-tucked=true] { opacity: 1; }
+.sword-group { transform: translate(0, 0); }
+.sword-layer[data-tucked=true] .sword-group { transform: translate(-15px, 80px); }
+[data-motion=on] .sword-layer { transition: opacity 0ms 360ms; }
+[data-motion=on] .sword-layer[data-tucked=true] { transition: opacity 0ms; }
+[data-motion=on] .sword-group { transition: transform 360ms cubic-bezier(.22, .8, .25, 1); }
 .book.monthly-stage[data-layout=overlay]:not([data-view=raw]) .topic-image::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background:

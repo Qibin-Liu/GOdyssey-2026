@@ -2,8 +2,11 @@
 import { strict as assert } from 'node:assert'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import media from '../demo-art.json' with { type: 'json' }
+import { expectedReleaseTopicPaths } from './release-media.mjs'
 
-const expected = ['app.js', 'index.html', 'app.css', ...Object.keys(media).map(name => 'media/' + name)].sort()
+const expected = ['app.js', 'index.html', 'app.css',
+  ...Object.keys(media).map(name => 'media/' + name),
+  ...expectedReleaseTopicPaths()].sort()
 const markers = ['纸月航行', '自定义甲', '虚构备注', 'fixture-only', 'isolated-test-data', 'test-token',
   'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe',
   'ink-rain.hero.v', '墨雨试演', '水先拔刀', 'B-plate.webp', 'rain-loop.mp4', 'review/sound.js','review/drawing.js']

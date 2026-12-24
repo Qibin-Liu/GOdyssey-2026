@@ -1,4 +1,4 @@
-#requires -Version 7.5
+﻿#requires -Version 7.5
 # 在本机使用合成数据。无桌面宿主、无用户浏览器、无安装或联网回退。
 [CmdletBinding()]
 param([switch] $UI, [switch] $Backend)
@@ -15,7 +15,7 @@ function Invoke-QuietBrowserChecks {
     if ((Get-Item -LiteralPath $checks -Force).LinkType) { throw '测试目录不能是链接。' }
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
-    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics')
+    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics', 'platforms')
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
     try {
@@ -25,12 +25,18 @@ function Invoke-QuietBrowserChecks {
         }
         # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
-            'app/scripts/check-topic-layout.mjs',
+            'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json')
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
             $files += Get-ChildItem -LiteralPath (Join-Path $root $dir) -Recurse -File |
                 Where-Object { $_.Extension -in '.ts','.tsx','.html','.css','.woff2','.webp' -or $_.Name -eq 'OFL.txt' } |
+                ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
+        }
+        $themesDir = Join-Path $root 'public/assets/themes'
+        if (Test-Path -LiteralPath $themesDir) {
+            $files += Get-ChildItem -LiteralPath $themesDir -Recurse -File |
+                Where-Object { $_.Name -in 'background.webp','thumbnail.webp' } |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
         foreach ($relative in $files) {

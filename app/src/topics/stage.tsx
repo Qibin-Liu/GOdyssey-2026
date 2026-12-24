@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { project } from '../experience/layout.ts'
 import { prewarm } from '../experience/passage.ts'
 import { topicMedia as files } from '../media.ts'
@@ -62,6 +62,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
   const dock = useRef<HTMLDivElement>(null)
   const dishesRef = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const fxId = useId()
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
   const [step, setStep] = useState(() =>
@@ -237,11 +238,42 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
     return true
   }
 
+  const stillSrc = still ? files.get(still) : undefined
   return <>
     <div class="art topic-art" aria-hidden="true" ref={root} data-channel={playing ? 'alternate' : 'base'}>
       <div class="topic-image" ref={frame} data-bleed={!raw && stage.layout.bleedCrop ? 'true' : undefined}>
-        {still ? <img alt="" src={files.get(still)} onError={() => fail(ids => [...ids, still])} />
+        {still && stillSrc ? <img key={still} data-still={still} alt="" src={stillSrc}
+          onError={() => fail(ids => [...ids, still])} />
           : <TopicPlaceholder stage={stage} />}
+        {still && stillSrc && stage.id === 'one-more-floor' && <svg class="sword-layer"
+          data-tucked={playing ? 'true' : 'false'} viewBox="0 0 2720 1530"
+          preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <clipPath id={fxId + '-patch'}>
+              <path d="M718 1044 L1036 1094 L1012 1255 L930 1290 L724 1245 L732 1160 L726 1148 L714 1126 Z" />
+            </clipPath>
+            <clipPath id={fxId + '-sword'}>
+              <path d="M744 1086 Q749 1063 770 1068 L994 1110 Q1013 1114 1008 1136 L942 1484 Q937 1505 916 1500 L692 1459 Q672 1456 676 1436 Z" />
+            </clipPath>
+            <clipPath id={fxId + '-hand'}>
+              <path d="M968 1223 Q976 1196 1003 1206 L1211 1273 Q1236 1281 1226 1308 L1151 1530 L855 1530 Z" />
+            </clipPath>
+            <filter id={fxId + '-shadow'} x="-10%" y="-10%" width="120%" height="120%">
+              <feDropShadow dx="-2" dy="4" stdDeviation="5" flood-color="#2c1405" flood-opacity="0.38" />
+            </filter>
+          </defs>
+          <g clip-path={`url(#${fxId}-patch)`}>
+            <image href={stillSrc} x="0" y="290" width="2720" height="1530" preserveAspectRatio="none" />
+          </g>
+          <g class="sword-group" filter={`url(#${fxId}-shadow)`}>
+            <image href={stillSrc} x="0" y="0" width="2720" height="1530" preserveAspectRatio="none"
+              clip-path={`url(#${fxId}-sword)`} />
+          </g>
+          <g filter={`url(#${fxId}-shadow)`}>
+            <image href={stillSrc} x="0" y="0" width="2720" height="1530" preserveAspectRatio="none"
+              clip-path={`url(#${fxId}-hand)`} />
+          </g>
+        </svg>}
         {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline
           onError={() => fail(ids => [...ids, loop])} />}
         {playing && activeChannel && <svg class="radio-needle" viewBox="0 0 1000 562.5" aria-hidden="true">

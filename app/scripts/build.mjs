@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'
 import media from '../demo-art.json' with { type: 'json' }
+import { loadReleaseTopicMedia } from './release-media.mjs'
 
 const kind = process.argv[2]
 assert(['desktop', 'preview', 'manual-test'].includes(kind))
@@ -14,6 +15,10 @@ for (const [name, entry] of Object.entries(media)) {
   const data = readFileSync('demo-art/' + name)
   assert.equal(createHash('sha256').update(data).digest('hex'), entry.sha256, name)
   files.set('media/' + name, data)
+}
+for (const [mediaPath, data] of loadReleaseTopicMedia()) {
+  assert(!files.has(mediaPath), mediaPath)
+  files.set(mediaPath, data)
 }
 const result = await build({
   entryPoints: [testing ? 'tests/manual-preview.tsx' : `src/${kind}.tsx`], format: 'iife', bundle: true, target: 'chrome105',
