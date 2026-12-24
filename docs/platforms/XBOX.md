@@ -4,6 +4,8 @@
 
 **2026-12-24 补查**　TrueAchievements 的成就 CSV 时间列仍待验。[GameActivity 3.7 的 PC 会话汇总](LOCAL_HISTORY.md)有开始时间和秒数，性能采样明细会重复整段时长。仅适合已有记录，不能推定主机历史。GameTrack 和 GameTome 的免 Key 公开接口未见私人逐次会话。见[第三方方案](THIRD_PARTY.md)。
 
+**个人版民间接口。** [OpenXBL、XAPI.us 和 Xbox-WebAPI Python](XBOX_PERSONAL.md)分列托管与本机路径，核对了分代成就、末玩、游玩分钟字段和使用条件。未验证实际授权与账号可用性。
+
 ## 本人副本和官方展示
 
 **旧项目已经处理过一次。** 2026-12-11 的 Codex 年鉴记录与旧工程进度说明相互印证，微软隐私导出 `ProductAndServiceUsage.csv` 提供了按 UTC 日期整理的活动线索。单作小时和分钟另据 Xbox 官方统计截图，逐项解锁日期来自成就截图。旧工程把整理结果合入过年鉴。没有证据可将这些小时分解成某年每月时长。见[旧项目复核](PRIOR_FINDINGS.md)。

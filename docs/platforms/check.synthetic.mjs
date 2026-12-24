@@ -6,8 +6,9 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { derive } from '../../app/src/report.ts'
 import { personalReport, conflictOrigin } from '../../app/src/manual/report.ts'
-// 保持项目静默回归入口不变，同时复核旧年回顾、单款预览和本机时长资料。
+// 保持项目静默回归入口不变，同时复核旧年回顾、单款预览和个人版证据。
 import './check.history.synthetic.mjs'
+import { personalExamples } from './check.personal.synthetic.mjs'
 
 const demo = JSON.parse(readFileSync(new URL('../contracts/example.synthetic.json', import.meta.url), 'utf8'))
 const { cases } = JSON.parse(readFileSync(new URL('../backend/desktop-fixtures.json', import.meta.url), 'utf8'))
@@ -334,7 +335,9 @@ test('Schema 接受带小数秒的 UTC，拒绝无时区时刻、分母缺游戏
   invalidShop.sources[0].games.push({ id: 'shop-only', title: '云上书店', ...history.outside.shop })
   Object.assign(invalidActivity.sources[0].games[0], history.outside.activity)
   const valid = [demo, example(), timed(), twoSteamYears(), asLibrary(timed()).snapshot, whole, xbox, history.ps, history.xbox, repeatedDailySummary()]
-  const invalid = [missing, nintendo, local, invalidShop, invalidActivity]
+  const extra = personalExamples()
+  valid.push(...extra.valid)
+  const invalid = [missing, nintendo, local, invalidShop, invalidActivity, ...extra.invalid]
   const script = `
     $ErrorActionPreference = 'Stop'
     # Windows 终端的默认代码页可能不同。管道中的合成 JSON 始终是 UTF-8。

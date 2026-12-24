@@ -6,11 +6,14 @@
 
 不建议为这次验证去新注册跟踪网站、公开个人记录、买会员或把旧表交给别人。先核清现有资料的含义，优先能在本人设备上完成的办法。
 
+**PSN 和 Xbox 个人版另见[独立决策表](PERSONAL.md)。** [PSNAWP 与 psn-api](PSN_PERSONAL.md)以及 [OpenXBL、XAPI.us 与 Xbox 本机库](XBOX_PERSONAL.md)分别核对了模型、权限与跨版本重复问题。下表保留聚合产品和已有文件的取舍。
+
 ## 直接影响选型的结果
 
 | 渠道 | 安装前历史与精度 | 后续更新和数据去向 | 判断 |
 | --- | --- | --- | --- |
 | GameTrack 7，覆盖三家 | 任天堂历史可入日记。公开 API 只列在玩和已完成的部分作品等，未提供私人会话。 | 任天堂与自动日记目前限部分 Apple 设备。涉及 iCloud、可选的服务端同步及代理请求。 | 作为产品参考。未核到供本应用使用的日记明细导出规范或 Windows 分发许可。 |
+| [GameDock](https://gamedock.co/features/your-data)，PSN、Xbox | 可分表导出本人游玩历史和成就。[分期时长](https://gamedock.co/features/insights)从站方开始记录之日算起。 | [隐私说明](https://gamedock.co/privacy)列明服务器保管平台授权资料并按期同步。 | 只评估用户已有合法文件，不新绑定。 |
 | GameTome，覆盖三家 | Nintendo 监护记录按月保存。个人有 JSON 和游戏 CSV。未证实其中逐用户、逐作月时长列。 | 回溯受配对范围和同步时间限制，服务器保管关联数据。 | 先核本人已有资料的说明。完整包可能含私信和密钥等内容，禁止收整包。 |
 | GameSum，覆盖三家 | 站方确认有本人 JSON，周期统计用历史累计值。 | 需要外部托管。Switch 路径由站方明示使用非官方接口。 | 排除在线接入。不把存量差值记为精确月份。 |
 | PS-Timetracker，PSN | 历史导入说明提及 Sony 的特定表页，有机会核实会话。在线跟踪本身主要从建立关系后观察。 | 服务端跟踪，旧表导入涉及支持者资格与发送文件。 | 只借用表页线索。现阶段不使用其服务。 |
@@ -27,7 +30,7 @@
 
 - **覆盖范围。** [产品 FAQ](https://gametrack.app/faq)写明 PlayStation 的作品与奖杯、Xbox 的作品、成就和时长，以及 Switch、Switch 2 等的游戏库和游玩历史。任天堂历史可进入日记。它的[功能对照](https://gametrack.app/pricing)把任天堂和自动会话标为目前适用于 iPhone、iPad、Mac。[美国 App Store 说明](https://apps.apple.com/us/app/gametrack/id1136800740)另列付费年度回顾，不能把该功能和一般日记混报为免费导出。
 - **月报的来源。** [日记说明](https://gametrack.app/faq)描述把平台时长转换成会话，允许用户检查、跨日拆分、添加奖杯或手动修改。[版本记录](https://gametrack.app/change-log)列出 2026-10-15 的 Apple 7.0.0 新增日记与 Nintendo 同步，还记载过 PlayStation 时长异常合成一条长会话、跨 PS4/PS5 共享奖杯重复及 Switch 2 版本匹配问题。不能将“有月报”直接解释为“平台提供逐月原始小时”。需要分别核实已有历史深度、同步后推算、手动改动和跨设备去重。
-- **隐私和许可。** [2026-11-08 隐私说明](https://gametrack.app/privacypolicy/)称登录令牌保存在设备上，多数请求直达平台。Apple 设备另有 iCloud，创建账号后库也同步至其数据库，按玩家代号查询 Xbox 等路径会使用外部服务。[条款](https://gametrack.app/terms)说明各平台可更改或撤回访问。没有看到这些能力可转授其他桌面软件的证据。若日后有正式数据文件，应先辨别本人手记、平台原始值和基于增量生成的会话。
+- **隐私和许可。** [2026-11-08 隐私说明](https://gametrack.app/privacypolicy/)称登录令牌保存在设备上，多数请求直达平台。Apple 设备另有 iCloud，创建账号后库也同步至其数据库，按玩家代号关联的 Xbox 查询会经其服务器交给 [XAPI.us](https://xapi.us/index.php)。未证实 Microsoft 登录的路径也如此。[条款](https://gametrack.app/terms)说明各平台可更改或撤回访问。没有看到这些能力可转授其他桌面软件的证据。若日后有正式数据文件，应先辨别本人手记、平台原始值和基于增量生成的会话。
 
 **对外开放范围已核实。** [GameTrack 开发文档](https://gametrack.app/developers)列出免 Key、免注册的公开接口和五分钟缓存。[分享页](https://gametrack.app/share)明确排除私人会话与备注。[2026-11-08 条款](https://gametrack.app/terms)仅对限额内使用文档化公开 API 的自动访问留有例外，并规定了个人用途及内容条件。访问公开资料不验证本人，也不转授厂商许可。本轮未查询任何用户名。
 
