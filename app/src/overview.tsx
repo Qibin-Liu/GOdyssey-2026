@@ -1,8 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { Arrows, Icon, Stat, Summary, Time, monthLabel } from './common.tsx'
-import { cover, stills } from './media.ts'
+import { MonthlyThumbnail } from './topics/stage.tsx'
 import { duration, platforms, type Report } from './report.ts'
-import { sceneFor } from './theme.ts'
 
 function Breakdown({ report }: { report: Report }) {
   if (!report.breakdown.length) return null
@@ -57,8 +56,7 @@ export function Overview({ report, index, select, open, play, feature }: {
         {months.map((m, i) => <button key={m.key} aria-current={i === index ? 'true' : undefined}
           aria-label={`打开 ${monthLabel(m)} · ${m.story.title}`}
           onMouseEnter={() => select(i)} onFocus={() => select(i)} onClick={() => open(i)}>
-          <img src={cover(m.hero?.id) ?? stills[sceneFor(m.hero?.tags ?? [], 'horizon')]} alt=""
-            onError={event => { event.currentTarget.style.visibility = 'hidden' }} />
+          <MonthlyThumbnail period={m.key} />
           <span>{monthLabel(m)}</span><strong>{m.story.title}</strong>
         </button>)}
         <span class="film-end" aria-hidden="true" />

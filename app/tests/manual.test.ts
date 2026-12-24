@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makeDraft, validate, formatTime, type Draft } from '../src/manual/model.ts'
 import { personalReport } from '../src/manual/report.ts'
-import { sceneFor } from '../src/theme.ts'
+import { topicRegistry } from '../src/topics.ts'
 import { linked, example, platform, sample } from './manual-data.ts'
 
 const draft = (input: Partial<Draft>) => validate({ ...makeDraft('2026-08', example()), ...input })
@@ -66,7 +66,7 @@ test('闰日、年界与月天数使用本地日历，各精度不夹带其他�
   assert.ok('minutes' in lifetime && !('date' in lifetime) && !('days' in lifetime))
 })
 
-test('同名不自动合并，显式关联后两来源汇总，主题取平台标签', () => {
+test('同名不自动合并，显式关联后两来源汇总，月景仍按自然月选择', () => {
   const unlinked = personalReport(sample([example()], true), platform)
   assert.equal(unlinked.career.played, 2)
   const list = sample([example({ workId: linked.id, note: '仅编辑器可见', status: '全成就' })], true)
@@ -76,7 +76,7 @@ test('同名不自动合并，显式关联后两来源汇总，主题取平台�
   assert.equal(seconds, 16200)
   assert.equal(hero?.sources.length, 2)
   assert.equal(hero?.sources.find(s => s.manual)?.seconds, 5400)
-  assert.equal(sceneFor(hero!.tags, 'collector'), 'ruins')
+  assert.equal(topicRegistry.resolve(report.years[0].months[0].key).stage.id, 'five-towers')
   assert.doesNotMatch(JSON.stringify(report), /仅编辑器可见|全成就|unlocks|note/)
 })
 

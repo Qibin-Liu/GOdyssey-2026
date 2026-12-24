@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { Icon } from '../common.tsx'
-import { stills } from '../media.ts'
-import { sceneFor, type Annual } from '../theme.ts'
+import { MonthlyThumbnail } from '../topics/stage.tsx'
 import { summaryText } from '../metric-text.ts'
 import { Highlights, PeriodFigures, PlayerChronicleOverlay } from './chronicle.tsx'
 import type { ManualList } from './model.ts'
@@ -28,8 +27,8 @@ export function monthText(key: string) {
   return key.slice(5) + ' 月'
 }
 
-function Reel({ months, selected, go, annual, chapter }: {
-  months: Period[], selected: Period, go: (cursor: Cursor) => void, annual: Annual, chapter: boolean
+function Reel({ months, selected, go, chapter }: {
+  months: Period[], selected: Period, go: (cursor: Cursor) => void, chapter: boolean
 }) {
   const strip = useRef<HTMLElement>(null)
   const i = months.indexOf(selected)
@@ -44,7 +43,7 @@ function Reel({ months, selected, go, annual, chapter }: {
     <nav ref={strip} aria-label="有记录的月份" class={chapter ? 'pager personal-strip' : 'frames personal-strip'}>
       {months.map(m => <button key={m.key} aria-current={selected.key === m.key ? 'true' : undefined}
         onClick={() => go({ key: m.key, chapter: true })}>
-        {!chapter && <img src={stills[sceneFor(m.hero?.tags ?? [], annual)]} alt="" />}
+        {!chapter && <MonthlyThumbnail period={m.key} />}
         <span>{monthText(m.key)}</span>
         {!chapter && <strong>{m.hero?.title ?? '本月足迹'}</strong>}
       </button>)}
@@ -56,9 +55,9 @@ function Reel({ months, selected, go, annual, chapter }: {
   </div>
 }
 
-export function Timeline({ list, view, go, annual, rank, add, brief, play }: {
+export function Timeline({ list, view, go, rank, add, brief, play }: {
   list: ManualList, view: ReturnType<typeof current>, go: (cursor: Cursor) => void,
-  annual: Annual, rank: () => void, add: () => void, brief:boolean, play:()=>void
+  rank: () => void, add: () => void, brief:boolean, play:()=>void
 }) {
   const { year, months, month, chapter, lifetime, stats } = view
   const empty = !year && !stats.rows.length && !stats.sourceShares.length
@@ -99,7 +98,7 @@ export function Timeline({ list, view, go, annual, rank, add, brief, play }: {
         <button class="more" onClick={rank}>{lifetime || chapter ? '查看全部' : '年度明细'}<Icon name="next" /></button>
       </div>
       {(lifetime || (chapter && !brief)) && <Highlights stats={stats} />}
-      {!lifetime && month && <Reel months={months} selected={month} go={go} annual={annual} chapter={chapter} />}
+      {!lifetime && month && <Reel months={months} selected={month} go={go} chapter={chapter} />}
     </footer>
   </>
 }

@@ -2,21 +2,26 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
 import { stills } from './media.ts'
-import { annualNames, skinNames, type Annual, type Scene, type Skin } from './theme.ts'
+import { annualNames, type Annual } from './theme.ts'
+import type { TopicStage } from './topics.ts'
+import { Stage, stageStyle } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
-export function Book({ scene, chapter, motion, children, personal = false, view = 'full', idle = false }: {
-  scene: Scene, chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
-  view?: Reading, idle?: boolean
+export function Book({ scene, chapter, motion, children, personal = false, view = 'full', idle = false, topic }: {
+  scene: Annual, chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
+  view?: Reading, idle?: boolean, topic?: { period: string, stage: TopicStage, pause: () => void }
 }) {
-  const [missing, setMissing] = useState<Scene[]>([])
-  return <div class={`book ${chapter ? 'chapter' : 'overview'} ${scene}${personal ? ' personal' : ''}`}
-    data-motion={motion.enabled ? 'on' : 'off'} data-view={chapter ? view : 'full'} data-idle={idle || undefined}>
-    <div class="art" aria-hidden="true">
+  const [missing, setMissing] = useState<Annual[]>([])
+  return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : scene}${personal ? ' personal' : ''}`}
+    data-motion={motion.enabled ? 'on' : 'off'} data-view={chapter ? view : 'full'} data-idle={idle || undefined}
+    data-period={topic?.period} data-topic={topic?.stage.id} data-layout={topic?.stage.layout.mode}
+    style={topic ? stageStyle(topic.stage) : undefined}>
+    {topic ? <Stage key={topic.period + ':' + topic.stage.id + ':' + view} stage={topic.stage}
+      pause={topic.pause} mode={view} motion={motion.enabled} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
-    </div>
+    </div>}
     {children}
   </div>
 }
@@ -26,21 +31,6 @@ export function Edition({ annual, setAnnual }: { annual: Annual, setAnnual: (t: 
     {(['horizon', 'collector'] as const).map(t =>
       <button key={t} aria-pressed={annual === t} onClick={() => setAnnual(t)}>{annualNames[t]}</button>)}
   </div>
-}
-
-export function Skins({ choice, automatic, choose }: {
-  choice?: Skin, automatic: Scene, choose: (skin: Skin | 'auto') => void
-}) {
-  const names = { ...annualNames, ...skinNames }
-  return <label class="skin">
-    <select aria-label="月度主题" value={choice ?? 'auto'}
-      onChange={e => choose(e.currentTarget.value as Skin | 'auto')}>
-      <option value="auto">自动 · {names[automatic]}</option>
-      <option value="ruins">深海遗迹</option>
-      <option value="field">晴野手绘</option>
-    </select>
-    <Icon name="down" />
-  </label>
 }
 
 export function MotionButton({ motion }: { motion: ReturnType<typeof useMotion> }) {

@@ -2,8 +2,8 @@ import { render, type ComponentType } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Chapter } from './chapter.tsx'
 import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
-import { Book, Edition, MotionButton, Skins } from './book.tsx'
-import { ChimeToggle, SceneTouch, useChimes } from './experience/echo.tsx'
+import { Book, Edition, MotionButton } from './book.tsx'
+import { TopicPicker, useTopics } from './topics/picker.tsx'
 import { Ending, useReader } from './experience/reader.tsx'
 import { ModePicker } from './experience/viewer.tsx'
 import type { Personal } from './manual/personal.tsx'
@@ -11,7 +11,7 @@ import type { Client } from './manual/model.ts'
 import { useMotion } from './motion.ts'
 import { Overview } from './overview.tsx'
 import { derive, type Report, type Snapshot } from './report.ts'
-import { annualNames, chooseSkin, sceneFor, type Annual, type Preferences } from './theme.ts'
+import { annualNames, type Annual } from './theme.ts'
 
 // 试演入口由独立构建注入，普通桌面和只读浏览器预览均无候选素材依赖。
 export type Exhibition = {
@@ -25,16 +25,11 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   const [annual, setAnnual] = useState<Annual>('horizon')
   const [chapter, setChapter] = useState(false)
   const [index, select] = useState(0)
-  const [choices, save] = useState<Preferences>({})
   const [show, exhibit] = useState(false)
   const first = useRef(true)
   const motion = useMotion(!!exhibition)
   const month = report.months[index]
-  const choice = choices[month.key]
-  const automatic = sceneFor(month.hero?.tags ?? [], annual)
-  const scene = chapter ? choice ?? automatic : annual
-  const touch = scene === 'ruins' || scene === 'field' ? scene : undefined
-  const sound = useChimes(touch)
+  const topics = useTopics(report.months, month.key)
   const count = report.months.length
   const reader = useReader({
     chapter, index, count, enabled: motion.enabled, blocked: show,
@@ -84,7 +79,8 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
     <span><small>{exhibition.caption}</small><strong>{exhibition.title}</strong></span>
     <Icon name="next" />
   </button>
-  return <Book scene={scene} chapter={chapter} motion={motion} view={view} idle={idle}>
+  return <Book scene={annual} chapter={chapter} motion={motion} view={view} idle={idle}
+    topic={chapter && !done && topics.resolved ? { period: month.key, stage: topics.resolved.stage, pause: tour.pause } : undefined}>
     {done ? <Ending reader={reader} eyebrow={`${report.year} 年 · ${report.range}`}
       summary={report.footprintCount ? `这 ${count} 个月，共有 ${report.footprintCount} 款游戏的足迹。` +
         (report.footprintCount === report.played ? '' : `已证实游玩 ${report.played} 款。`) : '平台时间占比'}>
@@ -104,13 +100,12 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
               <p>{source}使用随附的合成记录。{report.year} 年仅展示{report.range}，统计只涵盖这些月份。账号连接尚未开放。</p>
               <p>用 ← 和 → 选择月份，点击胶片进入章节。按 Esc 返回总览，按 1、2 切换沉浸和典藏。</p>
               <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
-              <p>按住画面中的月亮或风筝，也可用 Tab 聚焦后按住空格或回车。点音量键可开启触点音效。</p>
-              <p>手选主题只在本次打开期间对该月生效。选择「自动」可恢复按游戏标签匹配。</p>
+              <p>月景按自然月展示，右上角可换景或恢复本月默认。换景只影响当前年月的画面，胶片和游戏记录保持原样。</p>
+              <p>「日落调频」可用 Tab 聚焦换台按钮，按空格或回车操作。可跳过互动。当前月景为静音插画。</p>
             </div>
           </Modal>
-          {chapter && <Skins choice={choice} automatic={automatic}
-            choose={skin => transition('fade', () => save(chooseSkin(choices, month.key, skin)))} />}
-          {touch && <ChimeToggle sound={sound} />}
+          {chapter && topics.resolved && <TopicPicker current={topics.resolved} pause={tour.pause}
+            choose={id => transition('fade', () => topics.choose(id))} />}
           <MotionButton motion={motion} />
           {openPersonal && <button class="action my-report" onClick={() => openPersonal(annual)}>我的报告</button>}
         </div>
@@ -119,7 +114,6 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
         add={openPersonal && (key => openPersonal(annual, key))} />
         : <Overview report={report} index={index} select={select} open={open}
           play={() => open(0,true)} feature={feature} />}
-      {touch && <SceneTouch kind={touch} motion={motion.enabled} quiet={raw} cue={sound.cue} pause={tour.pause} />}
       {reader.controls}
     </>}
   </Book>

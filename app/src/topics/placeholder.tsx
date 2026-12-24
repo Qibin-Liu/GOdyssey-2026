@@ -79,11 +79,11 @@ function Motif({ id, light, dark }: { id: TopicId, light: string, dark: string }
   }
 }
 
-export function TopicPlaceholder({ stage }: { stage: TopicStage }) {
+export function TopicPlaceholder({ stage, thumbnail = false }: { stage: TopicStage, thumbnail?: boolean }) {
   const key = useId()
   const [dark, sky, light] = stage.palette
   return <svg aria-hidden="true" focusable="false" width="100%" height="100%" viewBox="0 0 960 540"
-    preserveAspectRatio={stage.layout.mode === 'split' ? 'xMidYMid meet' : 'xMidYMid slice'}>
+    data-vector={stage.id} preserveAspectRatio={thumbnail ? 'xMaxYMid meet' : 'xMidYMid meet'}>
     <defs>
       <linearGradient id={key+'sky'} x2="0" y2="1">
         <stop stop-color={dark}/><stop offset=".53" stop-color={sky}/><stop offset="1" stop-color={dark}/>

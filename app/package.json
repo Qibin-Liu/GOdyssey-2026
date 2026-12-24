@@ -13,6 +13,7 @@
     "test:experience": "npm run experience && node scripts/check-experience.mjs",
     "test:experience:desktop": "npm run experience:desktop && cargo test --offline --locked --features local-experience --example experience --manifest-path src-tauri/Cargo.toml && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 -Experience",
     "preview:manual": "node scripts/build.mjs manual-test",
+    "test:topics": "npm run preview && npm run preview:manual && node scripts/check-topics.mjs",
     "test:manual": "npm run preview:manual && node scripts/check-manual.mjs",
     "test:backup": "npm run preview:manual && node scripts/check-backup.mjs",
     "test:backup:desktop": "npm run build && cargo build --offline --locked --manifest-path src-tauri/Cargo.toml && cargo build --offline --locked --manifest-path src-tauri/Cargo.toml --example isolated && powershell.exe -NoProfile -NonInteractive -File ./scripts/check-desktop.ps1 -Archive",

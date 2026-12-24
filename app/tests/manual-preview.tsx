@@ -10,6 +10,12 @@ import { monthlyLibrary } from './monthly-data.ts'
 const scenario = location.hash.slice(1)
 const withPlatform = scenario === 'platform'
 const initial: Record<string, Entry[]> = {
+  'topics-fixture-only': [
+    example({ date: '2026-03', minutes: null, title: '三月信箱', workId: 'march' }),
+    example({ id: 'n2', date: '2026-08', minutes: 90, title: '纸月航行', workId: 'aug' }),
+    example({ id: 'n3', date: '2026-11', minutes: 0, title: '十一月夜航', workId: 'nov' }),
+    example({ id: 'n4', date: '2025-03', minutes: 135, title: '旧年游记', workId: 'prev' })
+  ],
   'pending-fixture-only': [example({ minutes: null })],
   'zero-fixture-only': [example({ minutes: 0 })],
   'mix-fixture-only': [example({ minutes: 300 }), example({ id: 'e2', workId: 'w2',

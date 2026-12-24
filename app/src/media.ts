@@ -5,7 +5,11 @@ export const stills: Record<Scene, string> = {
   ruins: './media/ruins.webp', field: './media/field.webp'
 }
 
-// 待正式清单接入后绑定。无文件、无月份映射，不出现在主题菜单中。
+// 仅在这里绑定通过构建白名单的月景 ID，不从快照、手填或审阅路径取文件。
+// 本轮未绑定月景媒体，舞台使用矢量占位并保持静音。
+export const topicMedia: ReadonlyMap<string, string> = new Map()
+
+// 十月已有矢量占位。以下槽位未绑定任何文件。
 export const inkRainSlots = {
   background: 'theme.ink-rain.background',
   thumbnail: 'theme.ink-rain.thumbnail',

@@ -33,7 +33,7 @@ npm run test:ui
 - [原始证据](../../app/src/evidence.ts)保留来源、范围、时区、比例和事件标识。完整月优先，重叠明细不重复相加。跨月日期按报告日历归属，事件有时刻时按报告时区归月。纯解锁不计入已证实游玩。Switch 不显示解锁。
 - [月度模型](../../app/src/monthly.ts)先比较单作整月正时长，再看可比较的时间占比、活跃天数和解锁。同分按作品键排序。无正指标时只展示足迹。不同来源的日期取并集，只有天数没有日期的多份手填各自保留。完整覆盖才给总数，只有部分时长时保留已知时长小计。缺失与明确零分开。
 - [个人入口](../../app/src/manual/report.ts)先取得手填列表，再读取本地平台缓存，包括没有任何作品关联的情况。异常时保留手填并提示。仅累计不分配到月份。演示独立校验模式和来源，只采用策展月窗。
-- [玩家信息层](../../app/src/manual/chronicle.tsx)的 `PlayerChronicleOverlay` 只收 `month` 与 `brief`。年度、回顾结尾、生涯共用 `PeriodFigures`，明细共用 `Ranking`。T2 可在 [Timeline](../../app/src/manual/timeline.tsx) 外层安排叠加或分栏，保持读屏顺序、焦点、明细按钮和纯画面退出路径。舞台 ID、创意字幕、触点或音效不参与证据和故事计算。现有舞台选择及胶片由 T2 单独切换。
+- [玩家信息层](../../app/src/manual/chronicle.tsx)的 `PlayerChronicleOverlay` 只收 `month` 与 `brief`。年度、回顾结尾、生涯共用 `PeriodFigures`，明细共用 `Ranking`。[T2](topics.md) 在 [Timeline](../../app/src/manual/timeline.tsx) 外层安排叠加或分栏，保留明细按钮和纯画面退出路径。舞台 ID、创意字幕、触点或音效不参与证据和故事计算。
 
 ## 本地验证
 

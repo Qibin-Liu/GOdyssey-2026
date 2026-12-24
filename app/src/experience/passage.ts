@@ -1,8 +1,8 @@
-import { stills } from '../media.ts'
+import { stills, topicMedia } from '../media.ts'
 
 export type PassageKind = 'enter' | 'return' | 'forward' | 'backward' | 'fade'
 type Box = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>
-const local = new Set(Object.values(stills))
+const local = new Set([...Object.values(stills), ...[...topicMedia.values()].filter(src => /^\.\/media\/[a-z0-9-]+\.webp$/.test(src))])
 
 // 白名单仅包含应用内置底图。即使文档设置了外部 base，也不会从那里预取资源。
 function artwork(src: string | null) {
@@ -44,20 +44,38 @@ export function filmPose(frame: Box, image: Box) {
   }
 }
 
+let nextCopy = 0
+// 只复制应用自绘的底图，隔离渐变 ID。玩家文字、表单与交互节点不进入转场。
+function copyVector(svg: SVGSVGElement) {
+  const copy = svg.cloneNode(true) as SVGSVGElement
+  const prefix = 'turn-' + ++nextCopy + '-'
+  for (const gradient of copy.querySelectorAll('defs [id]')) {
+    const old = gradient.id
+    gradient.id = prefix + old
+    for (const shape of copy.querySelectorAll('[fill]')) {
+      if (shape.getAttribute('fill') === `url(#${old})`) shape.setAttribute('fill', `url(#${gradient.id})`)
+    }
+  }
+  return copy
+}
+
 function readArt(book: Element, frameIndex?:number) {
   const art = book.querySelector<HTMLElement>('.art')
   const img = art?.querySelector('img')
   const src = artwork(img?.getAttribute('src') ?? null)
-  if (!art || !img || !src || (img.complete && !img.naturalWidth)) return
-  const box = img.getBoundingClientRect()
+  const vector = art?.querySelector<SVGSVGElement>('.topic-image > svg[data-vector]')
+  const target = vector ?? img
+  if (!art || !target || (!vector && (!src || (img?.complete && !img.naturalWidth)))) return
+  const box = target.getBoundingClientRect()
   if (!box.width || !box.height) return
-  const { objectFit, objectPosition, maskImage, maskComposite } = getComputedStyle(img)
+  const { objectFit, objectPosition, maskImage, maskComposite } = getComputedStyle(target)
   const after = getComputedStyle(art, '::after')
   const shade = after.content === 'none' || after.display === 'none' ? 'none' : after.backgroundImage
   const active = frameIndex===undefined ? book.querySelector('.frames button[aria-current]:not([aria-current="false"])') :
     book.querySelectorAll('.frames button')[frameIndex]
   const frame = active?.getBoundingClientRect()
-  return { src, box, frame, objectFit, objectPosition, maskImage, maskComposite, shade,
+  return { src, vector: vector && copyVector(vector), id: vector?.dataset.vector ?? src,
+    box, frame, objectFit, objectPosition, maskImage, maskComposite, shade,
     artBox: art.getBoundingClientRect(), paper: getComputedStyle(book).backgroundColor }
 }
 
@@ -68,9 +86,11 @@ function position({ x, y, width, height }: Box) {
 
 // 仅创建不可交互的底图与遮罩。真实 DOM 完成切换后始终可点击、聚焦、朗读。
 function photograph(layer: HTMLElement, art: Art, includeShade: boolean) {
-  const image = new Image()
-  image.alt = ''
-  image.src = art.src
+  const image = art.vector ?? new Image()
+  if (image instanceof HTMLImageElement && art.src) {
+    image.alt = ''
+    image.src = art.src
+  }
   Object.assign(image.style, position(art.box), {
     objectFit: art.objectFit, objectPosition: art.objectPosition, maskComposite: art.maskComposite
   })
@@ -128,14 +148,14 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
         { opacity: 1 }, { opacity: 1, offset: .67 }, { opacity: 0, offset: .7 }, { opacity: 0 }
       ], duration, 'linear')
     } else {
-      if (direction && before.src !== after.src) {
+      if (direction && before.id !== after.id) {
         // 照片轻微向侧面退场，遮罩不随之平移，超宽屏边缘也不会出现色条。
         animate(photo, [
           { transform: 'translateX(0) scale(1)' },
           { transform: `translateX(${-direction * 2.2}%) scale(1.05)` }
         ], duration, 'cubic-bezier(.21,.54,.22,1)')
         // 用旧画面上的渐变沿翻页方向揭开新画面。实际 .art 始终静止，
-        // 避免异步解码、ResizeObserver 在动画中读到偏移后的月亮或风筝坐标。
+        // 避免异步解码和 ResizeObserver 在动画中读到偏移后的触点坐标。
         if ('maskImage' in outgoing.style) {
           outgoing.style.maskImage = `linear-gradient(to ${direction > 0 ? 'right' : 'left'}, black 40%, transparent 60%)`
           outgoing.style.maskSize = '250% 100%'

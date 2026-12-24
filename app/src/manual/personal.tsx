@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { Book, Edition, MotionButton, Skins } from '../book.tsx'
+import { Book, Edition, MotionButton } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
-import { ChimeToggle, SceneTouch, useChimes } from '../experience/echo.tsx'
+import { TopicPicker, useTopics } from '../topics/picker.tsx'
 import { Ending, useReader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
-import { chooseSkin, sceneFor, type Annual, type Preferences } from '../theme.ts'
+import type { Annual } from '../theme.ts'
 import { Deletion, Dialog, Editor, Entries, Review, type Issue, type Panel } from './editor.tsx'
 import { stamp, type Action, type Client, type ManualList, type Request } from './model.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
@@ -36,7 +36,6 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
   const [annual, setAnnual] = useState<Annual>(initialTheme)
-  const [skins, setSkins] = useState<Preferences>({})
   const motion = useMotion()
   const [panel, setPanel] = useState<Panel | undefined>(initialMonth ? { kind: 'edit', month: initialMonth } : undefined)
   const [issue, setIssue] = useState<Issue>()
@@ -49,12 +48,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const view = data && current(data.report, cursor)
   const month = view?.month
   const chapter = !!view?.chapter
-  const automatic = sceneFor(month?.hero?.tags ?? [], annual)
-  const choice = month && skins[month.key]
-  const scene = chapter ? choice ?? automatic : annual
-  const touch = scene === 'ruins' || scene === 'field' ? scene : undefined
-  const sound = useChimes(touch)
   const months = view?.months ?? []
+  const topics = useTopics(months, month?.key)
   const reader = useReader({
     index: month ? months.indexOf(month) : -1, count: months.length, chapter,
     enabled: motion.enabled, blocked: !!panel || !!archive || busy,
@@ -102,7 +97,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     // 放弃旧表单、票据、游标和报告。手填列表会让宿主先重建本档的平台缓存。
     ++sequence.current
     discard()
-    setSkins({})
+    topics.reset()
     showArchive(undefined)
     void reload(false, message)
   }
@@ -270,23 +265,23 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     ? { kind: 'manage' } : undefined)
   const hasStats = !!(view.year || view.stats.rows.length)
 
-  if (reader.done && view.year) return <Book scene={scene} chapter motion={motion} personal>
+  if (reader.done && view.year) return <Book scene={annual} chapter motion={motion} personal>
     <Ending reader={reader} eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
       summary="这一年的个人足迹">
       <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
     </Ending>
   </Book>
-  return <Book scene={scene} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}>
+  return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
+    topic={chapter && month && topics.resolved ? { period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause } : undefined}>
     <header>
       <Mark />
       {chapter ? <button class="return" onClick={reader.close}><Icon name="back" />年度总览</button>
         : <span class="crumb">我的报告</span>}
       <div class="settings">
         {chapter && <ModePicker mode={reader.view} choose={reader.choose} />}
-        {chapter && month ? <Skins choice={choice} automatic={automatic}
-          choose={skin => reader.transition('fade', () => setSkins(chooseSkin(skins, month.key, skin)))} />
+        {chapter && topics.resolved ? <TopicPicker current={topics.resolved} pause={reader.tour.pause}
+          choose={id => reader.transition('fade', () => topics.choose(id))} />
           : <Edition annual={annual} setAnnual={setAnnual} />}
-        {touch && <ChimeToggle sound={sound} />}
         <MotionButton motion={motion} />
         {back}
       </div>
@@ -312,10 +307,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
     {health && ['outdated', 'unavailable'].includes(health.automatic) &&
       <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
-    <Timeline list={list} view={view} go={visit} annual={annual} rank={() => changePanel({ kind: 'rank' })} add={add}
+    <Timeline list={list} view={view} go={visit} rank={() => changePanel({ kind: 'rank' })} add={add}
       brief={reader.view==='short'} play={() => reader.open(0,true)} />
-    {touch && <SceneTouch kind={touch} motion={motion.enabled} quiet={reader.raw}
-      cue={sound.cue} pause={reader.tour.pause} />}
     {reader.controls}
     {panel && <Dialog key={panel.kind} title={review ? '核对重叠记录' : panelTitle(panel, view)} busy={busy} close={close}>
       {panel.kind !== 'edit' && respond}

@@ -251,10 +251,16 @@ function Test-ManualFlow {
     Assert-DemoText @('纸月航行','含手填','4小时30分钟')
     Invoke-DemoButton '简版'
     Assert-DemoText @('本月已记录1款','4小时30分钟','纸月航行') @('潮汐之外','127小时')
+    Invoke-DemoButton '月度主题'
+    Invoke-DemoButton '11 月 · 日落调频'
     Invoke-DemoButton '纯画面'
-    [void](Find-DemoElement '按住月亮' $true)
+    [void](Find-DemoElement '换台' $true)
     Assert-DemoText @('退出纯画面') @('纸月航行','自定义甲')
+    Invoke-DemoButton '换台'
+    Invoke-DemoButton '跳过'
     Invoke-DemoButton '退出纯画面'
+    Invoke-DemoButton '月度主题'
+    Invoke-DemoButton '恢复本月默认'
     Invoke-DemoButton '完整'
     Invoke-DemoButton '年度总览'
     Invoke-DemoButton '连续回顾'
@@ -368,6 +374,11 @@ try {
     [void](Find-DemoElement '重返深蓝')
     Assert-DemoText @('潮汐之外', '38小时', '16项成就', '时隔94天', '86小时')
     Save-DemoWindow 'desktop-08'
+    Invoke-DemoButton '月度主题'
+    Invoke-DemoButton '03 月 · 再贪一层'
+    Assert-DemoText @('潮汐之外', '38小时', '16项成就', '时隔94天', '86小时')
+    Invoke-DemoButton '月度主题'
+    Invoke-DemoButton '恢复本月默认'
     Invoke-DemoButton '09 月'
     [void](Find-DemoElement '风起原野')
     Assert-DemoText @('长风原野', '19小时', '12天', '9月3日', '41小时') @('成就', '解锁')

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
-import { createPassage, prewarm } from './passage.ts'
-import { stills } from '../media.ts'
+import { createPassage } from './passage.ts'
 
 export type Reading = 'full' | 'short' | 'raw'
 const labels = { full: '完整', short: '简版', raw: '纯画面' }
@@ -11,8 +10,6 @@ export function usePassage(enabled: boolean) {
   const [passage] = useState(createPassage)
   useLayoutEffect(() => () => passage.dispose(), [passage])
   useLayoutEffect(() => { if (!enabled) passage.cancel() }, [passage, enabled])
-  // 正式媒体不在这里枚举。仅预读本机已有的两张月页图。
-  useEffect(() => prewarm([stills.ruins, stills.field]), [])
   return useCallback((kind: Parameters<typeof passage.run>[0], change: () => void, frameIndex?:number) =>
     passage.run(kind, change, enabled, frameIndex), [passage, enabled])
 }
