@@ -1,0 +1,765 @@
+{
+  "description": "四平台两阶段预览与入库黄金合成判例集。全部游戏名、编号、时长和时间均为虚构样本，不含任何真实账号、密钥、路径或玩家数据。",
+  "valid": [
+    {
+      "id": "steam_official_api_single_preview",
+      "note": "Steam 个人版单 AppID 预览（对齐 STEAM_PREVIEW.md）：生涯 135 分钟转 8100 秒，1 项带时刻成就归上海 8 月，2 项无时刻成就（0 纪元与缺时刻）隔离在预览层不造 1970 窗口。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "preview",
+        "profileAlias": "local",
+        "sourceId": "steam-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "official-api",
+          "writeRoute": "official_partial_merge"
+        },
+        "payload": {
+          "kind": "steam_official_api",
+          "binding": { "slot": 1 },
+          "scope": { "kind": "with_achievements", "appId": 4115450 },
+          "evidence": {
+            "lifetimeInMinutesConfirmed": true,
+            "unlockInUnixSecondsConfirmed": true
+          },
+          "games": [
+            {
+              "appId": 4115450,
+              "title": "星屿车站",
+              "lifetime": { "status": "verified", "seconds": 8100 },
+              "achievements": {
+                "status": "observed",
+                "dated": [
+                  { "apiName": "ARRIVAL", "unlockedAt": "2026-07-31T16:00:00Z" }
+                ],
+                "undated": [
+                  { "apiName": "LIGHTS", "reason": "zero_epoch" },
+                  { "apiName": "FERRY", "reason": "missing_time" }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "steam_official_api_catalogue_commit",
+      "note": "Steam 个人版全库确认入库：覆盖明确 0 秒保留、单作成就限流脱敏错误（rateLimited）、累计回退待核对隔离及带时刻跨年成就。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "commit",
+        "profileAlias": "local",
+        "sourceId": "steam-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "official-api",
+          "writeRoute": "official_refresh"
+        },
+        "confirmation": {
+          "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "expectedBaselineVersion": "rev-12",
+          "acknowledgeScope": true
+        },
+        "payload": {
+          "kind": "steam_official_api",
+          "binding": { "slot": 1 },
+          "scope": { "kind": "full_catalogue", "allowAchievements": true },
+          "evidence": {
+            "lifetimeInMinutesConfirmed": true,
+            "unlockInUnixSecondsConfirmed": true
+          },
+          "games": [
+            {
+              "appId": 4001000002,
+              "title": "月下回声",
+              "lifetime": { "status": "verified", "seconds": 0 },
+              "achievements": { "status": "observed", "dated": [], "undated": [] }
+            },
+            {
+              "appId": 4001000003,
+              "title": "风筝夜航",
+              "lifetime": { "status": "missing" },
+              "achievements": {
+                "status": "observed",
+                "dated": [
+                  { "apiName": "NIGHT_SAIL", "unlockedAt": "2025-12-31T16:30:00Z" }
+                ],
+                "undated": []
+              }
+            },
+            {
+              "appId": 4001000004,
+              "title": "云上来信",
+              "lifetime": {
+                "status": "needs_review",
+                "confirmedSeconds": 7200,
+                "reportedSeconds": 5400
+              },
+              "achievements": { "status": "failed", "reason": "rateLimited" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "steam_replay_import_2026",
+      "note": "Steam Replay 2026 离线结构化补充（走 supplement_play）：分母已核实，8 月同分母占比可选主角，12 月中旬截断强制为 range + partial，首次运行年份不转日历日。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "commit",
+        "profileAlias": "local",
+        "sourceId": "steam-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "user-import",
+          "writeRoute": "supplement_play"
+        },
+        "confirmation": {
+          "token": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+          "expectedBaselineVersion": "rev-13",
+          "acknowledgeScope": true
+        },
+        "payload": {
+          "kind": "steam_replay_import",
+          "replayYear": 2026,
+          "replayWindow": {
+            "id": "replay-2026",
+            "from": "2026-01-01",
+            "until": "2026-12-15",
+            "zone": "Asia/Shanghai",
+            "coverage": "partial"
+          },
+          "monthWindows": [
+            {
+              "id": "m-2026-08",
+              "month": 8,
+              "from": "2026-08-01",
+              "until": "2026-09-01",
+              "zone": "Asia/Shanghai",
+              "grain": "month",
+              "coverage": "complete"
+            },
+            {
+              "id": "m-2026-12-early",
+              "month": 12,
+              "from": "2026-12-01",
+              "until": "2026-12-15",
+              "zone": "Asia/Shanghai",
+              "grain": "range",
+              "coverage": "partial"
+            }
+          ],
+          "denominatorConfirmed": true,
+          "timeShares": [
+            {
+              "window": "m-2026-08",
+              "ofWindow": "replay-2026",
+              "denominator": "source",
+              "fraction": 0.25
+            },
+            {
+              "window": "m-2026-08",
+              "appId": 500101,
+              "ofWindow": "m-2026-08",
+              "denominator": "source",
+              "fraction": 0.65
+            },
+            {
+              "window": "m-2026-08",
+              "appId": 500102,
+              "ofWindow": "m-2026-08",
+              "denominator": "source",
+              "fraction": 0.35
+            },
+            {
+              "window": "m-2026-12-early",
+              "appId": 500101,
+              "ofWindow": "m-2026-12-early",
+              "denominator": "source",
+              "fraction": 0.8
+            }
+          ],
+          "footprints": [
+            { "appId": 500101, "title": "云海观星", "months": [8, 12], "firstRunYear": 2024 },
+            { "appId": 500102, "title": "山风小径", "months": [8] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "psn_gameplay_xlsx_online",
+      "note": "PSN 官方导出 Excel Gameplay Online 工作表归一化入库（走 supplement_play）：显式忽略 Transaction Detail 与 Stars，合并重复行，不叠加 Total Session 次数列。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "commit",
+        "profileAlias": "local",
+        "sourceId": "psn-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "user-import",
+          "writeRoute": "supplement_play"
+        },
+        "confirmation": {
+          "token": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff",
+          "expectedBaselineVersion": "rev-14",
+          "acknowledgeScope": true
+        },
+        "payload": {
+          "kind": "psn_gameplay_xlsx",
+          "workbookMeta": {
+            "sourceSheet": "Gameplay Online",
+            "ignoredSheets": ["Transaction Detail", "Stars"],
+            "durationUnitConfirmed": "seconds",
+            "calendarZone": "Asia/Shanghai",
+            "dedupedExactRows": 1
+          },
+          "sessions": [
+            {
+              "gameKey": "harbor-bell",
+              "name": "海风邮差",
+              "dateOfPlay": "2026-08-15",
+              "sessionDurationSeconds": 1800,
+              "totalSessionCount": 2
+            },
+            {
+              "gameKey": "harbor-bell",
+              "name": "海风邮差",
+              "dateOfPlay": "2026-08-15",
+              "sessionDurationSeconds": 900,
+              "totalSessionCount": 2
+            },
+            {
+              "gameKey": "harbor-bell",
+              "name": "海风邮差",
+              "dateOfPlay": "2026-08-18",
+              "sessionDurationSeconds": 3600,
+              "totalSessionCount": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "psn_wrapup_entry_2026",
+      "note": "PSN 2026 Wrap-Up（2027-01-08 截止前复看修订）+ PS4/PS5 分版累计 + 仅日期与跨时区绝对时刻奖杯（对齐 PSN_ENTRY_DRAFT.md）。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "preview",
+        "profileAlias": "local",
+        "sourceId": "psn-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "user-import",
+          "writeRoute": "user_import_merge"
+        },
+        "payload": {
+          "kind": "psn_wrapup_entry",
+          "annual": [
+            {
+              "source": "wrap-up",
+              "year": 2026,
+              "revision": 1,
+              "viewedOn": "2026-12-12",
+              "activityClosesOn": "2027-01-08",
+              "coverage": "partial",
+              "duration": { "value": "64", "unit": "hours", "precision": "displayed" },
+              "frequentTitles": ["渡海的白塔"],
+              "trophyMilestones": [{ "kind": "all", "count": 21 }]
+            },
+            {
+              "source": "wrap-up",
+              "year": 2026,
+              "revision": 2,
+              "viewedOn": "2026-12-24",
+              "activityClosesOn": "2027-01-08",
+              "coverage": "partial",
+              "duration": { "value": "71", "unit": "hours", "precision": "displayed" },
+              "frequentTitles": ["渡海的白塔", "石阶邮局"],
+              "trophyMilestones": [
+                { "kind": "all", "count": 25 },
+                { "kind": "platinum", "count": 1 }
+              ]
+            }
+          ],
+          "versions": [
+            { "id": "tower-ps4", "title": "渡海的白塔", "edition": "ps4", "workId": "white-tower" },
+            { "id": "tower-ps5", "title": "渡海的白塔", "edition": "ps5", "workId": "white-tower" },
+            { "id": "kite-north", "title": "风筝以北", "edition": "unspecified" }
+          ],
+          "lifetime": [
+            {
+              "source": "game-details",
+              "version": "tower-ps5",
+              "viewedOn": "2026-12-24",
+              "duration": { "value": "39.0", "unit": "hours", "precision": "displayed" },
+              "verifiedCareerSeconds": 140400
+            },
+            {
+              "source": "game-details",
+              "version": "tower-ps4",
+              "viewedOn": "2026-12-24",
+              "duration": { "value": "0", "unit": "minutes", "precision": "displayed" },
+              "verifiedCareerSeconds": 0
+            }
+          ],
+          "trophies": [
+            {
+              "source": "trophy-details",
+              "version": "tower-ps5",
+              "npServiceName": "trophy2",
+              "setId": "NPWR20001_00",
+              "group": "default",
+              "id": "tower-top",
+              "grade": "silver",
+              "earned": true,
+              "earnedOn": "2026-08-04"
+            },
+            {
+              "source": "trophy-details",
+              "version": "kite-north",
+              "npServiceName": "trophy",
+              "setId": "NPWR10008_00",
+              "group": "default",
+              "id": "turn-1",
+              "grade": "bronze",
+              "earned": true,
+              "earnedAt": "2025-12-31T16:15:00Z"
+            },
+            {
+              "source": "trophy-details",
+              "version": "kite-north",
+              "npServiceName": "trophy",
+              "setId": "NPWR10008_00",
+              "group": "001",
+              "id": "turn-1",
+              "grade": "gold",
+              "earned": true,
+              "earnedAt": "2026-09-01T01:15:00+10:00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "xbox_structured_import_xpa_and_360",
+      "note": "Xbox 结构化导入：现代 Play Anywhere 作品按 (profile, scid) 唯一归并 PC 与主机，保留 7 位小数 UTC 时刻；Xbox 360 无时刻离线成就仅归入生涯，不造幽灵月份。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "commit",
+        "profileAlias": "local",
+        "sourceId": "xbox-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "user-import",
+          "writeRoute": "user_import_merge"
+        },
+        "confirmation": {
+          "token": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "expectedBaselineVersion": "rev-15",
+          "acknowledgeScope": true
+        },
+        "payload": {
+          "kind": "xbox_structured_import",
+          "originKind": "official_ui_verified",
+          "scidGroups": [
+            {
+              "generation": "modern",
+              "scid": "11111111-2222-3333-4444-555555555555",
+              "primaryTitleId": "xpa-console",
+              "associatedTitleIds": ["xpa-pc"],
+              "title": "纸灯归港",
+              "devices": ["XboxSeries", "PC"],
+              "lifetimeMinutes": 630,
+              "lastPlayedOn": "2026-09-02",
+              "achievements": [
+                {
+                  "id": "ach-7",
+                  "isRevoked": false,
+                  "unlockedState": "online_timed",
+                  "timeUnlocked": "2026-08-31T15:59:59.9999999Z"
+                }
+              ]
+            },
+            {
+              "generation": "xbox360",
+              "primaryTitleId": "x360-harbor",
+              "title": "旧港铁道",
+              "devices": ["Xbox360"],
+              "achievements": [
+                {
+                  "id": "360-online-1",
+                  "isRevoked": false,
+                  "unlockedState": "online_timed",
+                  "timeUnlocked": "2026-09-05T10:00:00Z"
+                },
+                {
+                  "id": "360-offline-2",
+                  "isRevoked": false,
+                  "unlockedState": "xbox360_offline_untimed"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "nintendo_activity_import_switch1_and_2",
+      "note": "Nintendo 活动导入（走 supplement_play）：Switch 与 Switch 2 同账号跨机消重，近期逐日秒数与纯活跃日期并存，「至少 55 小时以上」近似文案拒转精确秒数，全链路禁止 unlocks。",
+      "envelope": {
+        "contractVersion": 1,
+        "stage": "commit",
+        "profileAlias": "local",
+        "sourceId": "nintendo-local-1",
+        "reportZone": "Asia/Shanghai",
+        "requestedAt": "2026-12-25T00:00:00Z",
+        "v2Mapping": {
+          "windowOrigin": "user-import",
+          "writeRoute": "supplement_play"
+        },
+        "confirmation": {
+          "token": "9999888877776666555544443333222211110000ffffeeeeddddccccbbbbaaaa",
+          "expectedBaselineVersion": "rev-16",
+          "acknowledgeScope": true
+        },
+        "payload": {
+          "kind": "nintendo_activity_import",
+          "channelKind": "nintendo_store_recent",
+          "accountScopeId": "nin-acct-local",
+          "games": [
+            {
+              "titleKey": "wind-meadow",
+              "title": "长风牧歌",
+              "device": "Switch + Switch 2",
+              "observedOnConsoles": ["switch-oled", "switch-2"],
+              "crossConsoleDeduplicated": true,
+              "cumulativeDisplay": {
+                "precision": "approximate_or_threshold",
+                "displayText": "至少 55 小时以上"
+              },
+              "dailyPlay": [
+                { "date": "2026-09-10", "seconds": 2700 },
+                { "date": "2026-09-12", "seconds": 900 }
+              ]
+            },
+            {
+              "titleKey": "lantern-bay",
+              "title": "灯湾夜钓",
+              "device": "Switch 2",
+              "activeDates": ["2026-09-14", "2026-09-15"]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "id": "privacy_steam_raw_key_and_steamid",
+      "category": "privacy_extra_columns",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_official_api_single_preview",
+      "patch": {
+        "path": ["payload", "binding", "apiKey"],
+        "value": "SYNTHETIC_FORBIDDEN_KEY"
+      }
+    },
+    {
+      "id": "privacy_envelope_local_filepath",
+      "category": "privacy_extra_columns",
+      "expectedStage": "schema",
+      "mutateFrom": "psn_gameplay_xlsx_online",
+      "patch": {
+        "path": ["filePath"],
+        "value": "C:\\Users\\demo\\Downloads\\export.xlsx"
+      }
+    },
+    {
+      "id": "privacy_psn_xlsx_transaction_rows",
+      "category": "privacy_extra_columns",
+      "expectedStage": "schema",
+      "mutateFrom": "psn_gameplay_xlsx_online",
+      "patch": {
+        "path": ["payload", "transactions"],
+        "value": [{ "orderDate": "2026-08-04", "amount": "HKD 398" }]
+      }
+    },
+    {
+      "id": "privacy_psn_npsso_cookie",
+      "category": "privacy_extra_columns",
+      "expectedStage": "schema",
+      "mutateFrom": "psn_wrapup_entry_2026",
+      "patch": {
+        "path": ["payload", "npsso"],
+        "value": "synthetic_64_char_cookie_token_forbidden"
+      }
+    },
+    {
+      "id": "privacy_steam_unsanitized_error_message",
+      "category": "privacy_extra_columns",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_official_api_catalogue_commit",
+      "patch": {
+        "path": ["payload", "games", 2, "achievements", "reason"],
+        "value": "HTTP 403 steamid=76561190000000000 forbidden"
+      }
+    },
+    {
+      "id": "sentinel_xbox_0001_timestamp",
+      "category": "sentinel_timestamp",
+      "expectedStage": "schema",
+      "mutateFrom": "xbox_structured_import_xpa_and_360",
+      "patch": {
+        "path": ["payload", "scidGroups", 0, "achievements", 0, "timeUnlocked"],
+        "value": "0001-01-01T00:00:00.0000000Z"
+      }
+    },
+    {
+      "id": "sentinel_xbox_1970_timestamp",
+      "category": "sentinel_timestamp",
+      "expectedStage": "schema",
+      "mutateFrom": "xbox_structured_import_xpa_and_360",
+      "patch": {
+        "path": ["payload", "scidGroups", 0, "achievements", 0, "timeUnlocked"],
+        "value": "1970-01-01T00:00:00Z"
+      }
+    },
+    {
+      "id": "sentinel_steam_1970_in_dated",
+      "category": "sentinel_timestamp",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_official_api_single_preview",
+      "patch": {
+        "path": ["payload", "games", 0, "achievements", "dated", 0, "unlockedAt"],
+        "value": "1970-01-01T00:00:00Z"
+      }
+    },
+    {
+      "id": "revoked_xbox_achievement_included",
+      "category": "sentinel_timestamp",
+      "expectedStage": "schema",
+      "mutateFrom": "xbox_structured_import_xpa_and_360",
+      "patch": {
+        "path": ["payload", "scidGroups", 1, "achievements", 0, "isRevoked"],
+        "value": true
+      }
+    },
+    {
+      "id": "bounds_commit_without_confirmation",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_replay_import_2026",
+      "deletePath": ["confirmation"]
+    },
+    {
+      "id": "bounds_replay_december_marked_complete",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_replay_import_2026",
+      "patch": {
+        "path": ["payload", "monthWindows", 1, "coverage"],
+        "value": "complete"
+      }
+    },
+    {
+      "id": "bounds_steam_single_scope_multi_games",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_official_api_single_preview",
+      "patch": {
+        "path": ["payload", "games"],
+        "value": [
+          {
+            "appId": 4115450,
+            "title": "星屿车站",
+            "lifetime": { "status": "verified", "seconds": 8100 },
+            "achievements": { "status": "not_requested" }
+          },
+          {
+            "appId": 4115451,
+            "title": "越界作品",
+            "lifetime": { "status": "verified", "seconds": 60 },
+            "achievements": { "status": "not_requested" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bounds_psn_single_day_over_24h",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "psn_gameplay_xlsx_online",
+      "patch": {
+        "path": ["payload", "sessions", 0, "sessionDurationSeconds"],
+        "value": 90000
+      }
+    },
+    {
+      "id": "bounds_wrong_v2_origin_on_xbox",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "xbox_structured_import_xpa_and_360",
+      "patch": {
+        "path": ["v2Mapping", "windowOrigin"],
+        "value": "official-api"
+      }
+    },
+    {
+      "id": "denominator_game_missing_appid",
+      "category": "wrong_denominator",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_replay_import_2026",
+      "patch": {
+        "path": ["payload", "timeShares", 0, "denominator"],
+        "value": "game"
+      }
+    },
+    {
+      "id": "denominator_unconfirmed_with_shares",
+      "category": "wrong_denominator",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_replay_import_2026",
+      "patch": {
+        "path": ["payload", "denominatorConfirmed"],
+        "value": false
+      }
+    },
+    {
+      "id": "denominator_window_outside_of_window",
+      "category": "wrong_denominator",
+      "expectedStage": "semantic",
+      "mutateFrom": "steam_replay_import_2026",
+      "patch": {
+        "path": ["payload", "timeShares", 1, "ofWindow"],
+        "value": "m-2026-12-early"
+      }
+    },
+    {
+      "id": "double_count_xbox_duplicate_scid",
+      "category": "double_counting",
+      "expectedStage": "semantic",
+      "mutateFrom": "xbox_structured_import_xpa_and_360",
+      "patch": {
+        "path": ["payload", "scidGroups"],
+        "value": [
+          {
+            "generation": "modern",
+            "scid": "11111111-2222-3333-4444-555555555555",
+            "primaryTitleId": "xpa-console",
+            "title": "纸灯归港",
+            "devices": ["XboxSeries"],
+            "lifetimeMinutes": 630
+          },
+          {
+            "generation": "modern",
+            "scid": "11111111-2222-3333-4444-555555555555",
+            "primaryTitleId": "xpa-pc",
+            "title": "纸灯归港",
+            "devices": ["PC"],
+            "lifetimeMinutes": 630
+          }
+        ]
+      }
+    },
+    {
+      "id": "double_count_psn_shared_npwr_across_editions",
+      "category": "double_counting",
+      "expectedStage": "semantic",
+      "mutateFrom": "psn_wrapup_entry_2026",
+      "patch": {
+        "path": ["payload", "trophies"],
+        "value": [
+          {
+            "source": "trophy-details",
+            "version": "tower-ps4",
+            "npServiceName": "trophy",
+            "setId": "NPWR10008_00",
+            "group": "default",
+            "id": "shared-1",
+            "grade": "bronze",
+            "earned": true,
+            "earnedOn": "2026-08-04"
+          },
+          {
+            "source": "trophy-details",
+            "version": "kite-north",
+            "npServiceName": "trophy",
+            "setId": "NPWR10008_00",
+            "group": "default",
+            "id": "shared-1",
+            "grade": "bronze",
+            "earned": true,
+            "earnedOn": "2026-08-04"
+          }
+        ]
+      }
+    },
+    {
+      "id": "double_count_nintendo_multi_console_unconfirmed",
+      "category": "double_counting",
+      "expectedStage": "schema",
+      "mutateFrom": "nintendo_activity_import_switch1_and_2",
+      "deletePath": ["payload", "games", 0, "crossConsoleDeduplicated"]
+    },
+    {
+      "id": "nintendo_approximate_with_exact_seconds",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "nintendo_activity_import_switch1_and_2",
+      "patch": {
+        "path": ["payload", "games", 0, "cumulativeDisplay"],
+        "value": {
+          "precision": "approximate_or_threshold",
+          "displayText": "至少 55 小时以上",
+          "seconds": 198000
+        }
+      }
+    },
+    {
+      "id": "nintendo_forbidden_unlocks_field",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "nintendo_activity_import_switch1_and_2",
+      "patch": {
+        "path": ["payload", "games", 0, "unlocks"],
+        "value": [{ "id": "forbidden" }]
+      }
+    },
+    {
+      "id": "nintendo_supplement_play_with_exact_lifetime",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "nintendo_activity_import_switch1_and_2",
+      "patch": {
+        "path": ["payload", "games", 0, "cumulativeDisplay"],
+        "value": { "precision": "exact_seconds", "seconds": 3600 }
+      }
+    },
+    {
+      "id": "bounds_replay_year_outside_2022_2026",
+      "category": "out_of_bounds",
+      "expectedStage": "schema",
+      "mutateFrom": "steam_replay_import_2026",
+      "patch": {
+        "path": ["payload", "replayYear"],
+        "value": 2021
+      }
+    },
+    {
+      "id": "psn_unearned_trophy_rejected",
+      "category": "sentinel_timestamp",
+      "expectedStage": "schema",
+      "mutateFrom": "psn_wrapup_entry_2026",
+      "patch": {
+        "path": ["payload", "trophies", 0, "earned"],
+        "value": false
+      }
+    }
+  ]
+}

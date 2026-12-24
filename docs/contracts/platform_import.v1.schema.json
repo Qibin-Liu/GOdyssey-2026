@@ -1,0 +1,888 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godyssey.local/schemas/platform_import.v1.schema.json",
+  "title": "GOdyssey 四平台两阶段预览与入库统一载荷契约 v1",
+  "description": "仅用于可信 Rust 宿主在本地已完成文件读取、表头校验与脱敏后的归一化预览（preview）及确认入库（commit）契约。严禁携带本机文件路径、API Key、Cookie、NPSSO、原始账号标识或第三方未脱敏错误原文。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "stage",
+    "profileAlias",
+    "sourceId",
+    "reportZone",
+    "requestedAt",
+    "v2Mapping",
+    "payload"
+  ],
+  "properties": {
+    "contractVersion": { "const": 1 },
+    "stage": { "enum": ["preview", "commit"] },
+    "profileAlias": { "$ref": "#/$defs/alias" },
+    "sourceId": { "$ref": "#/$defs/ref" },
+    "reportZone": { "$ref": "#/$defs/ianaZone" },
+    "requestedAt": { "$ref": "#/$defs/safeInstantUtc" },
+    "v2Mapping": { "$ref": "#/$defs/v2Mapping" },
+    "confirmation": { "$ref": "#/$defs/confirmation" },
+    "payload": {
+      "oneOf": [
+        { "$ref": "#/$defs/steamOfficialApiPayload" },
+        { "$ref": "#/$defs/steamReplayImportPayload" },
+        { "$ref": "#/$defs/psnGameplayXlsxPayload" },
+        { "$ref": "#/$defs/psnWrapupEntryPayload" },
+        { "$ref": "#/$defs/xboxStructuredImportPayload" },
+        { "$ref": "#/$defs/nintendoActivityImportPayload" }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "stage": { "const": "commit" } }, "required": ["stage"] },
+      "then": { "required": ["confirmation"] },
+      "else": { "not": { "required": ["confirmation"] } }
+    },
+    {
+      "if": {
+        "properties": { "payload": { "properties": { "kind": { "const": "steam_official_api" } }, "required": ["kind"] } }
+      },
+      "then": {
+        "properties": {
+          "v2Mapping": {
+            "properties": {
+              "windowOrigin": { "const": "official-api" },
+              "writeRoute": { "enum": ["official_partial_merge", "official_refresh"] }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "payload": {
+              "properties": { "scope": { "properties": { "kind": { "enum": ["owned_only", "with_achievements"] } } } }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "v2Mapping": { "properties": { "writeRoute": { "const": "official_partial_merge" } } }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "properties": { "kind": { "enum": ["steam_replay_import", "psn_gameplay_xlsx"] } },
+            "required": ["kind"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "v2Mapping": {
+            "properties": {
+              "windowOrigin": { "const": "user-import" },
+              "writeRoute": { "const": "supplement_play" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "properties": { "kind": { "enum": ["psn_wrapup_entry", "xbox_structured_import"] } },
+            "required": ["kind"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "v2Mapping": {
+            "properties": {
+              "windowOrigin": { "const": "user-import" },
+              "writeRoute": { "const": "user_import_merge" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": { "properties": { "kind": { "const": "nintendo_activity_import" } }, "required": ["kind"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "v2Mapping": {
+            "properties": {
+              "windowOrigin": { "const": "user-import" },
+              "writeRoute": { "enum": ["supplement_play", "user_import_merge"] }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "v2Mapping": { "properties": { "writeRoute": { "const": "supplement_play" } } }
+          }
+        },
+        "then": {
+          "properties": {
+            "payload": {
+              "properties": {
+                "games": {
+                  "items": {
+                    "not": {
+                      "anyOf": [
+                        { "required": ["firstPlayedOn"] },
+                        {
+                          "required": ["cumulativeDisplay"],
+                          "properties": {
+                            "cumulativeDisplay": { "properties": { "precision": { "const": "exact_seconds" } } }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "alias": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+    "ref": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+    "itemKey": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:_-]{0,95}$" },
+    "ianaZone": { "type": "string", "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$", "maxLength": 64 },
+    "text": { "type": "string", "pattern": "^[^\\u0000-\\u001F\\u007F]*\\S[^\\u0000-\\u001F\\u007F]*$", "maxLength": 200 },
+    "seconds": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "dailySeconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(19[89][0-9]|20[0-9]{2})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "safeInstantUtc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(19[7-9][1-9]|19[89][0-9]|20[0-9]{2})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,7})?Z$"
+    },
+    "safeInstantOffset": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(19[7-9][1-9]|19[89][0-9]|20[0-9]{2})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,7})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      "not": { "pattern": "-00:00$" }
+    },
+    "failureReason": {
+      "description": "严格对齐 godyssey_core::store::Failure，禁止夹带原始 HTTP 报文、账号或路径。",
+      "type": "string",
+      "enum": [
+        "unavailable",
+        "expired",
+        "cancelled",
+        "denied",
+        "timeout",
+        "rateLimited",
+        "incomplete",
+        "invalidData"
+      ]
+    },
+    "v2Mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["windowOrigin", "writeRoute"],
+      "properties": {
+        "windowOrigin": { "enum": ["official-api", "user-import"] },
+        "writeRoute": {
+          "description": "official_refresh 走 Refresh::accept；supplement_play 走 Refresh::supplement_play（仅分期时长/活跃日/占比）；official_partial_merge 与 user_import_merge 走单来源部分合并，保留同步游标与旧成功时间。",
+          "enum": ["official_refresh", "official_partial_merge", "supplement_play", "user_import_merge"]
+        }
+      }
+    },
+    "confirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "expectedBaselineVersion", "acknowledgeScope"],
+      "properties": {
+        "token": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "expectedBaselineVersion": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+        "acknowledgeScope": { "const": true }
+      }
+    },
+    "steamOfficialApiPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "binding", "scope", "evidence", "games"],
+      "properties": {
+        "kind": { "const": "steam_official_api" },
+        "binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["slot"],
+          "properties": {
+            "slot": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          }
+        },
+        "scope": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "appId"],
+              "properties": {
+                "kind": { "enum": ["owned_only", "with_achievements"] },
+                "appId": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "allowAchievements"],
+              "properties": {
+                "kind": { "const": "full_catalogue" },
+                "allowAchievements": { "type": "boolean" }
+              }
+            }
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lifetimeInMinutesConfirmed", "unlockInUnixSecondsConfirmed"],
+          "properties": {
+            "lifetimeInMinutesConfirmed": { "type": "boolean" },
+            "unlockInUnixSecondsConfirmed": { "type": "boolean" }
+          }
+        },
+        "batchFailure": { "$ref": "#/$defs/failureReason" },
+        "games": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/steamVisibleGame" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": { "properties": { "kind": { "enum": ["owned_only", "with_achievements"] } } }
+            }
+          },
+          "then": { "properties": { "games": { "maxItems": 1 } } }
+        },
+        {
+          "if": {
+            "properties": { "scope": { "properties": { "kind": { "const": "owned_only" } } } }
+          },
+          "then": {
+            "properties": {
+              "games": {
+                "items": {
+                  "properties": { "achievements": { "properties": { "status": { "const": "not_requested" } } } }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "evidence": { "properties": { "lifetimeInMinutesConfirmed": { "const": false } } } }
+          },
+          "then": {
+            "properties": {
+              "games": {
+                "items": {
+                  "properties": { "lifetime": { "properties": { "status": { "enum": ["missing", "unverified"] } } } }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "evidence": { "properties": { "unlockInUnixSecondsConfirmed": { "const": false } } } }
+          },
+          "then": {
+            "properties": {
+              "games": {
+                "items": {
+                  "properties": {
+                    "achievements": { "properties": { "dated": { "maxItems": 0 } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "steamVisibleGame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appId", "lifetime", "achievements"],
+      "properties": {
+        "appId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "title": { "$ref": "#/$defs/text" },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": { "status": { "enum": ["missing", "unverified"] } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "seconds"],
+              "properties": {
+                "status": { "const": "verified" },
+                "seconds": { "$ref": "#/$defs/seconds" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "confirmedSeconds", "reportedSeconds"],
+              "properties": {
+                "status": { "const": "needs_review" },
+                "confirmedSeconds": { "$ref": "#/$defs/seconds" },
+                "reportedSeconds": { "$ref": "#/$defs/seconds" }
+              }
+            }
+          ]
+        },
+        "achievements": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": { "status": { "const": "not_requested" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "reason"],
+              "properties": {
+                "status": { "const": "failed" },
+                "reason": { "$ref": "#/$defs/failureReason" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "dated", "undated"],
+              "properties": {
+                "status": { "const": "observed" },
+                "dated": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["apiName", "unlockedAt"],
+                    "properties": {
+                      "apiName": { "$ref": "#/$defs/text" },
+                      "unlockedAt": { "$ref": "#/$defs/safeInstantUtc" }
+                    }
+                  }
+                },
+                "undated": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["apiName", "reason"],
+                    "properties": {
+                      "apiName": { "$ref": "#/$defs/text" },
+                      "reason": { "enum": ["zero_epoch", "missing_time", "unverified_unit"] }
+                    }
+                  }
+                },
+                "conflicts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["apiName", "confirmedAt", "reportedAt"],
+                    "properties": {
+                      "apiName": { "$ref": "#/$defs/text" },
+                      "confirmedAt": { "$ref": "#/$defs/safeInstantUtc" },
+                      "reportedAt": { "$ref": "#/$defs/safeInstantUtc" }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "steamReplayImportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "replayYear", "replayWindow", "monthWindows", "denominatorConfirmed", "footprints"],
+      "properties": {
+        "kind": { "const": "steam_replay_import" },
+        "replayYear": { "type": "integer", "minimum": 2022, "maximum": 2026 },
+        "replayWindow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "from", "until", "zone", "coverage"],
+          "properties": {
+            "id": { "$ref": "#/$defs/ref" },
+            "from": { "$ref": "#/$defs/date" },
+            "until": { "$ref": "#/$defs/date" },
+            "zone": { "$ref": "#/$defs/ianaZone" },
+            "coverage": { "const": "partial" }
+          }
+        },
+        "monthWindows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/replayMonthWindow" }
+        },
+        "denominatorConfirmed": { "type": "boolean" },
+        "timeShares": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/replayTimeShare" }
+        },
+        "footprints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["appId", "title", "months"],
+            "properties": {
+              "appId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+              "title": { "$ref": "#/$defs/text" },
+              "months": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "integer", "minimum": 1, "maximum": 12 }
+              },
+              "firstRunYear": { "type": "integer", "minimum": 2003, "maximum": 2026 }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "denominatorConfirmed": { "const": false } } },
+      "then": {
+        "properties": { "timeShares": { "maxItems": 0 } }
+      }
+    },
+    "replayMonthWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "month", "from", "until", "zone", "grain", "coverage"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ref" },
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "from": { "$ref": "#/$defs/date" },
+        "until": { "$ref": "#/$defs/date" },
+        "zone": { "$ref": "#/$defs/ianaZone" },
+        "grain": { "enum": ["month", "range"] },
+        "coverage": { "enum": ["complete", "partial"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "month": { "const": 12 } } },
+          "then": {
+            "properties": {
+              "grain": { "const": "range" },
+              "coverage": { "const": "partial" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "grain": { "const": "range" } } },
+          "then": { "properties": { "coverage": { "const": "partial" } } }
+        }
+      ]
+    },
+    "replayTimeShare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window", "ofWindow", "denominator", "fraction"],
+      "properties": {
+        "window": { "$ref": "#/$defs/ref" },
+        "appId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "ofWindow": { "$ref": "#/$defs/ref" },
+        "denominator": { "enum": ["source", "game"] },
+        "fraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      },
+      "if": { "properties": { "denominator": { "const": "game" } } },
+      "then": { "required": ["appId"] }
+    },
+    "psnGameplayXlsxPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "workbookMeta", "sessions"],
+      "properties": {
+        "kind": { "const": "psn_gameplay_xlsx" },
+        "workbookMeta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceSheet", "ignoredSheets", "durationUnitConfirmed", "calendarZone", "dedupedExactRows"],
+          "properties": {
+            "sourceSheet": { "const": "Gameplay Online" },
+            "ignoredSheets": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "enum": ["Transaction Detail", "Stars", "Account Info", "Device Info"] }
+            },
+            "durationUnitConfirmed": { "enum": ["seconds", "minutes", "hms_string"] },
+            "calendarZone": { "$ref": "#/$defs/ianaZone" },
+            "dedupedExactRows": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+          }
+        },
+        "sessions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["gameKey", "name", "dateOfPlay", "sessionDurationSeconds"],
+            "properties": {
+              "gameKey": { "$ref": "#/$defs/itemKey" },
+              "name": { "$ref": "#/$defs/text" },
+              "dateOfPlay": { "$ref": "#/$defs/date" },
+              "sessionDurationSeconds": { "$ref": "#/$defs/dailySeconds" },
+              "totalSessionCount": { "type": "integer", "minimum": 1, "maximum": 10000 }
+            }
+          }
+        }
+      }
+    },
+    "psnDisplayedDuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "precision"],
+      "properties": {
+        "value": { "type": "string", "pattern": "^(0|[1-9][0-9]*)([.][0-9]+)?$", "maxLength": 24 },
+        "unit": { "enum": ["hours", "minutes"] },
+        "precision": { "const": "displayed" }
+      }
+    },
+    "psnWrapupEntryPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "annual", "versions", "lifetime", "trophies"],
+      "properties": {
+        "kind": { "const": "psn_wrapup_entry" },
+        "annual": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "year", "revision", "viewedOn", "coverage"],
+            "anyOf": [
+              { "required": ["duration"] },
+              { "required": ["frequentTitles"] },
+              { "required": ["trophyMilestones"] }
+            ],
+            "properties": {
+              "source": { "const": "wrap-up" },
+              "year": { "type": "integer", "minimum": 2019, "maximum": 2026 },
+              "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "viewedOn": { "$ref": "#/$defs/date" },
+              "activityClosesOn": { "const": "2027-01-08" },
+              "coverage": { "const": "partial" },
+              "duration": { "$ref": "#/$defs/psnDisplayedDuration" },
+              "frequentTitles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+              "trophyMilestones": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "count"],
+                  "properties": {
+                    "kind": { "enum": ["all", "bronze", "silver", "gold", "platinum"] },
+                    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "edition"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ref" },
+              "title": { "$ref": "#/$defs/text" },
+              "edition": { "enum": ["ps4", "ps5", "ps3", "ps_vita", "combined", "unspecified"] },
+              "workId": { "$ref": "#/$defs/ref" }
+            }
+          }
+        },
+        "lifetime": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "version", "viewedOn", "duration"],
+            "properties": {
+              "source": { "const": "game-details" },
+              "version": { "$ref": "#/$defs/ref" },
+              "viewedOn": { "$ref": "#/$defs/date" },
+              "duration": { "$ref": "#/$defs/psnDisplayedDuration" },
+              "verifiedCareerSeconds": { "$ref": "#/$defs/seconds" }
+            }
+          }
+        },
+        "trophies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "version", "npServiceName", "setId", "group", "id", "grade", "earned"],
+            "oneOf": [{ "required": ["earnedOn"] }, { "required": ["earnedAt"] }],
+            "properties": {
+              "source": { "const": "trophy-details" },
+              "version": { "$ref": "#/$defs/ref" },
+              "npServiceName": { "enum": ["trophy", "trophy2"] },
+              "setId": { "type": "string", "pattern": "^(NPWR[0-9]{5}_[0-9]{2}|[a-z][a-z0-9_-]{0,63})$" },
+              "group": { "$ref": "#/$defs/itemKey" },
+              "id": { "$ref": "#/$defs/itemKey" },
+              "grade": { "enum": ["bronze", "silver", "gold", "platinum"] },
+              "earned": { "const": true },
+              "earnedOn": { "$ref": "#/$defs/date" },
+              "earnedAt": { "$ref": "#/$defs/safeInstantOffset" }
+            }
+          }
+        }
+      }
+    },
+    "xboxStructuredImportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "originKind", "scidGroups"],
+      "properties": {
+        "kind": { "const": "xbox_structured_import" },
+        "originKind": {
+          "enum": ["official_ui_verified", "local_session_csv", "verified_achievement_csv"]
+        },
+        "scidGroups": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/xboxScidGroup" }
+        }
+      }
+    },
+    "xboxScidGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "primaryTitleId", "title"],
+      "properties": {
+        "generation": { "enum": ["modern", "xbox360"] },
+        "scid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "primaryTitleId": { "$ref": "#/$defs/itemKey" },
+        "associatedTitleIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/itemKey" }
+        },
+        "title": { "$ref": "#/$defs/text" },
+        "devices": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["XboxSeries", "XboxOne", "PC", "Xbox360"] }
+        },
+        "lifetimeMinutes": { "type": "integer", "minimum": 0, "maximum": 150119987579016 },
+        "lastPlayedOn": { "$ref": "#/$defs/date" },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["date", "seconds"],
+            "properties": {
+              "date": { "$ref": "#/$defs/date" },
+              "seconds": { "$ref": "#/$defs/dailySeconds" }
+            }
+          }
+        },
+        "achievements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/xboxAchievementItem" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "generation": { "const": "modern" } } },
+          "then": { "required": ["scid"] },
+          "else": {
+            "not": { "anyOf": [{ "required": ["scid"] }, { "required": ["lifetimeMinutes"] }] }
+          }
+        },
+        {
+          "if": { "properties": { "generation": { "const": "modern" } } },
+          "then": {
+            "properties": {
+              "achievements": {
+                "items": {
+                  "properties": { "unlockedState": { "enum": ["online_timed", "date_only"] } }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "xboxAchievementItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "isRevoked", "unlockedState"],
+      "properties": {
+        "id": { "$ref": "#/$defs/itemKey" },
+        "title": { "$ref": "#/$defs/text" },
+        "isRevoked": { "const": false },
+        "unlockedState": { "enum": ["online_timed", "date_only", "xbox360_offline_untimed"] },
+        "timeUnlocked": { "$ref": "#/$defs/safeInstantUtc" },
+        "unlockedOn": { "$ref": "#/$defs/date" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "unlockedState": { "const": "online_timed" } } },
+          "then": {
+            "required": ["timeUnlocked"],
+            "not": { "required": ["unlockedOn"] }
+          }
+        },
+        {
+          "if": { "properties": { "unlockedState": { "const": "date_only" } } },
+          "then": {
+            "required": ["unlockedOn"],
+            "not": { "required": ["timeUnlocked"] }
+          }
+        },
+        {
+          "if": { "properties": { "unlockedState": { "const": "xbox360_offline_untimed" } } },
+          "then": {
+            "not": { "anyOf": [{ "required": ["timeUnlocked"] }, { "required": ["unlockedOn"] }] }
+          }
+        }
+      ]
+    },
+    "nintendoActivityImportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "channelKind", "accountScopeId", "games"],
+      "properties": {
+        "kind": { "const": "nintendo_activity_import" },
+        "channelKind": {
+          "enum": [
+            "nintendo_store_recent",
+            "console_profile_verified",
+            "eu_data_act_json",
+            "parental_single_user_verified"
+          ]
+        },
+        "singleUserAttributionConfirmed": { "const": true },
+        "accountScopeId": { "$ref": "#/$defs/ref" },
+        "games": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nintendoGameActivity" }
+        }
+      },
+      "if": { "properties": { "channelKind": { "const": "parental_single_user_verified" } } },
+      "then": { "required": ["singleUserAttributionConfirmed"] }
+    },
+    "nintendoGameActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titleKey", "title", "device"],
+      "anyOf": [
+        { "required": ["dailyPlay"] },
+        { "required": ["activeDates"] },
+        { "required": ["cumulativeDisplay"] },
+        { "required": ["firstPlayedOn"] }
+      ],
+      "properties": {
+        "titleKey": { "$ref": "#/$defs/itemKey" },
+        "title": { "$ref": "#/$defs/text" },
+        "device": { "enum": ["Switch", "Switch 2", "Switch + Switch 2"] },
+        "observedOnConsoles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/ref" }
+        },
+        "crossConsoleDeduplicated": { "const": true },
+        "firstPlayedOn": { "$ref": "#/$defs/date" },
+        "cumulativeDisplay": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["precision", "seconds"],
+              "properties": {
+                "precision": { "const": "exact_seconds" },
+                "seconds": { "$ref": "#/$defs/seconds" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["precision", "displayText"],
+              "properties": {
+                "precision": { "const": "approximate_or_threshold" },
+                "displayText": { "$ref": "#/$defs/text" }
+              }
+            }
+          ]
+        },
+        "dailyPlay": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["date", "seconds"],
+            "properties": {
+              "date": { "$ref": "#/$defs/date" },
+              "seconds": { "$ref": "#/$defs/dailySeconds" }
+            }
+          }
+        },
+        "activeDates": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/date" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "observedOnConsoles": { "minItems": 2 } },
+            "required": ["observedOnConsoles"]
+          },
+          "then": { "required": ["crossConsoleDeduplicated"] }
+        },
+        {
+          "if": {
+            "properties": { "device": { "const": "Switch + Switch 2" } }
+          },
+          "then": { "required": ["crossConsoleDeduplicated"] }
+        }
+      ]
+    }
+  }
+}

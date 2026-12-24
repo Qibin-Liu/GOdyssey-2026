@@ -6,9 +6,10 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { derive } from '../../app/src/report.ts'
 import { personalReport, conflictOrigin } from '../../app/src/manual/report.ts'
-// 保持项目静默回归入口不变，同时复核旧年回顾、单款预览和个人版证据。
+// 保持项目静默回归入口不变，同时复核旧年回顾、单款预览、个人版证据与四平台统一导入契约。
 import './check.history.synthetic.mjs'
 import { personalExamples } from './check.personal.synthetic.mjs'
+import './check.import-contracts.synthetic.mjs'
 
 const demo = JSON.parse(readFileSync(new URL('../contracts/example.synthetic.json', import.meta.url), 'utf8'))
 const { cases } = JSON.parse(readFileSync(new URL('../backend/desktop-fixtures.json', import.meta.url), 'utf8'))

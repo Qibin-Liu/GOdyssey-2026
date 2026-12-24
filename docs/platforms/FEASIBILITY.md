@@ -46,7 +46,7 @@
 
 ## 纯合成验证与当前差距
 
-2026-12-24 在 Windows 用 Node 24 和 PowerShell 7.7 执行[基础 14 组](check.synthetic.mjs)、[历史 13 组](check.history.synthetic.mjs)、[个人版 14 组](check.personal.synthetic.mjs)，共 41 组全部通过。[快照检查](../contracts/check.ps1)也通过。已将新增判例并入[静默入口](../../tools/check-quiet.ps1)，默认检查中的类型检查和 64 项前端测试也通过。另用独立离线无头浏览器对[合成演示](replay-lab.html)核过 4 种宽度、3 档总时长，无额外网络请求。项目根目录可复跑数据检查。
+2026-12-25 在 Windows 用 Node 24 和 PowerShell 7.7 执行[基础 14 组](check.synthetic.mjs)、[历史 13 组](check.history.synthetic.mjs)、[个人版 14 组](check.personal.synthetic.mjs)与[四平台统一导入契约 8 组](check.import-contracts.synthetic.mjs)（覆盖 [v1 导入契约](../contracts/platform_import.v1.schema.json) 及 [7 正 25 反黄金夹具](../contracts/fixtures/platform-imports.synthetic.json)），共 49 组全部通过。[快照检查](../contracts/check.ps1)也通过。另用独立离线无头浏览器对[合成演示](replay-lab.html)核过 4 种宽度、3 档总时长，无额外网络请求。项目根目录可复跑数据检查。
 
 ```powershell
 ./docs/contracts/check.ps1

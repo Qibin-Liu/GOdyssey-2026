@@ -51,3 +51,31 @@
 | 再加入本人已核对的八月手填足迹并关联作品 | 仍为 1 项足迹，确认玩过增至 1 款，生涯仍为 8,100 秒。没有月小时数。 |
 | 同年 PSN 两次显示 40、42 小时，里程碑 10、11 项 | 新版为 42 小时与 11 项。仅在合成判据中选版本，不将总数存为游戏或拆成奖杯。 |
 | 同一枚铜杯按日和按月各报一次 | 统计函数只记 1 项解锁，未造具体时刻、活跃日或游玩时长。 |
+
+## 4. 四平台预览与入库验收清单（供主工程 Rust 解析器对齐）
+
+统一导入载荷契约定义于 [platform_import.v1.schema.json](../contracts/platform_import.v1.schema.json)，配套 7 组黄金正例与 25 组拒绝反例位于 [platform-imports.synthetic.json](../contracts/fixtures/platform-imports.synthetic.json)，确定性投影与 `v2` 双层校验脚本位于 [check.import-contracts.synthetic.mjs](check.import-contracts.synthetic.mjs)。
+
+### 两阶段门禁与脱敏铁律
+
+1. **宿主前置剥离**：本机绝对路径、Web API Key、Cookie / `npsso`、原始 `SteamID64` / `XUID` / 邮箱及第三方未脱敏 HTTP 错误文本均须在受信宿主侧剥离；`platform_import.v1` 全层级启用 `additionalProperties: false`，任何隐私或交易多余列直接按 Schema 失败拒绝。
+2. **`stage = "preview"`（零落盘预览）**：禁止携带 `confirmation`。解析器在有界内存预算与协作式取消（`cancelled`）下产出归一化候选，比对当前 `ProfileStore` 确认版并调用 `ManualStore::list(Some(&candidate))` 计算手填重叠，生成绑定 `(profile.id, expectedBaselineVersion, sourceId, payloadSha256)` 的 64 位十六进制一次性令牌；**不写 SQLite、不推进同步游标、不改 `lastSuccessAt`**。
+3. **`stage = "commit"`（原子提交）**：强制要求 `confirmation.token`、`expectedBaselineVersion` 与 `acknowledgeScope = true`。基线版本漂移、令牌不匹配、中途取消或 `v2` 跨窗口校验不通过时整批回滚（Fail-Closed），保留旧确认版与手填状态。
+
+### 六类载荷到 `library_snapshot.v2` 的写入路由与准入表
+
+| `payload.kind` | `windowOrigin` | `writeRoute`（`ProfileStore` 入口） | Rust 解析器必须强制的准入与拒绝边界 |
+| --- | --- | --- | --- |
+| `steam_official_api` | `official-api` | 单作模式强制 `official_partial_merge`；全库无降级时可走 `official_refresh`（`Refresh::accept`） | 对齐 [STEAM_PREVIEW.md](../backend/STEAM_PREVIEW.md)：`owned_only` 禁带成就回包，单作范围返回 >1 款或非目标 `appId` 立即按 `Failure::Denied` 终止（禁退回全库过滤）；未确认分钟/秒单位前禁写 `verified` 或 `dated`；`dated` 禁含 `1970`/`0001` 纪元，写 `UTC` `partial` 日窗；`undated`（`zero_epoch` / `missing_time` / `unverified_unit`）留在预览层不造窗口；单作错误仅限 `store::Failure` 八种脱敏枚举；累计下降列 `needs_review` 不覆写旧值。 |
+| `steam_replay_import` | `user-import` | 固定 `supplement_play`（`Refresh::supplement_play`） | `replayYear` 限 `2022..2026`，回顾总窗固定 `coverage = "partial"`；**`month = 12`（12 月中旬截断）或 `grain = "range"` 强制 `coverage = "partial"`**（禁抢整月完整主角）；`denominatorConfirmed = false` 时禁带 `timeShares`；所有 `timeShares` 必须满足 `window` 与 `ofWindow` 同日历时区且区间被分母包含，`denominator = "game"` 必带已声明足迹的 `appId`；`firstRunYear` 不写 `firstPlayedOn`，无时长足迹禁补 `0` 秒。 |
+| `psn_gameplay_xlsx` | `user-import` | 固定 `supplement_play`（`Refresh::supplement_play`） | 仅接纳 `Gameplay Online` 表，显式忽略 `Transaction Detail` 与 `Stars`（禁混入订单日期、金额或数字收藏品）；`durationUnitConfirmed` 与 `calendarZone == reportZone` 必须先获确认；先对完全重复行消重，再按 `(gameKey, dateOfPlay)` 聚合单日 `0..86400` 秒写入 `partial` 日窗；`Total Session` 仅作会话次数核对，严禁叠加到秒数；不声明 `completePlayWindows`。 |
+| `psn_wrapup_entry` | `user-import` | 固定 `user_import_merge`（部分合并，不触碰 API 游标与 `lastSuccessAt`） | 对齐 [PSN_ENTRY_DRAFT.md](../backend/PSN_ENTRY_DRAFT.md)：`annual[]`（含 2026 Wrap-Up，`2027-01-08` 截止前复看）按同年递增 `revision` 且 `viewedOn` 不倒退独立存档，**绝不转写 `v2` 游戏、生涯累计或月时长**；PS4 / PS5 分版累计各自保留（含明确 `0`）；`trophies[]` 强制 `earned = true`，按 `(档案, npServiceName: trophy\|trophy2, setId, group, id)` 五元组防跨版双计；`earnedOn` 写无 `at` 日窗，`earnedAt` 强验时区偏移（禁 `-00:00` 及 `0001`/`1970`）后转 UTC `Z`。 |
+| `xbox_structured_import` | `user-import` | 固定 `user_import_merge` | 按 `scidGroups` 根级消重：现代作品必带唯一 `scid` GUID，将 Play Anywhere 共享配置的 PC / 主机 `TitleId` 收敛于同一组，阻断 `lifetimeMinutes` 与 `titleAssociations` 共享成就按设备双计；强制 `isRevoked = false`；`online_timed` 支持 7 位小数 UTC 秒并拦截 `0001-01-01` / `1970-01-01` 哨兵；Xbox 360 禁带未核实 `scid` / `lifetimeMinutes`，`xbox360_offline_untimed` 写入跨年 `partial` `range` 窗且省略 `at`（对齐 `5ab18f7`，仅归生涯解锁、不造幽灵月份）。 |
+| `nintendo_activity_import` | `user-import` | 仅含逐日时长/`activeDates`/近似文案时走 `supplement_play`；含精确累计或 `firstPlayedOn` 时走 `user_import_merge` | 对齐 [NINTENDO.md](NINTENDO.md)：跨两台主机或 `Switch + Switch 2` 强制 `crossConsoleDeduplicated = true`；监护月报渠道强制 `singleUserAttributionConfirmed = true`；`cumulativeDisplay.precision = "approximate_or_threshold"`（如「至少 55 小时以上」「少于 1 小时」）禁带 `seconds` 且绝不写 `lifetimeSeconds`；**输入载荷与 `v2` 输出全链路禁止任何 `unlocks` 字段**。 |
+
+### 纯 Node 后台静默验收命令
+
+```powershell
+node --test --test-concurrency=1 ./docs/platforms/check.import-contracts.synthetic.mjs
+node --test --test-concurrency=1 ./docs/platforms/check.synthetic.mjs
+```
