@@ -1,5 +1,5 @@
 import type { Point } from '../experience/layout.ts'
-import type { TrackData } from '../experience/sound.ts'
+import type { SoundTuning, TrackData } from '../experience/sound.ts'
 
 export type Drawing = {
   key: 'A' | 'B' | 'C' | 'custom', title: string, src: string, id: string, version: string,
@@ -9,7 +9,7 @@ export type Drawing = {
 type Catalog = {
   scope:string, releaseEligible:boolean, taskId:string,
   gate:{schemaVersion:number,scope:string,releaseEligible:boolean,taskId:string,status:string},
-  scenes: Drawing[], study: string, loop: string,
+  scenes: Drawing[], study: string, loop: string, mix: SoundTuning,
   cues: {
     contacts: [{point:Point,afterPressMs:number}], lockedMs:number, sourceVersion:string,
     fromPressMs: { draw: number, clash: [number], autoRelease: number },
@@ -30,7 +30,20 @@ declare global {
   var inkDrawing: InkDrawing | undefined
 }
 
-// 只接受这次独立试演经构建校验的三幅候选。页面不查找其他目录。
+const allowedMixes: Record<string, SoundTuning> = {
+  v07: { draw: { rate: 1, gain: .43 }, clash: { rate: 1, gain: .64 }, drop: { rate: 1.03, gain: .44 } },
+  v06: { draw: { rate: .82, gain: .23 }, clash: { rate: .68, gain: .86 }, drop: { rate: 1.03, gain: .44 } }
+}
+
+function sameTuning(actual: SoundTuning | undefined, expected: SoundTuning) {
+  if (!actual) return false
+  for (const k of ['draw', 'clash', 'drop'] as const) {
+    if (actual[k]?.rate !== expected[k].rate || actual[k]?.gain !== expected[k].gain) return false
+  }
+  return true
+}
+
+// 只接受这次独立试演经构建校验的三幅候选（默认 v07 清锋，支持 v06 整套回滚，禁止跨版本混配）。
 function point(p:unknown):p is Point {
   return Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=1)
 }
@@ -38,13 +51,16 @@ function catalog(): Catalog | undefined {
   if (typeof localReview === 'undefined' || !localReview) return
   const r=localReview
   const g=r.gate,c=r.cues
+  const version = c?.sourceVersion
+  if ((version!=='v07' && version!=='v06') || r.taskId!=='ink-rain.hero.'+version) return
+  if (!sameTuning(r.mix, allowedMixes[version])) return
   if (g?.schemaVersion!==1 || g.scope!=='review' || g.taskId!=='ink-rain.hero.v01' ||
       g.status!=='passed' || g.releaseEligible!==false || r.scope!=='local-experience' ||
-      r.releaseEligible!==false || r.taskId!=='ink-rain.hero.v06' ||
+      r.releaseEligible!==false ||
       r.study!=='./review/blades.webp' || r.loop!=='./review/rain-loop.mp4' ||
       !Array.isArray(r.scenes) || r.scenes.length!==3) return
   if (!Array.isArray(c?.contacts)||c.contacts.length!==1||!point(c.contacts[0]?.point)||
-      c.sourceVersion!=='v06'||c.contacts[0].afterPressMs!==1500||c.fromPressMs?.draw!==20||
+      c.contacts[0].afterPressMs!==1500||c.fromPressMs?.draw!==20||
       !Array.isArray(c.fromPressMs.clash)||c.fromPressMs.clash.length!==1||c.fromPressMs.clash[0]!==1500||
       c.fromPressMs.autoRelease!==4200||c.lockedMs!==2700||
       c.fromReleaseMs?.landing!==490||c.fromReleaseMs.return!==410||c.fromReleaseMs.clear!==1910) return

@@ -71,6 +71,7 @@
 .monthly-stage .stage-touch { position: absolute; z-index: 2; display: flex; align-items: center; }
 .stage-touch[data-position=anchor] { transform: translate(-50%,-50%); }
 .stage-touch[data-position=separate] { right: var(--pad); }
+.stage-touch > button { touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage-touch[data-position=anchor] > button {
   width: clamp(44px, 3.6vw, 52px); height: clamp(44px, 3.6vw, 52px); min-width: 44px; min-height: 44px;
   border-radius: 50%; background: #0c101838; color: #fff8e8;
@@ -81,9 +82,7 @@
   width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
   box-shadow: 0 0 8px var(--accent); pointer-events: none;
 }
-.stage-touch[data-position=anchor] .touch-label {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
+.stage-touch[data-position=anchor] .touch-label { display: none; }
 .stage-touch[data-position=separate] > button {
   color: var(--paper); background: var(--accent); letter-spacing: .05em;
   min-width: 54px; min-height: 44px; padding: 0 .95em; font-size: .95em; font-weight: 600;

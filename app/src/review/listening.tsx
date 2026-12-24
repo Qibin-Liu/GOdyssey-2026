@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
 import { SoundStage, type SoundMode } from '../experience/sound.ts'
-import { requestAudio } from './catalog.ts'
+import { requestAudio, review } from './catalog.ts'
 
 export function useListening() {
-  const [stage]=useState(()=>new SoundStage({}))
+  const [stage]=useState(()=>new SoundStage({}, review?.mix))
   const [mode, setMode] = useState<SoundMode>('off')
   const [loading, setLoading] = useState(false)
   const [muted,setMuted] = useState(false)

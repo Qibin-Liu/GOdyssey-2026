@@ -2,6 +2,17 @@
 export type TrackKey = 'score' | 'rain' | 'draw' | 'clash' | 'drop'
 export type TrackData = Partial<Record<TrackKey, string>>
 export type SoundMode = 'off' | 'mix' | 'rain'
+export type VoiceTuning = { readonly rate: number, readonly gain: number }
+export type SoundTuning = {
+  readonly draw: VoiceTuning
+  readonly clash: VoiceTuning
+  readonly drop: VoiceTuning
+}
+export const defaultTuning: SoundTuning = {
+  draw: { rate: 1, gain: .43 },
+  clash: { rate: 1, gain: .64 },
+  drop: { rate: 1.03, gain: .44 }
+}
 type Active = Exclude<SoundMode, 'off'>
 type Bank = Partial<Record<TrackKey, AudioBuffer>>
 type Cue = 'water' | 'wind'
@@ -85,16 +96,18 @@ class Scene {
   context: AudioContext
   bank: Bank
   mode: Active
+  private tuning: SoundTuning
   private output: GainNode
   private music: GainNode
   private rain: GainNode
   private effects = new Set<Stop>()
   private held = false
 
-  constructor(context: AudioContext, master: GainNode, bank: Bank, mode: Active, loops: Set<Stop>) {
+  constructor(context: AudioContext, master: GainNode, bank: Bank, mode: Active, loops: Set<Stop>, tuning: SoundTuning) {
     this.context = context
     this.bank = bank
     this.mode = mode
+    this.tuning = tuning
     const start = context.currentTime + .04
     this.output = bus(context, master, 0)
     this.music = bus(context, this.output, mode === 'mix' ? .8 : 0)
@@ -131,15 +144,15 @@ class Scene {
       gain.setValueAtTime(minimum,hit+.26)
       gain.linearRampToValueAtTime(tail,hit+.67)
     }
-    play(this.context, this.output, this.effects, this.bank.draw, now+.02, false, .82, .23)
-    play(this.context, this.output, this.effects, this.bank.clash, hit, false, .68, .86)
+    play(this.context, this.output, this.effects, this.bank.draw, now+.02, false, this.tuning.draw.rate, this.tuning.draw.gain)
+    play(this.context, this.output, this.effects, this.bank.clash, hit, false, this.tuning.clash.rate, this.tuning.clash.gain)
   }
 
   release() {
     if (!this.held) return
     this.held = false
     silence(this.effects, .075)
-    play(this.context, this.output, this.effects, this.bank.drop, this.context.currentTime + .49, false, 1.03, .44, .22)
+    play(this.context, this.output, this.effects, this.bank.drop, this.context.currentTime + .49, false, this.tuning.drop.rate, this.tuning.drop.gain, .22)
     this.restore(true)
   }
 
@@ -181,6 +194,7 @@ export class SoundStage {
   private master?: GainNode
   private scene?: Scene
   private data: TrackData
+  private tuning: SoundTuning
   private decoded = new WeakMap<TrackData, Promise<Bank>>()
   private cues: Partial<Record<Cue, AudioBuffer>> = {}
   private feedback = new Set<Stop>()
@@ -196,8 +210,9 @@ export class SoundStage {
   private origin?: number
   private last = 0
 
-  constructor(data: TrackData) {
+  constructor(data: TrackData, tuning: SoundTuning = defaultTuning) {
     this.data = data
+    this.tuning = tuning
   }
 
   get muted() { return this.silent }
@@ -283,7 +298,7 @@ export class SoundStage {
       else {
         this.scene?.cancel()
         silence(this.loops, .42)
-        this.scene = new Scene(context, master, bank, mode, this.loops)
+        this.scene = new Scene(context, master, bank, mode, this.loops, this.tuning)
         this.data = data
       }
       return true

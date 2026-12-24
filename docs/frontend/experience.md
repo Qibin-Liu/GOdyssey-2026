@@ -38,9 +38,9 @@
 ## 运行和构建边界
 
 - [Windows 入口](../../app/src-tauri/examples/experience.rs)沿用同一个 `DesktopHost`，不给它个人目录。[试演权限](../../app/src-tauri/permissions/showcase.toml)仅允许随包 `main` 页面的 `read_demo`，保留来源和导航检查。没有宿主时桌面前端显示读取失败。[浏览器入口](../../app/src/review/browser.ts)独立内联[合成快照](../contracts/example.synthetic.json)。
-- [本机输入校验](../../app/scripts/review-media.mjs)检查[基础审阅清单](../../manifests/ink-rain.review.json)的首版身份、状态及三幅候选 ID。另按[第六版创作交接](../creative/ink-rain/handoff.md)锁定[试演清单](../../assets_review/ink-rain-v06/candidates.json)、[首版构图坐标](../creative/ink-rain/cues.json)和所需文件的长度与 SHA-256。首版清单只覆盖首版，后续试演输入没有发行批准。没有改写任何项目媒体清单。
+- [本机输入校验](../../app/scripts/review-media.mjs)检查[基础审阅清单](../../manifests/ink-rain.review.json)的首版身份、状态及三幅候选 ID。默认按[第七版「清锋」创作交接](../creative/ink-rain/handoff.md)锁定[试演清单](../../assets_review/ink-rain-v07/candidates.json)、[首版构图坐标](../creative/ink-rain/cues.json)和所需文件的长度与 SHA-256（支持设置 `INK_RAIN_EDITION=v06` 整套回滚至第六版，防止跨版本音轨与速率混配）。首版清单只覆盖首版，后续试演输入没有发行批准。没有改写任何项目媒体清单。
 - [构建脚本](../../app/scripts/build-experience.mjs)只输出 28 个白名单文件。从指定审阅页提取与登记校验值一致的 `duel.js`、`rain.js`、`actors.js` 三段绘图代码，打入按需加载的 `drawing.js`。无刃底图经临时对象地址解码供画布取色。原始 HTML、旧版动作、带声试片、预混音和其他审阅素材不随程序加载。
-- [交互](../../app/src/experience/input.ts)和[混音](../../app/src/experience/sound.ts)独立于[墨雨舞台](../../app/src/review/stage.tsx)。默认无声。用户主动开启后才解码五条本地 OGG，雨先于配乐 680 毫秒。按下后 20 毫秒起手，1500 毫秒预约唯一一次拼刀，播放速率 0.68、增益 0.86。自动播放在 4200 毫秒松开。松开后 410 毫秒复位，490 毫秒落水，1910 毫秒结束。
+- [交互](../../app/src/experience/input.ts)和[混音](../../app/src/experience/sound.ts)独立于[墨雨舞台](../../app/src/review/stage.tsx)。默认无声。用户主动开启后才解码五条本地 OGG，雨先于配乐 680 毫秒。第七版「清锋」按下后 20 毫秒起手（速率 1、增益 0.43），1500 毫秒预约唯一一次拼刀（速率 1、增益 0.64）。自动播放在 4200 毫秒松开。松开后 410 毫秒复位，490 毫秒落水（速率 1.03、增益 0.44），1910 毫秒结束。
 - [共享阅读控制](../../app/src/experience/reader.tsx)只接收已有章节位置。个人数据和演示数据分别派生，未记录月份自动跳过。切换主题、进入或返回章节时，[转场](../../app/src/experience/passage.ts)只处理本机白名单画作，新的操作立即接管。普通桌面与普通网页不包含试演模块。
 
 ## 复跑

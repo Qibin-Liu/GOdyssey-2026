@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { SoundStage, type TrackData } from '../src/experience/sound.ts'
+import { SoundStage, type SoundTuning, type TrackData } from '../src/experience/sound.ts'
 
 // 记录调度。真实编解码和 Web Audio 输出在离线浏览器中另测。
 class Param {
@@ -66,7 +66,7 @@ class Clock {
 }
 
 const all: TrackData = { score: 'AQ==', rain: 'Ag==', draw: 'Aw==', clash: 'BA==', drop: 'BQ==' }
-function fixture(t: TestContext, bank: TrackData = all) {
+function fixture(t: TestContext, bank: TrackData = all, tuning?: SoundTuning) {
   const clock = new Clock()
   const old = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext')
   let activations = 0
@@ -74,7 +74,7 @@ function fixture(t: TestContext, bank: TrackData = all) {
     configurable: true,
     value: class { constructor() { activations++; return clock } }
   })
-  const stage = new SoundStage(bank)
+  const stage = new SoundStage(bank, tuning)
   t.after(() => {
     stage.dispose()
     if (old) Object.defineProperty(globalThis, 'AudioContext', old)
@@ -109,8 +109,10 @@ test('仅用户启动后建音频上下文，雨先于配乐 680 ms。1500 ms �
   stage.press()
   assert.deepEqual(clock.sources.slice(2).map(v => v.buffer.key), [3, 4])
   for (const [i, delay] of [.02, 1.5].entries()) near(clock.sources[i + 2].startTime, clock.currentTime + delay)
-  near(clock.sources[3].playbackRate.value,.68)
-  near((clock.sources[3].next as NodeStub & {gain:Param}).gain.value,.86)
+  near(clock.sources[2].playbackRate.value, 1)
+  near((clock.sources[2].next as NodeStub & {gain:Param}).gain.value, .43)
+  near(clock.sources[3].playbackRate.value, 1)
+  near((clock.sources[3].next as NodeStub & {gain:Param}).gain.value, .64)
   const soundtrack=music.next!.next!.next as NodeStub & {gain:Param}
   const bed=rain.next!.next!.next as NodeStub & {gain:Param}
   assert.deepEqual(soundtrack.gain.ramps.map(r=>r[0]),[.28,.038,.145])
@@ -121,6 +123,16 @@ test('仅用户启动后建音频上下文，雨先于配乐 680 ms。1500 ms �
   assert.equal(clock.sources.length, 5)
   assert.equal(clock.sources[4].buffer.key, 5)
   near(clock.sources[4].startTime, clock.currentTime + .49)
+  near(clock.sources[4].playbackRate.value, 1.03)
+  near((clock.sources[4].next as NodeStub & {gain:Param}).gain.value, .44)
+
+  const rollback = fixture(t, all, {
+    draw: { rate: .82, gain: .23 }, clash: { rate: .68, gain: .86 }, drop: { rate: 1.03, gain: .44 }
+  })
+  await rollback.stage.start('mix')
+  rollback.stage.press()
+  near(rollback.clock.sources[2].playbackRate.value, .82)
+  near(rollback.clock.sources[3].playbackRate.value, .68)
 })
 
 test('早松立即撤回尚未起音的交锋，重入及中断清理旧落水', async t => {

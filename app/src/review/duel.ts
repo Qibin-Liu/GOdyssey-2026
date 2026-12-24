@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks'
-import { requestDrawing } from './catalog.ts'
+import { requestDrawing, review } from './catalog.ts'
 
 type Surface=CanvasRenderingContext2D
 type Engine = {
@@ -26,7 +26,7 @@ export function useDuel(active:boolean) {
     async function init() {
       const source=await requestDrawing()
       if(closed) return
-      if(source.version!=='v06') throw new Error('wrong choreography')
+      if(!review || source.version!==review.cues.sourceVersion) throw new Error('wrong choreography')
       const raw=atob(source.plate)
       const bytes=new Uint8Array(raw.length)
       for(let i=0;i<bytes.length;i++) bytes[i]=raw.charCodeAt(i)

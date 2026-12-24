@@ -125,6 +125,11 @@ export function Stage({ stage, mode, motion, pause }: Props) {
         }
       }
     }
+    const preventFling = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault()
+    }
+    const touchNode = control.current
+    touchNode?.addEventListener('touchmove', preventFling, { passive: false })
     const observer = new ResizeObserver(update)
     observer.observe(book)
     observer.observe(panel)
@@ -134,6 +139,7 @@ export function Stage({ stage, mode, motion, pause }: Props) {
     }
     update()
     return () => {
+      touchNode?.removeEventListener('touchmove', preventFling)
       observer.disconnect()
       delete book.dataset.hasTouch
       delete book.dataset.touchActive
