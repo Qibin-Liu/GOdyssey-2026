@@ -9,7 +9,7 @@
 | [Windows 隔离程序](../../app/src-tauri/target/debug/examples/isolated.exe) | M2 本机自测入口。只用虚构记录。直接打开会保留程序旁的 `isolated-test-data`，不解析用户档案目录。自动化在另建的临时副本运行 |
 | [隔离交互预览](../../app/.checks/manual/index.html) | 用浏览器试填虚构记录。内存适配器模拟请求，刷新清空，未接入 IPC |
 | [普通浏览器预览](../../app/preview/index.html) | 仅看八、九月合成演示 |
-| [桌面验收脚本](../../app/scripts/check-desktop.ps1) | 带 `-Unknown`、`-Manual` 或 `-Archive` 时使用独立程序、真实 WebView2、Tauri、SQLite 和临时目录，退出清理临时档案 |
+| [桌面验收脚本](../../app/scripts/check-desktop.ps1) | 带 `-Unknown`、`-Migration`、`-Manual` 或 `-Archive` 时使用独立程序、真实 WebView2、Tauri、SQLite 和临时目录，退出清理临时档案 |
 
 从总览打开「我的报告」后选「手动补录」，或从月页打开「查看全部」再选「手动补录」。月页会预填当前年月。可以新建作品，也可以在「关联作品」中明确选择已有条目。设备、来源是普通文字，无需账号，输入任何名称均不触发扫描、自动导入或联网。
 
@@ -40,6 +40,7 @@
 | --- | --- |
 | WebView2 普通 EXE（12 月 23 日旧版结果） | 八九月 127 小时，主角分别 38 小时和 19 小时，9 月没有成就栏。返回总览切换典藏仍选中 9 月 |
 | [M2 隔离实测](../../app/scripts/check-unknown.ps1) | 8 月勾选未知，0 天被拦截，留空保存。固定还原点后补 90 分钟，重启、撤销、再重启，仍只记足迹。同月重复项核对，改成 0 分钟留作备查。固定恢复、再启动、回到恢复前通过。个人月页 9 月 135 分钟与 8 月仅足迹往返后仍各自独立。切回演示保持 127 小时 |
+| [M1 与 M2 跨版本实测](../../app/scripts/check-unknown.ps1) | 用 v1 整数月记录 135 分钟设固定点，编辑为仅足迹后主库升级至 v2，再补 90 分钟。恢复固定点、回到恢复前、撤销各重启一次，依次为 135 分钟、90 分钟、仅足迹。主库仍为 v2，固定点与升级前独立副本均保持 v1 且文件摘要不变。加入 3 小时的同名合成平台记录后再恢复，135 分钟待核对，报告仅计 3 小时。切回演示仍为 127 小时 |
 | WebView2 隔离程序 | 8 月游戏列表预填月份，PC、自定义甲、2 小时 15 分。关闭并重新启动进程后仍为 135 分钟。编辑为 90 分钟，删除后撤销恢复 90 分钟。重复项仅备查，报告保持 90 分钟 |
 | WebView2 与本地合成平台快照 | 注入 3 小时证据后，原手填暂缓计入。用户关联并确认后为 1 款、2 来源、270 分钟。换成 4 小时证据后再次待核对，未丢失原 90 分钟，确认后合计 330 分钟。切回演示仍为 127 小时 |
 | Tauri 模拟运行时与真实临时库 | 2 项宿主测试通过。验证主窗口来源和拒绝额外参数，演示不建库，同一请求提交两次仍为一条记录 |
@@ -65,6 +66,7 @@ node scripts/check-monthly.mjs
 cargo build --offline --locked --manifest-path src-tauri/Cargo.toml --example isolated
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Unknown
+powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Migration
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Manual
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Archive
 ```

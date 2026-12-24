@@ -1,5 +1,7 @@
 ﻿# 在 Windows PowerShell 5.1 执行。仅操作本脚本启动的独立演示窗口。
-param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown)
+param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown, [switch] $Migration)
+if ($Migration -and $Unknown) { throw 'Select either -Migration or -Unknown.' }
+if ($Migration) { $Unknown = $true }
 if ($Unknown) { $Manual = $true }
 if (($Manual -and $Experience) -or ($Archive -and ($Manual -or $Experience))) { throw 'Use one mode per process' }
 $ErrorActionPreference = 'Stop'
@@ -349,7 +351,7 @@ try {
     }
     if ($Unknown) {
         . (Join-Path $PSScriptRoot 'check-unknown.ps1')
-        Test-UnknownFlow
+        if ($Migration) { Test-MigrationFlow } else { Test-UnknownFlow }
         return
     }
     if ($Manual) { Test-ManualFlow; return }

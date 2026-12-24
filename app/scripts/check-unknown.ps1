@@ -9,7 +9,7 @@ function Set-UnknownTime([bool] $checked) {
     if (($pattern.Current.ToggleState -eq $on) -ne $checked) { throw 'Duration state not changed.' }
 }
 
-function Test-UnknownFlow {
+function Assert-UnknownHost {
     if (!$Unknown -or !$Manual -or $Archive -or $Experience -or (Split-Path -Leaf $exe) -ne 'isolated.exe') {
         throw 'Isolated host required.'
     }
@@ -18,6 +18,101 @@ function Test-UnknownFlow {
         throw 'Unexpected test directory.'
     }
     if (Test-Path -LiteralPath (Join-Path $base 'isolated-test-data')) { throw 'Demo opened personal data.' }
+}
+
+# 仅读取本次临时档案里 SQLite 文件头的 user_version（偏移 60，大端序）。
+function Assert-ManualFormat([string] $file, [int] $version) {
+    $stream = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite')
+    try {
+        $stream.Position = 60
+        foreach ($byte in @(0, 0, 0, $version)) {
+            if ($stream.ReadByte() -ne $byte) { throw "Expected SQLite format v$version." }
+        }
+    } finally { $stream.Dispose() }
+}
+
+function Test-MigrationFlow {
+    Assert-UnknownHost
+    Invoke-DemoButton '进入 08 月'
+    Invoke-DemoButton '查看全部'
+    Invoke-DemoButton '手动补录'
+    Set-TestRecord
+    Invoke-DemoButton '保存记录'
+    Assert-DemoText @('纸月航行','2小时15分钟')
+    Invoke-DemoButton '管理记录'
+    Invoke-DemoButton '备份与恢复'
+    Invoke-DemoButton '保存固定还原点'
+    Invoke-DemoButton '确认保存'
+    [void](Find-DemoElement '恢复固定还原点' $true)
+    $folder = Join-Path $run 'isolated-test-data\profiles\p-local'
+    $main = Join-Path $folder 'manual.sqlite3'
+    $pin = Join-Path $folder 'manual.saved.sqlite3'
+    $original = Join-Path $folder 'manual.before-v2\r1.godyssey-backup'
+    Assert-ManualFormat $main 1
+    Assert-ManualFormat $pin 1
+    $digest = Get-DemoFileDigest $pin
+    if (Test-Path -LiteralPath $original) { throw 'Integer write triggered early upgrade.' }
+    Invoke-DemoButton '关闭'
+    Invoke-DemoButton '编辑'
+    Set-UnknownTime $true
+    Invoke-DemoButton '保存记录'
+    Assert-DemoText @('仅记足迹','自动副本已同步') @('0分钟','2小时15分钟')
+    Assert-ManualFormat $main 2
+    Assert-ManualFormat $original 1
+    $before = Get-DemoFileDigest $original
+    Invoke-DemoButton '编辑'
+    Set-UnknownTime $false
+    Set-ManualField '小时' '1'
+    Set-ManualField '分钟' '30'
+    Invoke-DemoButton '保存记录'
+    Assert-DemoText @('1小时30分钟','自动副本已同步') @('仅记足迹')
+    Write-Output 'PASS: pinned 135 minutes in v1, preserved original before upgrade, recorded unknown and then 90 minutes in v2.'
+
+    Invoke-DemoButton '备份与恢复'
+    Invoke-DemoButton '恢复固定还原点'
+    Invoke-DemoButton '确认整库恢复'
+    Assert-DemoText @('已恢复全部手填记录','2小时15分钟') @('1小时30分钟')
+    Restart-TestHost
+    Invoke-DemoButton '我的报告'
+    Assert-DemoText @('纸月航行','2小时15分钟') @('1小时30分钟')
+    Assert-ManualFormat $main 2
+    Invoke-DemoButton '备份与恢复'
+    Invoke-DemoButton '回到恢复前'
+    Invoke-DemoButton '确认回到恢复前'
+    Assert-DemoText @('已回到恢复前的手填记录','1小时30分钟') @('2小时15分钟')
+    Restart-TestHost
+    Invoke-DemoButton '我的报告'
+    Assert-DemoText @('1小时30分钟','撤销上一步') @('2小时15分钟')
+    Invoke-DemoButton '撤销上一步'
+    Assert-DemoText @('已撤销上一步','本月足迹') @('小时','分钟')
+    Restart-TestHost
+    Invoke-DemoButton '我的报告'
+    Invoke-DemoButton '管理记录'
+    Assert-DemoText @('1条记录','2026-08','仅记足迹') @('小时','分钟')
+    Write-Output 'PASS: v1 content restored into v2, returned to 90, undo restored unknown, persisted across three restarts.'
+
+    Restart-TestHost '--fixture'
+    Invoke-DemoButton '我的报告'
+    Invoke-DemoButton '管理记录 · 1 待核对'
+    Assert-DemoText @('仅记足迹','已知3小时','与平台记录可能重叠')
+    Invoke-DemoButton '备份与恢复'
+    Invoke-DemoButton '恢复固定还原点'
+    Invoke-DemoButton '确认整库恢复'
+    Assert-DemoText @('已恢复全部手填记录','3小时','1个来源','1待核对') @('5小时15分钟')
+    Invoke-DemoButton '管理记录 · 1 待核对'
+    Assert-DemoText @('2小时15分钟','已知3小时','待核对') @('仅记足迹')
+    Assert-ManualFormat $main 2
+    if (($digest -ne (Get-DemoFileDigest $pin)) -or ($before -ne (Get-DemoFileDigest $original))) {
+        throw 'Restore changed a protected original.'
+    }
+    Invoke-DemoButton '关闭'
+    Invoke-DemoButton '切回演示'
+    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲','待核对')
+    Write-Output 'PASS: platform conflict recomputed after restore, both original copies unchanged, demo isolated.'
+}
+
+function Test-UnknownFlow {
+    Assert-UnknownHost
     $absent = @('小时','分钟','127','潮汐之外','月度主角')
     Invoke-DemoButton '进入 08 月'
     Invoke-DemoButton '查看全部'
