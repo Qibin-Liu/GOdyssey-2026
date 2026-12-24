@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-24",
-  "scope": "三月改选《再贪一层》第四稿。四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。此处不改变发行资格。",
-  "source": "assets_review/year-2026-base-v06/candidates.json",
+  "scope": "三月改选《再贪一层》第四稿。四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。十一月《日落调频》选 L「赃款有主」构图。此处不改变发行资格。",
+  "source": "assets_review/year-2026-base-v07/candidates.json",
   "releaseEligible": false,
   "selected": [
     {
@@ -93,6 +93,27 @@
         "height": 900,
         "bytes": 139672,
         "sha256": "764057d62a026daad364c4abbd2a3e564b7e44502566f0a359058dd08407cf35"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 11,
+      "choice": "B",
+      "title": "日落调频",
+      "id": "theme.sunset-radio.background.l",
+      "version": "v05",
+      "key": "L",
+      "variant": "赃款有主",
+      "status": "用户已选静帧",
+      "source": "assets_review/sunset-radio-v05/candidates.json",
+      "preview": "assets_review/sunset-radio-v05/index.html#L",
+      "review": {
+        "file": "assets_review/sunset-radio-v05/L.webp",
+        "bytes": 1048810,
+        "sha256": "5ec1d25c4145c2a73211057814001af4fe7be0fdff2afa5d1021864c77648d11",
+        "width": 2560,
+        "height": 1440,
+        "format": "webp"
       },
       "releaseEligible": false
     }
