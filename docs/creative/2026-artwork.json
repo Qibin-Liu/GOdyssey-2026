@@ -1,9 +1,30 @@
 {
   "asOf": "2026-12-24",
-  "scope": "已选七张静帧。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
-  "source": "assets_review/year-2026-base-v08/candidates.json",
+  "scope": "已选十张静帧。一月待选。二月 A「雨窗侧影」、六月 C「她也在看」、九月 A「窗里有窗」已选。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
+  "source": "assets_review/year-2026-base-v09/candidates.json",
   "releaseEligible": false,
   "selected": [
+    {
+      "month": 2,
+      "choice": "A",
+      "title": "谁在替我存档",
+      "id": "theme.2026.m02.background.review01-a",
+      "version": "v01",
+      "key": "A",
+      "variant": "雨窗侧影",
+      "status": "用户已选静帧",
+      "source": "assets_review/four-months-v01/candidates.json",
+      "preview": "assets_review/four-months-v01/index.html#02/A",
+      "review": {
+        "file": "assets_review/four-months-v01/02A.webp",
+        "bytes": 272152,
+        "sha256": "b2614ea0288b65c1317f365da1af664f45291e9ee96cada1d9844cf82486a5db",
+        "width": 1600,
+        "height": 900,
+        "format": "webp"
+      },
+      "releaseEligible": false
+    },
     {
       "month": 3,
       "choice": "AC",
@@ -62,6 +83,27 @@
       "releaseEligible": false
     },
     {
+      "month": 6,
+      "choice": "A",
+      "title": "第七扇窗",
+      "id": "theme.2026.m06.background.review01-c",
+      "version": "v01",
+      "key": "C",
+      "variant": "她也在看",
+      "status": "用户已选静帧",
+      "source": "assets_review/four-months-v01/candidates.json",
+      "preview": "assets_review/four-months-v01/index.html#06/C",
+      "review": {
+        "file": "assets_review/four-months-v01/06C.webp",
+        "bytes": 163248,
+        "sha256": "3ee9f4f15a688a8f94d6560be9b0f5f5d0bbcc27b1ed55dc470b0ff113dcd84d",
+        "width": 1600,
+        "height": 900,
+        "format": "webp"
+      },
+      "releaseEligible": false
+    },
+    {
       "month": 7,
       "choice": "B",
       "title": "满港等一拍",
@@ -93,6 +135,27 @@
         "height": 900,
         "bytes": 139672,
         "sha256": "764057d62a026daad364c4abbd2a3e564b7e44502566f0a359058dd08407cf35"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 9,
+      "choice": "B",
+      "title": "秋天往上落",
+      "id": "theme.2026.m09.background.review01-a",
+      "version": "v01",
+      "key": "A",
+      "variant": "窗里有窗",
+      "status": "用户已选静帧",
+      "source": "assets_review/four-months-v01/candidates.json",
+      "preview": "assets_review/four-months-v01/index.html#09/A",
+      "review": {
+        "file": "assets_review/four-months-v01/09A.webp",
+        "bytes": 391792,
+        "sha256": "f28f47744a744373c6a7939c3fc3fc72d589be4bde984a93c7e3ce154430c921",
+        "width": 1600,
+        "height": 900,
+        "format": "webp"
       },
       "releaseEligible": false
     },
