@@ -106,10 +106,22 @@ export function audit(root) {
     }
   }
 
+  let releaseApproved = false;
   inspect(releaseManifest, () => {
     const rel = readJson(root, releaseManifest);
     requireCheck(rel?.schemaVersion === 1 && rel.scope === 'release' && Array.isArray(rel.assets), 'INVALID_RELEASE_MANIFEST');
-    requireCheck(rel.assets.length === 0, 'UNAPPROVED_RELEASE_BINDING');
+    if (rel.assets.length > 0) {
+      requireCheck(rel.releaseEligible === true && typeof rel.releaseId === 'string' && rel.releaseId.length > 0, 'UNAPPROVED_RELEASE_BINDING');
+      for (const item of rel.assets) {
+        const bytes = readFileSync(localFile(root, item?.src));
+        requireCheck(bytes.length === item?.bytes, 'BYTE_COUNT_MISMATCH');
+        sameHash(sha256(bytes), item?.sha256);
+        totals.releaseBytes += bytes.length;
+      }
+      requireCheck(totals.releaseBytes === rel.totalBytes, 'BYTE_COUNT_MISMATCH');
+      requireCheck(totals.releaseBytes <= softBudgetBytes, 'BUDGET_EXCEEDED');
+      releaseApproved = true;
+    }
   });
 
   const gallery = inspect(galleryManifest, () => {
@@ -230,7 +242,7 @@ export function audit(root) {
     schemaVersion: 1,
     taskId: 'audit.2026.full-year.v01',
     status,
-    releaseEligible: false,
+    releaseEligible: releaseApproved && status === 'passed',
     budget: {
       softLimitBytes: softBudgetBytes,
       currentCandidateBundleBytes,
