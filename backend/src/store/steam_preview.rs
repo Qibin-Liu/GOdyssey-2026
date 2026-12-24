@@ -3,7 +3,7 @@ mod wire;
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Datelike, SecondsFormat, Utc};
 use chrono_tz::Tz;
 
 use super::{Failure, merge};
@@ -17,6 +17,41 @@ type Result<T> = std::result::Result<T, Failure>;
 pub struct Binding {
     pub slot: u16,
     pub subject: u64,
+}
+
+/// 来自本机确认步骤，不能从收到的数据反推许可。首验只允许指定作品。
+#[derive(Clone, Copy)]
+pub enum Scope {
+    OwnedOnly(u32),
+    WithAchievements(u32),
+    #[cfg(test)]
+    SyntheticCatalogue,
+}
+
+impl Scope {
+    fn check(self, games: &[wire::OwnedGame], stats: &BTreeMap<u32, Result<Reply<'_>>>) -> Result<()> {
+        let (target, allow_stats) = match self {
+            Self::OwnedOnly(id) => (id, false),
+            Self::WithAchievements(id) => (id, true),
+            #[cfg(test)]
+            Self::SyntheticCatalogue => return Ok(()),
+        };
+        // 空可见库可以单独报告。多返回一款也停止，不从超出许可的整批中筛取目标。
+        if target == 0 || games.len() > 1 || games.first().is_some_and(|g| g.appid != target)
+            || (!stats.is_empty() && (!allow_stats || games.is_empty() || stats.keys().any(|id| *id != target)))
+        {
+            return Err(Failure::Denied);
+        }
+        Ok(())
+    }
+}
+
+pub struct Request<'a> {
+    pub binding: &'a Binding,
+    pub scope: Scope,
+    pub evidence: &'a Evidence,
+    pub now: DateTime<Utc>,
+    pub zone: Tz,
 }
 
 /// 仅代表请求与回包的对应关系。游戏库用 None，单作成绩用实际请求的 AppID。
@@ -72,9 +107,19 @@ pub struct VisibleGame {
     pub achievements: Achievements,
 }
 
+/// 按本次新证据计数。无时间的已获成就、待核对冲突和相同事实的重放不计入。
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Changes {
+    pub new_games: usize,
+    pub updated_games: usize,
+    pub lifetime_values: usize,
+    pub dated_unlocks: usize,
+}
+
 pub struct Preview {
     /// 本轮可见持有记录，可能含从未游玩、时长不可见或无可归档事实的作品。
     pub visible: Vec<VisibleGame>,
+    pub changes: Changes,
     proposed: Option<CheckedV2>,
 }
 
@@ -120,7 +165,8 @@ fn unlock_time(value: Number, evidence: &Evidence, now: DateTime<Utc>) -> Unlock
         Number::Value(_) if !evidence.unlock_in_unix_seconds => UnlockTime::Unverified,
         Number::Value(n) => i64::try_from(n).ok()
             .and_then(|s| DateTime::from_timestamp(s, 0))
-            .filter(|at| *at <= now)
+            // 拒绝落在 Unix 纪元年份的占位值及未来时刻。
+            .filter(|at| at.year() > 1970 && *at <= now)
             .map_or(UnlockTime::Invalid, UnlockTime::Instant),
     }
 }
@@ -212,14 +258,17 @@ fn project(
 
 /// 不读取现有档案。调用方只提供已核对的个人模式基线，或首次预览时提供 None。
 pub fn preview(
-    binding: &Binding, batch: Batch<'_>, evidence: &Evidence, now: DateTime<Utc>, zone: Tz,
+    request: Request<'_>, batch: Batch<'_>,
     baseline: Option<&CheckedV2>, cancelled: &dyn Fn() -> bool,
 ) -> Result<Preview> {
     check_cancel(cancelled)?;
+    let Request { binding, scope, evidence, now, zone } = request;
     let owned = batch.owned?;
     if binding.subject == 0 || binding.slot == 0 || owned.subject != binding.subject || owned.app_id.is_some() {
         return Err(Failure::Denied);
     }
+    let rows = wire::catalogue(owned.bytes)?;
+    scope.check(&rows, &batch.achievements)?;
     let source_id = format!("steam-local-{}", binding.slot);
     let report_zone = zone.name().to_owned();
     if let Some(old) = baseline
@@ -233,7 +282,7 @@ pub fn preview(
     let previous: BTreeMap<_, _> = prior.into_iter().flat_map(|s| &s.games)
         .map(|g| (g.id.as_str(), g)).collect();
     let mut catalogue = BTreeMap::new();
-    for game in wire::catalogue(owned.bytes)? {
+    for game in rows {
         check_cancel(cancelled)?;
         if game.appid == 0 || catalogue.insert(game.appid, game).is_some() {
             return Err(Failure::InvalidData);
@@ -244,6 +293,7 @@ pub fn preview(
         return Err(Failure::InvalidData);
     }
     let mut visible = Vec::with_capacity(catalogue.len());
+    let mut changes = Changes::default();
     let mut games = Vec::new();
     let mut windows = BTreeMap::new();
     for (app_id, item) in catalogue {
@@ -270,11 +320,16 @@ pub fn preview(
             title: item.name.filter(|s| !s.trim().is_empty() && !s.chars().any(char::is_control)),
             lifetime: lifetime(item.playtime_forever, evidence, prior_game.and_then(|g| g.lifetime_seconds)),
         };
-        if let Some(game) = project(&row, id, prior_game, &mut windows)? { games.push(game); }
+        if let Some(game) = project(&row, id, prior_game, &mut windows)? {
+            if prior_game.is_some() { changes.updated_games += 1; } else { changes.new_games += 1; }
+            changes.lifetime_values += usize::from(game.lifetime_seconds.is_some());
+            changes.dated_unlocks += game.unlocks.iter().flatten().map(|b| b.events.len()).sum::<usize>();
+            games.push(game);
+        }
         visible.push(row);
     }
     check_cancel(cancelled)?;
-    if games.is_empty() { return Ok(Preview { visible, proposed: None }); }
+    if games.is_empty() { return Ok(Preview { visible, changes, proposed: None }); }
     let patch = ReadView {
         mode: Mode::Personal, report_zone, windows,
         sources: vec![Source {
@@ -291,7 +346,7 @@ pub fn preview(
     source.last_success_at = prior.and_then(|s| s.last_success_at.clone());
     let proposed = build_v2(&view, now).map_err(|_| Failure::InvalidData)?;
     check_cancel(cancelled)?;
-    Ok(Preview { visible, proposed: Some(proposed) })
+    Ok(Preview { visible, changes, proposed: Some(proposed) })
 }
 
 #[cfg(test)]

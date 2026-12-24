@@ -27,6 +27,10 @@ fn batch(owned: &[u8]) -> Batch<'_> {
     Batch { owned: Ok(reply(owned, None)), achievements: BTreeMap::new() }
 }
 
+fn request(evidence: &Evidence) -> Request<'_> {
+    Request { binding: &BINDING, scope: Scope::SyntheticCatalogue, evidence, now: now(), zone: Shanghai }
+}
+
 fn simulate(
     data: &Value, evidence: &Evidence, old: Option<&CheckedV2>, stop: &dyn Fn() -> bool,
 ) -> Result<Preview> {
@@ -37,7 +41,7 @@ fn simulate(
     for (id, bytes) in &stats {
         replies.achievements.insert(*id, Ok(reply(bytes, Some(*id))));
     }
-    preview(&BINDING, replies, evidence, now(), Shanghai, old, stop)
+    preview(request(evidence), replies, old, stop)
 }
 
 fn inspect(data: &Value) -> Preview {
@@ -47,6 +51,69 @@ fn inspect(data: &Value) -> Preview {
 fn observed(row: &VisibleGame) -> &BTreeMap<String, UnlockTime> {
     let Achievements::Observed(items) = &row.achievements else { panic!("缺少成功的逐作响应") };
     items
+}
+
+#[test]
+fn a_single_game_scope_rejects_unrequested_titles_and_requires_a_separate_stats_grant() {
+    let data = fixture();
+    let games = &data["owned"]["response"]["games"];
+    let stats = serde_json::to_vec(&data["achievements"]["4001000001"]).unwrap();
+    let run = |body: &Value, scope: Scope, include_stats: bool| {
+        let bytes = serde_json::to_vec(body).unwrap();
+        let mut input = batch(&bytes);
+        if include_stats { input.achievements.insert(FIRST, Ok(reply(&stats, Some(FIRST)))); }
+        preview(Request { scope, ..request(&PROVEN) }, input, None, &|| false)
+    };
+    let allowed = Scope::OwnedOnly(FIRST);
+    let with_stats = Scope::WithAchievements(FIRST);
+    for body in [
+        data["owned"].clone(),
+        json!({"response":{"game_count":1,"games":[games[1]]}}),
+        json!({"response":{"game_count":2,"games":[games[0],games[0]]}}),
+    ] {
+        assert_eq!(run(&body, allowed, false).err(), Some(Failure::Denied));
+    }
+    let empty = json!({"response":{"game_count":0,"games":[]}});
+    assert!(run(&empty, allowed, false).unwrap().visible.is_empty());
+    assert_eq!(run(&empty, with_stats, true).err(), Some(Failure::Denied));
+    let one = json!({"response":{"game_count":1,"games":[games[0]]}});
+    let visible = run(&one, allowed, false).unwrap();
+    assert_eq!(visible.changes.lifetime_values, 1);
+    assert_eq!(visible.changes.dated_unlocks, 0);
+    assert_eq!(run(&one, allowed, true).err(), Some(Failure::Denied));
+    let both = run(&one, with_stats, true).unwrap();
+    assert_eq!(both.changes, Changes {
+        new_games: 1, updated_games: 0, lifetime_values: 1, dated_unlocks: 1,
+    });
+    assert_eq!(observed(&both.visible[0]).len(), 3);
+}
+
+#[test]
+fn high_identity_bits_survive_without_conversion_to_a_javascript_number() {
+    let binding = Binding { slot: 1, subject: 9_007_199_254_740_993 };
+    let owned = serde_json::to_vec(&json!({"response":{"game_count":1,"games":[
+        {"appid":FIRST,"name":"演练作品","playtime_forever":10}
+    ]}})).unwrap();
+    for account in [binding.subject, binding.subject - 1] {
+        let stats = serde_json::to_vec(&json!({"playerstats":{
+            "steamID":account.to_string(),"success":true,"achievements":[]
+        }})).unwrap();
+        let batch = Batch {
+            owned: Ok(Reply { subject: binding.subject, app_id: None, bytes: &owned }),
+            achievements: BTreeMap::from([(FIRST, Ok(Reply {
+                subject: binding.subject, app_id: Some(FIRST), bytes: &stats,
+            }))]),
+        };
+        let request = Request { binding: &binding, scope: Scope::WithAchievements(FIRST), ..request(&PROVEN) };
+        let result = preview(request, batch, None, &|| false);
+        if account == binding.subject {
+            let good = result.unwrap();
+            let serialized = serde_json::to_string(good.proposed().unwrap()).unwrap();
+            assert!(!serialized.contains(&binding.subject.to_string()));
+        } else {
+            assert_eq!(result.err(), Some(Failure::Denied));
+        }
+    }
 }
 
 #[test]
@@ -75,6 +142,9 @@ fn unverified_units_and_clocks_are_independent_and_do_not_create_v2_facts() {
 fn visible_owned_timed_and_undated_are_distinct_in_the_documented_fixture() {
     let p = inspect(&fixture());
     assert_eq!((p.visible.len(), p.with_positive_time()), (5, 1));
+    assert_eq!(p.changes, Changes {
+        new_games: 3, updated_games: 0, lifetime_values: 2, dated_unlocks: 2,
+    });
     assert_eq!(p.visible[0].lifetime, Lifetime::Seconds(8100));
     assert_eq!(p.visible[1].lifetime, Lifetime::Seconds(0));
     assert_eq!(p.visible[2].lifetime, Lifetime::Missing);
@@ -135,7 +205,7 @@ fn visible_owned_timed_and_undated_are_distinct_in_the_documented_fixture() {
 
 #[test]
 fn absent_or_private_is_not_empty_and_unusable_owned_lists_fail_closed() {
-    let run = |bytes: &[u8]| preview(&BINDING, batch(bytes), &PROVEN, now(), Shanghai, None, &|| false);
+    let run = |bytes: &[u8]| preview(request(&PROVEN), batch(bytes), None, &|| false);
     let empty = run(br#"{"response":{"game_count":0,"games":[]}}"#).unwrap();
     assert!(empty.visible.is_empty() && empty.proposed().is_none());
     for body in [
@@ -154,7 +224,7 @@ fn absent_or_private_is_not_empty_and_unusable_owned_lists_fail_closed() {
     assert_eq!(run(&vec![b' '; 8 * 1024 * 1024 + 1]).err(), Some(Failure::InvalidData));
     let mut denied = batch(b"");
     denied.owned = Err(Failure::Denied);
-    assert_eq!(preview(&BINDING, denied, &PROVEN, now(), Shanghai, None, &|| false).err(), Some(Failure::Denied));
+    assert_eq!(preview(request(&PROVEN), denied, None, &|| false).err(), Some(Failure::Denied));
 }
 
 #[test]
@@ -163,7 +233,7 @@ fn scope_mismatch_cannot_cross_accounts_apps_modes_or_report_zones() {
     let body = serde_json::to_vec(&data["owned"]).unwrap();
     let mut wrong = batch(&body);
     wrong.owned.as_mut().unwrap().subject += 1;
-    let check = |r| preview(&BINDING, r, &PROVEN, now(), Shanghai, None, &|| false).err();
+    let check = |r| preview(request(&PROVEN), r, None, &|| false).err();
     assert_eq!(check(wrong), Some(Failure::Denied));
     let mut wrong = batch(&body);
     wrong.achievements.insert(FIRST, Ok(reply(b"{}", Some(FIRST + 1))));
@@ -178,7 +248,7 @@ fn scope_mismatch_cannot_cross_accounts_apps_modes_or_report_zones() {
     wrong["achievements"]["4001000001"]["playerstats"]["appid"] = json!(FIRST + 1);
     assert_eq!(simulate(&wrong, &PROVEN, None, &|| false).err(), Some(Failure::Denied));
     let old = inspect(&data);
-    assert_eq!(preview(&BINDING, batch(&body), &PROVEN, now(), chrono_tz::UTC,
+    assert_eq!(preview(Request { zone: chrono_tz::UTC, ..request(&PROVEN) }, batch(&body),
         old.proposed(), &|| false).err(), Some(Failure::InvalidData));
     let demo = crate::validate_v2(include_bytes!("../../../../docs/contracts/example.synthetic.json"), Mode::Synthetic).unwrap();
     assert_eq!(simulate(&data, &PROVEN, Some(&demo), &|| false).err(), Some(Failure::InvalidData));
@@ -190,6 +260,7 @@ fn malformed_individual_times_are_never_turned_into_calendar_days() {
     let first = &mut data["achievements"]["4001000001"]["playerstats"]["achievements"];
     *first = json!([
         {"apiname":"NEGATIVE","achieved":1,"unlocktime":-4},
+        {"apiname":"EPOCH","achieved":1,"unlocktime":1},
         {"apiname":"OVERFLOW","achieved":1,"unlocktime":u64::MAX},
         {"apiname":"MILLIS","achieved":1,"unlocktime":1785513600000u64},
         {"apiname":"FUTURE","achieved":1,"unlocktime":now().timestamp()+1},
@@ -202,8 +273,8 @@ fn malformed_individual_times_are_never_turned_into_calendar_days() {
     let p = inspect(&data);
     for row in &p.visible[..2] { assert_eq!(row.lifetime, Lifetime::Invalid); }
     let events = observed(&p.visible[0]);
-    assert_eq!(events.len(), 6);
-    assert_eq!(events.values().filter(|&&v| v == UnlockTime::Invalid).count(), 5);
+    assert_eq!(events.len(), 7);
+    assert_eq!(events.values().filter(|&&v| v == UnlockTime::Invalid).count(), 6);
     let first = &p.proposed().unwrap().view().sources[0].games[0];
     assert_eq!(first.unlocks.as_ref().unwrap()[0].events.len(), 1);
     assert!(first.lifetime_seconds.is_none());
@@ -229,6 +300,7 @@ fn replay_hidden_rows_and_conflicting_restatements_leave_confirmed_history_intac
     let mut data = fixture();
     let rerun = |d: &Value| simulate(d, &PROVEN, Some(&baseline), &|| false).unwrap();
     assert!(rerun(&data).proposed().is_none());
+    assert_eq!(rerun(&data).changes, Changes::default());
     let empty = json!({"owned":{"response":{"games":[],"game_count":0}},"achievements":{}});
     assert!(rerun(&empty).proposed().is_none());
     data["owned"]["response"]["games"][0]["playtime_forever"] = json!(90);
@@ -246,6 +318,9 @@ fn replay_hidden_rows_and_conflicting_restatements_leave_confirmed_history_intac
         "games":[{"appid":FIRST,"name":"星屿车站","playtime_forever":140}]});
     data["achievements"] = json!({"4001000001":{"playerstats":{"success":false}}});
     let changed = rerun(&data);
+    assert_eq!(changed.changes, Changes {
+        new_games: 0, updated_games: 1, lifetime_values: 1, dated_unlocks: 0,
+    });
     let next = changed.proposed().unwrap().view();
     assert_eq!(changed.visible.len(), 1);
     assert_eq!(next.sources[0].state, "partial");
@@ -273,7 +348,7 @@ fn individual_failures_are_local_and_no_title_is_invented() {
     for reason in [Failure::RateLimited, Failure::Timeout, Failure::Denied] {
         let mut responses = batch(&body);
         responses.achievements.insert(FIRST, Err(reason));
-        let p = preview(&BINDING, responses, &PROVEN, now(), Shanghai, None, &|| false).unwrap();
+        let p = preview(request(&PROVEN), responses, None, &|| false).unwrap();
         assert!(matches!(p.visible[0].achievements, Achievements::Failed(f) if f == reason));
         assert_eq!(p.with_positive_time(), 1);
         assert!(p.proposed().is_some());
@@ -303,7 +378,7 @@ fn cancellation_at_every_checkpoint_and_private_failures_preserve_the_baseline()
     let body = serde_json::to_vec(&data["owned"]).unwrap();
     let mut cancelled = batch(&body);
     cancelled.achievements.insert(FIRST + 2, Err(Failure::Cancelled));
-    assert_eq!(preview(&BINDING, cancelled, &PROVEN, now(), Shanghai, Some(&baseline), &|| false).err(),
+    assert_eq!(preview(request(&PROVEN), cancelled, Some(&baseline), &|| false).err(),
         Some(Failure::Cancelled));
     data["owned"] = json!({"response":{}});
     assert_eq!(simulate(&data, &PROVEN, Some(&baseline), &|| false).err(), Some(Failure::Incomplete));
