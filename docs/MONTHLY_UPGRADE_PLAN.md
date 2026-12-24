@@ -67,13 +67,15 @@
 
 ### T1 已交付的独立接口
 
-2026-12-24 · [月份注册表](../app/src/topics.ts)与[矢量占位组件](../app/src/topics/placeholder.tsx)已独立验证。开发机可打开[合成试景页](../assets_review/topic-stages/index.html)，选择八月或九月报告，再点下方 12 个场景切换。试景页使用 E1 统计模块和合成样本，单独保存在本机审阅目录。正式桌面版的标签选择逻辑由 T2 统一替换。
+2026-12-24 · [月份注册表](../app/src/topics.ts)与[矢量占位组件](../app/src/topics/placeholder.tsx)已独立验证。开发机可打开[合成试景页](../assets_review/topic-stages/index.html)，选择八月或九月报告，再点下方 12 个场景切换。试景页使用 E1 统计模块和合成样本，单独保存在本机审阅目录。
 
 - 在演示、个人视图中分别建立窗口内的 `TopicChoices`。调用 `topicRegistry.resolve(period, choices)`，用 `monthly` 显示胶片，用 `stage` 显示月景，用 `choice` 标识手选。`chooseTopic(choices, period, 'auto')` 返回只清除该年月手选的新集合。可通过 `createTopicRegistry(yearDefaults)` 按年月指定另一项注册主题。
 - 舞台只读场景配置。由 `stageLayers` 从当前可用的正式资产 ID 中选择媒体，解码失败后移除该 ID 并重新解析。无图用 `TopicPlaceholder`，无音轨保持静音。玩家信息层只取布局安全区和月报。三月试叠加、十一月试分栏，实际热区和素材需另行验收。
 - 在 `app/` 中运行 `node --test tests/topics.test.ts` 可复核 6 组测试，含 144 种月号与手选组合。本机断网 Edge 已验证两份合成报告的 24 种切换、各自重置、键盘操作、纯画面和 8 种窗口宽度。此项不涵盖 WebView2 正式入口、音视频播放或发行批准。
 
 ### T2 接入边界
+
+2026-12-24 · [前端 T2](frontend/topics.md) 已在 `807260e` 接入演示与个人月报。主工程用[静默测试入口](../tools/check-quiet.ps1)的 `-UI` 复跑，固定一份报告依次切换 12 景，正文与足迹不变。跨年手选、恢复默认、两套胶片和 72 组触点布局通过。当前使用静音占位，尚待隔离系统会话复测原生窗口和正式媒体，普通 EXE 未替换。
 
 | 接口 | 职责与依赖 |
 | --- | --- |

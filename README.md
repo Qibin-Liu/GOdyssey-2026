@@ -4,7 +4,9 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
 
-**2026-12-24 联调进展**　[Windows 隔离测试版](docs/frontend/manual-entry.md)已支持按日或月勾选「时长未知」，完成跨版本恢复、回退和撤销验证。可用[临时合成预览](app/.checks/manual/index.html)试填，刷新后清空。现有普通桌面程序尚未替换。12 个自然月的 [Topic 试景页](assets_review/topic-stages/index.html)可独立预览，正式界面接入进度见[增量计划](docs/MONTHLY_UPGRADE_PLAN.md)。
+**2026-12-24 联调进展**　[Windows 隔离测试版](docs/frontend/manual-entry.md)已支持按日或月勾选「时长未知」，完成跨版本恢复、回退和撤销验证。可用[临时合成预览](app/.checks/manual/index.html)试填，刷新后清空。
+
+**十二个月景已接入演示和个人月报。** 打开[只读演示](app/preview/index.html)，进入八月，点右上角「五塔传声」换景。也可在[跨年合成预览](app/.checks/manual/index.html#topics-fixture-only)点「我的报告」，比较时长未知、90 分钟和明确 0 分钟的月份。当前为静音插画占位，普通桌面程序尚未替换。详见[月景验收记录](docs/frontend/topics.md)和[增量计划](docs/MONTHLY_UPGRADE_PLAN.md)。
 
 ## P0 · 本机手动补录
 
@@ -63,13 +65,13 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、十二个月景切换和 72 组触点布局。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
 
 此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
 
 ## 下一步怎样验收
 
-1. **平台接入**　Steam 个人版优先官方 Web API，便携版保持免 Key。PSN 先保留年度回顾，单作时长与奖杯按官方可见内容补录。当前先做离线适配和[合成验证](docs/platforms/check.synthetic.mjs)。真实操作各自需要事先与用户确认地区、权限、字段、时间范围和本机处理方式。
+1. **平台接入**　Steam 个人版已有[单作内存预览](docs/backend/STEAM_PREVIEW.md)，便携版保持免 Key。PSN 已有[年度回顾、单作和奖杯录入草案](docs/backend/PSN_ENTRY_DRAFT.md)。两端只用合成数据验证。首次读取前按[首轮核验卡](docs/platforms/FIRST_CHECK.md)逐项确认范围，真实连接和导入仍关闭。
 2. **月报与舞台**　同一组个人合成数据分别验证缺失、明确零值和部分时长。切换 12 个 Topic 并恢复本月默认，故事和数据保持一致。候选素材只在本机审阅。
 3. **版本管理**　本地 Git 和 LFS 已初始化。每个里程碑核对工作区、暂存内容与 LFS 状态，再按模块提交。原片另行备份。
 4. **交付**在另一台 Windows 设备上验证首次演示、离线切换、个人数据隔离和无开发环境启动。

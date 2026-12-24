@@ -15,7 +15,7 @@ function Invoke-QuietBrowserChecks {
     if ((Get-Item -LiteralPath $checks -Force).LinkType) { throw '测试目录不能是链接。' }
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
-    $suites = @('ui', 'manual', 'monthly', 'backup')
+    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics')
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
     try {
@@ -23,7 +23,9 @@ function Invoke-QuietBrowserChecks {
             $saved[$key] = [Environment]::GetEnvironmentVariable($key)
             [Environment]::SetEnvironmentVariable($key, $null)
         }
+        # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
+            'app/scripts/check-topic-layout.mjs',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json')
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
