@@ -43,6 +43,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 哪些决定已定，哪些操作有边界 | [项目协作约定](AGENTS.md) |
+| Steam 个人版与便携版有什么区别，PSN 先保留什么 | [首轮接入范围与确认步骤](docs/PLATFORM_ACCESS_PLAN.md) |
 | 哪些平台能补历史、能否持续同步、还要验证什么 | [多平台接入决策表](docs/platforms/FEASIBILITY.md) · [Steam](docs/platforms/STEAM.md) · [PSN](docs/platforms/PSN.md) · [Xbox](docs/platforms/XBOX.md) · [Nintendo](docs/platforms/NINTENDO.md) |
 | 旧年鉴、数据适配器和视觉原型在哪里，旧统计有哪些问题 | [旧项目与 v2 决策沿革](docs/PROJECT_HISTORY.md) |
 | 如何分派 Codex 和 OpenCode 工作，如何使用 Stitch、Gemini、Flow 并验收素材 | [多模态生产与版本管理](docs/ASSET_WORKFLOW.md) |
@@ -60,9 +61,15 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 桌面版使用 Tauri 2、Rust 和 WebView2，界面由 Preact、TypeScript 和 esbuild 构建。本机 SQLite 保存记录，v2 JSON 快照将平台采集与展示分开。
 
+## 用户在使用电脑时怎样测试
+
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
+
+此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
+
 ## 下一步怎样验收
 
-1. **平台接入**目前只查公开官方资料并[验证合成数据](docs/platforms/check.synthetic.mjs)。登录、申请导出、读取真实文件和同步各自需要事先与用户确认地区、权限、字段、时间范围和本机处理方式。离线后端和素材工作可并行推进。
+1. **平台接入**　Steam 个人版优先官方 Web API，便携版保持免 Key。PSN 先保留年度回顾，单作时长与奖杯按官方可见内容补录。当前先做离线适配和[合成验证](docs/platforms/check.synthetic.mjs)。真实操作各自需要事先与用户确认地区、权限、字段、时间范围和本机处理方式。
 2. **月报与舞台**　同一组个人合成数据分别验证缺失、明确零值和部分时长。切换 12 个 Topic 并恢复本月默认，故事和数据保持一致。候选素材只在本机审阅。
 3. **版本管理**　本地 Git 和 LFS 已初始化。每个里程碑核对工作区、暂存内容与 LFS 状态，再按模块提交。原片另行备份。
 4. **交付**在另一台 Windows 设备上验证首次演示、离线切换、个人数据隔离和无开发环境启动。
