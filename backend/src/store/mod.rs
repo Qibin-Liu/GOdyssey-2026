@@ -26,6 +26,9 @@ pub mod pages;
 mod recovery;
 mod sql;
 
+#[cfg(any(test, feature = "personal-preview"))]
+pub mod steam_preview;
+
 #[cfg(test)]
 mod tests;
 

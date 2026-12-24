@@ -99,6 +99,8 @@ cargo test --frozen --release -p godyssey-core --lib -- --ignored --exact store:
 
 ## B1 离线来源验证
 
+个人版的 [Steam 离线预览](../docs/backend/STEAM_PREVIEW.md)单独接收内存中的两种回包，用只读候选核对手填重叠。它没有登录、取数或提交入口。普通构建不启用 `personal-preview`，测试样本仅在单元测试中编入。
+
 [`ProfileStore::collect`](src/store/connector.rs) 接受宿主判定的访问状态。不可用、已过期和拒绝状态没有读取器。只有 `Access::Granted` 携带 `Connector`，读取器只接收当前来源别名、模式、旧游标和取消信号。读取前和返回后都检查取消。
 
 多来源操作推荐每轮创建 `SyncRound::default()`，通过 `cancel_handle()` 取得可跨线程传递的句柄，再调用 `run(&mut store, at, sources)`。输入为一组 `(来源别名, Access)`。先拒绝空计划和重复来源，再顺序收集，最后统一提交。单个来源返回 `Failure::Cancelled` 时其他来源仍可成功。整轮调用 `cancel()` 返回真时丢弃所有暂存数据，包括已成功来源的游标、失败状态和事实。开始提交后取消返回假。读取器需主动检查取消信号，阻塞中的系统调用不会被强行终止。

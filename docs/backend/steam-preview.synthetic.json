@@ -1,0 +1,39 @@
+{
+  "owned": {
+    "response": {
+      "game_count": 5,
+      "games": [
+        { "appid": 4001000001, "name": "星屿车站", "playtime_forever": 135, "playtime_2weeks": 12, "rtime_last_played": 1785513600 },
+        { "appid": 4001000002, "name": "月下回声", "playtime_forever": 0 },
+        { "appid": 4001000003, "name": "风筝夜航" },
+        { "appid": 4001000004, "name": "云上来信" },
+        { "appid": 4001000005, "name": "雨后栈桥" }
+      ]
+    }
+  },
+  "achievements": {
+    "4001000001": {
+      "playerstats": {
+        "steamID": "710001",
+        "success": true,
+        "achievements": [
+          { "apiname": "ARRIVAL", "achieved": 1, "unlocktime": 1785513600 },
+          { "apiname": "LIGHTS", "achieved": 1, "unlocktime": 0 },
+          { "apiname": "FERRY", "achieved": 1 },
+          { "apiname": "LOCKED", "achieved": 0, "unlocktime": 0 }
+        ]
+      }
+    },
+    "4001000002": { "playerstats": { "steamID": "710001", "success": true, "achievements": [] } },
+    "4001000003": {
+      "playerstats": {
+        "steamID": "710001",
+        "success": true,
+        "achievements": [
+          { "apiname": "ARRIVAL", "achieved": 1, "unlocktime": 1767225599 }
+        ]
+      }
+    },
+    "4001000004": { "playerstats": { "success": false, "error": "synthetic failure" } }
+  }
+}
