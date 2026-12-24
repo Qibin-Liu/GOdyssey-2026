@@ -9,7 +9,8 @@ import { chooseSkin, sceneFor, type Annual, type Preferences } from '../theme.ts
 import { Deletion, Dialog, Editor, Entries, Review, type Issue, type Panel } from './editor.tsx'
 import { stamp, type Action, type Client, type ManualList, type Request } from './model.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
-import { current, Duration, moveMonth, Ranking, Timeline, type Cursor } from './timeline.tsx'
+import { current, moveMonth, Timeline, type Cursor } from './timeline.tsx'
+import { PeriodFigures, Ranking } from './chronicle.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
 import { ArchiveCenter, ArchiveLink } from './archive-view.tsx'
 
@@ -271,8 +272,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
 
   if (reader.done && view.year) return <Book scene={scene} chapter motion={motion} personal>
     <Ending reader={reader} eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
-      summary={view.year.played + ' 款游戏 · 已知时长小计'}>
-      <Duration seconds={view.year.seconds} />
+      summary="这一年的个人足迹">
+      <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
     </Ending>
   </Book>
   return <Book scene={scene} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}>
@@ -320,7 +321,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
       {panel.kind !== 'edit' && respond}
       {panel.kind === 'rank' && <>
         <div class="save-hint">
-          <span>已记录 {view.stats.played} 款 · {view.stats.sources} 个来源</span>
+          <span>{view.stats.sources} 个来源</span>
           <button class="action" onClick={add}>手动补录</button>
         </div>
         <Ranking stats={view.stats} />

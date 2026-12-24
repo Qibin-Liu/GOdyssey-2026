@@ -1,5 +1,6 @@
 import { Arrows, Icon, Modal, Stat, Summary, Time, lengthText, monthLabel } from './common.tsx'
 import { cover } from './media.ts'
+import { compactMetric, dayText, shareText, unlockText } from './metric-text.ts'
 import { two, type RecordView, type Report } from './report.ts'
 import type { Reading } from './experience/viewer.tsx'
 
@@ -9,12 +10,13 @@ function Games({ rows, all = false }: { rows: RecordView[], all?: boolean }) {
       <span class="rank">{two(i + 1)}</span>
       {cover(g.id) && <img src={cover(g.id)} alt="" loading="lazy"
         onError={event => { event.currentTarget.style.visibility = 'hidden' }} />}
-      <strong>{g.title}</strong>
+      <strong>{g.title}
+        {all && <small class="game-evidence">{[g.confirmed ? '已证实游玩' : '仅有记录',
+          dayText(g), unlockText(g), ...g.shares.map(s => shareText(s, true))].filter(Boolean).join(' · ')}</small>}
+      </strong>
       <span class="device">{g.device}</span>
-      {g.seconds !== undefined && <span class="length">{lengthText(g.seconds)}</span>}
-      {g.seconds === undefined && g.days !== undefined && <span class="length">游玩 {g.days} 天</span>}
-      {g.seconds === undefined && g.days === undefined && g.unlocks !== undefined &&
-        <span class="length">{g.unlocks} 项解锁</span>}
+      {g.seconds !== undefined && <span class="length">{g.duration.kind === 'subtotal' && '已知时长小计 '}{lengthText(g.seconds)}</span>}
+      {!all && g.seconds === undefined && <span class="length">{compactMetric(g)}</span>}
     </li>)}
   </ol>
 }
@@ -31,16 +33,19 @@ export function Chapter({ report, index, select, add, view }: {
         <p class="eyebrow">{year} 年 {monthLabel(month)}</p>
         <h1 tabIndex={-1}>{story.title}</h1>
         <p class="story">{story.text}</p>
+        {month.sourceShares.slice(0, 1).map(s => <p key={s.sourceId}>{shareText(s)}</p>)}
         {view === 'short' && <div class="star brief">
           {hero && <strong>《{hero.title}》</strong>}
           <div>本月记录 · <Summary month={month} /></div>
         </div>}
         {hero && view === 'full' && <div class="star">
-          <div class="identity"><b>月度主角</b><strong>《{hero.title}》</strong><span>{hero.device}</span></div>
+          <div class="identity"><b>{hero.confirmed ? '月度主角' : '有解锁记录'}</b><strong>《{hero.title}》</strong><span>{hero.device}</span></div>
+          {hero.shares.slice(0, 1).map(s => <p key={s.sourceId}>{shareText(s)}</p>)}
           <div class="statistics">
+            {hero.duration.kind === 'subtotal' && <span>已知时长小计</span>}
             <Time seconds={hero.seconds} />
-            {hero.unlocks !== undefined && <Stat n={hero.unlocks} label="项成就" />}
-            {hero.days !== undefined && <span class="stat">游玩 <strong>{hero.days}</strong> 天</span>}
+            {hero.unlocks !== undefined && <Stat n={hero.unlocks} label={hero.partialUnlocks ? '项已知成就' : '项成就'} />}
+            {hero.days !== undefined && <span class="stat">{hero.daysPartial ? '已知游玩' : '游玩'} <strong>{hero.days}</strong> 天</span>}
           </div>
         </div>}
       </article>
@@ -50,6 +55,7 @@ export function Chapter({ report, index, select, add, view }: {
         <div class="selected"><h2>本月足迹</h2><Summary month={month} /></div>
         <Modal className="more" title={monthLabel(month) + '足迹'} trigger={<>查看全部<Icon name="next" /></>}>
           <Summary month={month} />
+          {month.sourceShares.map((s, i) => <p key={i}>{shareText(s, true)}</p>)}
           {add && <div class="save-hint">
             <span>演示只读。补录内容仅保存到个人档案。</span>
             <button class="action" onClick={() => add(month.key)}>手动补录</button>

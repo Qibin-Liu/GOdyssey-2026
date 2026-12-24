@@ -58,13 +58,7 @@ export function stamp() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
 }
 
-export function formatTime(seconds?: number) {
-  if (seconds === undefined) return ''
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return [hours && hours + ' 小时', minutes && minutes + ' 分钟', seconds % 60 && (seconds % 60) + ' 秒']
-    .filter(Boolean).join(' ') || '0 分钟'
-}
+export { formatTime } from '../metric-text.ts'
 
 export function period(input: Input) {
   return input.precision === 'lifetime' ? '仅累计' : input.date!

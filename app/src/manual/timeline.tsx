@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { Icon, Stat } from '../common.tsx'
+import { Icon } from '../common.tsx'
 import { stills } from '../media.ts'
 import { sceneFor, type Annual } from '../theme.ts'
-import { formatTime, type ManualList } from './model.ts'
-import type { Period, PersonalReport, Ranked, Totals } from './report.ts'
+import { summaryText } from '../metric-text.ts'
+import { Highlights, PeriodFigures, PlayerChronicleOverlay } from './chronicle.tsx'
+import type { ManualList } from './model.ts'
+import type { Period, PersonalReport } from './report.ts'
 
 export type Cursor = { key?: string, chapter?: boolean, lifetime?: boolean }
 
@@ -24,55 +26,6 @@ export function moveMonth(months: Period[], key: string, direction: number) {
 
 export function monthText(key: string) {
   return key.slice(5) + ' 月'
-}
-
-export function Duration({ seconds }: { seconds?: number }) {
-  if (seconds === undefined) return null
-  const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60
-  return <span class="duration">
-    {h > 0 && <Stat n={h} label="小时" />}
-    {(m > 0 || !seconds) && <Stat n={m} label="分钟" />}
-    {s > 0 && <Stat n={s} label="秒" />}
-  </span>
-}
-
-function SourceText({ game }: { game: Ranked }) {
-  const manual = game.sources.filter(s => s.manual)
-  if (game.sources.length > 1) return <>{manual.length ? '含手填 · ' : ''}{game.sources.length} 个来源</>
-  const source = game.sources[0]
-  return <>{source.manual ? '手填' : '平台'} · {source.source}{source.device !== source.source && ` · ${source.device}`}</>
-}
-
-export function Ranking({ stats }: { stats: Totals }) {
-  return <ol class="ranking">{stats.rows.map((game, i) =>
-    <li key={game.key}>
-      <span class="rank">{String(i + 1).padStart(2, '0')}</span>
-      <div>
-        <div class="row-title"><strong>{game.title}</strong><b>{formatTime(game.seconds)}</b></div>
-        {game.sources.map(s => <div class="row-source" key={s.key}>
-          <span>{s.manual ? '手填' : '平台'} · {s.source}{s.device !== s.source && ` · ${s.device}`}</span>
-          <span>{formatTime(s.seconds)}</span>
-        </div>)}
-        {game.days !== undefined && <p>游玩 {game.days} 天</p>}
-      </div>
-    </li>
-  )}</ol>
-}
-
-function Highlight({ month,brief }: { month: Period,brief:boolean }) {
-  const game = month.hero
-  return <article class="chapter-copy" key={month.key} aria-live="polite">
-    <p class="eyebrow">{month.key.slice(0, 4)} 年 {monthText(month.key)}</p>
-    <h1 tabIndex={-1}>{game?.title ?? '本月足迹'}</h1>
-    {game ? <>
-      <p class="story">月度主角 · <SourceText game={game} /></p>
-      {brief ? <div class="star">本月已记录 {month.played} 款 · {formatTime(month.seconds)}</div>
-      : <div class="star statistics">
-        <Duration seconds={game.seconds} />
-        {game.days !== undefined && <Stat n={game.days} label="天" />}
-      </div>}
-    </> : <p class="story">本月已记录 {formatTime(month.seconds)}</p>}
-  </article>
 }
 
 function Reel({ months, selected, go, annual, chapter }: {
@@ -108,7 +61,7 @@ export function Timeline({ list, view, go, annual, rank, add, brief, play }: {
   annual: Annual, rank: () => void, add: () => void, brief:boolean, play:()=>void
 }) {
   const { year, months, month, chapter, lifetime, stats } = view
-  const empty = !year && !stats.rows.length
+  const empty = !year && !stats.rows.length && !stats.sourceShares.length
   if (empty) return <main class="intro">
     <div class="chapter-copy">
       <p class="eyebrow">我的报告</p>
@@ -119,19 +72,14 @@ export function Timeline({ list, view, go, annual, rank, add, brief, play }: {
   </main>
   return <>
     <main class="intro">
-      {chapter && month ? <Highlight month={month} brief={brief}/> :
+      {chapter && month ? <PlayerChronicleOverlay month={month} brief={brief} /> :
         <div class="year-copy">
           {lifetime ? <h1 class="career-title" tabIndex={-1}>游戏生涯</h1>
             : <h1 tabIndex={-1}><span>{year.key}</span><small>年度回顾</small></h1>}
           <div class="numbers">
-            <p class="scope">{lifetime ? '生涯已知时长' : `已记录 ${months.length} 个月 · 已知小计`}</p>
-            <div class="statistics">
-              <Stat n={stats.played} label="款游戏" />
-              <Duration seconds={stats.seconds} />
-              <Stat n={stats.sources} label="个来源" />
-            </div>
+            <p class="scope">{lifetime ? '所有个人记录' : `已记录 ${months.length} 个月`}</p>
+            <PeriodFigures stats={stats} />
           </div>
-          <p class="personal-caption">{lifetime ? '含仅累计时长，已包含的明细不重复相加。' : '统计仅涵盖已记录的时间，仅累计时长见生涯。'}</p>
           {lifetime ? <button class="enter" onClick={rank}>查看生涯明细<Icon name="next" /></button>
             : <div class="begin-trip">
               <button class="enter" onClick={() => go({ key: month!.key, chapter: true })}>
@@ -141,22 +89,16 @@ export function Timeline({ list, view, go, annual, rank, add, brief, play }: {
         </div>}
     </main>
     <footer class="footprints">
-      {(!chapter || !brief) && <div class="line">
-        {lifetime || chapter
+      <div class="line evidence-line">
+        {!brief && (lifetime || chapter
           ? <div class="selected"><h2>{lifetime ? '生涯足迹' : '本月足迹'}</h2>
-              <span>已记录 {stats.played} 款 · {formatTime(stats.seconds)}</span></div>
+              <span>{summaryText(stats)}</span></div>
           : <div class="selected" aria-live="polite"><b>{monthText(month!.key)}</b>
-              <span>已记录 {month!.played} 款 · {formatTime(month!.seconds)}</span>
-              {month!.hero && <span class="lead-name">月度主角 《{month!.hero.title}》</span>}</div>}
+              <span>{summaryText(month!)}</span>
+              {month!.hero && <span class="lead-name">{month!.hero.confirmed ? '月度主角' : '有解锁记录'} 《{month!.hero.title}》</span>}</div>)}
         <button class="more" onClick={rank}>{lifetime || chapter ? '查看全部' : '年度明细'}<Icon name="next" /></button>
-      </div>}
-      {(lifetime || (chapter && !brief)) && <ol class="highlights">
-        {stats.rows.slice(0, 3).map((game, index) => <li key={game.key}>
-          <span class="rank">0{index + 1}</span>
-          <div><strong>{game.title}</strong><p><SourceText game={game} /></p></div>
-          <span>{formatTime(game.seconds)}</span>
-        </li>)}
-      </ol>}
+      </div>
+      {(lifetime || (chapter && !brief)) && <Highlights stats={stats} />}
       {!lifetime && month && <Reel months={months} selected={month} go={go} annual={annual} chapter={chapter} />}
     </footer>
   </>

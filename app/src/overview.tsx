@@ -28,12 +28,13 @@ export function Overview({ report, index, select, open, play, feature }: {
       <div class="year-copy">
         <h1 tabIndex={-1}><span>{year}</span><small>年度回顾</small></h1>
         <div class="numbers">
-          <p class="scope">{range}{seconds === undefined ? '已知记录' : '小计'}</p>
+          <p class="scope">{range}{seconds === undefined ? '已知记录' : report.duration.kind === 'subtotal' ? '已知时长小计' : '小计'}</p>
           <div class="statistics">
-            <Stat n={played} label="款游戏" />
+            {report.footprintCount > 0 && <Stat n={report.footprintCount} label="款游戏" />}
             <Time seconds={seconds} />
             {!!breakdown.length && <Stat n={breakdown.length} label="个平台" />}
           </div>
+          {report.footprintCount !== played && <p>已证实游玩 {played} 款</p>}
         </div>
         <Breakdown report={report} />
         <div class="begin-trip">
@@ -47,7 +48,7 @@ export function Overview({ report, index, select, open, play, feature }: {
         <div class="selected" aria-live="polite" aria-atomic="true">
           <b>{monthLabel(month)}</b>
           <Summary month={month} />
-          {month.hero && <span class="lead-name">月度主角 <strong>《{month.hero.title}》</strong></span>}
+          {month.hero && <span class="lead-name">{month.hero.confirmed ? '月度主角' : '有解锁记录'} <strong>《{month.hero.title}》</strong></span>}
         </div>
         <Arrows index={index} months={months} select={select} />
       </div>

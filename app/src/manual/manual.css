@@ -17,6 +17,8 @@
 .personal .intro { padding-block: clamp(1.6rem, 4vh, 4rem); }
 .personal .year-copy { width: clamp(440px, 35vw, 640px); }
 .personal .chapter-copy { max-width: min(560px, 49%); overflow-wrap: anywhere; }
+.personal.collector .chronicle, .personal.collector .year-copy { max-width: 42%; }
+.personal.collector .evidence-line .more { background-color: rgb(var(--surface) / .88); padding-inline: .75rem; }
 .personal .chapter-copy h1 {
   font-size: clamp(2.5rem, 4.2vw, 6rem); line-height: 1.35; max-height: 2.7em; overflow: hidden;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -40,7 +42,7 @@
 }
 .highlights li { min-width: 0; gap: 1rem; }
 .highlights li > div { flex: 1; min-width: 0; }
-.highlights li > span:last-child { white-space: nowrap; }
+.highlights li > span:last-child { max-width: 58%; text-align: end; line-height: 1.55; overflow-wrap: anywhere; }
 .highlights strong, .highlights p, .personal .lead-name, .personal .frames strong {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -120,7 +122,31 @@
 .ranking li > div { flex: 1; min-width: 0; }
 .row-title, .row-source { justify-content: space-between; align-items: baseline; overflow-wrap: anywhere; }
 .row-source { font-size: .97em; opacity: .86; margin-block: .4em; }
-.row-title b, .row-source span:last-child { white-space: nowrap; }
+.row-title b, .row-source span:last-child { flex-shrink: 0; max-width: 50%; text-align: end; }
+.row-source span:only-child { max-width: 100%; text-align: start; }
+.personal .period-time { margin-top: .88em; column-gap: .9em; }
+.personal .ending-figures > .statistics { margin-top: 0; }
+.personal .ending-figures > .period-time { margin-top: .88em; }
+.personal .personal-caption { margin-top: .8em; }
+.personal .chronicle .statistics { margin: 0; gap: .65em 1em; }
+.personal .chronicle .star { max-width: 100%; line-height: 1.6; }
+.brief-totals, .trace-names, .share-lines, .ranking-activity, .source-detail { line-height: 1.65; overflow-wrap: anywhere; }
+.trace-names { margin-top: 1.1em; }
+.trace-names p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.share-lines { margin-top: .6em; max-width: 44em; }
+.star > .share-lines:first-child { margin-top: 0; }
+.share-lines p + p, .brief-totals { margin-top: .4em; }
+.brief-totals, .ranking-activity { opacity: .87; }
+.evidence-line .selected { flex-wrap: wrap; gap: .5em 1.3em; min-width: 0; line-height: 1.55; }
+.evidence-line .more { flex-shrink: 0; }
+.ranking-overview { color: var(--accent); line-height: 1.7; }
+.ranking-activity { margin-top: .35em; }
+.source-detail { padding-left: 1em; margin-top: .8em; border-left: 2px solid var(--line); font-size: .96em; }
+.source-detail summary, .source-totals summary { color: var(--accent); cursor: pointer; width: fit-content; padding-block: .3rem; }
+.source-detail summary:focus-visible, .source-totals summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.source-totals { line-height: 1.7; overflow-wrap: anywhere; margin-top: .5em; }
+.scope-note { padding-block: .35em; font-variant-numeric: tabular-nums; }
+.scope-note + .scope-note { border-top: 1px solid var(--line); }
 @media (max-height: 730px) {
   .records .sheet { padding-block: 18px; }
   .records h2 { font-size: 1.52rem; margin-bottom: .33em; }
@@ -133,16 +159,23 @@
   .actions { margin-top: .9rem; }
   .record-tools { padding-top: .75rem; }
   .personal .intro { padding-block: 1.15rem; }
+  .personal .year-copy .numbers { margin-top: 1.15em; }
+  .personal .year-copy h1 span { font-size: min(6.2rem, 13vh); }
+  .personal .period-time, .personal .personal-caption { margin-top: .48em; }
+  .personal .stat strong { font-size: 1.85rem; }
+  .personal .chronicle .star { margin-top: 1em; padding-top: .8em; }
   .personal .enter { margin-top: 1.2rem; }
   .highlights { gap: 1.3rem; padding-block: .2rem .8rem; }
 }
 @media (max-width: 900px) {
+  .personal.collector .chronicle, .personal.collector .year-copy { max-width: 90%; }
   .settings { flex-wrap: wrap; }
   .highlights { grid-template-columns: 1fr; gap: 1rem; }
   .personal .lead-name { display: none; }
   .personal .chapter-copy { max-width: 90%; }
 }
 @media (max-width: 600px) {
+  .personal.collector .chronicle, .personal.collector .year-copy { max-width: 100%; }
   .personal .art::after { background: linear-gradient(0deg, var(--paper), rgb(var(--surface) / .84) 30%, transparent 74%, var(--paper)); }
   .personal .intro { padding-top: 28vh; }
   .personal .year-copy, .personal .chapter-copy { max-width: 100%; }
@@ -151,6 +184,10 @@
   .entry-list > li { align-items: start; flex-direction: column; }
   .personal .lead-name { display: none; }
   .personal .frames button { flex: 0 0 128px; }
+  .row-title, .row-source { flex-wrap: wrap; gap: .2em; }
+  .row-title b, .row-source span:last-child { max-width: 100%; text-align: start; }
+  .evidence-line .selected { flex-direction: column; align-items: flex-start; }
+  .evidence-line { align-items: flex-start; }
   .personal .frames strong { max-width: 100%; }
   .record-tools { gap: .55em; }
 }

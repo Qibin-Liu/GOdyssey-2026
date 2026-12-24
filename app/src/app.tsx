@@ -86,7 +86,9 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   </button>
   return <Book scene={scene} chapter={chapter} motion={motion} view={view} idle={idle}>
     {done ? <Ending reader={reader} eyebrow={`${report.year} 年 · ${report.range}`}
-      summary={`这 ${count} 个月，共有 ${report.played} 款游戏的足迹。`}>
+      summary={report.footprintCount ? `这 ${count} 个月，共有 ${report.footprintCount} 款游戏的足迹。` +
+        (report.footprintCount === report.played ? '' : `已证实游玩 ${report.played} 款。`) : '平台时间占比'}>
+      {report.duration.kind === 'subtotal' && <span>已知时长小计</span>}
       <Time seconds={report.seconds} />
     </Ending> : <>
       <header>

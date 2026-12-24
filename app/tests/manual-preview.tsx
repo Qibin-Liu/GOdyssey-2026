@@ -5,10 +5,15 @@ import { Personal } from '../src/manual/personal.tsx'
 import type { Snapshot } from '../src/report.ts'
 import type { Client, Conflict, Entry, Request } from '../src/manual/model.ts'
 import { example, linked, platform, sample } from './manual-data.ts'
+import { monthlyLibrary } from './monthly-data.ts'
 
 const scenario = location.hash.slice(1)
 const withPlatform = scenario === 'platform'
 const initial: Record<string, Entry[]> = {
+  'pending-fixture-only': [example({ minutes: null })],
+  'zero-fixture-only': [example({ minutes: 0 })],
+  'mix-fixture-only': [example({ minutes: 300 }), example({ id: 'e2', workId: 'w2',
+    title: '雨夜造船厂', minutes: null, precision: 'day', date: '2026-08-08' })],
   review: [example({ counting: 'review', conflicts: [{ kind: 'samePeriod' }] })],
   large: [example({ minutes: 10 ** 14 }), example({ id: 'e2', date: '2026-09', minutes: 10 ** 14 })],
   covered: [example()]
@@ -29,7 +34,8 @@ const client: Client = {
     if (scenario === 'delayed') await new Promise(resolve => setTimeout(resolve, 700))
     return response()
   },
-  async library() { return withPlatform ? platform : { status: { state: 'unbound', failures: [] }, snapshot: null } },
+  async library() { return withPlatform ? platform : monthlyLibrary(scenario) ??
+    { status: { state: 'unbound', failures: [] }, snapshot: null } },
   async apply(req) {
     if (scenario === 'stale' && once) {
       once = false

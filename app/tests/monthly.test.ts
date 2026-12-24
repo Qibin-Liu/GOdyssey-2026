@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, type Snapshot } from '../src/report.ts'
 import { derivePersonal, personalReport } from '../src/manual/report.ts'
+import { formatTime, shareText, summaryText, timeText } from '../src/metric-text.ts'
 import { example, linked, platform, sample } from './manual-data.ts'
 import fixture from '../../docs/contracts/example.synthetic.json' with { type: 'json' }
 
@@ -33,6 +34,8 @@ test('个人入口即使没有任何作品也读取平台占比。未绑定可�
   assert.equal(m.sourceShares.length, 1)
   assert.equal(m.sourceShares[0].whole.until, '2026-12-10')
   assert.equal(m.sourceShares[0].fraction, .23)
+  assert.equal(shareText(m.sourceShares[0], true), 'Steam · 2026-08 平台占比 23% · 按 2026-01-01 至 2026-12-09 平台游玩时间计算 · Asia/Shanghai')
+  assert.equal(summaryText(m), '平台时间占比')
   assert.equal(result.report.career.seconds, undefined)
   const standalone = await derivePersonal({ library: async () => ({
     status: { state: 'unbound', failures: [] }, snapshot: null
@@ -76,8 +79,19 @@ test('截断十二月仅标真实区间，同月的来源占比不落在某款�
   assert.equal(m.key, '2026-12')
   assert.equal(m.sourceShares[0].part.until, '2026-12-10')
   assert.equal(m.sourceShares[0].fraction, 0)
+  assert.match(shareText(m.sourceShares[0]), /2026-12-01 至 2026-12-09 平台占比 0%/)
   assert.equal(m.rows.length, 0)
   assert.equal(m.duration.kind, 'unknown')
+})
+
+test('显示层保留秒、明确零、未知和小计，区分仅有记录与已证实游玩', () => {
+  assert.equal(formatTime(3661), '1 小时 1 分钟 1 秒')
+  assert.equal(timeText({ kind: 'unknown' }), '')
+  assert.equal(timeText({ kind: 'complete', seconds: 0 }), '0 分钟')
+  const zero = personalReport(sample([example({ minutes: 0 })])).years[0]
+  assert.equal(summaryText(zero), '已记录 1 款 · 已证实游玩 0 款 · 已知时长小计 0 分钟')
+  const played = personalReport(sample([example({ minutes: null })])).years[0]
+  assert.equal(summaryText(played), '已记录 1 款 · 已证实游玩 1 款')
 })
 
 test('按来源、游戏和事件去重，时刻按报告区归月，无时刻不能拆跨月范围', () => {

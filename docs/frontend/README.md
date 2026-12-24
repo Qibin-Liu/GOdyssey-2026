@@ -6,6 +6,8 @@
 
 [P0 补录与联调记录](manual-entry.md)包含本机档案边界、统计口径、桌面实测与复跑命令。从「我的报告」或「管理记录」进入[备份与恢复](manual-backup.md)，可固定一个还原点、整库恢复和回到恢复前。主库无法读取时，失败页也可独立查看还原点。开发验收请用隔离脚本，普通 EXE 进入「我的报告」会打开本机档案。
 
+[个人月报的六种隔离样本、证据口径和复跑命令](monthly-evidence.md)已单独整理。开发预览与已构建的桌面程序可能来自不同提交，验证新协议请使用隔离程序。
+
 ## 看什么
 
 默认进入 A1 沉浸，选中八月。鼠标移到胶片、按左右方向键或点两端箭头可换月。点击胶片或「进入」打开章节。按 Esc 或点「年度总览」返回，保持当前月和总览主题。总览支持 1、2 切换沉浸和典藏。
@@ -51,7 +53,7 @@ npm run test:outputs
 
 | 检查 | 本机结果 |
 | --- | --- |
-| TypeScript 和 Node | 严格类型检查与 44 项用例通过，涵盖演示、手填日期、去重、主角、缺失与零、累计、备份状态和版本校验、主题、快照模式、布局、输入、转场与声画调度 |
+| TypeScript 和 Node | 本轮复跑严格类型检查与 60 项用例通过，涵盖演示、手填日期、去重、主角、缺失与零、累计、备份状态和版本校验、主题、快照模式、布局、输入、转场与声画调度 |
 | [浏览器脚本](../../app/scripts/check-ui.mjs) | 真实 Edge 离线上下文通过，覆盖 1600×900、1280×720、960×600、390×844。验证切月、返回、两套总览、按月换肤、恢复自动、完整列表、减少动效、缺图字体及无宿主错误页。页面没有发起非文件请求 |
 | [手填交互脚本](../../app/scripts/check-manual.mjs) | 离线 Edge 使用内存适配器，覆盖三种时间精度、关联、核对、编辑、删除撤销、版本变化、重试、切回演示和迟到响应 |
 | [Rust 测试](../../app/src-tauri/src/host.rs) | 2 项通过。导航白名单和 Tauri 模拟运行时加载实际应用配置。拒绝其他窗口、开发服务器、额外参数和未授权命令。演示不创建个人库，重复提交只写入一次 |
@@ -62,7 +64,7 @@ npm run test:outputs
 ## 接口与边界
 
 - [桌面入口](../../app/src/desktop.tsx)启动时只调用 `read_demo`。进入个人报告后，按需调用 `manual_list`、`manual_apply`、`read_library` 和 `manual_backup_status`。保存还原点或整库恢复须再次确认，再调用 `manual_backup` 或 `manual_restore`。[宿主](../../app/src-tauri/src/host.rs)让 `DesktopHost` 存活至事件循环退出，沿用后端注册。仅创建标签为 `main` 的窗口，允许 Windows 随包来源 `http://tauri.localhost/` 与 `/index.html`。禁开新窗口，无开发服务器。[普通权限](../../app/src-tauri/permissions/reports.toml)只开放上述七条命令。[声画试演权限](../../app/src-tauri/permissions/showcase.toml)仅允许 `read_demo`。[CSP 与窗口能力](../../app/src-tauri/tauri.conf.json)限定本地资源和 Tauri IPC。拒绝或校验失败显示错误，不返回浏览器样本。
-- [演示视图派生](../../app/src/report.ts)处理单年、报告时区一致的完整月窗。按来源和游戏键保留明细，确认同一作品时用 `workId` 去重。总时长须有全部来源完整覆盖，缺失时隐藏。明确零值保留。日期范围、生涯秒数和成就不贡献月时长。[个人视图派生](../../app/src/manual/report.ts)另按日历年月分组，支持跨年切换和生涯范围。
+- [演示视图派生](../../app/src/report.ts)处理单年、报告时区一致的完整月窗。按来源和游戏键保留明细，确认同一作品时用 `workId` 去重。总时长须有全部来源完整覆盖。部分覆盖显示已知时长小计，完全未知时隐藏，明确零值保留。跨月整段、生涯秒数和成就不贡献月时长。[个人视图派生](../../app/src/manual/report.ts)另按日历年月分组，支持跨年切换和生涯范围。
 - [主题](../../app/src/theme.ts)、[动效](../../app/src/motion.ts)、[媒体](../../app/src/media.ts)分开管理。普通应用按[媒体约定](../media/README.md)预留墨雨的 `theme.ink-rain.background`、`.thumbnail`、`.loop`、`.bgm`。均无正式文件绑定。独立体验构建在月度报告以外加载候选，不新增十月。
 - [演示资源表](../../app/demo-art.json)记录四张 WebP 主图、十张 320 像素宽缩略图、两款 WOFF2 和字体许可的来源与哈希。仅需重建这组本机演示图时，从 `app/` 执行 `node scripts/extract-demo.mjs`，需要 FFmpeg 和本机审阅页，会重写演示副本和哈希。普通构建不读取审阅 HTML，也不写正式清单。
 

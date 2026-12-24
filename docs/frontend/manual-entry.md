@@ -21,14 +21,14 @@
 
 - [时间与表单](../../app/src/manual/model.ts)按照本地日历接受日期，小时和分钟换算为整数分钟。明确的零值保留，空白时长须补填。仅月可以填天数，检查闰年及当月上限。按日记录不会推断起止时刻。
 - [报告](../../app/src/manual/report.ts)只计入 `counting=include`。日、月进入对应年月，年份可切换。仅累计只进生涯，生涯对手填只计入 `includeLifetime=true`。同名不会自动合并，按 `workId` 归并作品。来源名按大小写和空白归一，保留设备标签和各来源时长。多个不确定的月天数不能相加。
-- 月榜按时长排列，主角使用已确认作品的标签匹配主题。无标签时沿用沉浸或典藏，也可手选。仅出现有记录的月份，展示已知小计。平台时长仅采用报告时区下的日、月证据或生涯值，同窗日月证据择一，不折算百分比、跨月范围或成就。
+- 月度主角按整月正时长、可比较的占比、天数、解锁依次选择。没有可排名值时仅展示足迹。缺失时长隐藏，明确零值保留，覆盖不全时只显示已知时长小计。舞台不影响统计或故事。详见[个人月报](monthly-evidence.md)。
 - [视图与表单](../../app/src/manual/personal.tsx)复用[总览和动效](../../app/src/book.tsx)。表单用原生对话框，Tab 在弹窗内移动，Esc 关闭，输入期间不翻月。退出个人报告会卸载表单和列表，迟到结果不能写回演示。
 
 ## 宿主交接
 
 [普通入口](../../app/src-tauri/src/main.rs)使用 Windows 本地应用数据目录下的 `GOdyssey` 子目录和固定别名 `local`。前端不能传目录、别名、账号或 SQL。使用后端的 `DesktopHost::install` 注册命令，[应用权限](../../app/src-tauri/permissions/reports.toml)仅开放 `read_demo`、`manual_list`、`manual_apply`、`read_library`、`manual_backup_status`、`manual_backup` 和 `manual_restore`。只允许随包主窗口。演示不调用个人命令。
 
-[宿主](../../app/src-tauri/src/host.rs)使用 `configure_manual` 预置目标。首次 `manual_list` 才打开档案。若列表有平台作品，再向 `read_library` 读取本机已确认版本。提交参数直接放在顶层，确认重叠沿用原请求 ID、版本和令牌。响应不确定时可原样重试，遇到版本变化会重新读取并提示复核。前端不另行存盘，也不记录请求内容。
+[宿主](../../app/src-tauri/src/host.rs)使用 `configure_manual` 预置目标。首次 `manual_list` 才打开档案。再向 `read_library` 读取本机已确认版本。没有关联作品时仍需保留平台级时间占比。提交参数直接放在顶层，确认重叠沿用原请求 ID、版本和令牌。响应不确定时可原样重试，遇到版本变化会重新读取并提示复核。前端不另行存盘，也不记录请求内容。
 
 [后端服务](../../backend/desktop/src/manual.rs)按[手填协议](../backend/manual-ipc.md)惰性加载同目录已有的平台库。列表或提交返回 `unavailable` 时撤下原有内容，提供独立的状态查询与恢复入口。按[备份协议](../backend/manual-backup-ipc.md)，恢复后重新读取列表及需要的平台数据。版本变化和备份应答不明确时需要用户重新核对，不自动重试保存还原点或恢复。
 

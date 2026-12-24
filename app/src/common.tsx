@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
 import { duration, two, type Month } from './report.ts'
+import { countText } from './metric-text.ts'
 
 export function Mark() {
   return <span class="mark">
@@ -51,8 +52,9 @@ export function lengthText(seconds: number) {
 }
 
 export function Summary({ month }: { month: Month }) {
-  return <span class="summary">{month.played} 款游戏
-    {month.seconds !== undefined && <> · {lengthText(month.seconds)}</>}
+  return <span class="summary">{month.footprintCount && month.footprintCount === month.played
+    ? `${month.played} 款游戏` : countText(month)}
+    {month.seconds !== undefined && <> · {month.duration.kind === 'subtotal' && '已知时长小计 '}{lengthText(month.seconds)}</>}
   </span>
 }
 

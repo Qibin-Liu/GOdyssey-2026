@@ -236,6 +236,7 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
 .close { float: right; }
 .sheet h2 { font: 600 2rem/1.28 var(--serif); margin-bottom: .4em; }
 .sheet .summary { font-size: 1.1em; }
+.games .game-evidence { display: block; margin-top: .4em; font: 400 .8rem/1.55 var(--sans, sans-serif); opacity: .85; overflow-wrap: anywhere; }
 .list { margin-top: 1.2em; }
 .list li { grid-template-columns: 2em auto 1fr 7em 6em; border-top: 1px solid var(--line); padding: clamp(7px, 1.3vh, 13px) 0; }
 .list img { width: clamp(65px,9vh,85px); }
