@@ -49,10 +49,10 @@
 Set-Location -LiteralPath .\app
 npm test
 npm run experience
-npm run experience:desktop
 npm run test:experience
-npm run test:experience:desktop
 ```
+
+`npm run experience:desktop` 会重新生成本机单文件试演。`npm run test:experience:desktop` 还会启动原生窗口验收，须遵守[静默验收约定](README.md#静默验收)。默认窗口脚本以退出码 2 拒绝，日常使用静音、无头的浏览器测试。
 
 | 验收 | 覆盖 |
 | --- | --- |

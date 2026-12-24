@@ -65,6 +65,11 @@ npm run test:backup
 node scripts/check-monthly.mjs
 cargo build --offline --locked --manifest-path src-tauri/Cargo.toml --example isolated
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
+```
+
+下列原生回归仅在[允许的独立系统会话或前台测试时段](README.md#静默验收)内逐项执行。它们可能显示真实窗口，默认以退出码 2 拒绝。上面的隔离构建命令本身不启动窗口。
+
+```powershell
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Unknown
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Migration
 powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Manual

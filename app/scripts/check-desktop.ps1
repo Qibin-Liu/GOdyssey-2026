@@ -1,5 +1,10 @@
 ﻿# 在 Windows PowerShell 5.1 执行。仅操作本脚本启动的独立演示窗口。
 param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown, [switch] $Migration)
+# 隔离的档案目录和 Hidden 启动参数均不能隔离桌面。先拒绝，再加载 UIA 或创建任何测试文件。
+if ($env:GODYSSEY_NATIVE_TEST_SESSION -cnotin @('isolated', 'foreground')) {
+    [Console]::Error.WriteLine('已阻止原生窗口测试。请改用无头检查 npm run test:ui 或 npm run test:manual。仅独立系统会话或明确获准的前台时段可声明 GODYSSEY_NATIVE_TEST_SESSION。')
+    exit 2
+}
 if ($Migration -and $Unknown) { throw 'Select either -Migration or -Unknown.' }
 if ($Migration) { $Unknown = $true }
 if ($Unknown) { $Manual = $true }

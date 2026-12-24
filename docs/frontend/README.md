@@ -24,6 +24,16 @@
 
 演示只有八、九月有完整的月时长。5 月的日期证据只用于核实重返。演示的月页「查看全部」可预填个人补录月份，演示记录本身始终只读。
 
+## 静默验收
+
+日常使用命令行和独立、无头、静音的 Edge。不要切换用户桌面、窗口或标签页。不要操作用户的鼠标、键盘、剪贴板或系统音量。
+
+[Windows 原生验收脚本](../../app/scripts/check-desktop.ps1)可能弹出 WebView2 窗口。隔离数据目录和隐藏启动参数仍会使用当前桌面。脚本在解析参数后首先检查进程环境变量 `GODYSSEY_NATIVE_TEST_SESSION`。只有实际位于独立机器或隔离系统会话时才可声明 `isolated`，用户明确同意的前台测试时段才可声明 `foreground`。仅在对应测试进程内声明，不持久化。变量本身不提供隔离能力。
+
+默认入口和 `-Manual`、`-Unknown`、`-Migration`、`-Archive`、`-Experience` 均经无标记拒绝验证。每次返回退出码 2 并提示改用无头测试，未创建原生测试目录或启动窗口。退出码 2 表示未执行原生验收。
+
+`npm run test:desktop`、`npm run test:backup:desktop`、`npm run test:experience:desktop` 都包含原生窗口测试，会先构建相应的程序再调用上述脚本。普通工作时不要执行这些命令。桌面版的以往实测保留为历史记录。
+
 ## 复跑
 
 从项目根目录打开 PowerShell。本机验证使用 Node.js 24.14、npm 11、Rust MSVC 1.100.1、Windows SDK、Edge 和 WebView2。浏览器测试使用已安装的 Edge 和临时配置。首次获取依赖需要访问 npm 与 crates.io，运行演示无需开发服务器。
@@ -36,8 +46,6 @@ npm run preview
 npm run test:ui
 npm run test:manual
 npm run test:backup
-npm run test:desktop
-npm run test:backup:desktop
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 npm run test:outputs
 ```

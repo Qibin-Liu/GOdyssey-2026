@@ -54,7 +54,6 @@
 Set-Location -LiteralPath .\app
 npm test
 npm run test:backup
-npm run test:backup:desktop
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 node scripts/build-experience.mjs native
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml --features local-experience --example experience
@@ -62,4 +61,4 @@ npm run preview
 npm run test:outputs
 ```
 
-仅复跑 Windows 备份流程时，已构建的最新隔离程序可用 `powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Archive` 检查。其余演示和补录回归见[手动补录记录](manual-entry.md)。
+`npm run test:backup:desktop` 和 `powershell.exe -NoProfile -NonInteractive -File .\scripts\check-desktop.ps1 -Archive` 都涉及原生窗口，须遵守[静默验收约定](README.md#静默验收)。后者使用已构建的最新隔离程序。缺少会话声明时脚本以退出码 2 拒绝，日常用 `npm run test:backup`。其余演示和补录回归见[手动补录记录](manual-entry.md)。
