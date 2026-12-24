@@ -75,3 +75,19 @@ node --test tools/asset-pipeline/check.test.mjs
 音频时长用 FFprobe 测量，FFmpeg 对完整音轨执行 EBU R128 与真峰值分析，不改变音量。时长容差 0.05 秒，综合响度和真峰值容差各 0.2，分别按 LUFS、dBTP 计算。两份音频各自与对应记录比对。音乐原片真峰值超过 0 dBTP，记为一项警告，定稿前复核峰值余量与听感。
 
 **尚缺**动态循环视频和无损音乐母带。源 MP3 内嵌的 JPEG 只是封面，已有拟音 WAV 也不能替代音乐母带。正式入选仍需构图决定、试听与循环验收、使用条件复核及独立的人工定稿步骤。
+
+---
+
+## 2026 全年十二月景与十月 v07 只读体检（A1）
+
+全年 12 个月定稿候选（`assets_review/year-2026-base-v11/candidates.json`）与十月第七版「清锋」（`docs/creative/ink-rain/selection.json`）可通过独立只读体检脚本离线核验，不改动 `manifests/assets.json`：
+
+```powershell
+node tools/asset-pipeline/audit-2026.mjs
+node tools/asset-pipeline/audit-2026.mjs --verify
+node --test tools/asset-pipeline/audit-2026.test.mjs
+```
+
+- **本机核验结果（2026-12-24）**：12 个月静帧及原片、十月 `B-plate.webp`、8 秒静音循环 `rain-loop.mp4`（1920 × 1080 H.264，无音轨）及五条 48 kHz 双声道 OGG 分轨全部通过 SHA-256、字节长度与 FFprobe 编解码校验（`failures: 0`，`manifests/assets.json` 仍为空列表）。
+- **原片分辨率分级**：`03`、`10`、`11`、`12` 共 **4 个月**具备 `≥ 2560 × 1440`（2K+）母片；`01`、`02`、`04`、`05`、`06`、`07`、`08`、`09` 共 **8 个月**当前本机仅存 `1600 × 900` Flow 图库 WebP 副本（记为 `GALLERY_1600X900_ONLY` 提示，批准正式发行前需确认直接采用 1600 × 900 或补导 2K 原片）。
+- **150 MiB 发行软预算测算**：当前 12 章静帧 + 12 张 384 × 216 缩略图 + 十月 v07 完整动图与五轨音频合计约 **13.43 MiB（14,081,245 字节）**；若其余 11 章全部补齐同规格静音循环与 OGG 音轨，全年媒体预估约 **97.36 MiB（102,093,213 字节）**，低于 **150 MiB（157,286,400 字节）** 软上限。
