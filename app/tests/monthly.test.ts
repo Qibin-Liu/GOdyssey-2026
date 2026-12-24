@@ -203,3 +203,46 @@ test('演示只选审定两个月。相同合成内容进入个人模式时保�
   assert.equal(year.months[0].seconds, undefined)
   assert.deepEqual(year.duration, { kind:'subtotal', seconds:127 * 3600 })
 })
+
+test('生涯解锁与生涯时长独立聚合，覆盖重复事件、同号异集合、无时刻历史事件、零与未知', () => {
+  const { game, snap, lib, collect } = library()
+  snap.windows.partialRange = { ...snap.windows.year, coverage: 'partial' }
+  game.play = [{ window: 'full', seconds: 1200 }]
+  game.unlocks = [
+    { window: 'partialRange', events: [
+      { id: 'set-a:7', at: '2026-08-10T04:00:00Z' },
+      { id: 'set-a:7', at: '2026-08-10T04:00:00Z' },
+      { id: 'set-b:7', at: '2026-09-02T04:00:00Z' },
+      { id: 'legacy:undated' }
+    ] },
+    { window: 'full', events: [{ id: 'set-a:7' }] }
+  ]
+  const withoutLifetime = collect()
+  assert.equal(withoutLifetime.career.unlocks, 3)
+  assert.equal(withoutLifetime.career.seconds, 1200)
+
+  game.lifetimeSeconds = 37800
+  const withLifetime = collect()
+  assert.equal(withLifetime.career.unlocks, 3)
+  assert.equal(withLifetime.career.seconds, 37800)
+  assert.deepEqual(withLifetime.years[0].months.map(m => [m.key, m.unlocks, m.seconds]),
+    [['2026-08', 1, 1200], ['2026-09', 1, undefined]])
+
+  // 关联手填生涯记录不覆盖或冲掉平台生涯解锁
+  const manualLifetime = example({ workId: linked.id, precision: 'lifetime', date: undefined, minutes: 30 })
+  const combined = personalReport(sample([manualLifetime], true), lib)
+  assert.equal(combined.career.unlocks, 3)
+  assert.equal(combined.career.seconds, 39600)
+
+  // 完整窗口空列表保留明确 0，部分窗口空列表保持未知
+  delete game.play
+  game.lifetimeSeconds = 0
+  game.unlocks = [{ window: 'full', events: [] }]
+  const explicitZero = collect()
+  assert.deepEqual([explicitZero.career.seconds, explicitZero.career.unlocks], [0, 0])
+
+  game.lifetimeSeconds = 3600
+  game.unlocks = [{ window: 'partialRange', events: [] }]
+  const unknownUnlocks = collect()
+  assert.deepEqual([unknownUnlocks.career.seconds, unknownUnlocks.career.unlocks], [3600, undefined])
+})

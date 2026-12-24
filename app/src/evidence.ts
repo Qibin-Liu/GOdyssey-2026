@@ -35,8 +35,9 @@ export type Fact = {
   work: string, title: string, tags: string[], channel: string, source: string, device: string,
   manual: boolean, gameId?: string, platform?: Platform, period?: string,
   duration: Duration, lifetime: boolean, confirmed: boolean, dates: string[], days?: number,
-  dateCoverage?: boolean, shares: ShareEvidence[], events?: Unlock[], unlockCoverage?: boolean,
-  first?: string, returning?: ReturnProof, windows: WindowRef[], timed: Timed[], manualDate?: string
+  dateCoverage?: boolean, shares: ShareEvidence[], events?: Unlock[], careerEvents?: Unlock[],
+  unlockCoverage?: boolean, first?: string, returning?: ReturnProof, windows: WindowRef[],
+  timed: Timed[], manualDate?: string
 }
 export type Ledger = {
   facts: Fact[], sourceShares: ShareEvidence[], channels: Map<string, Set<string>>, tags: Map<string, string[]>
@@ -137,9 +138,66 @@ const newBucket = (): Bucket => ({
   times: [], dates: new Set(), windows: new Map(), shares: [], events: [], dateCoverage: false, unlockCoverage: false
 })
 
+type CollectedUnlocks = {
+  byMonth: Map<string, { events: Unlock[], spans: WindowRef[] }>
+  coveredMonths: Map<string, WindowRef[]>
+  careerEvents?: Unlock[]
+}
+
+// 统一按来源、游戏与事件 ID 去重。跨月矛盾时刻在月报和生涯中均暂缓，无时刻的跨月历史事件仅保留在生涯。
+function gameUnlocks(game: Game, source: Source,
+  window: (id: string) => WindowRef, calendar: Intl.DateTimeFormat, zone: string): CollectedUnlocks {
+  const byMonth = new Map<string, { events: Unlock[], spans: WindowRef[] }>()
+  const coveredMonths = new Map<string, WindowRef[]>()
+  if (source.platform === 'nintendo') return { byMonth, coveredMonths }
+  const records = new Map<string, { key?: string, event: Event, span: WindowRef } | null>()
+  let careerCovered = false
+  for (const batch of game.unlocks ?? []) {
+    const span = window(batch.window)
+    const period = singleMonth(span, zone)
+    if (span.coverage === 'complete') careerCovered = true
+    if (period && fullMonth(span, period)) {
+      if (!coveredMonths.has(period)) coveredMonths.set(period, [])
+      coveredMonths.get(period)!.push(span)
+    }
+    for (const event of batch.events) {
+      const key = event.at ? calendar.format(new Date(event.at)).slice(0, 7) : period
+      const prev = records.get(event.id)
+      const conflict = prev === null ||
+        !!(prev && prev.key && key && prev.key !== key) ||
+        !!(prev && prev.event.at && event.at && prev.event.at !== event.at)
+      if (conflict) records.set(event.id, null)
+      else {
+        const upgrade = !prev || (!prev.event.at && !!event.at)
+        records.set(event.id, {
+          key: prev?.key ?? key,
+          event: upgrade ? event : prev.event,
+          span: upgrade ? span : prev.span
+        })
+      }
+    }
+  }
+  const career: Unlock[] = []
+  for (const item of records.values()) {
+    if (!item) continue
+    const unlock: Unlock = { id: item.event.id, kind: item.event.kind, at: item.event.at, window: item.span.id }
+    career.push(unlock)
+    if (!item.key) continue
+    if (!byMonth.has(item.key)) byMonth.set(item.key, { events: [], spans: [] })
+    const bucket = byMonth.get(item.key)!
+    bucket.events.push(unlock)
+    bucket.spans.push(item.span)
+  }
+  return {
+    byMonth,
+    coveredMonths,
+    careerEvents: career.length || careerCovered ? career : undefined
+  }
+}
+
 // 先按来源和游戏归并。无时刻的重复事件只有全部证据能确定同一月份时才采用。
-function gameMonths(game: Game, source: Source, shares: ShareEvidence[],
-  window: (id: string) => WindowRef, calendar: Intl.DateTimeFormat, zone: string) {
+function gameMonths(game: Game, shares: ShareEvidence[], unlocks: CollectedUnlocks,
+  window: (id: string) => WindowRef, zone: string) {
   const months = new Map<string, Bucket>()
   const month = (key: string, span?: WindowRef) => {
     if (!months.has(key)) months.set(key, newBucket())
@@ -165,23 +223,13 @@ function gameMonths(game: Game, source: Source, shares: ShareEvidence[],
     }
   }
   for (const share of shares) month(share.period, share.part).shares.push(share)
-  const events = new Map<string, { key: string, event: Event, span: WindowRef } | null>()
-  if (source.platform !== 'nintendo') for (const batch of game.unlocks ?? []) {
-    const span = window(batch.window)
-    const period = singleMonth(span, zone)
-    if (period && fullMonth(span, period)) month(period, span).unlockCoverage = true
-    for (const event of batch.events) {
-      const key = event.at ? calendar.format(new Date(event.at)).slice(0, 7) : period
-      if (!key) continue
-      const prev = events.get(event.id)
-      if (prev === null || prev && prev.key !== key) events.set(event.id, null)
-      else if (!prev || (!prev.event.at && event.at)) events.set(event.id, { key, event, span })
-    }
+  for (const [period, spans] of unlocks.coveredMonths) {
+    for (const span of spans) month(period, span).unlockCoverage = true
   }
-  for (const item of events.values()) {
-    if (!item) continue
-    const { key, event, span } = item
-    month(key, span).events.push({ id: event.id, kind: event.kind, at: event.at, window: span.id })
+  for (const [key, item] of unlocks.byMonth) {
+    const bucket = month(key)
+    for (const span of item.spans) bucket.windows.set(span.id, span)
+    bucket.events.push(...item.events)
   }
   return months
 }
@@ -240,12 +288,17 @@ export function platformLedger(snapshot: Snapshot | undefined, mode: 'personal' 
         manual: false, gameId: game.id, platform: source.platform, tags
       }
       const lifetime = game.lifetimeSeconds !== undefined
-      if (lifetime) ledger.facts.push({
-        ...base, lifetime: true, confirmed: game.lifetimeSeconds! > 0, dates: [], shares: [], windows: [], timed: [],
-        duration: { kind: 'complete', seconds: game.lifetimeSeconds! }
-      })
-      const months = gameMonths(game, source, shares.get(game.id) ?? [], window, calendar, zone)
+      const unlocks = gameUnlocks(game, source, window, calendar, zone)
+      const months = gameMonths(game, shares.get(game.id) ?? [], unlocks, window, zone)
       const proofs = returns(game, months, window, zone)
+      let careerEventsPending = unlocks.careerEvents
+      if (lifetime) {
+        ledger.facts.push({
+          ...base, lifetime: true, confirmed: game.lifetimeSeconds! > 0, dates: [], shares: [], windows: [], timed: [],
+          duration: { kind: 'complete', seconds: game.lifetimeSeconds! }, careerEvents: careerEventsPending
+        })
+        careerEventsPending = undefined
+      }
       for (const [period, b] of months) {
         const { duration, timed } = chooseTimes(b.times, period)
         for (const t of timed) b.windows.set(t.span.id, t.span)
@@ -255,7 +308,16 @@ export function platformLedger(snapshot: Snapshot | undefined, mode: 'personal' 
           confirmed: !!duration.seconds || dates.length > 0 || b.shares.some(s => s.fraction > 0),
           first: game.firstPlayedOn?.startsWith(period + '-') ? game.firstPlayedOn : undefined,
           returning: proofs.get(period), shares: b.shares, windows: [...b.windows.values()],
-          events: b.events.length || b.unlockCoverage ? b.events : undefined, unlockCoverage: b.unlockCoverage
+          events: b.events.length || b.unlockCoverage ? b.events : undefined,
+          careerEvents: !lifetime ? careerEventsPending : undefined,
+          unlockCoverage: b.unlockCoverage
+        })
+        if (!lifetime) careerEventsPending = undefined
+      }
+      if (!lifetime && careerEventsPending !== undefined) {
+        ledger.facts.push({
+          ...base, lifetime: true, confirmed: false, dates: [], shares: [], windows: [], timed: [],
+          duration: { kind: 'unknown' }, careerEvents: careerEventsPending
         })
       }
     }

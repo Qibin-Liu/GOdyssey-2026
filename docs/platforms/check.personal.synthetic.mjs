@@ -109,6 +109,7 @@ test('PSN 订正同一事件时整份替换，未裁决的跨月矛盾不取第�
   assert.deepEqual(keys(old), [['2026-08', 1]])
   assert.deepEqual(keys(old, correction), [])
   assert.deepEqual(keys(correction, old), [])
+  assert.equal(report('psn', [{ ...game, lifetimeSeconds: 1800, unlocks: batches(old, correction) }]).career.unlocks, undefined)
   assert.deepEqual(keys(correction), [['2026-09', 1]])
 })
 
@@ -136,15 +137,17 @@ test('Xbox 异配置同号成就按报告时区分月，重复页只计一次，
     [['2026-08', 1, 0, undefined, true], ['2026-09', 1, 1, undefined, true]])
 })
 
-test('个人报表的生涯时长与生涯解锁范围不同，不能拿生涯行核对历史事件总数', () => {
+test('生涯时长与生涯解锁独立选取，补入累计前后生涯解锁均保持 2 项且不增加月时长', () => {
   const { lifetimeSeconds, ...eventsOnly } = xb
   const before = report('xbox', [eventsOnly])
   const after = report('xbox', [xb])
-  assert.deepEqual(months(before).map(m => m.unlocks), [1, 1])
-  assert.deepEqual(months(after).map(m => m.unlocks), [1, 1])
+  assert.deepEqual(months(before).map(m => [m.key, m.unlocks, m.seconds]),
+    [['2026-08', 1, undefined], ['2026-09', 1, undefined]])
+  assert.deepEqual(months(after).map(m => [m.key, m.unlocks, m.seconds]),
+    [['2026-08', 1, undefined], ['2026-09', 1, undefined]])
   assert.equal(after.years[0].unlocks, 2)
-  // 记录当前实现的限制。若生涯聚合将来独立累计事件，可把第二项改为 2。
-  assert.deepEqual([before.career.unlocks, after.career.unlocks], [2, undefined])
+  assert.deepEqual([before.career.unlocks, after.career.unlocks], [2, 2])
+  assert.equal(before.career.seconds, undefined)
   assert.equal(after.career.seconds, lifetimeSeconds)
 })
 
@@ -255,6 +258,7 @@ test('Xbox 360 离线哨兵时间戳与已撤销成就不生成公元 1 年或 1
   assert.deepEqual(events.map(e => [e.id, e.at]), [['x360:1', at], ['x360:2', undefined], ['x360:3', undefined]])
   const s = report('xbox', [{ ...game, unlocks: batches(...events) }])
   assert.deepEqual(months(s).map(m => [m.key, m.unlocks]), [['2026-09', 1]])
+  assert.equal(s.career.unlocks, 3)
 })
 
 // 按五元组区分 PSN 旧架构共享集合（trophy: PS3/PS4/Vita）、新架构独立集合（trophy2: PS5）和追加组。

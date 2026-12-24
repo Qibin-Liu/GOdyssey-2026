@@ -1,5 +1,5 @@
 import { compareKey, fullMonth, group, total, type Duration, type Fact, type Ledger, type ReturnProof,
-  type ShareEvidence } from './evidence.ts'
+  type ShareEvidence, type Unlock } from './evidence.ts'
 
 type Metrics = {
   duration: Duration, seconds?: number, dates: string[], days?: number, daysPartial: boolean,
@@ -31,8 +31,9 @@ function metrics(facts: Fact[], scope: Scope, covered = true): Metrics {
   const days = !monthly ? undefined : dates.length ? dates.length :
     counts.length === 1 && facts.every(f => !f.confirmed || f === counts[0]) ? counts[0].days :
     facts.some(f => f.dateCoverage) && !confirmed ? 0 : undefined
-  const events = facts.filter(f => f.events !== undefined)
-  const unlocks = events.length ? events.reduce((n, f) => n + f.events!.length, 0) : undefined
+  const eventSets = (scope === 'career' ? facts.map(f => f.careerEvents) : facts.map(f => f.events))
+    .filter((items): items is Unlock[] => items !== undefined)
+  const unlocks = eventSets.length ? eventSets.reduce((n, items) => n + items.length, 0) : undefined
   const shares = facts.flatMap(f => f.shares)
   const complete = covered && (monthly || (scope === 'career' && facts.every(f => !f.period)))
   const duration = total(facts.map(f => f.duration), complete)
