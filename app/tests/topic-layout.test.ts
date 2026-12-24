@@ -25,12 +25,22 @@ test('场景保持等比，分栏右侧完整容纳插画，窄窗按钮独立�
           } else {
             assert.ok(image.y>=-1e-8 && image.y+image.height<=body.y+body.height)
           }
-          assert.ok(anchor && anchor[0] > rightEdge)
+          const belowTop = stage.layout.align === 'top' && anchor !== undefined &&
+            anchor[1] > body.y + stage.layout.safeArea.height * image.height
+          assert.ok(anchor && (anchor[0] > rightEdge || belowTop), stage.id + ' ' + w + 'x' + h)
         }
         if (anchor) assert.deepEqual(anchor, project(image, stage.touch.anchor))
       }
     }
   }
+})
+
+test('简版为叠字舞台施加 0.82 宽上限，避免 1600x900 过度左扩侵入雪峰或金弧', () => {
+  const snow = topics[4]
+  const body = { x: 56, y: 72, width: 1488, height: 760 }
+  const capped = stageBox(snow.layout, false, 1600, 900, body, snow.touch!.anchor, { shortCap: true })
+  assert.ok(capped.image.width <= Math.round(1600 * .82) + 1e-8)
+  assert.ok(Math.abs(capped.image.x + capped.image.width - 1600) < 1e-8)
 })
 
 test('分栏区域收缩后让交互退到独立控件，不把换台按钮压在报告上', () => {

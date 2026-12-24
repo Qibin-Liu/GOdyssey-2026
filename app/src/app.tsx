@@ -80,7 +80,10 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
     <Icon name="next" />
   </button>
   return <Book scene={annual} chapter={chapter} motion={motion} view={view} idle={idle}
-    topic={chapter && !done && topics.resolved ? { period: month.key, stage: topics.resolved.stage, pause: tour.pause } : undefined}>
+    topic={chapter && !done && topics.resolved ? {
+      period: month.key, stage: topics.resolved.stage, pause: tour.pause,
+      chooseTopic: id => transition('fade', () => topics.choose(id))
+    } : undefined}>
     {done ? <Ending reader={reader} eyebrow={`${report.year} 年 · ${report.range}`}
       summary={report.footprintCount ? `这 ${count} 个月，共有 ${report.footprintCount} 款游戏的足迹。` +
         (report.footprintCount === report.played ? '' : `已证实游玩 ${report.played} 款。`) : '平台时间占比'}>

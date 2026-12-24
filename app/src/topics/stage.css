@@ -31,9 +31,24 @@
   --ink: #fffaee; --tint: #080c1c80; --hover: #ffffff1f; --line: #fff3db40;
   color-scheme: dark; background: var(--paper);
 }
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) {
+  --ink: var(--ink-override, #1c1814);
+  --tint: rgb(252 248 240 / .80);
+  --hover: rgb(28 24 20 / .08);
+  --line: rgb(28 24 20 / .20);
+  --steam: #25211d;
+  --nintendo: #be3615;
+  --psn: #446171;
+  --xbox: #767e68;
+  --surface: 247 241 228;
+  color-scheme: light;
+}
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .records { color-scheme: light; }
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .topic-dialog { color-scheme: light; }
 .book.chapter.monthly-stage .art.topic-art { inset: 0; width: 100%; height: 100%; mask-image: none; opacity: 1; }
 .book.monthly-stage .topic-art::after { content: none; }
 .topic-image { position: absolute; overflow: hidden; }
+.topic-image[data-bleed=true] > img { transform: scale(1.045); transform-origin: center; }
 .topic-image video, .topic-image .radio-needle {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
 }
@@ -46,6 +61,7 @@
 }
 .book.monthly-stage[data-layout=split] .topic-image::after { content: none; }
 .monthly-stage[data-layout=split]:not([data-view=raw]) .topic-image { border-radius: 5px; box-shadow: 0 0 0 1px #ffdaa02e; }
+.monthly-stage[data-tone=light][data-layout=split]:not([data-view=raw]) .topic-image { box-shadow: 0 0 0 1px #1c181424; }
 .book.monthly-stage[data-view=raw] { background-color: #070910; }
 .book.monthly-stage .chapter-copy {
   margin-left: max(0px, var(--safe-x) - var(--pad));
@@ -53,6 +69,7 @@
   max-width: none; min-width: 0; overflow-wrap: anywhere;
 }
 .book.monthly-stage:not([data-view=raw]) .chapter-copy h1 {
+  font-size: clamp(2.1rem, min(3.9vw, 8.2vh), 5.2rem);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .monthly-stage .identity { flex-wrap: wrap; row-gap: .3em; }
@@ -61,13 +78,24 @@
 .monthly-stage .star .stat { gap: .4em; }
 .monthly-stage .record-tools select { background: var(--paper); }
 .monthly-stage .record-tools option, .monthly-stage .records option { background: var(--panel); }
-.book.monthly-stage[data-layout=split] .chapter-copy h1 { font-size: clamp(2.1rem,4.1vw,5.4rem); }
-.book.monthly-stage[data-layout=split] .star .stat strong { font-size: 2.05em; }
+.book.monthly-stage:not([data-view=raw]) .star .stat strong { font-size: 2.05em; }
 .monthly-stage .footprints { position: relative; }
 .monthly-stage .intro { min-width: 0; }
 .monthly-stage .topic-dialog { background: var(--paper); }
 
-/* 低侵入双环画内触点 vs 独立流外按钮 */
+/* 低侵入双环画内触点、盘沿十二道小食与独立流外按钮 */
+.stage-dishes { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.stage-dish {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+  width: 30px; height: 30px; min-width: 30px; min-height: 30px; padding: 0;
+  border-radius: 50%; font-size: .72rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: #fff7e6; background: #22090dcc; border: 1.5px solid #f6d27aa8;
+  box-shadow: 0 1px 8px #0009;
+}
+.stage-dish[aria-pressed=true] {
+  background: var(--accent); color: var(--paper); border-color: #fff;
+  box-shadow: 0 0 0 3px #f6d27a55, 0 2px 10px #000b;
+}
 .monthly-stage .stage-touch { position: absolute; z-index: 2; display: flex; align-items: center; }
 .stage-touch[data-position=anchor] { transform: translate(-50%,-50%); }
 .stage-touch[data-position=separate] { right: var(--pad); }
@@ -77,6 +105,10 @@
   border-radius: 50%; background: #0c101838; color: #fff8e8;
   border: 2px solid var(--accent); box-shadow: 0 0 0 4px #0a0e166b, 0 0 16px #ffd68f55;
   padding: 0; position: relative;
+}
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-touch[data-position=anchor] > button {
+  background: #fcf8f078; color: var(--ink);
+  box-shadow: 0 0 0 4px #fcf8f094, 0 2px 14px #1c18142b;
 }
 .stage-touch[data-position=anchor] .touch-core {
   width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
@@ -88,6 +120,9 @@
   min-width: 54px; min-height: 44px; padding: 0 .95em; font-size: .95em; font-weight: 600;
   border-radius: 2rem; border: 1px solid #fff8; box-shadow: 0 0 0 5px #ffd68f32;
 }
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-touch[data-position=separate] > button {
+  color: #fffaf2; border-color: #1c18142e; box-shadow: 0 0 0 4px #1c181414;
+}
 .stage-touch[data-position=separate] .touch-core { display: none; }
 
 /* 画外安全字幕坞，绝不压盖画面主体或与左侧月报混排 */
@@ -95,6 +130,10 @@
   position: absolute; z-index: 3; border-radius: .5rem; line-height: 1.55;
   background: #090a19ee; color: #fff7e9; border: 1px solid #fff4; padding: .45em .85em .45em 1.05em;
   display: flex; align-items: center; flex-wrap: wrap; gap: .55em .85em;
+}
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-caption {
+  background: #f8f4ecf2; color: #1c1814; border-color: #1c18142b;
+  box-shadow: 0 6px 22px #1c181418;
 }
 .stage-caption[data-dock=raw] { right: var(--pad); max-width: min(32rem, calc(100vw - 2 * var(--pad))); }
 .stage-caption[data-dock=overlay] {
@@ -106,18 +145,32 @@
 }
 .stage-caption > span[role=status] { flex: 1; min-width: 11rem; font-size: .92em; }
 .stage-caption > button { color: var(--accent); font-weight: 600; flex: none; min-width: 44px; min-height: 34px; }
+.stage-caption > .stage-jump {
+  padding: 0 .7em; border-radius: 1rem; border: 1px solid var(--accent); font-size: .86em;
+}
 .stage-channels { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35em; }
 .stage-channels button {
   min-height: 30px; padding: 0 .65em; font-size: .84em; border-radius: 1rem;
   border: 1px solid var(--line); background: #ffffff0f;
 }
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-channels button {
+  background: #1c18140b; color: #1c1814;
+}
 .stage-channels button[aria-pressed=true] {
   background: var(--accent); color: var(--paper); border-color: var(--accent); font-weight: 600;
+}
+.book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-channels button[aria-pressed=true] {
+  background: var(--accent); color: #fffaf2; border-color: var(--accent);
 }
 [data-idle=true] .stage-touch:not([data-active]):not(:focus-within) { opacity: 0; pointer-events: none; }
 
 @media (min-width:901px) {
   .book.monthly-stage .intro { padding-block: clamp(1.3rem, 3.4vh, 3.7rem); }
+  .book.monthly-stage:not([data-view=raw]) .intro { pointer-events: none; }
+  .book.monthly-stage:not([data-view=raw]) .intro > * { pointer-events: auto; }
+  .book.monthly-stage[data-align=top]:not([data-view=raw]) .intro {
+    align-items: flex-start; padding-top: clamp(.85rem, 2.2vh, 2rem);
+  }
   .monthly-stage[data-layout=split] .intro { min-height: min(34vw, 51vh); }
   .book.monthly-stage:not([data-view=raw]) .tour-controls {
     position: relative; inset: auto; transform: none; align-self: center; margin-top: .75rem; flex: none;

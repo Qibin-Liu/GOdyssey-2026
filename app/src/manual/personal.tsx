@@ -281,7 +281,10 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     </Ending>
   </Book>
   return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
-    topic={chapter && month && topics.resolved ? { period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause } : undefined}>
+    topic={chapter && month && topics.resolved ? {
+      period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause,
+      chooseTopic: id => reader.transition('fade', () => topics.choose(id))
+    } : undefined}>
     <header>
       <Mark />
       {chapter ? <button class="return" onClick={reader.close}><Icon name="back" />年度总览</button>

@@ -88,22 +88,29 @@ test('只有可用 ID 才能播放，缺缩略图回静帧，缺静帧保留该�
   }
 })
 
-test('一月乐园、二月存档叠加与十一月分栏的文字范围有效，触点不占用左侧文字区域', () => {
+test('全年 12 个月三母版、浅色画卷、安全区与三梯队触点契约一致', () => {
   assert.equal(topics[0].id, 'arcadia-open')
   assert.equal(topics[0].title, '乐园照常营业')
   assert.ok(topics[0].layout.safeArea.x + topics[0].layout.safeArea.width <= .375 + 1e-9)
   assert.ok(topics[1].layout.safeArea.x + topics[1].layout.safeArea.width <= .375 + 1e-9)
-  assert.equal(topics[2].layout.mode, 'overlay')
-  assert.equal(topics[10].layout.mode, 'split')
+  assert.deepEqual(topics.filter(t => t.layout.mode === 'split').map(t => t.id), ['lunar-studio', 'sunset-radio'])
+  assert.deepEqual(topics.filter(t => t.layout.tone === 'light').map(t => t.id),
+    ['one-more-floor', 'lunar-studio', 'full-sail', 'five-towers'])
+  assert.deepEqual(topics.filter(t => t.layout.align === 'top').map(t => t.id), ['one-more-floor', 'full-sail'])
+  assert.equal(topics[8].layout.bleedCrop, .025)
   assert.ok(Math.abs(topics[10].layout.safeArea.x + topics[10].layout.safeArea.width - .35) < 1e-9)
+  assert.equal(topics[2].touch?.cards?.length, 5)
+  assert.equal(topics[11].touch?.dishes?.length, 12)
+  assert.equal(topics[11].touch?.dishes?.[0].targetTopicId, 'arcadia-open')
+  assert.deepEqual(topics[11].touch?.dishes?.map(d => d.targetTopicId), topics.map(t => t.id))
   for (const t of topics) {
     const { x, y, width, height } = t.layout.safeArea
     assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1 && y + height <= 1)
     assert.equal(t.palette.length, 3)
     for (const color of t.palette) assert.match(color, /^#[\da-f]{6}$/i)
-    if (t.touch) {
-      const [u, v] = t.touch.anchor
-      assert.ok(u > x + width && u <= 1 && v >= 0 && v <= 1)
-    }
+    assert.ok(t.touch, t.id + ' 应配置三梯队轻触点')
+    const [u, v] = t.touch.anchor
+    const clearOfCopy = u > x + width || (t.layout.align === 'top' && v > y + height + .12)
+    assert.ok(clearOfCopy && u >= 0 && u <= 1 && v >= 0 && v <= 1, t.id)
   }
 })

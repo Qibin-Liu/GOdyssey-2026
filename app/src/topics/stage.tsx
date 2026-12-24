@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { project } from '../experience/layout.ts'
 import { prewarm } from '../experience/passage.ts'
 import { topicMedia as files } from '../media.ts'
 import type { Reading } from '../experience/viewer.tsx'
-import { stageLayers, topicRegistry, type TopicStage, type TopicChoices } from '../topics.ts'
+import { stageLayers, topicRegistry, type TopicId, type TopicStage, type TopicChoices } from '../topics.ts'
 import { stackedWidth, stageBox } from './geometry.ts'
 import { TopicPlaceholder } from './placeholder.tsx'
 
@@ -38,29 +39,51 @@ export function MonthlyThumbnail({ period }: { period: string }) {
 export function stageStyle(stage: TopicStage) {
   const [dark, , light] = stage.palette
   const { x, width } = stage.layout.safeArea
-  return { '--paper': dark, '--panel': dark, '--accent': light,
-    '--safe-x': x * 100 + 'vw', '--safe-width': width * 100 + 'vw' }
+  const style: Record<string, string> = {
+    '--paper': dark, '--panel': dark, '--accent': light,
+    '--safe-x': x * 100 + 'vw', '--safe-width': width * 100 + 'vw'
+  }
+  if (stage.layout.inkOverride) style['--ink-override'] = stage.layout.inkOverride
+  return style
 }
 
-type Props = { stage: TopicStage, mode: Reading, motion: boolean, pause: () => void }
-export function Stage({ stage, mode, motion, pause }: Props) {
+type Props = {
+  stage: TopicStage
+  mode: Reading
+  motion: boolean
+  pause: () => void
+  chooseTopic?: (id: TopicId) => void
+}
+
+export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const control = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
+  const dishesRef = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(() =>
+    stage.touch?.dishes ? stage.touch.dishes.length - 1 : stage.touch?.cards ? 3 : 0
+  )
   const { still, loop } = resolveLayers(stage, motion, failed)
   const touch = stage.touch
   const raw = mode === 'raw'
   const channels = touch?.channels
   const lines = touch?.lines
+  const cards = touch?.cards
+  const dishes = touch?.dishes
   const activeChannel = channels && channels[step % channels.length]
+  const activeCard = cards && cards[step % cards.length]
+  const activeDish = dishes && dishes[step % dishes.length]
   const captionText = activeChannel
     ? `${activeChannel.freq} ${activeChannel.name}：${activeChannel.line}`
-    : lines?.length ? lines[step % lines.length] : touch?.caption ?? ''
+    : activeCard
+      ? `${activeCard.name}（${activeCard.role}）：${activeCard.caption}`
+      : activeDish
+        ? `${activeDish.month} 月 · ${activeDish.snack}（${activeDish.targetTitle}）：${activeDish.story}`
+        : lines?.length ? lines[step % lines.length] : touch?.caption ?? ''
 
   useLayoutEffect(() => {
     const el = root.current!, book = el.parentElement!, panel = book.querySelector<HTMLElement>('.intro')!
@@ -69,12 +92,14 @@ export function Stage({ stage, mode, motion, pause }: Props) {
     const update = () => {
       const rect = book.getBoundingClientRect()
       const area = panel.getBoundingClientRect()
+      const copy = panel.querySelector<HTMLElement>('.chapter-copy')?.getBoundingClientRect()
       const head = book.querySelector<HTMLElement>('header')?.getBoundingClientRect()
       const foot = book.querySelector<HTMLElement>('.footprints')?.getBoundingClientRect()
       const tour = book.querySelector<HTMLElement>('.tour-controls')?.getBoundingClientRect()
-      const top = head ? head.bottom - rect.y : area.y - rect.y
+      const top = Math.max(head ? head.bottom - rect.y : 0, area.y - rect.y)
       let bottom = foot ? foot.top - rect.y : area.y - rect.y + area.height
       if (tour && tour.width > 0 && tour.top - rect.y < bottom) bottom = tour.top - rect.y
+      const copyBottom = copy && !raw ? copy.bottom - rect.y : undefined
       const dockEl = dock.current
       const stacked = !raw && rect.width <= stackedWidth
       const split = stage.layout.mode === 'split'
@@ -85,7 +110,7 @@ export function Stage({ stage, mode, motion, pause }: Props) {
       const { image, anchor, separate } = stageBox(
         stage.layout, raw, rect.width, rect.height,
         { x: area.x - rect.x, y: area.y - rect.y, width: area.width, height: area.height },
-        touch?.anchor, { top, bottom, dockReserve }
+        touch?.anchor, { top, bottom, dockReserve, shortCap: mode === 'short', copyBottom }
       )
       Object.assign(frame.current!.style, {
         left: image.x + 'px', top: image.y + 'px', width: image.width + 'px', height: image.height + 'px'
@@ -97,6 +122,21 @@ export function Stage({ stage, mode, motion, pause }: Props) {
         const standalone = stacked ? image.y + image.height + 8
           : area.y - rect.y + Math.max(0, (area.height - node.offsetHeight) / 2)
         node.style.top = anchor ? anchor[1] + 'px' : raw ? '5.25rem' : Math.round(standalone) + 'px'
+      }
+      const dishWrap = dishesRef.current
+      if (dishWrap && dishes) {
+        const children = dishWrap.querySelectorAll<HTMLButtonElement>('.stage-dish')
+        dishes.forEach((dish, idx) => {
+          const item = children[idx]
+          if (!item) return
+          const [dx, dy] = project(image, dish.uv)
+          const clear = !stacked && dy >= (raw ? 72 : top + 14) && dy <= (raw ? rect.height - 52 : bottom - 14)
+          item.hidden = !clear
+          if (clear) {
+            item.style.left = Math.round(dx) + 'px'
+            item.style.top = Math.round(dy) + 'px'
+          }
+        })
       }
       if (dockEl) {
         if (raw) {
@@ -116,6 +156,17 @@ export function Stage({ stage, mode, motion, pause }: Props) {
             top: Math.round(image.y + image.height + 6) + 'px', bottom: '',
             maxWidth: Math.round(Math.max(260, image.width)) + 'px'
           })
+        } else if (stage.layout.align === 'top' && copyBottom !== undefined) {
+          dockEl.dataset.dock = 'overlay'
+          const copyLeft = copy ? copy.left - rect.x : area.x - rect.x
+          const dockTop = Math.round(copyBottom + 8)
+          const lowObstacle = image.y + image.height * .69
+          const corridor = Math.round(image.x - copyLeft - 12)
+          const narrowCorridor = dockTop + (dockEl.offsetHeight || 64) > lowObstacle && corridor >= 210
+          Object.assign(dockEl.style, {
+            left: '', right: '', top: dockTop + 'px', bottom: '',
+            maxWidth: narrowCorridor ? corridor + 'px' : ''
+          })
         } else {
           dockEl.dataset.dock = 'overlay'
           Object.assign(dockEl.style, {
@@ -134,7 +185,7 @@ export function Stage({ stage, mode, motion, pause }: Props) {
     observer.observe(book)
     observer.observe(panel)
     if (dock.current) observer.observe(dock.current)
-    for (const node of book.querySelectorAll('header,.record-tools,.footprints,.alert-box,.tour-controls')) {
+    for (const node of book.querySelectorAll('header,.chapter-copy,.record-tools,.footprints,.alert-box,.tour-controls')) {
       observer.observe(node)
     }
     update()
@@ -144,21 +195,22 @@ export function Stage({ stage, mode, motion, pause }: Props) {
       delete book.dataset.hasTouch
       delete book.dataset.touchActive
     }
-  }, [stage, raw, mode, touch, playing, step])
+  }, [stage, raw, mode, touch, playing, step, dishes])
 
   useEffect(() => {
     if (!playing) return
     const finish = () => {
       const activeEl = document.activeElement
-      if (control.current?.contains(activeEl) || dock.current?.contains(activeEl)) {
+      if (control.current?.contains(activeEl) || dock.current?.contains(activeEl) || dishesRef.current?.contains(activeEl)) {
         button.current?.focus({ preventScroll: true })
       }
       setPlaying(false)
     }
-    const timer = window.setTimeout(finish, touch?.resetMs ?? 4600)
+    const ms = touch?.resetMs ?? 4600
+    const timer = ms > 0 ? window.setTimeout(finish, ms) : undefined
     document.addEventListener('visibilitychange', finish)
     return () => {
-      clearTimeout(timer)
+      if (timer !== undefined) clearTimeout(timer)
       document.removeEventListener('visibilitychange', finish)
     }
   }, [playing, step, touch?.resetMs])
@@ -170,7 +222,7 @@ export function Stage({ stage, mode, motion, pause }: Props) {
 
   const trigger = () => {
     pause()
-    if (channels?.length || lines?.length) {
+    if (channels?.length || lines?.length || dishes?.length) {
       setStep(current => playing ? current + 1 : current)
       setPlaying(true)
     } else {
@@ -178,9 +230,16 @@ export function Stage({ stage, mode, motion, pause }: Props) {
     }
   }
 
+  const stepGroup = (total: number, key: string) => {
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
+    pause()
+    setStep(current => ((current % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total)
+    return true
+  }
+
   return <>
     <div class="art topic-art" aria-hidden="true" ref={root} data-channel={playing ? 'alternate' : 'base'}>
-      <div class="topic-image" ref={frame}>
+      <div class="topic-image" ref={frame} data-bleed={!raw && stage.layout.bleedCrop ? 'true' : undefined}>
         {still ? <img alt="" src={files.get(still)} onError={() => fail(ids => [...ids, still])} />
           : <TopicPlaceholder stage={stage} />}
         {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline
@@ -192,6 +251,24 @@ export function Stage({ stage, mode, motion, pause }: Props) {
         </svg>}
       </div>
     </div>
+    {touch && playing && dishes && <div ref={dishesRef} class="stage-dishes" role="group" aria-label="盘沿十二道小食"
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          closeAndFocus()
+        } else if (stepGroup(dishes.length, e.key)) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}>
+      {dishes.map((dish, idx) => <button type="button" key={dish.month} class="stage-dish"
+        aria-label={`${dish.month} 月 · ${dish.snack}`}
+        aria-pressed={(step % dishes.length) === idx}
+        onClick={() => { pause(); setStep(idx) }}>
+        <span>{dish.month}</span>
+      </button>)}
+    </div>}
     {touch && <div ref={control} class="stage-touch" data-active={playing || undefined}
       onKeyDown={e => {
         if (playing && e.key === 'Escape') {
@@ -214,21 +291,44 @@ export function Stage({ stage, mode, motion, pause }: Props) {
         }
       }}>
       <span role="status">{captionText}</span>
+      {activeDish && chooseTopic && <button type="button" class="stage-jump"
+        disabled={activeDish.targetTopicId === stage.id}
+        onClick={() => chooseTopic(activeDish.targetTopicId as TopicId)}>
+        {activeDish.targetTopicId === stage.id ? '当前画境' : `切至 ${activeDish.month} 月画境`}
+      </button>}
       <button type="button" onClick={closeAndFocus}>跳过</button>
       {channels && <div class="stage-channels" role="group" aria-label="电台频道"
         onKeyDown={e => {
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (stepGroup(channels.length, e.key)) {
             e.preventDefault()
             e.stopPropagation()
-            pause()
-            const total = channels.length
-            const next = ((step % total) + (e.key === 'ArrowRight' ? 1 : total - 1)) % total
-            setStep(next)
           }
         }}>
         {channels.map((ch, idx) => <button type="button" key={ch.key}
           aria-pressed={(step % channels.length) === idx}
           onClick={() => { pause(); setStep(idx) }}>{idx + 1} {ch.name}</button>)}
+      </div>}
+      {cards && <div class="stage-channels" role="group" aria-label="五张底牌"
+        onKeyDown={e => {
+          if (stepGroup(cards.length, e.key)) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
+        }}>
+        {cards.map((card, idx) => <button type="button" key={card.name}
+          aria-pressed={(step % cards.length) === idx}
+          onClick={() => { pause(); setStep(idx) }}>{card.name}</button>)}
+      </div>}
+      {dishes && <div class="stage-channels" role="group" aria-label="十二道小食"
+        onKeyDown={e => {
+          if (stepGroup(dishes.length, e.key)) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
+        }}>
+        {dishes.map((dish, idx) => <button type="button" key={dish.month}
+          aria-pressed={(step % dishes.length) === idx}
+          onClick={() => { pause(); setStep(idx) }}>{dish.month}</button>)}
       </div>}
     </div>}
   </>

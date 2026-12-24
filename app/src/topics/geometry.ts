@@ -2,7 +2,13 @@ import { fitScene, project, type Point, type Rect } from '../experience/layout.t
 import type { StageLayout } from '../topics.ts'
 
 export type StageBox = { image: Rect, anchor?: Point, separate: boolean }
-export type StageBounds = { top?: number, bottom?: number, dockReserve?: number }
+export type StageBounds = {
+  top?: number
+  bottom?: number
+  dockReserve?: number
+  shortCap?: boolean
+  copyBottom?: number
+}
 export const stackedWidth = 900
 
 // 文案留在正常流。读实际的正文与底栏边界，保证 16:9 主画幅在底栏之上完整呈现且不压住核心物象。
@@ -17,6 +23,8 @@ export function stageBox(
   const bottomBound = bounds?.bottom ?? (body.y + body.height)
   const dock = !raw && !stacked && split ? (bounds?.dockReserve ?? 0) : 0
   const overlayHeight = Math.max(0, Math.min(height, bottomBound - 4))
+  // 简版（无底栏）下对 overlay 施加 0.82 * width 上限，防止画幅过度左扩侵入 05 雪峰、06 金弧与 08 岬角。
+  const overlayWidth = bounds?.shortCap ? Math.min(width, Math.round(width * .82)) : width
   const region = raw ? { x: 0, y: 0, width, height }
     : stacked ? { x: 0, y: body.y, width, height: width * 9 / 16 }
     : split ? {
@@ -25,7 +33,7 @@ export function stageBox(
         width: Math.max(0, width - left - body.x),
         height: Math.max(0, Math.min(body.height - 16, bottomBound - (body.y + 8) - 8) - dock)
       }
-    : { x: 0, y: 0, width, height: overlayHeight }
+    : { x: width - overlayWidth, y: 0, width: overlayWidth, height: overlayHeight }
 
   // 以完整画面为先，热区无法安全投影时让独立按钮接手，避免为凑热区裁切插画。
   const fitted = fitScene({ width: region.width, height: region.height, mode: 'raw', anchor: [.5, .5] })
@@ -36,7 +44,12 @@ export function stageBox(
   }
   if (!touch) return { image, separate: false }
   const [x, y] = project(image, touch)
-  const safe = !stacked && x >= (raw ? 0 : edge) + 34 && x <= width - 34 &&
+  // 当布局为左上对齐（align='top'，如 03 月左下五张手牌）且触点在文案安全区下方留有净空时，允许画内左下方落点。
+  const belowTopCopy = !raw && !split && layout.align === 'top' &&
+    touch[1] > layout.safeArea.y + layout.safeArea.height + .12 &&
+    y >= (bounds?.copyBottom ?? (topBound + layout.safeArea.height * overlayHeight)) + 26
+  const minX = raw ? 34 : belowTopCopy ? 34 : edge + 34
+  const safe = !stacked && x >= minX && x <= width - 34 &&
     y >= (raw ? 85 : topBound) + 28 && y <= (raw ? height - 70 : bottomBound) - 26
   return { image, anchor: safe ? [x, y] : undefined, separate: !safe }
 }

@@ -3,22 +3,25 @@ import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
 import { stills } from './media.ts'
 import { annualNames, type Annual } from './theme.ts'
-import type { TopicStage } from './topics.ts'
+import type { TopicId, TopicStage } from './topics.ts'
 import { Stage, stageStyle } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
 export function Book({ scene, chapter, motion, children, personal = false, view = 'full', idle = false, topic }: {
   scene: Annual, chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
-  view?: Reading, idle?: boolean, topic?: { period: string, stage: TopicStage, pause: () => void }
+  view?: Reading, idle?: boolean,
+  topic?: { period: string, stage: TopicStage, pause: () => void, chooseTopic?: (id: TopicId) => void }
 }) {
   const [missing, setMissing] = useState<Annual[]>([])
   return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : scene}${personal ? ' personal' : ''}`}
     data-motion={motion.enabled ? 'on' : 'off'} data-view={chapter ? view : 'full'} data-idle={idle || undefined}
     data-period={topic?.period} data-topic={topic?.stage.id} data-layout={topic?.stage.layout.mode}
+    data-tone={topic ? (topic.stage.layout.tone ?? 'dark') : undefined}
+    data-align={topic ? (topic.stage.layout.align ?? 'center') : undefined}
     style={topic ? stageStyle(topic.stage) : undefined}>
     {topic ? <Stage key={topic.period + ':' + topic.stage.id + ':' + view} stage={topic.stage}
-      pause={topic.pause} mode={view} motion={motion.enabled} /> : <div class="art" aria-hidden="true">
+      pause={topic.pause} mode={view} motion={motion.enabled} chooseTopic={topic.chooseTopic} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
     </div>}
