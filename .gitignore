@@ -7,10 +7,13 @@
 
 # 仅本机保存的玩家档案，包括数据库、游标、快照与恢复副本
 **/profiles/p-*/
-*.sqlite3
-*.sqlite3-journal
-*.sqlite3-wal
-*.sqlite3-shm
+*.sqlite3*
+
+# 独立备份可导出到项目任意子目录，含临时文件及 SQLite 伴随文件
+*.godyssey-backup
+*.godyssey-backup-*
+.godyssey-*.part
+.godyssey-*.part-*
 
 # 本地开发凭据、临时日志与系统元数据
 .env
