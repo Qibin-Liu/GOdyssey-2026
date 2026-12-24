@@ -22,7 +22,7 @@ for (const dir of ['dist', 'preview']) {
 check('src-tauri/target/debug/godyssey-demo.exe')
 // 读取 Tauri 构建器已解析的权限，避免把“业务检查拒绝”误当成“窗口没有权限”。
 const regular = ['read_demo', 'read_library', 'manual_list', 'manual_apply', 'manual_backup_status',
-  'manual_backup', 'manual_restore']
+  'manual_backup', 'manual_restore', 'platform_status', 'platform_steam_key', 'platform_preview', 'platform_apply']
 const permissionMap = JSON.parse(readFileSync('src-tauri/gen/schemas/acl-manifests.json', 'utf8'))['__app-acl__']
 assert.equal(permissionMap.default_permission, null)
 for (const [prefix, permission, commands] of [
@@ -44,8 +44,8 @@ assert.doesNotMatch(desktop, /潮汐之外|长风原野/)
 for (const file of ['preview/app.js', 'experience/app.js', '.checks/experience-native/app.js']) {
   if (!existsSync(file)) continue
   assert.doesNotMatch(readFileSync(file, 'utf8'),
-    /manual_apply|manual_list|manual_backup|manual_restore|read_library|__archiveHarness|bothAutosUnusable|backup-fixture-only|备份与恢复|确认整库恢复/)
+    /manual_apply|manual_list|manual_backup|manual_restore|platform_status|platform_steam_key|platform_preview|platform_apply|read_library|__archiveHarness|bothAutosUnusable|backup-fixture-only|备份与恢复|确认整库恢复|平台与导入/)
 }
 assert.doesNotMatch(desktop, /manual_export|manual_import|restore_file|export_to|plugin:fs|plugin:sql|plugin:dialog/)
-console.log('PASS 普通窗口只开放 7 条报告命令。声画试演窗口只开放 read_demo。')
+console.log('PASS 普通窗口只开放 11 条报告与平台命令。声画试演与只读预览窗口零个人与平台命令。')
 console.log('PASS 两个前端目录均为 ' + expected.length + ' 个白名单文件。普通 EXE 与前端产物未发现隔离测试标记。')

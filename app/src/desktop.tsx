@@ -13,6 +13,12 @@ const client: Client = {
     status: () => invoke('manual_backup_status', {}),
     backup: ({ expectedVersion }) => invoke('manual_backup', { expectedVersion }),
     restore: ({ expectedVersion, slot, confirm }) => invoke('manual_restore', { expectedVersion, slot, confirm })
+  },
+  platform: {
+    status: () => invoke('platform_status', {}),
+    steamKey: input => invoke('platform_steam_key', input),
+    preview: payload => invoke('platform_preview', payload),
+    apply: input => invoke('platform_apply', input)
   }
 }
 

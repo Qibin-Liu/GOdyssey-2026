@@ -1,6 +1,7 @@
 // 与 docs/backend/manual-ipc.md 对齐。只在显式进入个人视图后持有这些内容。
 import type { Snapshot } from '../report.ts'
 import type { ArchiveClient } from './archive.ts'
+import type { PlatformClient } from './platform.ts'
 
 export type Precision = 'day' | 'month' | 'lifetime'
 export type Input = {
@@ -39,6 +40,7 @@ export type Library = {
 export type Client = {
   temporary?: boolean,
   archive?: ArchiveClient,
+  platform?: PlatformClient,
   list: () => Promise<ManualList>,
   library: () => Promise<Library>,
   apply: (request: Request) => Promise<ManualList>

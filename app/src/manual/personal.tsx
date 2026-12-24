@@ -13,6 +13,7 @@ import { current, moveMonth, Timeline, type Cursor } from './timeline.tsx'
 import { PeriodFigures, Ranking } from './chronicle.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
 import { ArchiveCenter, ArchiveLink } from './archive-view.tsx'
+import { PlatformHub } from './platform-hub.tsx'
 
 type Data = { list: ManualList, report: PersonalReport, alert?: string }
 
@@ -43,6 +44,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const [busy, setBusy] = useState(true)
   const [health, setHealth] = useState<ArchiveStatus>()
   const [archive, showArchive] = useState<'report' | 'manage' | 'rescue'>()
+  const [platformOpen, setPlatformOpen] = useState(false)
   const sequence = useRef(0)
   const sending = useRef(false)
   const view = data && current(data.report, cursor)
@@ -52,7 +54,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const topics = useTopics(months, month?.key)
   const reader = useReader({
     index: month ? months.indexOf(month) : -1, count: months.length, chapter,
-    enabled: motion.enabled, blocked: !!panel || !!archive || busy,
+    enabled: motion.enabled, blocked: !!panel || !!archive || platformOpen || busy,
     navigate: (i, next) => go({ key: months[i]?.key, chapter: next })
   })
   function visit(next: Cursor) {
@@ -71,6 +73,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   function discard() {
     setData(undefined)
     setPanel(undefined)
+    setPlatformOpen(false)
     setIssue(undefined)
     setNotice('')
     setHealth(undefined)
@@ -80,8 +83,14 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   function openArchive(from: NonNullable<typeof archive>) {
     if (!client.archive || busy || sending.current) return
     ++sequence.current
+    setPlatformOpen(false)
     changePanel()
     showArchive(from)
+  }
+  function openPlatform() {
+    if (!client.platform || busy || sending.current) return
+    changePanel()
+    setPlatformOpen(true)
   }
   function archiveStatus(next: ArchiveStatus | undefined, uncertain: boolean) {
     const changed = health && next && (health.revision !== next.revision || health.entries !== next.entries)
@@ -195,7 +204,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   }
 
   useLayoutEffect(() => {
-    if (!view || panel || archive || chapter || busy) return
+    if (!view || panel || archive || platformOpen || chapter || busy) return
     const keydown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey ||
           e.target instanceof HTMLSelectElement || document.querySelector('dialog[open]')) return
@@ -217,12 +226,12 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   })
 
   useLayoutEffect(() => {
-    if (!panel && !archive && data) {
+    if (!panel && !archive && !platformOpen && data) {
       window.scrollTo(0, 0)
       const target = reader.raw ? '.personal .raw-back' : '.personal h1'
       document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
     }
-  }, [chapter, !!data, view?.lifetime, reader.raw, reader.done, archive])
+  }, [chapter, !!data, view?.lifetime, reader.raw, reader.done, archive, platformOpen])
 
   const back = <button class="return" onClick={demo}><Icon name="back" />切回演示</button>
   if (archive && client.archive) return <Book scene={annual} chapter={false} motion={motion} personal>
@@ -300,6 +309,9 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
       <button class="secondary" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
         管理记录{reviews > 0 && ` · ${reviews} 待核对`}
       </button>
+      {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
+        平台与导入
+      </button>}
       {client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />}
       {list.canUndo && <button class="secondary" onClick={undo} disabled={busy}>撤销上一步</button>}
       {!panel && respond}
@@ -310,6 +322,12 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     <Timeline list={list} view={view} go={visit} rank={() => changePanel({ kind: 'rank' })} add={add}
       brief={reader.view==='short'} play={() => reader.open(0,true)} />
     {reader.controls}
+    {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
+      temporary={!!client.temporary} close={() => setPlatformOpen(false)}
+      applied={(_result, summaryMsg) => {
+        setPlatformOpen(false)
+        void reload(false, summaryMsg)
+      }} />}
     {panel && <Dialog key={panel.kind} title={review ? '核对重叠记录' : panelTitle(panel, view)} busy={busy} close={close}>
       {panel.kind !== 'edit' && respond}
       {panel.kind === 'rank' && <>

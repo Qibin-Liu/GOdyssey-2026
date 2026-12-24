@@ -1,7 +1,8 @@
 [[permission]]
 identifier = "local-reports"
-description = "随包主窗口读取演示、本机快照、管理手动补录和本机固定还原点。"
+description = "随包主窗口读取演示、本机快照、管理手动补录、平台预览入库和本机固定还原点。"
 commands.allow = [
   "read_demo", "read_library", "manual_list", "manual_apply",
-  "manual_backup_status", "manual_backup", "manual_restore"
+  "manual_backup_status", "manual_backup", "manual_restore",
+  "platform_status", "platform_steam_key", "platform_preview", "platform_apply"
 ]

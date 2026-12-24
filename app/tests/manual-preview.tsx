@@ -3,12 +3,14 @@ import fixture from '../../docs/contracts/example.synthetic.json'
 import { start } from '../src/app.tsx'
 import { Personal } from '../src/manual/personal.tsx'
 import type { Snapshot } from '../src/report.ts'
-import type { Client, Conflict, Entry, Request } from '../src/manual/model.ts'
+import type { Client, Conflict, Entry, Library, Request } from '../src/manual/model.ts'
+import type { ConnectedSource, PlatformClient, PlatformPreview, PlatformPreviewPayload } from '../src/manual/platform.ts'
 import { example, linked, platform, sample } from './manual-data.ts'
 import { monthlyLibrary } from './monthly-data.ts'
 
 const scenario = location.hash.slice(1)
 const withPlatform = scenario === 'platform'
+const hubScenario = scenario === 'platform-hub'
 const initial: Record<string, Entry[]> = {
   'topics-fixture-only': [
     example({ date: '2026-03', minutes: null, title: '三月信箱', workId: 'march' }),
@@ -34,14 +36,251 @@ function response() {
   return { ...sample(rows, withPlatform), version: 'v' + number, canUndo: !!before }
 }
 
+let hubSnapshot: Snapshot | null = null
+let hubSources: ConnectedSource[] = []
+let hubStaged: { preview: PlatformPreview, apply: () => void } | undefined
+let hubTokenSeq = 0
+
+function makeHubClient(): PlatformClient {
+  const ensureSnap = (): Snapshot => hubSnapshot ?? {
+    schemaVersion: 2,
+    mode: 'personal',
+    generatedAt: '2026-12-25T04:00:00Z',
+    reportZone: 'Asia/Shanghai',
+    windows: {},
+    sources: []
+  }
+  return {
+    async status() {
+      return {
+        libraryState: hubSources.length ? 'ready' : 'empty',
+        sources: hubSources,
+        hasStagedPreview: !!hubStaged,
+        steamKeySaved: false
+      }
+    },
+    async preview(payload: PlatformPreviewPayload) {
+      const token = String(++hubTokenSeq).padStart(64, '0')
+      if (payload.kind === 'steamReplay') {
+        const shares = payload.monthlyShares ?? []
+        const preview: PlatformPreview = {
+          previewToken: token,
+          platform: 'steam',
+          sourceId: 'steam-local-1',
+          channelLabel: 'Steam Replay 年度回顾（免 Key）',
+          commitMode: 'supplementPlay',
+          summary: {
+            newGames: 0, updatedGames: 0, totalSourceGames: 0, lifetimeGames: 0,
+            periodPlayRows: 0, timeShares: shares.length, datedUnlocks: 0, undatedUnlocks: 0,
+            manualOverlaps: 0, unchanged: false
+          },
+          games: [],
+          notes: [`Steam Replay ${payload.year} 年度回顾离线导入。`],
+          warnings: []
+        }
+        hubStaged = {
+          preview,
+          apply: () => {
+            const snap = structuredClone(ensureSnap())
+            snap.windows['steam-replay-year'] = {
+              origin: 'user-import', grain: 'range', coverage: 'partial',
+              zone: 'Asia/Shanghai', from: '2026-01-01', until: '2026-12-15'
+            }
+            const ts = shares.map(s => {
+              const wid = 'steam-replay-' + s.month
+              snap.windows[wid] = {
+                origin: 'user-import',
+                grain: s.month.endsWith('-12') ? 'range' : 'month',
+                coverage: 'partial',
+                zone: 'Asia/Shanghai',
+                from: s.month + '-01',
+                until: s.month.endsWith('-12') ? '2026-12-15' : '2026-09-01'
+              }
+              return { window: wid, ofWindow: 'steam-replay-year', denominator: 'source' as const, fraction: s.fraction }
+            })
+            snap.sources = [...snap.sources.filter(s => s.id !== 'steam-local-1'), {
+              id: 'steam-local-1', platform: 'steam', state: 'ok', games: [], timeShares: ts
+            }]
+            hubSnapshot = snap
+            hubSources = [...hubSources.filter(s => s.sourceId !== 'steam-local-1'), {
+              sourceId: 'steam-local-1', platform: 'steam', state: 'ok',
+              gameCount: 0, lifetimeGames: 0, periodGames: 0, unlockEvents: 0, timeShares: ts.length
+            }]
+          }
+        }
+        return preview
+      }
+      if (payload.kind === 'psnGameplay') {
+        const preview: PlatformPreview = {
+          previewToken: token,
+          platform: 'psn',
+          sourceId: 'psn-local-1',
+          channelLabel: 'PSN 官方导出 Excel（Gameplay Online）',
+          commitMode: 'supplementPlay',
+          summary: {
+            newGames: 1, updatedGames: 0, totalSourceGames: 1, lifetimeGames: 0,
+            periodPlayRows: payload.rows.length, timeShares: 0, datedUnlocks: 0, undatedUnlocks: 0,
+            manualOverlaps: 0, unchanged: false
+          },
+          games: [{
+            id: 'psn-harbor', title: payload.rows[0]!.title, device: 'PlayStation',
+            periodRows: payload.rows.length, activeDays: 1, datedUnlocks: 0, undatedUnlocks: 0, isNew: true
+          }],
+          notes: payload.ignoredSheets?.length ? [`已按隐私边界忽略工作表：${payload.ignoredSheets.join('、')}`] : [],
+          warnings: []
+        }
+        hubStaged = {
+          preview,
+          apply: () => {
+            const snap = structuredClone(ensureSnap())
+            const day = payload.rows[0]!.playedAt.slice(0, 10)
+            const wid = 'psn-day-' + day
+            snap.windows[wid] = {
+              origin: 'user-import', grain: 'day', coverage: 'partial',
+              zone: 'Asia/Shanghai', from: day, until: '2026-08-16'
+            }
+            snap.sources = [...snap.sources.filter(s => s.id !== 'psn-local-1'), {
+              id: 'psn-local-1', platform: 'psn', state: 'ok',
+              games: [{
+                id: 'psn-harbor', title: payload.rows[0]!.title, device: 'PlayStation',
+                play: [{ window: wid, seconds: payload.rows[0]!.durationSeconds, activeDates: [day] }]
+              }]
+            }]
+            hubSnapshot = snap
+            hubSources = [...hubSources.filter(s => s.sourceId !== 'psn-local-1'), {
+              sourceId: 'psn-local-1', platform: 'psn', state: 'ok',
+              gameCount: 1, lifetimeGames: 0, periodGames: 1, unlockEvents: 0, timeShares: 0
+            }]
+          }
+        }
+        return preview
+      }
+      if (payload.kind === 'xboxStructured') {
+        const t = payload.titles[0]!
+        const preview: PlatformPreview = {
+          previewToken: token,
+          platform: 'xbox',
+          sourceId: 'xbox-local-1',
+          channelLabel: 'Xbox 本机结构化导入',
+          commitMode: 'accept',
+          summary: {
+            newGames: 1, updatedGames: 0, totalSourceGames: 1, lifetimeGames: 1,
+            periodPlayRows: 0, timeShares: 0, datedUnlocks: 0, undatedUnlocks: t.achievements?.length ?? 0,
+            manualOverlaps: 0, unchanged: false
+          },
+          games: [{
+            id: 'xbox-1', title: t.title, device: t.device ?? 'Xbox',
+            lifetimeSeconds: (t.minutesPlayed ?? 0) * 60, periodRows: 0, activeDays: 0,
+            datedUnlocks: 0, undatedUnlocks: t.achievements?.length ?? 0, isNew: true
+          }],
+          notes: ['已按 Xbox 本机合规结构核验。'],
+          warnings: []
+        }
+        hubStaged = {
+          preview,
+          apply: () => {
+            const snap = structuredClone(ensureSnap())
+            snap.windows['xbox-undated-career'] = {
+              origin: 'user-import', grain: 'range', coverage: 'partial',
+              zone: 'Asia/Shanghai', from: '2005-11-22', until: '2026-12-26'
+            }
+            snap.sources = [...snap.sources.filter(s => s.id !== 'xbox-local-1'), {
+              id: 'xbox-local-1', platform: 'xbox', state: 'ok',
+              games: [{
+                id: 'xbox-1', title: t.title, device: t.device ?? 'Xbox',
+                lifetimeSeconds: (t.minutesPlayed ?? 0) * 60,
+                ...(t.achievements?.length ? {
+                  unlocks: [{ window: 'xbox-undated-career', events: [{ id: t.achievements[0]!.id, kind: 'achievement' }] }]
+                } : {})
+              }]
+            }]
+            hubSnapshot = snap
+            hubSources = [...hubSources.filter(s => s.sourceId !== 'xbox-local-1'), {
+              sourceId: 'xbox-local-1', platform: 'xbox', state: 'ok',
+              gameCount: 1, lifetimeGames: 1, periodGames: 0, unlockEvents: t.achievements?.length ?? 0, timeShares: 0
+            }]
+          }
+        }
+        return preview
+      }
+      if (payload.kind === 'nintendoActivity') {
+        const t = payload.titles[0]!
+        const approx = !!t.displayPlaytimeText
+        const preview: PlatformPreview = {
+          previewToken: token,
+          platform: 'nintendo',
+          sourceId: 'nintendo-local-1',
+          channelLabel: 'Nintendo Switch / Switch 2 游玩记录',
+          commitMode: 'accept',
+          summary: {
+            newGames: 1, updatedGames: 0, totalSourceGames: 1, lifetimeGames: approx ? 0 : 1,
+            periodPlayRows: t.activeDates?.length ?? 0, timeShares: 0, datedUnlocks: 0, undatedUnlocks: 0,
+            manualOverlaps: 0, unchanged: false
+          },
+          games: [{
+            id: 'nsw-1', title: t.title, device: t.device ?? 'Switch 2',
+            ...(!approx && t.cumulativeMinutes !== undefined ? { lifetimeSeconds: t.cumulativeMinutes * 60 } : {}),
+            periodRows: t.activeDates?.length ?? 0, activeDays: t.activeDates?.length ?? 0,
+            datedUnlocks: 0, undatedUnlocks: 0, isNew: true
+          }],
+          notes: ['Nintendo 活动记录已核验（零系统成就字段）。'],
+          warnings: approx ? [`《${t.title}》显示为约数/门槛（${t.displayPlaytimeText}），未折算为精确秒数。`] : []
+        }
+        hubStaged = {
+          preview,
+          apply: () => {
+            const snap = structuredClone(ensureSnap())
+            const day = t.activeDates?.[0] ?? '2026-09-03'
+            const wid = 'nsw-day-' + day
+            snap.windows[wid] = {
+              origin: 'user-import', grain: 'day', coverage: 'partial',
+              zone: 'Asia/Shanghai', from: day, until: '2026-09-04'
+            }
+            snap.sources = [...snap.sources.filter(s => s.id !== 'nintendo-local-1'), {
+              id: 'nintendo-local-1', platform: 'nintendo', state: 'ok',
+              games: [{
+                id: 'nsw-1', title: t.title, device: t.device ?? 'Switch 2',
+                play: [{ window: wid, activeDates: [day] }]
+              }]
+            }]
+            hubSnapshot = snap
+            hubSources = [...hubSources.filter(s => s.sourceId !== 'nintendo-local-1'), {
+              sourceId: 'nintendo-local-1', platform: 'nintendo', state: 'ok',
+              gameCount: 1, lifetimeGames: 0, periodGames: 1, unlockEvents: 0, timeShares: 0
+            }]
+          }
+        }
+        return preview
+      }
+      throw { code: 'invalidInput', field: 'kind' }
+    },
+    async apply({ previewToken }) {
+      if (!hubStaged || hubStaged.preview.previewToken !== previewToken) throw { code: 'stalePreview' }
+      hubStaged.apply()
+      hubStaged = undefined
+      number++
+      return { list: response(), sources: hubSources }
+    }
+  }
+}
+
 const client: Client = {
   temporary: true,
+  ...(hubScenario ? { platform: makeHubClient() } : {}),
   async list() {
     if (scenario === 'delayed') await new Promise(resolve => setTimeout(resolve, 700))
     return response()
   },
-  async library() { return withPlatform ? platform : monthlyLibrary(scenario) ??
-    { status: { state: 'unbound', failures: [] }, snapshot: null } },
+  async library(): Promise<Library> {
+    if (hubScenario) {
+      return {
+        status: { state: hubSnapshot ? 'ready' : 'empty', failures: [] },
+        snapshot: hubSnapshot
+      }
+    }
+    return withPlatform ? platform : monthlyLibrary(scenario) ??
+      { status: { state: 'unbound', failures: [] }, snapshot: null }
+  },
   async apply(req) {
     if (scenario === 'stale' && once) {
       once = false

@@ -83,3 +83,27 @@
   .archive-confirm .actions button { padding-inline: .85em; }
   .archive-confirm .sheet { padding-bottom: 0; }
 }
+
+/* 四平台预览与本机导入面板 */
+.records.platform-hub { width: min(760px, 94vw); }
+.platform-status-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: .85rem 0 .4rem;
+}
+.platform-pill {
+  background: color-mix(in srgb, var(--panel), var(--ink) 5%);
+  border: 1px solid var(--line); border-radius: 8px; padding: .55rem .75rem; min-width: 0;
+}
+.collector .platform-pill { border-radius: 0; }
+.platform-pill.connected { border-color: var(--accent); }
+.platform-pill strong { display: block; font-size: .96em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.platform-pill small { display: block; font-size: .84em; opacity: .8; margin-top: .2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.platform-tabs { margin-top: .75rem; }
+.platform-section > .precision { margin-top: .5rem; }
+.platform-section > .subtle { margin-bottom: .75rem; }
+.platform-section input[type=file] { height: auto; padding-block: .48rem; cursor: pointer; }
+.platform-note { margin-top: .45rem; }
+.platform-game-list { max-height: 220px; overflow-y: auto; padding-right: .35rem; }
+.platform-preview-pane h3 { margin-top: 1rem; }
+@media (max-width: 680px) {
+  .platform-status-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

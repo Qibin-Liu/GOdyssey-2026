@@ -94,12 +94,17 @@ mod tests {
         for cmd in [
             "manual_list", "manual_apply", "read_library",
             "manual_backup_status", "manual_backup", "manual_restore",
+            "platform_status", "platform_steam_key", "platform_preview", "platform_apply",
         ] {
             assert!(invoke(&other, local, cmd, json!({})).is_err());
             assert!(invoke(&main, "http://localhost:5173/", cmd, json!({})).is_err());
             assert!(invoke(&main, local, cmd, json!({"path":"not-accepted"})).is_err());
         }
         assert!(!root.exists(), "demo and rejected requests must not open a profile");
+        let hub0 = invoke(&main, local, "platform_status", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(hub0["sources"], json!([]));
+        assert!(!root.exists(), "platform_status must stay lazy");
         let status = || {
             invoke(&main, local, "manual_backup_status", json!({}))
                 .unwrap().deserialize::<Value>().unwrap()
@@ -175,6 +180,20 @@ mod tests {
         let library = invoke(&main, local, "read_library", json!({})).unwrap()
             .deserialize::<Value>().unwrap();
         assert!(library["snapshot"].is_null());
+        let p_prev = invoke(&main, local, "platform_preview", json!({
+            "kind": "nintendoActivity",
+            "titles": [{"titleId":"0100999000001000","title":"测试果园","device":"Switch 2","activeDates":["2026-09-03"]}]
+        })).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(p_prev["platform"], "nintendo");
+        let p_done = invoke(&main, local, "platform_apply", json!({
+            "previewToken": p_prev["previewToken"],
+            "expectedManualVersion": entries["version"]
+        })).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(p_done["sources"].as_array().unwrap().len(), 1);
+        let library_after = invoke(&main, local, "read_library", json!({})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(library_after["snapshot"]["mode"], "personal");
+        assert_eq!(library_after["snapshot"]["sources"][0]["platform"], "nintendo");
         let demo = invoke(&main, local, "read_demo", json!({})).unwrap()
             .deserialize::<Value>().unwrap();
         assert_eq!(demo, snapshot);
@@ -182,6 +201,7 @@ mod tests {
         assert!(invoke(&main, local, "manual_list", json!({})).is_err());
         assert!(invoke(&main, local, "manual_apply", body).is_err());
         assert!(invoke(&main, local, "manual_backup_status", json!({})).is_err());
+        assert!(invoke(&main, local, "platform_status", json!({})).is_err());
     }
 
     #[test]
