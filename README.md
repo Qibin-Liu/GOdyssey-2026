@@ -1,5 +1,7 @@
 # GOdyssey v2
 
+**总规划交接**　Antigravity 请从[工程进度、首轮任务与验收清单](ANTIGRAVITY_HANDOFF.md)接手。文档汇总前后端、平台、美术和 Windows 交付的依赖关系。
+
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
 **2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
