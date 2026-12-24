@@ -1,0 +1,58 @@
+{
+  "draft": "psn-manual-1",
+  "annual": [
+    {
+      "source": "wrap-up",
+      "year": 2026,
+      "revision": 1,
+      "viewedOn": "2026-12-12",
+      "coverage": "partial",
+      "duration": { "value": "64", "unit": "hours", "precision": "displayed" },
+      "frequentTitles": ["渡海的白塔"],
+      "trophyMilestones": [{ "kind": "all", "count": 21 }]
+    },
+    {
+      "source": "wrap-up",
+      "year": 2026,
+      "revision": 2,
+      "viewedOn": "2026-12-23",
+      "coverage": "partial",
+      "duration": { "value": "71", "unit": "hours", "precision": "displayed" },
+      "frequentTitles": ["渡海的白塔", "石阶邮局"],
+      "trophyMilestones": [{ "kind": "all", "count": 25 }, { "kind": "platinum", "count": 1 }]
+    }
+  ],
+  "versions": [
+    { "id": "tower-a", "title": "渡海的白塔", "edition": "ps4" },
+    { "id": "tower-b", "title": "渡海的白塔", "edition": "ps5" },
+    { "id": "kite", "title": "风筝以北", "edition": "unspecified" }
+  ],
+  "lifetime": [
+    {
+      "source": "game-details",
+      "version": "tower-b",
+      "viewedOn": "2026-12-23",
+      "duration": { "value": "39.0", "unit": "hours", "precision": "displayed" }
+    },
+    {
+      "source": "game-details",
+      "version": "tower-a",
+      "viewedOn": "2026-12-23",
+      "duration": { "value": "0", "unit": "minutes", "precision": "displayed" }
+    }
+  ],
+  "trophies": [
+    {
+      "source": "trophy-details", "version": "tower-b", "group": "base", "id": "tower",
+      "grade": "silver", "earned": true, "earnedOn": "2026-08-04"
+    },
+    {
+      "source": "trophy-details", "version": "kite", "group": "base", "id": "turn",
+      "grade": "bronze", "earned": true, "earnedAt": "2025-12-31T16:15:00Z"
+    },
+    {
+      "source": "trophy-details", "version": "kite", "group": "extra", "id": "turn",
+      "grade": "gold", "earned": true, "earnedAt": "2026-09-01T01:15:00+10:00"
+    }
+  ]
+}
