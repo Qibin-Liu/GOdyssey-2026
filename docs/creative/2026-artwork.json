@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-24",
-  "scope": "三月改选《再贪一层》第四稿。四月已选宽袖小手，五月已选熊猫配色。七月和八月沿用第三稿，十月声画稿另见 ink-rain/selection.json。十一月《日落调频》选 L「赃款有主」构图。此处不改变发行资格。",
-  "source": "assets_review/year-2026-base-v07/candidates.json",
+  "scope": "已选七张静帧。三月《再贪一层》用第四稿，四月选宽袖小手，五月选熊猫配色。七月和八月用第三稿，十一月选 L，十二月《十二声开饭》选 B2「零点开席 · 十二道彩蛋」。十月声画稿另见 ink-rain/selection.json。选稿不改变发行资格。",
+  "source": "assets_review/year-2026-base-v08/candidates.json",
   "releaseEligible": false,
   "selected": [
     {
@@ -114,6 +114,27 @@
         "width": 2560,
         "height": 1440,
         "format": "webp"
+      },
+      "releaseEligible": false
+    },
+    {
+      "month": 12,
+      "choice": "A",
+      "title": "十二声开饭",
+      "id": "theme.2026.m12.background.chimes02b",
+      "version": "v02",
+      "key": "B2",
+      "variant": "零点开席 · 十二道彩蛋",
+      "status": "用户已选静帧",
+      "source": "assets_review/twelve-chimes-v02/candidates.json",
+      "preview": "assets_review/twelve-chimes-v02/index.html#B2",
+      "review": {
+        "file": "assets_review/twelve-chimes-v02/B2-full.jpg",
+        "bytes": 2643564,
+        "sha256": "2696acff1aec4b2721c791585471512d8b203c15c4b4e98f97c10cc2f49604f9",
+        "width": 2720,
+        "height": 1530,
+        "format": "mjpeg"
       },
       "releaseEligible": false
     }
