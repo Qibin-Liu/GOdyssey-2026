@@ -65,6 +65,16 @@
 
 ## 三、年度母版与月度舞台
 
+### T1 已交付的独立接口
+
+2026-12-24 · [月份注册表](../app/src/topics.ts)与[矢量占位组件](../app/src/topics/placeholder.tsx)已独立验证。开发机可打开[合成试景页](../assets_review/topic-stages/index.html)，选择八月或九月报告，再点下方 12 个场景切换。试景页使用 E1 统计模块和合成样本，单独保存在本机审阅目录。正式桌面版的标签选择逻辑由 T2 统一替换。
+
+- 在演示、个人视图中分别建立窗口内的 `TopicChoices`。调用 `topicRegistry.resolve(period, choices)`，用 `monthly` 显示胶片，用 `stage` 显示月景，用 `choice` 标识手选。`chooseTopic(choices, period, 'auto')` 返回只清除该年月手选的新集合。可通过 `createTopicRegistry(yearDefaults)` 按年月指定另一项注册主题。
+- 舞台只读场景配置。由 `stageLayers` 从当前可用的正式资产 ID 中选择媒体，解码失败后移除该 ID 并重新解析。无图用 `TopicPlaceholder`，无音轨保持静音。玩家信息层只取布局安全区和月报。三月试叠加、十一月试分栏，实际热区和素材需另行验收。
+- 在 `app/` 中运行 `node --test tests/topics.test.ts` 可复核 6 组测试，含 144 种月号与手选组合。本机断网 Edge 已验证两份合成报告的 24 种切换、各自重置、键盘操作、纯画面和 8 种窗口宽度。此项不涵盖 WebView2 正式入口、音视频播放或发行批准。
+
+### T2 接入边界
+
 | 接口 | 职责与依赖 |
 | --- | --- |
 | `TopicRegistry` | `defaults[01…12]` 必须齐全，`overrides[YYYY-MM]` 可选，均指向 `stages[topicId]`。条目只持主题名、缩略图、静帧、循环视频和音轨的稳定 ID，以及调色、安全区、触点与降级信息。无需读取主角标签、选题原作清单或档案。 |
