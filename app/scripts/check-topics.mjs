@@ -47,16 +47,18 @@ try {
   }
   const focus=locator=>locator.evaluate(el=>document.activeElement===el)
   const facts=()=>page.evaluate(()=>['.chapter-copy','.footprints'].map(s=>document.querySelector(s).textContent))
+  const safeRight = Object.fromEntries(topics.map(t => [t.id, t.layout.safeArea.x + t.layout.safeArea.width]))
   const checkCopy=async()=>{
-    const data=await page.evaluate(()=>{
+    const data=await page.evaluate(bounds=>{
       const b=document.querySelector('.book'),copy=b.querySelector('.chapter-copy').getBoundingClientRect()
+      const head=b.querySelector('header').getBoundingClientRect(),foot=b.querySelector('.footprints').getBoundingClientRect()
       const art=b.querySelector('.topic-image').getBoundingClientRect()
-      const split=b.dataset.layout==='split'
-      return {id:b.dataset.topic,right:copy.right,bound:split?art.left:innerWidth*.44,
-        topMargin:split?0:copy.top-art.top-art.height*.18,bottomMargin:split?0:art.top+art.height*.72-copy.bottom,
+      const split=b.dataset.layout==='split', id=b.dataset.topic
+      return {id,right:copy.right,bound:split?art.left:innerWidth*(bounds[id]??.44),
+        topMargin:copy.top-head.bottom,bottomMargin:foot.top-copy.bottom,artClear:foot.top-art.bottom,
         spill:document.documentElement.scrollWidth-innerWidth, y:document.documentElement.scrollHeight-innerHeight}
-    })
-    assert(data.right<=data.bound+1&&data.topMargin>=-1&&data.bottomMargin>=-1&&!data.spill&&!data.y,JSON.stringify(data))
+    }, safeRight)
+    assert(data.right<=data.bound+1&&data.topMargin>=-1&&data.bottomMargin>=-1&&data.artClear>=-1&&!data.spill&&!data.y,JSON.stringify(data))
   }
   const checkTour=async()=>{
     await ready()
@@ -105,7 +107,8 @@ try {
   await pick(10)
   await click('换台')
   await expect('.stage-touch[data-active]')
-  assert.doesNotMatch((await facts()).join(''),/旋钮|海湾的另一面/)
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.topic-image')).filter),'none')
+  assert.doesNotMatch((await facts()).join(''),/路况台|点歌台|新闻台|棕榈大道/)
   await click('跳过')
   assert.ok(await focus(button('换台')))
   await key('Space')
@@ -168,6 +171,12 @@ try {
   await click('完整')
   await page.setViewportSize({width:390,height:844})
   await click('换台')
+  assert.ok(await page.evaluate(()=>{
+    const art=document.querySelector('.topic-image').getBoundingClientRect()
+    const cap=document.querySelector('.stage-caption').getBoundingClientRect()
+    const copy=document.querySelector('.chapter-copy').getBoundingClientRect()
+    return cap.top>=art.bottom-1 && cap.bottom<=copy.top+2 && document.documentElement.scrollWidth===innerWidth
+  }),'窄窗字幕必须顺流位于插画下方且不回盖插画')
   await shot('narrow')
   await click('跳过')
   await click('切回演示')

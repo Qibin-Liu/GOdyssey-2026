@@ -19,8 +19,13 @@ test('场景保持等比，分栏右侧完整容纳插画，窄窗按钮独立�
         if (!stage.touch) { assert.equal(anchor,undefined); continue }
         if (!raw && w<=900) assert.equal(separate,true)
         if (!raw && w>900) {
-          assert.ok(image.x>w*.35 && image.y>=body.y && image.y+image.height<=body.y+body.height)
-          assert.ok(anchor)
+          const rightEdge = (stage.layout.safeArea.x + stage.layout.safeArea.width) * w
+          if (stage.layout.mode === 'split') {
+            assert.ok(image.x>w*.35 && image.y>=body.y && image.y+image.height<=body.y+body.height)
+          } else {
+            assert.ok(image.y>=-1e-8 && image.y+image.height<=body.y+body.height)
+          }
+          assert.ok(anchor && anchor[0] > rightEdge)
         }
         if (anchor) assert.deepEqual(anchor, project(image, stage.touch.anchor))
       }

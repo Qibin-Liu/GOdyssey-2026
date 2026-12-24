@@ -4,11 +4,14 @@ import type { TopicId, TopicStage } from '../topics.ts'
 // 胶片和大图共用同一张矢量底图。没有外部资源、文字或玩家数据。
 function Motif({ id, light, dark }: { id: TopicId, light: string, dark: string }) {
   switch (id) {
-    case 'snow-line':
+    case 'arcadia-open':
       return <g stroke={light} fill="none">
-        <path d="M350 346 Q600 336 702 120 Q824 242 980 132" stroke-width="4"/>
-        <path d="M665 340 L702 120 L739 340 M680 248 H724 M661 166 H743" stroke={dark} stroke-width="8"/>
-        <circle cx="702" cy="120" r="9" fill={light}/>
+        <ellipse cx="645" cy="142" rx="164" ry="38" transform="rotate(-17 645 142)" stroke-width="4" opacity=".82"/>
+        <path d="M742 36 L776 118 L754 166 L792 224" stroke-width="3.5" opacity=".75"/>
+        <circle cx="848" cy="242" r="30" fill={light} stroke={dark} stroke-width="4"/>
+        <path d="M845 272 Q838 326 822 396" stroke-width="2.5"/>
+        <path d="M708 352 Q768 308 828 352 Z" fill={light} stroke={dark} stroke-width="4"/>
+        <path d="M768 352 V434 M724 434 H814 L832 406" stroke={dark} stroke-width="7"/>
       </g>
     case 'auto-save':
       return <g fill={dark}>

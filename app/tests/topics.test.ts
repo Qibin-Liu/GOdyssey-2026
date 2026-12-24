@@ -29,7 +29,9 @@ test('手选只改当前档案的该年月，胶片跟随年月默认，恢复�
   const choices = chooseTopic(initial, '2026-03', 'sunset-radio')
   assert.equal(registry.resolve('2026-03', choices).monthly.id, 'ink-rain')
   assert.equal(registry.resolve('2026-03', choices).stage.id, 'sunset-radio')
-  assert.equal(registry.resolve('2025-03', choices).stage.id, 'snow-line')
+  assert.equal(registry.resolve('2025-03', choices).stage.id, 'arcadia-open')
+  assert.equal(registry.resolve('2025-03', new Map([['2025-03', 'snow-line']])).stage.id, 'arcadia-open')
+  assert.equal(createTopicRegistry(new Map([['2024-01', 'snow-line']])).resolve('2024-01').monthly.id, 'arcadia-open')
   assert.equal(registry.resolve('2025-03', demo).stage.id, 'one-more-floor')
   assert.equal(registry.resolve('2026-03', demo).stage.id, 'ink-rain')
   assert.equal(topicRegistry.resolve('2026-03').stage.id, 'one-more-floor')
@@ -86,10 +88,14 @@ test('只有可用 ID 才能播放，缺缩略图回静帧，缺静帧保留该�
   }
 })
 
-test('三月叠加与十一月分栏的文字范围有效，触点不占用左侧文字区域', () => {
+test('一月乐园、二月存档叠加与十一月分栏的文字范围有效，触点不占用左侧文字区域', () => {
+  assert.equal(topics[0].id, 'arcadia-open')
+  assert.equal(topics[0].title, '乐园照常营业')
+  assert.ok(topics[0].layout.safeArea.x + topics[0].layout.safeArea.width <= .375 + 1e-9)
+  assert.ok(topics[1].layout.safeArea.x + topics[1].layout.safeArea.width <= .375 + 1e-9)
   assert.equal(topics[2].layout.mode, 'overlay')
   assert.equal(topics[10].layout.mode, 'split')
-  assert.equal(topics[10].layout.safeArea.width, .35)
+  assert.ok(Math.abs(topics[10].layout.safeArea.x + topics[10].layout.safeArea.width - .35) < 1e-9)
   for (const t of topics) {
     const { x, y, width, height } = t.layout.safeArea
     assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1 && y + height <= 1)
