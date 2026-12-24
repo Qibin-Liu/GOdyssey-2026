@@ -37,7 +37,7 @@ test('连续日期证据和首玩决定故事，成就和天数限于该作', ()
   assert.doesNotMatch(derive(changed).months[1].story.text, /第一次/)
 })
 
-test('生涯和跨月窗口不加到当月，缺覆盖就隐藏小计及分布', () => {
+test('生涯和跨月窗口不加到当月，缺覆盖保留已知小计并隐藏分布', () => {
   const s = sample()
   const tides = s.sources[0].games[0]
   tides.lifetimeSeconds = 1000000
@@ -45,8 +45,8 @@ test('生涯和跨月窗口不加到当月，缺覆盖就隐藏小计及分布',
   delete s.sources[1].completePlayWindows
   const view = derive(s)
   assert.equal(view.months[0].hero?.seconds, 38*3600)
-  assert.equal(view.months[0].seconds, undefined)
-  assert.equal(view.seconds, undefined)
+  assert.deepEqual(view.months[0].duration, { kind: 'subtotal', seconds: 86 * 3600 })
+  assert.deepEqual(view.duration, { kind: 'subtotal', seconds: 127 * 3600 })
   assert.deepEqual(view.breakdown, [])
   s.windows.aug.zone = 'UTC'
   assert.deepEqual(derive(s).months.map(m => m.number), [9])

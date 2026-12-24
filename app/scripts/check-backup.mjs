@@ -47,7 +47,7 @@ async function open(name, mode = '') {
       },
       async library() {
         called('library')
-        return platform
+        return mode === 'platform' && restored ? platform : { status: { state:'unbound',failures:[] }, snapshot:null }
       },
       async apply(request) {
         // 日志只保留方法与动作，不记录输入字段或令牌。

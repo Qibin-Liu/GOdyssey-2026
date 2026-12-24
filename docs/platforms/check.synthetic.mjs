@@ -66,12 +66,14 @@ test('生涯、占比、解锁都不补月秒数', () => {
   assert.equal(aug.hero.unlocks, 1)
   assert.equal(aug.hero.seconds, undefined)
   assert.equal(aug.seconds, undefined)
-  // 当前演示只读整月秒数、日期和解锁。移除占比后，孤立事件也不证明游玩。
+  assert.equal(aug.heroBasis, 'share')
+  // 移除占比后，孤立事件也不证明游玩。
   delete source.timeShares
   assert.equal(derive(model).months[0].played, 0)
   const personal = personalReport(empty, asLibrary(example()))
   assert.equal(personal.career.seconds, 120 * hour)
-  assert.equal(personal.years.length, 0)
+  assert.equal(personal.years[0].months[0].rows[0].shares[0].fraction, 0.23)
+  assert.deepEqual(personal.years[0].months[0].duration, { kind: 'unknown' })
 })
 
 // 下列标签只为本地验收而设，不模拟 Valve 返回值，也不解析链接或网页。
@@ -103,7 +105,7 @@ function twoSteamYears() {
   return model
 }
 
-test('Steam 同作跨年占比各用各的分母，补到旧年精确秒数后才有第二个八月', () => {
+test('Steam 同作跨年占比各用各的分母，精确秒数只补到旧年已有的八月', () => {
   const model = twoSteamYears()
   const report = () => personalReport(empty, asLibrary(model))
   const byYear = () => report().years.map(y => [y.key, y.months.map(m => [m.key, m.seconds])])
@@ -113,7 +115,8 @@ test('Steam 同作跨年占比各用各的分母，补到旧年精确秒数后�
     assert.equal(windows[window].zone, windows[ofWindow].zone)
     assert.ok(windows[ofWindow].from <= windows[window].from && windows[window].until <= windows[ofWindow].until)
   }
-  assert.deepEqual(byYear(), [['2026', [['2026-08', 5 * hour]]]])
+  assert.deepEqual(byYear(), [['2026', [['2026-08', 5 * hour]]], ['2025', [['2025-08', undefined]]]])
+  assert.equal(report().years[1].months[0].hero.shares[0].fraction, 0.31)
   model.sources[0].games[0].play.push({ window: 'aug25', seconds: 2 * hour })
   assert.deepEqual(byYear(), [['2026', [['2026-08', 5 * hour]]], ['2025', [['2025-08', 2 * hour]]]])
   assert.equal(report().career.seconds, 120 * hour)
@@ -134,7 +137,7 @@ test('重放与包含的日明细不累加，单作完整不声明来源完整',
   game.play = [...seen.values()]
   const aug = derive(model).months[0]
   assert.equal(aug.hero.seconds, 5 * hour)
-  assert.equal(aug.seconds, undefined)
+  assert.deepEqual(aug.duration, { kind: 'subtotal', seconds: 5 * hour })
   const personal = personalReport(empty, asLibrary(model))
   assert.equal(personal.years[0].months[0].seconds, 5 * hour)
   assert.equal(personal.career.seconds, 120 * hour)
@@ -204,7 +207,7 @@ test('同名异源不自动合并，明确关联只合并作品数，时长限�
   assert.equal(derive(model).months[0].played, 1)
   const month = personalReport(empty, asLibrary(model)).years[0].months[0]
   assert.deepEqual([month.played, month.sources, month.seconds], [1, 2, 21600])
-  assert.equal(derive(model).months[0].seconds, undefined)
+  assert.deepEqual(derive(model).months[0].duration, { kind: 'subtotal', seconds: 21600 })
 })
 
 test('跨月时段或其他日历不拆秒数，明确的 UTC 月界按报告时区解释', () => {
@@ -216,7 +219,10 @@ test('跨月时段或其他日历不拆秒数，明确的 UTC 月界按报告时
   model.windows.otherZone = { ...model.windows.aug, zone: 'UTC' }
   model.sources[0].games[0].play = [{ window: 'overlap', seconds: 500 }, { window: 'otherZone', seconds: 20000 }]
   assert.equal(derive(model).months[0].hero.seconds, undefined)
-  assert.deepEqual(personalReport(empty, asLibrary(model)).years, [])
+  const aug = personalReport(empty, asLibrary(model)).years[0].months[0]
+  assert.equal(aug.key, '2026-08')
+  assert.equal(aug.seconds, undefined)
+  assert.equal(aug.hero.unlocks, 1)
 })
 
 // 旧实验的纯合成反例。这里手工写出获准进入快照的结果，用来核对消费层。
@@ -259,7 +265,9 @@ test('Xbox 累计、仅知日期的解锁和跨月接收日期不能组成月时
   assert.equal(game.play, undefined)
   const report = personalReport(empty, asLibrary(xbox))
   assert.equal(report.career.seconds, 15300)
-  assert.deepEqual(report.years, [])
+  const aug = report.years[0].months[0]
+  assert.equal(aug.heroBasis, 'unlocks')
+  assert.deepEqual([aug.footprintCount, aug.played, aug.seconds], [1, 0, undefined])
 })
 
 // 模拟两次提交相同的、已经核实的逐日合计。两次窗口 ID 不同，日历和时间范围相同。
@@ -301,7 +309,8 @@ test('同作两份相同日合计只选一次，生涯、占比、成就均不�
   game.play = game.play.slice(0, 2)
   assert.deepEqual(collect(), repeat)
   delete game.play
-  assert.deepEqual(collect().years, [])
+  const feb = collect().years[0].months[0]
+  assert.deepEqual([feb.hero.shares[0].fraction, feb.hero.unlocks, feb.seconds], [0.2, 3, undefined])
   assert.equal(collect().career.seconds, 100 * hour)
 })
 

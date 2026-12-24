@@ -29,7 +29,7 @@ const client: Client = {
     if (scenario === 'delayed') await new Promise(resolve => setTimeout(resolve, 700))
     return response()
   },
-  async library() { return platform },
+  async library() { return withPlatform ? platform : { status: { state: 'unbound', failures: [] }, snapshot: null } },
   async apply(req) {
     if (scenario === 'stale' && once) {
       once = false

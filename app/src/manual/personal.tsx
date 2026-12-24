@@ -7,8 +7,8 @@ import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
 import { chooseSkin, sceneFor, type Annual, type Preferences } from '../theme.ts'
 import { Deletion, Dialog, Editor, Entries, Review, type Issue, type Panel } from './editor.tsx'
-import { stamp, type Action, type Client, type Library, type ManualList, type Request } from './model.ts'
-import { personalReport, type PersonalReport } from './report.ts'
+import { stamp, type Action, type Client, type ManualList, type Request } from './model.ts'
+import { derivePersonal, type PersonalReport } from './report.ts'
 import { current, Duration, moveMonth, Ranking, Timeline, type Cursor } from './timeline.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
 import { ArchiveCenter, ArchiveLink } from './archive-view.tsx'
@@ -20,28 +20,6 @@ async function readHealth(client: Client) {
   if (!client.archive) return
   try { return checkedArchive(await client.archive.status()) }
   catch { return undefined }
-}
-
-async function derivePersonal(client: Client, list: ManualList): Promise<Data> {
-  let library: Library | undefined
-  let alert = ''
-  if (list.works.some(w => w.platformGames.length)) {
-    try {
-      library = await client.library()
-      if (!library.snapshot) alert = '平台快照不可用，当前仅展示手填记录。'
-      else if (library.status.state === 'recovery') alert = '正在展示平台只读副本，可能早于最近一次同步。'
-      else if (library.status.state === 'stale' || library.status.failures.length) alert = '部分平台未更新，保留最近确认的记录。'
-    } catch {
-      alert = '未能读取平台快照，当前仅展示手填记录。'
-    }
-  }
-  try {
-    return { list, report: personalReport(list, library), alert }
-  } catch {
-    // 统计超出安全整数范围等情况不能伪装成写入失败，也不能锁死记录管理。
-    const report = personalReport({ ...list, entries: [], works: [] })
-    return { list, report, alert: '暂时无法计算统计。可在管理记录中核对时长和来源。' }
-  }
 }
 
 function panelTitle(panel: Panel, view: ReturnType<typeof current>) {

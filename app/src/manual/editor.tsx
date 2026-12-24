@@ -141,7 +141,7 @@ export function Editor({ entry, month, list, busy, temporary, submit, cancel, fe
 function EntryLabel({ entry }: { entry: Input }) {
   return <>
     <strong>{entry.title}</strong>
-    <span>{period(entry)} · {formatTime(entry.minutes * 60)}</span>
+    <span>{period(entry)} · {entry.minutes === null ? '仅记足迹' : formatTime(entry.minutes * 60)}</span>
     <span>手填 · {entry.device} · {entry.source}</span>
   </>
 }
@@ -154,8 +154,8 @@ function Conflicts({ conflicts, list, input, report }: {
     const linked = list.works.find(w => w.platformGames.some(p => p.sourceId === c.sourceId && p.gameId === c.gameId))
     const origin = linked && conflictOrigin(report, linked, input, c)
     return <li key={index}>{conflictNames[c.kind]}
-      {other && <> · {other.title} · {other.source} · {period(other)} · {formatTime(other.minutes * 60)}</>}
-      {linked && <> · {linked.title} · {origin
+      {other && <> · {other.title} · {other.source} · {period(other)} · {other.minutes === null ? '仅记足迹' : formatTime(other.minutes * 60)}</>}
+      {linked && <> · {linked.title} · {origin?.seconds !== undefined
         ? `${origin.source} · ${input.date?.slice(0, 7) ?? '生涯'} 已知 ${formatTime(origin.seconds)}`
         : linked.platformGames.filter(p => p.sourceId === c.sourceId).map(p => platformName(p.platform)).join('、')}</>}
     </li>

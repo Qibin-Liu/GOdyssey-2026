@@ -26,7 +26,8 @@ export function monthText(key: string) {
   return key.slice(5) + ' 月'
 }
 
-export function Duration({ seconds }: { seconds: number }) {
+export function Duration({ seconds }: { seconds?: number }) {
+  if (seconds === undefined) return null
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60
   return <span class="duration">
     {h > 0 && <Stat n={h} label="小时" />}

@@ -65,7 +65,7 @@ test('同来源跨设备保留设备标签，来源名按空白和大小写归�
   assert.equal(career.hero?.sources[0].seconds, 10800)
 })
 
-test('日期跨年独立展示，月榜按时长排序，天数按日期去重', () => {
+test('日期跨年独立展示，完整月值先于日小计，跨来源天数按实际日期去重', () => {
   const day = example({ precision: 'day', date: '2024-02-29', minutes: 35 })
   const report = personalReport(sample([
     day, { ...day, id: 'day2', source: '乙', minutes: 30 },
@@ -76,9 +76,9 @@ test('日期跨年独立展示，月榜按时长排序，天数按日期去重',
   assert.deepEqual(report.years.map(y => y.key), ['2024', '2023'])
   assert.deepEqual(report.years[0].months.map(m => m.key), ['2024-01', '2024-02'])
   const feb = report.years[0].months[1]
-  assert.equal(feb.hero?.days, 2)
-  assert.equal(feb.hero?.seconds, 4500)
-  assert.equal(feb.rows[1].seconds, 4200)
+  assert.equal(feb.hero?.seconds, 4200)
+  assert.equal(feb.rows[1].days, 2)
+  assert.deepEqual(feb.rows[1].duration, { kind: 'subtotal', seconds: 4500 })
 })
 
 test('累计仅计生涯，已包含明细仍入月榜；核对前、备查和遗漏不累计', () => {

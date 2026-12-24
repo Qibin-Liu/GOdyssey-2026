@@ -4,7 +4,7 @@ import type { ArchiveClient } from './archive.ts'
 
 export type Precision = 'day' | 'month' | 'lifetime'
 export type Input = {
-  title: string, device: string, source: string, minutes: number, precision: Precision,
+  title: string, device: string, source: string, minutes: number | null, precision: Precision,
   date?: string, days?: number, status?: string, note?: string, workId?: string
 }
 export type Conflict = {
@@ -58,7 +58,8 @@ export function stamp() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
 }
 
-export function formatTime(seconds: number) {
+export function formatTime(seconds?: number) {
+  if (seconds === undefined) return ''
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60) % 60
   return [hours && hours + ' 小时', minutes && minutes + ' 分钟', seconds % 60 && (seconds % 60) + ' 秒']
@@ -80,7 +81,8 @@ export function localMonth(date = new Date()) {
 export function makeDraft(month = localMonth(), entry?: Entry): Draft {
   return {
     title: entry?.title ?? '', device: entry?.device ?? '', source: entry?.source ?? '',
-    hours: entry ? String(Math.floor(entry.minutes / 60)) : '', minutes: entry ? String(entry.minutes % 60) : '',
+    hours: entry?.minutes != null ? String(Math.floor(entry.minutes / 60)) : '',
+    minutes: entry?.minutes != null ? String(entry.minutes % 60) : '',
     precision: entry?.precision ?? 'month', month: entry?.date?.slice(0, 7) ?? month,
     day: entry?.precision === 'day' ? entry.date! : '', days: entry?.days?.toString() ?? '',
     status: entry?.status ?? '', note: entry?.note ?? '', workId: entry?.workId ?? ''
