@@ -81,6 +81,25 @@
 | 静音并开启减少动态 | 一句字幕配一处静态变化，不靠闪灯、颜色或音高辨认。后视镜能看清领结与白花。 |
 | 播报中途翻月再回来 | 旧声音和等待播放的声音都停止。回来后仍看得见上次的频道，声音等主动操作再恢复。 |
 
+## 十二月《十二声开饭》· B2 零点开席
+
+[点餐盘看十二个月](../../assets_review/twelve-chimes-v02/index.html) · [2720 × 1530 原图](../../assets_review/twelve-chimes-v02/B2-full.jpg) · [上一轮三稿](../../assets_review/twelve-chimes-v01/index.html#B)
+
+用户喜欢 B，沿用它的红桌布、瓷盘和金叉勺，做了一张按钟点藏月份的候选。点小食或下方月份键即可回看当月插画，十二点回看原 B。按 V 对照原稿，按 R 试排合成月报。原画与月报共用左侧桌布，窄窗移到图下。纯画面保留全盘。
+
+| 钟点与月份 | 小食 | 钟点与月份 | 小食 |
+| --- | --- | --- | --- |
+| [01 雪线来电](../../assets_review/twelve-chimes-v02/index.html#m01) | 橘子听筒糖 | [07 满港等一拍](../../assets_review/twelve-chimes-v02/index.html#m07) | 黑旗帆船蛋糕 |
+| [02 谁在替我存档](../../assets_review/twelve-chimes-v02/index.html#m02) | 打字机黑巧 | [08 五塔传声](../../assets_review/twelve-chimes-v02/index.html#m08) | 五色糖塔挞 |
+| [03 再贪一层](../../assets_review/twelve-chimes-v02/index.html#m03) | 金剑巧克力牌 | [09 秋天往上落](../../assets_review/twelve-chimes-v02/index.html#m09) | 银杏红晶冻 |
+| [04 月背照相馆](../../assets_review/twelve-chimes-v02/index.html#m04) | 蓝镜头方糖 | [10 比雨快一刀](../../assets_review/twelve-chimes-v02/index.html#m10) | 倒月双刃酥 |
+| [05 出弯见雪山](../../assets_review/twelve-chimes-v02/index.html#m05) | 熊猫车曲奇 | [11 日落调频](../../assets_review/twelve-chimes-v02/index.html#m11) | 鳄鱼软糖 |
+| [06 第七扇窗](../../assets_review/twelve-chimes-v02/index.html#m06) | 金领结礼服巧克力 | [12 十二声开饭](../../assets_review/twelve-chimes-v02/index.html#m12) | 星树姜饼 |
+
+**交互交接**　四点钟的方糖现在更像蓝白相机。当前点按只看四月，年终开席动作另行试做，避免与翻月冲突。候选清单记录了按图宽、图高归一化的十二个点位。已逐项试点并核对月份，在 1280 × 720 和 470 × 889 检查图文避让。选稿页无声，尚未替换年度画册或正式资产。
+
+Google Flow Ultra 使用 Nano Banana 3，只引用图库中的 B，提交一张 16∶9、2K、高质量图片，提交前显示 0 点数。已校验原片与选稿页内嵌图一致。其他月份的对照图在本地取自第七版画册。
+
 ## 十二月《十二声开饭》· 节日三稿
 
 [离线选稿页](../../assets_review/twelve-chimes-v01/index.html) · [三稿合看](../../assets_review/twelve-chimes-v01/contact.jpg) · [与茶杯小镇对照](../../assets_review/twelve-chimes-v01/index.html#all)
