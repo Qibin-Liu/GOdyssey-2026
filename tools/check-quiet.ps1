@@ -1,0 +1,77 @@
+#requires -Version 7.5
+# 在本机使用合成数据。无桌面宿主、无用户浏览器、无安装或联网回退。
+[CmdletBinding()]
+param([switch] $UI, [switch] $Backend)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = Split-Path -Parent $PSScriptRoot
+$app = Join-Path $root 'app'
+
+function Invoke-QuietBrowserChecks {
+    # 独立构建目录防止并行开发者的 dist、preview 和测试结果被覆盖。
+    $checks = Join-Path $app '.checks'
+    $null = [IO.Directory]::CreateDirectory($checks)
+    if ((Get-Item -LiteralPath $checks -Force).LinkType) { throw '测试目录不能是链接。' }
+    $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
+    $scratch = Join-Path $work 'app'
+    $suites = @('ui', 'manual', 'monthly', 'backup')
+    $saved = @{}
+    $null = New-Item -ItemType Directory -Path $work
+    try {
+        foreach ($key in 'PWDEBUG', 'BROWSER_CHANNEL', 'GODYSSEY_NATIVE_TEST_SESSION') {
+            $saved[$key] = [Environment]::GetEnvironmentVariable($key)
+            [Environment]::SetEnvironmentVariable($key, $null)
+        }
+        $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
+            'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json')
+        foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
+        foreach ($dir in 'app/src','app/tests','app/demo-art') {
+            $files += Get-ChildItem -LiteralPath (Join-Path $root $dir) -Recurse -File |
+                Where-Object { $_.Extension -in '.ts','.tsx','.html','.css','.woff2','.webp' -or $_.Name -eq 'OFL.txt' } |
+                ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
+        }
+        foreach ($relative in $files) {
+            $source = Get-Item -LiteralPath (Join-Path $root $relative)
+            if ($source.LinkType) { throw '测试输入不能是链接。' }
+            $target = Join-Path $work $relative
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $target))
+            [IO.File]::Copy($source.FullName, $target)
+        }
+        Push-Location -LiteralPath $scratch
+        try {
+            foreach ($kind in 'preview','desktop','manual-test') { node scripts/build.mjs $kind }
+            foreach ($suite in $suites) {
+                $script = "scripts/check-$suite.mjs"
+                $body = Get-Content -LiteralPath $script -Raw
+                if ($body -notmatch 'headless\s*:\s*true' -or $body -notmatch 'offline\s*:\s*true' -or
+                    $body -notmatch '--mute-audio' -or $body -match 'launchPersistentContext|\.pause\(') {
+                    throw "$script 未满足无头、断网、静音及临时配置要求，停止检查。"
+                }
+                node $script
+            }
+        } finally { Pop-Location }
+    } finally {
+        foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+        $target = Get-Item -LiteralPath $work -Force
+        if ($target.Parent.FullName -ne $checks -or $target.Name -notmatch '^quiet-[a-f0-9]{32}$' -or
+            $target.LinkType -or (Get-Item -LiteralPath $checks -Force).LinkType) {
+            throw '临时目录发生变化，已停止清理。'
+        }
+        Remove-Item -LiteralPath $target.FullName -Force -Recurse
+    }
+}
+
+Push-Location -LiteralPath $root
+try {
+    & ./docs/contracts/check.ps1
+    node --test docs/platforms/check.synthetic.mjs
+    Push-Location -LiteralPath $app
+    try {
+        node node_modules/typescript/bin/tsc --noEmit
+        node --test --test-concurrency=2 'tests/*.test.ts'
+    } finally { Pop-Location }
+    if ($Backend) { cargo test --workspace --frozen --quiet --jobs 2 -- --test-threads=2 }
+    if ($UI) { Invoke-QuietBrowserChecks }
+    Write-Output "后台检查通过。无头界面 $($UI.IsPresent)，Rust $($Backend.IsPresent)。未启动原生窗口。"
+} finally { Pop-Location }
