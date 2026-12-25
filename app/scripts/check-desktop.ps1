@@ -1,5 +1,5 @@
 ﻿# 在 Windows PowerShell 5.1 执行。仅操作本脚本启动的独立演示窗口。
-param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown, [switch] $Migration)
+param([switch] $Manual, [switch] $Experience, [switch] $Archive, [switch] $Unknown, [switch] $Migration, [switch] $Platforms)
 # 隔离的档案目录和 Hidden 启动参数均不能隔离桌面。先拒绝，再加载 UIA 或创建任何测试文件。
 if ($env:GODYSSEY_NATIVE_TEST_SESSION -cnotin @('isolated', 'foreground')) {
     [Console]::Error.WriteLine('已阻止原生窗口测试。请改用无头检查 npm run test:ui 或 npm run test:manual。仅独立系统会话或明确获准的前台时段可声明 GODYSSEY_NATIVE_TEST_SESSION。')
@@ -8,7 +8,7 @@ if ($env:GODYSSEY_NATIVE_TEST_SESSION -cnotin @('isolated', 'foreground')) {
 if ($Migration -and $Unknown) { throw 'Select either -Migration or -Unknown.' }
 if ($Migration) { $Unknown = $true }
 if ($Unknown) { $Manual = $true }
-if (($Manual -and $Experience) -or ($Archive -and ($Manual -or $Experience))) { throw 'Use one mode per process' }
+if (@(@($Manual, $Experience, $Archive, $Platforms) | Where-Object { $_ }).Count -gt 1) { throw 'Use one mode per process' }
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type -TypeDefinition @'
@@ -38,7 +38,7 @@ function Get-DemoFileDigest([string] $path) {
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $check = Join-Path $root '.checks'
 $run = Join-Path $check ('isolated-' + [Guid]::NewGuid().ToString('N'))
-$program = if ($Manual -or $Archive) { 'examples\isolated.exe' } elseif ($Experience) { 'examples\experience.exe' } else { 'godyssey-demo.exe' }
+$program = if ($Manual -or $Archive -or $Platforms) { 'examples\isolated.exe' } elseif ($Experience) { 'examples\experience.exe' } else { 'godyssey-demo.exe' }
 $built = Join-Path $root ('src-tauri\target\debug\' + $program)
 $source = $built
 if ($Experience) {
@@ -52,7 +52,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 Copy-Item -LiteralPath $source -Destination $exe
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $check 'webview-test'
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--mute-audio --force-renderer-accessibility --disable-background-networking --disable-sync --disable-component-update'
-if ($Archive -or $Unknown) {
+if ($Archive -or $Unknown -or $Platforms) {
     # 只在离屏取证时使用软件合成，避免 PrintWindow 遗漏独立的 GPU 对话框图层。
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS += ' --disable-gpu --disable-backgrounding-occluded-windows'
 }
@@ -116,7 +116,7 @@ function Assert-DemoText([string[]] $expected, [string[]] $absent = @()) {
 }
 
 function Save-DemoWindow([string] $name) {
-    if ($Archive -or $Unknown) { Start-Sleep -Milliseconds 620 }
+    if ($Archive -or $Unknown -or $Platforms) { Start-Sleep -Milliseconds 620 }
     $rect = New-Object DemoWindow+Rect
     $handle = $process.MainWindowHandle
     if (![DemoWindow]::GetClientRect($handle, [ref]$rect)) { throw 'No client area' }
@@ -124,7 +124,7 @@ function Save-DemoWindow([string] $name) {
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $dc = $graphics.GetHdc()
     try {
-        if ($Archive -or $Unknown) {
+        if ($Archive -or $Unknown -or $Platforms) {
             [void][DemoWindow]::PrintWindow($handle, $dc, 3)
             Start-Sleep -Milliseconds 240
         }
@@ -353,6 +353,64 @@ function Test-ExperienceFlow {
     Write-Output 'PASS: WebView2 read_demo, tour, modes, exhibit, single lock and landing, Web Audio, inspector, restored September'
 }
 
+function Test-PlatformsFlow {
+    if (Test-Path -LiteralPath (Join-Path $run 'isolated-test-data')) { throw 'Demo touched personal profile root' }
+    Assert-DemoText @('8月、9月小计','127小时','10款游戏')
+    Invoke-DemoButton '我的报告'
+    Invoke-DemoButton '平台与导入'
+    Assert-DemoText @('平台与导入','Steam','PSN','Xbox','Switch/Switch2','未接入')
+
+    # 1. 默认 Steam Replay 页签：预览 -> 放弃预览（核验零落盘） -> 再次预览并确认写入本机档案
+    Invoke-DemoButton '生成内存预览'
+    Assert-DemoText @('核对平台预览差异','占比2条','与现有手填无时长冲突')
+    Invoke-DemoButton '放弃预览'
+    Assert-DemoText @('平台与导入','未接入')
+    $profileDir = Join-Path $run 'isolated-test-data\profiles\p-local'
+    if ((Test-Path -LiteralPath (Join-Path $profileDir 'library.sqlite3')) -or
+        (Test-Path -LiteralPath (Join-Path $profileDir 'library_snapshot.json'))) {
+        throw 'Canceled platform preview wrote platform files to disk.'
+    }
+    Invoke-DemoButton '生成内存预览'
+    Invoke-DemoButton '确认写入本机档案'
+    Assert-DemoText @('Steam','已写入本机档案','1个来源')
+    if (!(Test-Path -LiteralPath (Join-Path $profileDir 'library_snapshot.json'))) {
+        throw 'Expected library_snapshot.json after confirming Steam Replay apply.'
+    }
+    Write-Output 'PASS: WebView2 Steam Replay preview, cancel zero-write verified, confirmed apply'
+
+    # 2. Switch / Switch 2 页签：填入合成作品与活动日 -> 验证按契约隐藏且不写入系统成就 -> 确认写入本机档案
+    Invoke-DemoButton '平台与导入'
+    Assert-DemoText @('0款·2项占比')
+    Invoke-DemoButton 'Switch / Switch 2'
+    Set-ManualField '游戏名称' 'Clockwork Orchard'
+    Set-ManualField '官方约数/门槛提示（选填，如「至少 50 小时」，不会折算为秒数）' '至少 50 小时'
+    Set-ManualField '活跃打卡日期（逗号分隔 YYYY-MM-DD）' '2026-09-03'
+    Invoke-DemoButton '生成内存预览'
+    Assert-DemoText @('核对平台预览差异','Nintendo来源按契约隐藏且不写入系统成就','ClockworkOrchard','至少50小时','未折算为精确秒数')
+    Invoke-DemoButton '确认写入本机档案'
+    Assert-DemoText @('Switch/Switch2','已写入本机档案','已记录3个月','1款游戏','2个来源','ClockworkOrchard') @('127小时','解锁','成就')
+    Write-Output 'PASS: WebView2 Switch / Switch 2 activity preview, zero-unlock contract verified, confirmed apply'
+
+    # 3. 杀掉进程并在同一 $run 目录冷重启 isolated.exe -> 验证平台快照持久化可读 & 127 小时演示完全隔离
+    if (!$process.HasExited) {
+        $process.Kill()
+        [void]$process.WaitForExit(5000)
+    }
+    $script:process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -WorkingDirectory $run
+    [void](Find-DemoElement '我的报告' $true)
+    Assert-DemoText @('8月、9月小计','127小时','10款游戏') @('ClockworkOrchard','已写入本机档案')
+    Invoke-DemoButton '我的报告'
+    Assert-DemoText @('已记录3个月','1款游戏','2个来源','ClockworkOrchard') @('127小时','潮汐之外','解锁','成就')
+    Invoke-DemoButton '平台与导入'
+    Assert-DemoText @('0款·2项占比','1款')
+    Invoke-DemoButton '关闭'
+    Invoke-DemoButton '切回演示'
+    [void](Find-DemoElement '进入 08 月' $true)
+    Assert-DemoText @('8月、9月小计','127小时','10款游戏') @('ClockworkOrchard','已写入本机档案','已记录3个月')
+    Save-DemoWindow 'desktop-platforms'
+    Write-Output 'PASS: cold restart in same isolated directory preserved platform snapshot, demo 127h completely isolated'
+}
+
 try {
     [void](Find-DemoElement '进入 08 月' $true)
     if ($Archive) {
@@ -367,6 +425,7 @@ try {
     }
     if ($Manual) { Test-ManualFlow; return }
     if ($Experience) { Test-ExperienceFlow; return }
+    if ($Platforms) { Test-PlatformsFlow; return }
     Start-Sleep -Milliseconds 650
     Assert-DemoText @('8月、9月小计', '127小时', '10款游戏')
     Save-DemoWindow 'desktop-A1'
@@ -395,6 +454,7 @@ try {
     if ($Archive -and !$process.HasExited) { Save-DemoWindow 'archive-diagnostic' }
     if ($Manual -and !$process.HasExited) { Save-DemoWindow 'native-diagnostic' }
     if ($Experience -and !$process.HasExited) { Save-DemoWindow 'experience-diagnostic' }
+    if ($Platforms -and !$process.HasExited) { Save-DemoWindow 'platforms-diagnostic' }
     throw
 } finally {
     Close-TestHost
