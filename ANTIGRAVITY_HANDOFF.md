@@ -1,88 +1,76 @@
-# GOdyssey v2 总规划与 Antigravity 接手指南
+# GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-2026-12-24（北京时间） · 本机工程 `D:\GOdyssey` · `main` · 本轮复核基线 `1eb82a2`
+**最后更新**：2026-12-25 14:20（北京时间） · **工作区**：`D:\GOdyssey` · **分支**：`main`（工作区干净，未配置远端，仅本地提交）
 
-**用户将总规划和后续工程协调交给 Antigravity。** 用中文沟通。目标是在 2026 年 12 月 31 日前交付能离线使用、可在另一台 Windows 电脑双击运行的个人游戏编年史。先保护已能运行的功能，逐项列明尚未完成的接入和发行验收。本文可单独交接，仓库内的链接供深入核对。
+本文是 **Codex 主会话**、**Antigravity 规划/工程/艺术会话** 与 **OpenCode 隔离沙盒 worker** 之间切换时的**磁盘唯一事实源（Single Source of Truth）**。任何一方接手或交班前，**必须先读本文、`git status --short --branch` 与 `git log -n 8 --oneline`**，严禁基于 12 月 24 日旧基线（`1eb82a2`）重复施工或回退已封板模块。
 
-## 接手后的第一条指令
+---
 
-> 请在现有 GOdyssey 工作区继续。先读 [README](README.md)、[协作约定](AGENTS.md) 和本文件，核对最新提交、未提交改动及各负责人的在途工作。先用合成用例修复生涯解锁丢失，另安排独立人员试排一月、二月、十一月。若同一文件有人在改，先协调唯一写入人。测试全程后台静音。首轮回报复现结果、修改范围、本地提交、可查看的预览、未验项和需要我拍板的事项。不要登录、读取私人档案或密钥、上传素材、调用付费服务或发布。
+## 一、给 Codex 接手的第一条指令（可直接复制）
 
-**先处理两个具体差异。** 现有测试记录了一个已知错误，全部通过也可能漏报生涯解锁。全年美术已全部选定，但应用里的十二个月景仍是静音矢量占位。第三节列出验收条件。[平台专题](docs/platforms/ANTIGRAVITY_HANDOFF.md)与[全年美术](docs/creative/2026-HANDOFF.md)各自限定该分支的任务。项目级优先级由接任总规划协调。
+> 请在 `D:\GOdyssey` 工作区接手主工程总控。先读 `ANTIGRAVITY_HANDOFF.md`、`README.md` 与 `AGENTS.md`，并核对 `git status --short --branch`、`git log -n 12 --oneline` 与 `git lfs status`。
+> 12 月 24 日交接单中的全部核心缺口（生涯解锁独立聚合、2026 全年 12 幅 2K 实图晋升绑定与三母版舞台、十月 `v07` 清锋与 12 章 `<StageFx />` + 默认静音可选 0-MB WebAudio 触点微音效、四平台两阶段预览与事务入库、Steam Replay `.html` 离线提取、PSN 官方 `.xlsx` 加固解析、多平台批量粘贴、WebView2 离线预检与 `GOdyssey-Data/` 便携模式、32 组对抗证据向量及 7 套无头 Edge 含 WCAG 2.2 AA 巡检、`7/7` 原生 WebView2 套件、`12/12 PASS` Windows Release 便携包）**均已在 `main` 完成交付并通过验证**。
+> 请保护现有已封板契约与测试（不要改动 `Cargo.toml` / `Cargo.lock`，测试默认走 `./tools/check-quiet.ps1` 后台静音），先只读汇报你核对到的当前 `HEAD` 状态，并等待我决定下一步是做「本机个人真实数据首轮试导」还是「异机 Windows 双击终验问题收口」。未经我逐项明确同意，不要读取私人文件、发起真实平台请求或弹窗。
 
-## 一、已经拍板的产品决定
+---
 
-| 范围 | 延续的决定 |
-| --- | --- |
-| 使用流程 | 首次启动直接看合成演示。「我的报告」进入本机个人视图，允许无账号手填、切回演示、切换生涯与具体年份。Steam、PSN、Xbox、Switch / Switch 2 各自可选。单源失败保留上次有效快照。 |
-| 视觉与叙事 | 总览默认 A1 融合版，保留 A2 典藏。01–12 自然月共用阅读骨架，胶片显示当月默认图。选择顺序为当前档案的年月手选 → 年月覆盖 → 自然月 → 同月占位。换景与重置只改当前年月。舞台与玩家信息分层，创作灵感不能生成记录或影响主角。 |
-| 统计 | 主角依次参考精确时长、同分母可比占比、活跃天数和去重解锁。无时长仍可成章，纯解锁标「有解锁记录」。完全未知隐藏时长，部分已知标「已知时长小计」，明确 0 保留。生涯累计不拆月，百分比不换算小时。任天堂隐藏成就。 |
-| 手填 P0 | 日、月可用 `minutes: null` 只记足迹，`0` 独立保留，仅累计必须给数值。PC 上 LARP 等自定义来源只手填。支持编辑、撤销、重叠核对、固定还原点与恢复前回退。 |
-| 发布 | Tauri 2 + Rust + WebView2，Preact / TypeScript / esbuild，本机 SQLite 与 v2 快照。朋友免 Key，免装 Node、Python 和创作工具。首次同步后的浏览、回顾及媒体读取全部在本机完成。 |
+## 二、2026-12-24 → 2026-12-25 已封板里程碑清单（请勿重复返工）
 
-## 二、工程地图与完成程度
+自上次交接基线 `1eb82a2` 起，`main` 已按模块完成 **27+ 次受控本地提交**，所有旧阻塞项均已闭环：
 
-| 模块 | 已验证 | 入口与缺口 |
+| 领域 | 模块代号与关键提交 | 当前真实状态与关键文件（已封板） |
 | --- | --- | --- |
-| 数据与存储 | 快照契约、合成报告、手填升级、恢复与回退。M1 `777e412`、M2 `de01ee7`、隔离验收 `8e7c52d`。 | [契约](docs/contracts/library_snapshot.v2.schema.json) · [合成样本](docs/contracts/example.synthetic.json) · [手填协议](docs/backend/manual-ipc.md) · [备份](docs/backend/MANUAL_BACKUP.md)。首次写入未知值会保全旧库，副本未加密。已升级库不可交给旧程序。 |
-| 报告与桌面 | 四级证据、T2 `807260e`、两套胶片、跨年换景和 72 组触点布局已在无头环境验证。 | [月报](docs/frontend/monthly-evidence.md) · [月景](docs/frontend/topics.md) · [七条主窗口权限](app/src-tauri/permissions/reports.toml)。声画试演只读演示。普通 EXE 尚未替换，T2 仍需原生回归。 |
-| 艺术与媒体 | `7540565` 选定 11 张静帧和十月声画稿。开发机可看[全年画册](assets_review/year-2026-base-v11/index.html#year)。 | [正式清单](manifests/assets.json)当前为空。[旧媒体检查](docs/media/README.md)覆盖早期样板。还缺全年处理、批准、正式绑定、体积与离线验收。 |
-| 平台 | Steam 单作内存预览和 PSN 手工字段草案已跑合成测试。Xbox 与任天堂以调研为主。 | [首轮范围](docs/PLATFORM_ACCESS_PLAN.md) · [核验卡](docs/platforms/FIRST_CHECK.md) · [四平台决策表](docs/platforms/FEASIBILITY.md)。应用尚未开放真实同步或平台导入。 |
-| Windows 交付 | 可构建开发版与隔离示例。 | [桌面配置](app/src-tauri/tauri.conf.json)中 `bundle.active` 为 `false`。仍要确定便携目录或安装包、验证 WebView2 可用性及缺失提示、异机启动与升级回退。 |
+| **统计与对抗验证** | 生涯修复 `5ab18f7`<br>`Q3` 对抗向量 `37b50f9` | 已在 [`app/src/evidence.ts`](app/src/evidence.ts) 与 [`app/src/monthly.ts`](app/src/monthly.ts) 独立聚合生涯时长与去重解锁（补入累计 `37800s` 前后生涯解锁均稳保不丢），并修复同月多作单侧 `denominator: 'game'` 占比跨作误选主边界；新增 **32 组对抗合成向量** [`docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json`](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json) 与 [`app/tests/evidence-adversarial.test.ts`](app/tests/evidence-adversarial.test.ts) 全量通过。 |
+| **2026 全年美术与正式资产** | `A1` `4ceaffb` · 管线 `3aec9cd`<br>2K 补齐 `d5a3a8d` / `7cf10b0`<br>`A2` 正式晋升 `8b6784a` | 用户已在艺术总监会话终审签收全年 12 幅 `2720×1530` 2K 原片与十月 `v07` 清锋。通过 [`tools/asset-pipeline/promote-2026.mjs`](tools/asset-pipeline/promote-2026.mjs) 正式晋升 **31 项发行媒体**入 [`manifests/assets.json`](manifests/assets.json)（`releaseId: 2026-9ae071efa3f4`，体积 **`16.80 MiB / 150 MiB`**，6 个音视频走 Git LFS，回滚快照 `snap-2026-12-24T18-55-12-602Z-2c9d4b91`）。 |
+| **月度舞台、画内叠层与微音效** | `F1` `49a7a4d` · `F2` `c12106b`<br>`F3` `e3745b9` · `F4` `3405854`<br>`F5` `e393685` · `F6` `2ee6a76` | 一月已定稿切换为 `arcadia-open`《乐园照常营业》（兼容旧键回退）；桌面 `dist` 与只读 `preview`（各 **44 项白名单文件**）已绑定 24 幅正式 2K WebP 主图与缩略图；实装三母版（8 暗 + 4 浅 `03/04/07/08` + 分栏 `04/11`）、三月五张底牌 `2720×1530` 无残边分层收牌、十二月盘沿 12 道小食热区、全 12 章 SVG [`stage-fx.tsx`](app/src/topics/stage-fx.tsx) 视觉叠层，以及**默认静音启动**的 0-MB 程序化双声道 WebAudio 触点微拟音 [`stage-sfx.tsx`](app/src/topics/stage-sfx.tsx)（右上角 `开启触点音效` / `关闭触点音效`，切章 `30ms` 淡出；月度环境 BGM 跨年前保持静音；十月 `v07` 多轨拼刀保留在独立 `GOdyssey-Experience.exe`）。 |
+| **四平台两阶段预览与离线导入** | 契约 `18d47f2` · `P1-P4` `a11dced`<br>面板 `766fb3f` · `P5` `7e2e886`<br>`P6` `58010a8` | 后端 [`backend/core/src/store/platform.rs`](backend/core/src/store/platform.rs) 与 Tauri 总枢纽 [`backend/desktop/src/platform.rs`](backend/desktop/src/platform.rs) 已开放 4 条白名单 IPC（总计 11 条）：支持 `platform_preview`（一次性 `previewToken` + 手填重叠核对 + 放弃零写盘）→ `platform_apply` 事务落盘。<br>• **Steam**：个人版通过 WinRT `PasswordVault` 本机保管 32 位官方 Key；便携版支持免 Key 上传浏览器另存为的官方 Replay `.html` 离线网页或 `.json`（[`offline-batch-parsers.ts`](app/src/manual/offline-batch-parsers.ts)）。<br>• **PSN**：纯本机解压官方导出 `.xlsx`（[`xlsx-gameplay.ts`](app/src/manual/xlsx-gameplay.ts)，兼容 Excel 数值序列日期/`date1904`/`>24h` 时长，仅读 `Gameplay Online` 并跳过 `Transaction Detail` / `Stars`），附本机零泄露 CLI 预检工具 [`tools/verify-psn-xlsx-local.mjs`](tools/verify-psn-xlsx-local.mjs)；同时支持 2026 Wrap-Up 分版录入与多行批量粘贴。<br>• **Xbox / Switch & Switch 2**：支持 `.json` / `.csv` / `.txt` 与面板内多行卡片批量粘贴，强校验 `(profile, scid)` 防双计、哨兵日期拦截、Nintendo 约数不转秒数与全链路零 `unlocks`。 |
+| **Windows 交付、无障碍与回归门禁** | `R1` `dbaf064` · `Q2` `1fdb4aa`<br>`Q3` `37b50f9` · 文档 `5704cb7` / `a61f163` | [`app/src-tauri/src/preflight.rs`](app/src-tauri/src/preflight.rs) 已实现同级 `GOdyssey-Data/` 便携目录自动识别（防符号链接/联接点劫持）与 WebView2 离线无弹窗预检（缺失时写 `GOdyssey-WebView2-缺失说明.txt` 并以退出码 `3` 退出）；一键组装脚本 [`tools/stage-windows-release.ps1`](tools/stage-windows-release.ps1) 已产出 Release 候选包 `app/.checks/release-win-x64/GOdyssey.exe` 并通过 [`tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) **`12/12 PASS`**；新增全站无头 WCAG 2.2 AA 与 ARIA 巡检 [`app/scripts/check-a11y.mjs`](app/scripts/check-a11y.mjs)、玩家指南 [`docs/PLAYER_QUICKSTART.md`](docs/PLAYER_QUICKSTART.md)、异机验收与回滚手册 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 及 2027 扩充蓝图 [`docs/creative/2027-motion-audio-roadmap.md`](docs/creative/2027-motion-audio-roadmap.md)。 |
 
-## 三、下一轮如何分工
+---
 
-以下是接任总规划的建议顺序。先对照 `git status` 和各专题最新进度，已经有人负责的任务沿用原负责人。
+## 三、最新回归验证基线（2026-12-25 实跑全绿）
 
-### 1. 主工程与统计负责人先修生涯解锁
+1. **后台静默全量门禁**（`./tools/check-quiet.ps1 -Backend -UI`，锁屏安全、零原生窗口）：
+   - 契约与平台 Schema 合成验证：**`49/49 PASS`**
+   - TypeScript `tsc --noEmit` & 前端单测：**`137/137 PASS`**（含 32 组对抗证据向量、XLSX 加固、离线 HTML/批量解析、StageFx、StageSfx、WCAG 算子）
+   - Rust 工作区测试（`cargo test --workspace --frozen`）：**全量通过**（含四平台并发与脏数据压力测试 [`backend/tests/platform_stress.rs`](backend/tests/platform_stress.rs)）
+   - 断网无头静音 Edge 套件（**`7/7 PASS`**：`ui`、`manual`、`monthly`、`backup`、`topics` 72 组布局、`platforms`、`a11y` 全站对比度与无障碍；外部请求 `0`，未捕获错误 `0`）
+2. **资产管线、Windows 组装器与脱敏 `.xlsx` 预检单测**（`node --test ./tools/asset-pipeline/*.test.mjs`）：**`28/28 PASS`**
+3. **本机原生 WebView2 + SQLite 桌面实测**（经用户 12-25 授权空档串行实跑 [`app/scripts/check-desktop.ps1`](app/scripts/check-desktop.ps1)）：
+   - `Default`、`Manual`、`Archive`、`Unknown`、`Migration`、`Platforms`、`Experience` **`7/7 PASS`**（零残留进程）
+4. **Windows Release 离线便携候选包**：
+   - 目录：`D:\GOdyssey\app\.checks\release-win-x64\`（`GOdyssey.exe`、`OFL.txt`、`README-WINDOWS.txt`、`SHA256SUMS.txt`、`GOdyssey-Data/`）
+   - 净机白名单体检：`./tools/check-release-bundle.ps1` **`12/12 PASS`**
 
-- 复现见[平台合成用例](docs/platforms/check.personal.synthetic.mjs)中「个人报表的生涯时长与生涯解锁范围不同」。同作跨八、九月各有一次解锁，补入累计 630 分钟后，月报各 1、年报 2，生涯从 2 变成缺失。当前断言刻意记录了这个现象。
-- 查 [evidence.ts](app/src/evidence.ts)、[monthly.ts](app/src/monthly.ts) 的 `careerEvidence` 和[个人报告](app/src/manual/report.ts)。独立选取时长依据与事件集合，保留事件身份和去重条件，避免把日月时长再加到生涯累计上。
-- 验收为补入前后生涯解锁均为 2，补入后时长为 37,800 秒。两月均不因此新增时长。更新原判例，并覆盖重复事件、不同集合的同号事件、未知值和零。跨版本归属不明的记录先待核。
+---
 
-### 2. 前端、艺术和资产负责人并行试排
+## 四、跨年前仅剩的待办与人工签收项（2026-12-25 ~ 12-31）
 
-- 先读[全年定稿及差异](docs/creative/2026-HANDOFF.md)。一月选 F「今日宜度假」，题名《乐园照常营业》。[注册表](app/src/topics.ts)仍是 `snow-line`《雪线来电》。先处理旧键兼容、默认图、选择器、占位和无障碍文案，保留其他年份的选择。
-- 首批一月、二月、十一月，使用合成数据在隔离审阅页验证完整、简版、纯画面和窄窗。切换画面前后正文、足迹和指标逐字一致。触点可跳过，字幕不盖玩家信息。给用户本机预览链接，不主动开窗口。
-- 十月按 [v07 清锋](docs/creative/ink-rain/handoff.md) 单独复核。[试演脚本](app/scripts/review-media.mjs)和[校验逻辑](app/src/review/catalog.ts)仍指 v06。核对时序和回退后再升级，保留旧试演可回滚。
-- 审阅图只留本机。按[资产流程](docs/ASSET_WORKFLOW.md)核对原创性、来源、稳定 ID、规格、校验值和人工批准。静帧、循环、BGM 与音效分别验收。正式媒体软目标 150 MB。获批前不改发行清单，普通应用不依赖 `assets_review/`。
+目前**所有可凭合成数据完成的开发与自动化验证已 100% 收口**，剩余两项均须由用户本人触发或真机签收：
 
-### 3. 后端与平台专题分开推进
+1. **【可选 · 本机个人真实数据首轮试跑】**（需用户逐项确认授权，按 [`docs/platforms/FIRST_CHECK.md`](docs/platforms/FIRST_CHECK.md) 执行）：
+   - 用户本人在本机打开 `GOdyssey.exe`（建议先拷到独立测试目录配 `GOdyssey-Data/`），实测本人单个 Steam `AppID` 官方 API Key 只读预览、本人 Steam Replay `.html` 离线导入，或本人 Sony GDPR `.xlsx` 离线导入（亦可先在终端跑 `node ./tools/verify-psn-xlsx-local.mjs "<本地路径>"` 查看零落盘脱敏摘要）。
+   - 若真实导出文件暴露出任何新型表头/编码边缘格式，由当班主工程（Codex 或 Antigravity）只用**脱敏结构化合成样例**补单测与兼容分支（严禁将真实个人文件写入仓库或云端上下文）。
+2. **【必做 · 异机纯净 Windows 10/11 物理双击终验签收】**（发行前唯一硬门禁）：
+   - 将 `app/.checks/release-win-x64/` 拷入另一台无 Node.js / Rust / Python / 开发者 Key 的普通 Windows 10/11 电脑，物理断网执行 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 第三节的 **10 分钟双击验收清单**，实跑通过后如实回填签收表（实跑前严禁代填“通过”）。
 
-| 平台 | 现在可以做 | 需要另行确认或核实 |
+---
+
+## 五、多智能体角色台账与「对接专员」换班规程
+
+### 1. 当前活跃角色与会话分工
+
+| 角色 | 载体 / 会话标识 | 职责与边界 |
 | --- | --- | --- |
-| Steam | [离线预览](docs/backend/STEAM_PREVIEW.md)限定单作。用户提议《影之刃零》作为首测候选，公开 AppID `4115450`。先用合成测试核对单作过滤、失败即停、错误脱敏和取消。 | 仅 Valve 官方方式。个人版可复用本人已有官方 Key，便携版免 Key。OpenID 只确认身份，SSO 和 Guard 留给本人。密钥适用范围、保管方式、目标账号及一次只读请求逐项确认。先查指定作品，禁止退回全库。成就、保存和扩库另确认。Replay 单独核对分母和覆盖期。 |
-| PSN | 先保留 2026 回顾，项目记录的截止日为 2027-01-08，详见[地区与时限](docs/platforms/PSN.md)。[草案](docs/backend/PSN_ENTRY_DRAFT.md)分离年度修订、单作累计和逐杯日期。 | 年度卡与单杯录入尚无正式界面。Excel 候选清单、纯本机 OCR 是减少手填的提议，用户尚未确定为 P0。禁止代登录、抓取会话或上传原件。 |
-| Xbox | 按[个人版专题](docs/platforms/PERSONAL.md)优先查微软是否允许独立 Windows 应用读取和本机留存单作分钟及历史成就。 | 社区库只供核对字段。须确认应用身份、授权、跨代范围、设备重叠与时间单位。累计差值不推月时长。 |
-| Nintendo | 按[专题](docs/platforms/NINTENDO.md)核实官方可见记录与日期粒度，先保证手填、打卡天数和无成就布局。 | Switch 与 Switch 2 覆盖需分别核实。未验证的登录和私有接口不接入。 |
+| **Codex 主工程总控** | Codex 会话 | 额度充裕时承担主工程复核、真实试跑边缘修复、集成终验与架构拍板。 |
+| **Antigravity 对接专员（常驻置顶）** | 独立轻量置顶会话（见侧边栏 Pin） | **只做跨端状态同步与派单路由**：读 `git log` / `git status` / 本台账，更新交接单，输出给 Codex 或新工程会话的精准接手口令，按需串行调度 `%TEMP%` 下的 OpenCode worker；**不读大源码、不改业务代码、不跑 `cargo build`**，极低额度开销常驻至 12-31。 |
+| **Antigravity 工程总控（第一棒）** | `f9c17e7a-5129-4236-9e5a-da2564b41298` | 已完成 12-25 全量冲刺集成（`9d4d6d5`..`a61f163`）；额度恢复后可继续承担重度修复或交由新工程会话接棒。 |
+| **Antigravity 艺术总监** | `866a786c-258d-4283-ba5b-6438f31b245e` | 已完成全年 12 幅 2K 原片取回、十月 `v07` 签收及 `144/144` 视觉终检；后续仅在异机真机发现视觉微调需求时唤醒。 |
+| **OpenCode 隔离沙盒 Worker** | `opencode run --standalone --archived --auto`（`google-ai-plan/gemini-4-neon#high` 或 `gemini-4-carbon#high`） | 仅在仓库外独立临时目录（如 `%TEMP%\godyssey-oc-*`）**串行**执行可公开的最小合成任务包（关闭 stdin，单任务设超时保护），产出经主工程净机审查后再拷入仓库。试点截至 `2027-01-09`，禁止自动切付费 API。 |
 
-**PSN 的最新纠偏。** 旧文档中「未核对原表」是较早状态。原会话已获准做一次本机只读核验。导出可以同时包含 `Gameplay Online` 和 `Transaction Detail`。前者有 `Name`、`Date Of Play`、`Session Duration`、`Total Session`，仍需核实单位、覆盖与去重。后者只供建立候选清单，购买和订阅不产生游玩。Stars 收藏不等于奖杯。下一步可用虚构表格验证缺表、空表、重复行、未知单位与用户取消。不要用原文件作测试夹具。此处不附玩家数据或文件位置。
+### 2. 铁律提醒（任何接手方必守）
 
-## 四、交付节奏和复跑
-
-| 北京时间目标 | 交付检查 |
-| --- | --- |
-| 12 月 24–25 日 | 修统计问题，完成首批三个月试排，列出平台真实验证与素材批准的待决项。 |
-| 12 月 26–27 日 | 在独立 Windows 会话验证同版前后端。仅足迹 → 补 90 分钟 → 撤销 → 重启 → 切月，另验备份恢复、回退、坏库入口与演示隔离。 |
-| 12 月 28–29 日 | 构建候选包，复核文件白名单、离线使用、无账号路径、媒体降级、体积和升级。未通过的连接保持关闭，未批准的月份保留占位，明确记录差距。 |
-| 12 月 30–31 日 | 另一台无开发环境的 Windows 机器双击验收。列出已验设备、已交付功能、阻断项、回退版本。实际发布另行确认。 |
-
-在工程根目录用 PowerShell 7.5 运行，已安装依赖时可离线执行。先跑第一组。按改动选择后两组，避免并行抢占资源。
-
-```powershell
-git status --short --branch
-git log -8 --oneline
-git lfs status
-./tools/check-quiet.ps1
-./tools/check-quiet.ps1 -Backend
-./tools/check-quiet.ps1 -UI
-```
-
-交接时默认检查通过 37 项平台合成测试、64 项前端单测及契约和类型检查。上一轮 Rust 回归通过 206 项，按配置跳过 4 项。无头 Edge 已验证 12 景及 72 组布局。以上分轮执行，尚未完成新版原生整体验收。演示基准为八月 9 款 86 小时、九月 6 款 41 小时，合计 127 小时。不能添加十月的虚构游玩。更多见[增量计划](docs/MONTHLY_UPGRADE_PLAN.md)和[前端复跑说明](docs/frontend/README.md)。
-
-## 五、运行与协作边界
-
-- 默认用合成数据、临时档案、无头断网静音浏览器和模拟宿主。不要切标签、抢焦点、外放、操作系统键鼠或剪贴板。原生 GUI 用独立设备、虚拟机或隔离会话。使用当前桌面前先征得用户同意，不能绕过脚本的原生启动保护。
-- 用户允许原会话在本机使用指定的 Excel。本次交接无需移交原件。新的个人文件访问、真实账号、密钥、平台请求和写入档案均需单独确认。不得将玩家资料、原始回顾或整个仓库发给模型、外部服务或随包分发。不要让用户把 Key、验证码或 Cookie 发到聊天。
-- 可公开的独立任务按[额度规则](docs/ASSET_WORKFLOW.md#opencode)优先交 OpenCode 内置 Google AI Ultra plan，Carbon High 或 Neon High，Neon 可用 xhigh。每次确认提供方、模型、档位、专属余额和试点期限。到期、失效或来源不明即停，不自动转其他积分或现金渠道。Antigravity 接手规划本身不等于开通付费生成。
-- 每个里程碑只暂存自己负责的文件。检查 `git diff --cached`、`git diff --cached --check` 和 `git lfs status`，排除私有档案、原片、审阅包、二进制和凭据后按模块本地提交，复查工作区。交接基线未配置远端，不自动推送。
+1. **净机禁词红线**：任何打入 `app/dist/` 或 `app/preview/` 的前端源码（`app/src/**`）严禁出现 `assets_review/`、`assets_raw/`、`src/review/`、`ink-rain.hero.v`、`墨雨试演`、`fixture-only`、`B-plate.webp`、`rain-loop.mp4`（连代码注释也不允许！）。
+2. **离线锁版本红线**：严禁改动 `Cargo.toml` / `Cargo.lock`（保持 `--frozen` / `--offline --locked` 可编译）。
+3. **静默不打扰红线**：未经用户明确同意当前桌面空档，禁止运行 `check-desktop.ps1` 或任何弹出窗口、抢占焦点、外放音频的命令；日常回归一律跑 `./tools/check-quiet.ps1 -Backend -UI`。
+4. **Git 显式暂存红线**：严禁 `git add .` / `git add -A`；按模块显式暂存路径，核对 `git diff --cached --name-status`、`git diff --cached --check` 与 `git lfs status` 后本地提交，不主动推送远端。
