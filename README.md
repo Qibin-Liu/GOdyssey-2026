@@ -8,7 +8,15 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **2026-12-24 联调进展**　[Windows 隔离测试版](docs/frontend/manual-entry.md)已支持按日或月勾选「时长未知」，完成跨版本恢复、回退和撤销验证。可用[临时合成预览](app/.checks/manual/index.html)试填，刷新后清空。
 
-**十二个月景已接入演示和个人月报。** 打开[只读演示](app/preview/index.html)，进入八月，点右上角「五塔传声」换景。也可在[跨年合成预览](app/.checks/manual/index.html#topics-fixture-only)点「我的报告」，比较时长未知、90 分钟和明确 0 分钟的月份。当前为静音插画占位，普通桌面程序尚未替换。详见[月景验收记录](docs/frontend/topics.md)和[增量计划](docs/MONTHLY_UPGRADE_PLAN.md)。
+**2026-12-25 联调与正式定稿进展**
+
+- **全年 12 个月 2K 定稿画卷与十月 `v07` 清锋正式入库**　12 幅 `2560×1440` 无元数据 WebP 背景静帧、12 幅 `384×216` WebP 胶片缩略图及十月《比雨快一刀》`v07` 清锋扩展资产共 **31 项正式媒体**已获批晋升入库（[正式资产清单](manifests/assets.json)，`releaseId: 2026-9ae071efa3f4`，总计 **`16.80 MiB / 150 MiB`**）。桌面前端与[离线只读演示](app/preview/index.html)（各 **44 个白名单文件**）已绑定真实 2K 月景、三母版（暗夜叠字 / 浅色画卷 / 分栏）及 12 章画内轻触点（含一月《乐园照常营业》、三月《再贪一层》五张底牌无残边分层收牌、十一月《日落调频》三台调频、十二月《十二声开饭》盘沿十二道小食回看）。详见[月景验收记录](docs/frontend/topics.md)与[增量实施计划](docs/MONTHLY_UPGRADE_PLAN.md)。
+- **四平台两阶段预览与事务入库打通**　打开「我的报告 → 平台与导入」可对四平台执行两阶段核对入库（`platform_preview` 生成内存预览并核对手填重叠 → 签发一次性 `previewToken` → 点击「放弃预览」零磁盘写入，或点击「确认写入本机档案」经 `platform_apply` 原子落盘）：
+  - **Steam**：个人版通过 WinRT `PasswordVault`（Windows 凭据管理器）本机隔离保管官方 Web API Key（不入库、不入快照）；便携通用版支持免 Key 导入历年 Steam Replay 月度占比与活跃足迹。
+  - **PSN**：纯本机零依赖解压解析官方导出 `.xlsx` 的 `Gameplay Online` 会话表（自动跳过 `Transaction Detail` 交易表与 `Stars` 表），并支持 2026 Wrap-Up 年度回顾与 PS4/PS5 分版奖杯录入。
+  - **Xbox**：支持本机合规结构化导入，按 `(profile, scid)` 自动合并 Play Anywhere 跨端记录防止双计，拦截 `0001-01-01` / `1970-01-01` 哨兵时刻与已撤销成就，Xbox 360 无时刻离线成就仅归入生涯。
+  - **Switch / Switch 2**：跨两代主机按活动日期自动消重，对「至少 50 小时」等官方约数门槛拒绝折算秒数、仅保留打卡足迹，并在协议层严格隐藏与拦截系统成就（`unlocks`）。详见[四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md)。
+- **诚实验收边界**　开发与回归测试全程仅使用合成夹具，**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；跨年前普通桌面版（`GOdyssey.exe`）与只读预览的月页维持静音运行，完整多轨拼刀声画保留在独立体验版（[声画体验说明](docs/frontend/experience.md)，`GOdyssey-Experience.exe`）；**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
 ## P0 · 本机手动补录
 
@@ -47,7 +55,8 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 哪些决定已定，哪些操作有边界 | [项目协作约定](AGENTS.md) |
-| Steam 个人版与便携版有什么区别，PSN 先保留什么 | [首轮接入范围与确认步骤](docs/PLATFORM_ACCESS_PLAN.md) |
+| 如何构建候选包、跑 12 项净机体检、执行异机双击验收与回滚 | [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) · [正式资产清单](manifests/assets.json) · [媒体晋升与体检说明](docs/media/README.md) |
+| Steam 个人版与便携版有什么区别，四平台两阶段导入怎样工作 | [四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md) · [两阶段导入契约 v1](docs/contracts/platform_import.v1.schema.json) · [首轮接入范围与确认步骤](docs/PLATFORM_ACCESS_PLAN.md) |
 | 哪些平台能补历史、能否持续同步、还要验证什么 | [多平台接入决策表](docs/platforms/FEASIBILITY.md) · [Steam](docs/platforms/STEAM.md) · [PSN](docs/platforms/PSN.md) · [Xbox](docs/platforms/XBOX.md) · [Nintendo](docs/platforms/NINTENDO.md) |
 | 旧年鉴、数据适配器和视觉原型在哪里，旧统计有哪些问题 | [旧项目与 v2 决策沿革](docs/PROJECT_HISTORY.md) |
 | 如何分派 Codex 和 OpenCode 工作，如何使用 Stitch、Gemini、Flow 并验收素材 | [多模态生产与版本管理](docs/ASSET_WORKFLOW.md) |
@@ -67,13 +76,13 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、十二个月景切换和 72 组触点布局。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、四平台预览导入、十二个月景切换和 72 组触点布局。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
 
 此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
 
-## 下一步怎样验收
+## 发行前最终验收与操作边界
 
-1. **平台接入**　Steam 个人版已有[单作内存预览](docs/backend/STEAM_PREVIEW.md)，便携版保持免 Key。PSN 已有[年度回顾、单作和奖杯录入草案](docs/backend/PSN_ENTRY_DRAFT.md)。两端只用合成数据验证。首次读取前按[首轮核验卡](docs/platforms/FIRST_CHECK.md)逐项确认范围，真实连接和导入仍关闭。
-2. **月报与舞台**　同一组个人合成数据分别验证缺失、明确零值和部分时长。切换 12 个 Topic 并恢复本月默认，故事和数据保持一致。候选素材只在本机审阅。
-3. **版本管理**　本地 Git 和 LFS 已初始化。每个里程碑核对工作区、暂存内容与 LFS 状态，再按模块提交。原片另行备份。
-4. **交付**在另一台 Windows 设备上验证首次演示、离线切换、个人数据隔离和无开发环境启动。
+1. **四平台本机核验**　在「我的报告 → 平台与导入」通过「生成内存预览」（或 Steam 官方 API 页「只读拉取并预览」）先核对差异与手填重叠，确认无误再点「确认写入本机档案」，或点「放弃预览」无痕退出。真实账号请求与个人导出文件读取仅在玩家本人于本机主动操作并按[首轮核验卡](docs/platforms/FIRST_CHECK.md)确认范围后执行。
+2. **月报、2K 舞台与声画分工**　桌面与只读预览已内嵌 24 项正式 2K 月景与缩略图，固定同一份月报切换 12 个 Topic 并恢复本月默认，故事、主角和数据保持一致，必要时可点右上角「切回演示」。跨年前普通版月页维持静音，十月 `v07` 清锋完整多轨拼刀声画在独立 `GOdyssey-Experience.exe` 验收。
+3. **版本管理与净机白名单**　本地 Git 和 LFS 已初始化，候选包移交前须通过 [`./tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) 的 12 项净机白名单离线体检（拦截 `.sqlite3*`、`profiles/`、凭据密钥、LFS 指针、原片与审阅试演残留，核验 `150 MiB` 媒体预算）。每个里程碑核对工作区、暂存内容与 LFS 状态后再按模块提交。
+4. **异机物理双击终验（待签收）**　按 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) 在另一台无 Node / Rust / Python / Key 的纯净 Windows 10/11 设备上实跑 10 分钟双击清单（首次演示 127 小时、12 月 2K 画卷与窄窗、手填未知时长与备份回退、四平台预览放弃与确认入库、断网离线回放）。未完成真机实跑签收前，保持待终验状态。
