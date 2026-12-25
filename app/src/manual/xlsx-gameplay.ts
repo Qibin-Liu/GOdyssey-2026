@@ -22,7 +22,7 @@ export class XlsxError extends Error {
   }
 }
 
-const MAX_ZIP_ENTRIES = 32
+const MAX_ZIP_ENTRIES = 256
 const MAX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
 const ZIP_EOCD_SIG = 0x06054b50
 const ZIP_CD_SIG = 0x02014b50
@@ -292,9 +292,177 @@ function indexToCol(index: number): string {
   return out
 }
 
-type Cell = { text: string, type: string }
+export type StyleFormatKind = 'date' | 'time' | 'general' | 'text'
 
-function parseSheetCells(xml: string, shared: string[]): Map<number, Map<string, Cell>> {
+type Cell = { text: string, type: string, numFmt: StyleFormatKind }
+
+function parseWorkbookDate1904(workbookXml: string): boolean {
+  const prRe = createTagRe('workbookPr')
+  const m = prRe.exec(workbookXml)
+  if (!m) return false
+  const val = parseAttrs(m[1]!).get('date1904')?.trim().toLowerCase()
+  return val === '1' || val === 'true'
+}
+
+function classifyFormatCode(formatCode: string): StyleFormatKind {
+  const stripped = formatCode
+    .replace(/"[^"]*"/g, '')
+    .replace(/\\./g, '')
+    .replace(/[_*]./g, '')
+  const firstSection = (stripped.split(';')[0] ?? '').trim()
+  if (!firstSection || /^general$/i.test(firstSection)) return 'general'
+  const hasElapsedTime = /\[\s*(?:h+|m+|s+)\s*\]/i.test(firstSection)
+  const clean = firstSection
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/e[+-]/gi, '')
+  if (clean.includes('@') && !/[0#?ydhms]/i.test(clean)) return 'text'
+  if (/[yd]/i.test(clean) || /m{3,}/i.test(clean)) return 'date'
+  if (hasElapsedTime || /[hms]/i.test(clean)) return 'time'
+  return 'general'
+}
+
+function classifyNumFmt(numFmtId: number, customFmts: Map<number, string>): StyleFormatKind {
+  const custom = customFmts.get(numFmtId)
+  if (custom !== undefined) return classifyFormatCode(custom)
+  if (
+    (numFmtId >= 14 && numFmtId <= 17) ||
+    numFmtId === 22 ||
+    (numFmtId >= 27 && numFmtId <= 36) ||
+    (numFmtId >= 50 && numFmtId <= 58)
+  ) {
+    return 'date'
+  }
+  if ((numFmtId >= 18 && numFmtId <= 21) || (numFmtId >= 45 && numFmtId <= 47)) {
+    return 'time'
+  }
+  if (numFmtId === 49) return 'text'
+  return 'general'
+}
+
+function parseStyles(stylesXml: string): StyleFormatKind[] {
+  const customFmts = new Map<number, string>()
+  const numFmtRe = createTagRe('numFmt')
+  let nm: RegExpExecArray | null
+  while ((nm = numFmtRe.exec(stylesXml)) !== null) {
+    const attrs = parseAttrs(nm[1]!)
+    const idRaw = attrs.get('numFmtId')
+    const code = attrs.get('formatCode')
+    if (idRaw !== undefined && code !== undefined) {
+      const id = Number.parseInt(idRaw.trim(), 10)
+      if (Number.isFinite(id)) customFmts.set(id, code)
+    }
+  }
+
+  const styleXfFmtIds: number[] = []
+  const cellStyleXfsRe = createTagRe('cellStyleXfs')
+  const csm = cellStyleXfsRe.exec(stylesXml)
+  if (csm && csm[2]) {
+    const xfRe = createTagRe('xf')
+    let xm: RegExpExecArray | null
+    while ((xm = xfRe.exec(csm[2])) !== null) {
+      const attrs = parseAttrs(xm[1]!)
+      const id = attrs.has('numFmtId') ? Number.parseInt(attrs.get('numFmtId')!.trim(), 10) : 0
+      styleXfFmtIds.push(Number.isFinite(id) ? id : 0)
+    }
+  }
+
+  const cellXfKinds: StyleFormatKind[] = []
+  const cellXfsRe = createTagRe('cellXfs')
+  const cxm = cellXfsRe.exec(stylesXml)
+  if (cxm && cxm[2]) {
+    const xfRe = createTagRe('xf')
+    let xm: RegExpExecArray | null
+    while ((xm = xfRe.exec(cxm[2])) !== null) {
+      const attrs = parseAttrs(xm[1]!)
+      const applyNumFmt = attrs.get('applyNumberFormat')?.trim().toLowerCase()
+      const rawFmt = attrs.get('numFmtId')
+      const parsedFmt = rawFmt !== undefined ? Number.parseInt(rawFmt.trim(), 10) : NaN
+      const xfId = attrs.has('xfId') ? Number.parseInt(attrs.get('xfId')!.trim(), 10) : NaN
+      const inheritedFmt = Number.isFinite(xfId) && xfId >= 0 ? styleXfFmtIds[xfId] : undefined
+      let fmtId = Number.isFinite(parsedFmt) ? parsedFmt : (inheritedFmt ?? 0)
+      if (fmtId === 0 && (applyNumFmt === '0' || applyNumFmt === 'false') && inheritedFmt !== undefined) {
+        fmtId = inheritedFmt
+      }
+      cellXfKinds.push(classifyNumFmt(fmtId, customFmts))
+    }
+  }
+  return cellXfKinds
+}
+
+export function formatExcelDateSerial(serial: number, date1904 = false): string {
+  if (!Number.isFinite(serial)) {
+    throw new XlsxError('INVALID_DATE', 'Excel 日期序列号无效')
+  }
+  const origWholeDays = Math.floor(serial)
+  let baseDaysSince1899Dec30: number
+  if (date1904) {
+    if (serial < 0 || origWholeDays > 2_957_003) {
+      throw new XlsxError('INVALID_DATE', 'Excel 1904 日期序列号超出有效范围')
+    }
+    baseDaysSince1899Dec30 = origWholeDays + 1462
+  } else {
+    if (serial < 1 || origWholeDays > 2_958_465) {
+      throw new XlsxError('INVALID_DATE', 'Excel 1900 日期序列号超出有效范围')
+    }
+    if (origWholeDays === 60) {
+      throw new XlsxError('INVALID_DATE', 'Excel 1900 虚构闰日 1900-02-29 无效')
+    }
+    baseDaysSince1899Dec30 = origWholeDays < 60 ? origWholeDays + 1 : origWholeDays
+  }
+
+  const frac = serial - origWholeDays
+  let roundedSeconds = Math.round(frac * 86400)
+  const hasTime = roundedSeconds > 0
+  let totalDays = baseDaysSince1899Dec30
+  if (roundedSeconds >= 86400) {
+    totalDays += Math.floor(roundedSeconds / 86400)
+    roundedSeconds %= 86400
+  }
+  if (totalDays > 2_958_465) {
+    throw new XlsxError('INVALID_DATE', 'Excel 日期进位后超出 9999-12-31 上限')
+  }
+
+  const utcMs = Date.UTC(1899, 11, 30) + totalDays * 86_400_000 + roundedSeconds * 1000
+  const dt = new Date(utcMs)
+  const yyyy = String(dt.getUTCFullYear()).padStart(4, '0')
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getUTCDate()).padStart(2, '0')
+  if (!hasTime) return `${yyyy}-${mm}-${dd}`
+  const hh = String(dt.getUTCHours()).padStart(2, '0')
+  const mi = String(dt.getUTCMinutes()).padStart(2, '0')
+  const ss = String(dt.getUTCSeconds()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}Z`
+}
+
+const SIGNED_NUMERIC_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+const UNSIGNED_NUMERIC_RE = /^\+?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+
+function resolvePlayedAtCell(cell: Cell | undefined, date1904: boolean): string {
+  if (!cell) return ''
+  const raw = cell.text.trim()
+  if (!raw) return ''
+  if (cell.type !== 'n' || cell.numFmt === 'text') return raw
+  if (!SIGNED_NUMERIC_RE.test(raw)) {
+    throw new XlsxError('INVALID_DATE', `无法识别的数值型日期: ${raw}`)
+  }
+  const serial = Number(raw)
+  if (!Number.isFinite(serial)) {
+    throw new XlsxError('INVALID_DATE', `日期数值越界: ${raw}`)
+  }
+  if (cell.numFmt === 'date') {
+    return formatExcelDateSerial(serial, date1904)
+  }
+  if (serial >= 20_000 && serial <= 150_000) {
+    return formatExcelDateSerial(serial, date1904)
+  }
+  throw new XlsxError('INVALID_DATE', `日期序列号超出合理范围: ${raw}`)
+}
+
+function parseSheetCells(
+  xml: string,
+  shared: string[],
+  styles: StyleFormatKind[]
+): Map<number, Map<string, Cell>> {
   const rows = new Map<number, Map<string, Cell>>()
   const rowRe = createTagRe('row')
   const cellRe = createTagRe('c')
@@ -326,6 +494,12 @@ function parseSheetCells(xml: string, shared: string[]): Map<number, Map<string,
         col = indexToCol(nextCol++)
       }
       const type = cAttrs.get('t') ?? 'n'
+      const sRaw = cAttrs.get('s')
+      const styleIdx = sRaw !== undefined ? Number.parseInt(sRaw.trim(), 10) : -1
+      const numFmt: StyleFormatKind =
+        Number.isFinite(styleIdx) && styleIdx >= 0 && styleIdx < styles.length
+          ? styles[styleIdx]!
+          : 'general'
       const cBody = cm[2]
       let text = ''
       if (cBody) {
@@ -349,14 +523,14 @@ function parseSheetCells(xml: string, shared: string[]): Map<number, Map<string,
           if (vm && vm[2] !== undefined) text = unescapeXml(vm[2])
         }
       }
-      map.set(col, { text, type })
+      map.set(col, { text, type, numFmt })
     }
     rows.set(rowNum, map)
   }
   return rows
 }
 
-export function parseDurationText(rawInput: string): number {
+export function parseDurationText(rawInput: string, isExcelTimeFormat = false): number {
   const raw = rawInput.trim()
   if (!raw || raw.startsWith('-')) throw new XlsxError('INVALID_DURATION', '会话时长不能为空或负数')
   const hms = /^(\d+):([0-5]\d):([0-5]\d)(?:\.(\d+))?$/.exec(raw)
@@ -365,22 +539,47 @@ export function parseDurationText(rawInput: string): number {
     const m = Number.parseInt(hms[2]!, 10)
     const s = Number.parseInt(hms[3]!, 10)
     const frac = hms[4] ? Number(`0.${hms[4]}`) : 0
-    return Math.round(h * 3600 + m * 60 + s + frac)
+    const total = Math.round(h * 3600 + m * 60 + s + frac)
+    if (!Number.isSafeInteger(total) || total < 0) {
+      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
+    }
+    return total
   }
   const ms = /^(\d+):([0-5]\d)(?:\.(\d+))?$/.exec(raw)
   if (ms) {
     const m = Number.parseInt(ms[1]!, 10)
     const s = Number.parseInt(ms[2]!, 10)
     const frac = ms[3] ? Number(`0.${ms[3]}`) : 0
-    return Math.round(m * 60 + s + frac)
+    const total = Math.round(m * 60 + s + frac)
+    if (!Number.isSafeInteger(total) || total < 0) {
+      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
+    }
+    return total
+  }
+  if (isExcelTimeFormat) {
+    if (!UNSIGNED_NUMERIC_RE.test(raw)) {
+      throw new XlsxError('INVALID_DURATION', `无法识别的会话时长格式: ${raw}`)
+    }
+    const days = Number(raw)
+    if (!Number.isFinite(days) || days < 0) {
+      throw new XlsxError('INVALID_DURATION', '会话时长数值无效')
+    }
+    const sec = Math.round(days * 86400)
+    if (!Number.isSafeInteger(sec) || sec < 0) {
+      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
+    }
+    return sec
   }
   if (/^\d+$/.test(raw)) {
     const sec = Number(raw)
     if (!Number.isSafeInteger(sec) || sec < 0) throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
     return sec
   }
-  if (/^0\.\d+$/.test(raw)) {
-    return Math.round(Number(raw) * 86400)
+  if (UNSIGNED_NUMERIC_RE.test(raw)) {
+    const days = Number(raw)
+    if (Number.isFinite(days) && days >= 0 && days < 1) {
+      return Math.round(days * 86400)
+    }
   }
   throw new XlsxError('INVALID_DURATION', `无法识别的会话时长格式: ${raw}`)
 }
@@ -391,6 +590,7 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
     zip.extractText('xl/workbook.xml'),
     zip.extractText('xl/_rels/workbook.xml.rels')
   ])
+  const date1904 = parseWorkbookDate1904(workbookXml)
 
   const sheets: Array<{ name: string, relId: string }> = []
   const sheetRe = createTagRe('sheet')
@@ -412,7 +612,13 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
     const attrs = parseAttrs(rm[1]!)
     const id = attrs.get('Id'), target = attrs.get('Target')
     if (id && target) {
-      rels.set(id, target.startsWith('/') ? normalizeZipPath(target) : normalizeZipPath('xl/' + target))
+      if (target.startsWith('/')) {
+        rels.set(id, normalizeZipPath(target))
+      } else {
+        const underXl = normalizeZipPath('xl/' + target)
+        const direct = normalizeZipPath(target)
+        rels.set(id, zip.has(underXl) || !zip.has(direct) ? underXl : direct)
+      }
     }
   }
 
@@ -428,40 +634,69 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
   const sheetPath = rels.get(target.relId)
   if (!sheetPath) throw new XlsxError('MISSING_WORKSHEET_REL', 'Gameplay Online 工作表映射缺失')
 
-  const [shared, sheetXml] = await Promise.all([
+  const [shared, styles, sheetXml] = await Promise.all([
     zip.has('xl/sharedStrings.xml') ? zip.extractText('xl/sharedStrings.xml').then(parseSharedStrings) : Promise.resolve([]),
+    zip.has('xl/styles.xml') ? zip.extractText('xl/styles.xml').then(parseStyles) : Promise.resolve([]),
     zip.extractText(sheetPath)
   ])
 
-  const cellsByRow = parseSheetCells(sheetXml, shared)
-  const header = cellsByRow.get(1)
-  if (!header) throw new XlsxError('MISSING_HEADER_ROW', 'Gameplay Online 缺少表头行')
-
+  const cellsByRow = parseSheetCells(sheetXml, shared, styles)
+  let headerRowNum = 0
   let nameCol: string | undefined, dateCol: string | undefined, durCol: string | undefined, totalCol: string | undefined
-  for (const [col, cell] of header.entries()) {
-    const key = cell.text.trim().replace(/\s+/g, ' ').toLowerCase()
-    if (key === 'name' && !nameCol) nameCol = col
-    else if (key === 'date of play' && !dateCol) dateCol = col
-    else if (key === 'session duration' && !durCol) durCol = col
-    else if ((key === 'total session' || key === 'total sessions') && !totalCol) totalCol = col
+  let sawCandidateHeaderContent = false
+
+  for (let r = 1; r <= 10; r++) {
+    const rowMap = cellsByRow.get(r)
+    if (!rowMap) continue
+    let cName: string | undefined, cDate: string | undefined, cDur: string | undefined, cTotal: string | undefined
+    for (const [col, cell] of rowMap.entries()) {
+      const key = cell.text.trim().replace(/\s+/g, ' ').toLowerCase()
+      if (!key) continue
+      sawCandidateHeaderContent = true
+      if (key === 'name' && !cName) cName = col
+      else if (key === 'date of play' && !cDate) cDate = col
+      else if (key === 'session duration' && !cDur) cDur = col
+      else if ((key === 'total session' || key === 'total sessions') && !cTotal) cTotal = col
+    }
+    if (cName && cDate && cDur) {
+      headerRowNum = r
+      nameCol = cName
+      dateCol = cDate
+      durCol = cDur
+      totalCol = cTotal
+      break
+    }
   }
-  if (!nameCol || !dateCol || !durCol) {
+
+  if (!headerRowNum || !nameCol || !dateCol || !durCol) {
+    if (!sawCandidateHeaderContent) {
+      throw new XlsxError('MISSING_HEADER_ROW', 'Gameplay Online 缺少表头行')
+    }
     throw new XlsxError('MISSING_REQUIRED_COLUMNS', 'Gameplay Online 需包含 Name、Date Of Play、Session Duration 列')
   }
 
-  const rowNums = [...cellsByRow.keys()].filter(n => n > 1).sort((a, b) => a - b)
+  const rowNums = [...cellsByRow.keys()].filter(n => n > headerRowNum).sort((a, b) => a - b)
   const rows: GameplayOnlineRow[] = []
   for (const r of rowNums) {
     const map = cellsByRow.get(r)!
-    const title = map.get(nameCol)?.text.trim() ?? ''
-    const playedAt = map.get(dateCol)?.text.trim() ?? ''
-    const durRaw = map.get(durCol)?.text.trim() ?? ''
-    const totalRaw = totalCol ? (map.get(totalCol)?.text.trim() ?? '') : ''
-    if (!title && !playedAt && !durRaw && !totalRaw) continue
-    if (!title || !playedAt || !durRaw) {
+    const nameCell = map.get(nameCol)
+    const dateCell = map.get(dateCol)
+    const durCell = map.get(durCol)
+    const totalCell = totalCol ? map.get(totalCol) : undefined
+
+    const title = nameCell?.text.trim() ?? ''
+    const dateRaw = dateCell?.text.trim() ?? ''
+    const durRaw = durCell?.text.trim() ?? ''
+    const totalRaw = totalCell?.text.trim() ?? ''
+    if (!title && !dateRaw && !durRaw && !totalRaw) continue
+    if (!title || !dateRaw || !durRaw) {
       throw new XlsxError('INCOMPLETE_ROW', `Gameplay Online 第 ${r} 行缺少必填字段`)
     }
-    const durationSeconds = parseDurationText(durRaw)
+    const playedAt = resolvePlayedAtCell(dateCell, date1904)
+    const durationSeconds = parseDurationText(
+      durRaw,
+      durCell?.type === 'n' && durCell.numFmt === 'time'
+    )
     const item: GameplayOnlineRow = { title, playedAt, durationSeconds }
     if (totalRaw) {
       if (!/^\d+$/.test(totalRaw)) throw new XlsxError('INVALID_TOTAL_SESSION', `第 ${r} 行会话次数无效`)
