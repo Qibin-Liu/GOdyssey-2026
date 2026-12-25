@@ -1,0 +1,411 @@
+﻿#requires -Version 7.5
+<#
+.SYNOPSIS
+GOdyssey Windows x64 便携候选包一键组装与净机白名单自检脚本。
+
+.DESCRIPTION
+构建或接收已编译的 godyssey-demo.exe，在安全校验后的输出目录组装离线便携候选包：
+- GOdyssey.exe（重命名自 godyssey-demo.exe，排除 .pdb 调试符号）
+- WebView2Loader.dll（若源可执行文件同级存在则一并拷入）
+- OFL.txt（来自 app/demo-art/OFL.txt）
+- README-WINDOWS.txt（中文离线双击使用说明）
+- GOdyssey-Data/（传入 -PortableDataFolder 时创建空目录，开箱启用便携模式）
+- SHA256SUMS.txt（候选包全文件 SHA-256 校验清单）
+并在组装末尾强制调用 check-release-bundle.ps1 执行 12/12 净机白名单体检。
+#>
+[CmdletBinding()]
+param(
+    [string] $OutDir = 'app/.checks/release-win-x64',
+
+    [switch] $PortableDataFolder,
+
+    [switch] $SkipBuild,
+
+    [string] $ExeSource,
+
+    [switch] $Json
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$repoRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+$checkScript = Join-Path $PSScriptRoot 'check-release-bundle.ps1'
+$oflSource = Join-Path $repoRoot 'app/demo-art/OFL.txt'
+
+function Write-StageLog([string] $Message) {
+    if (-not $Json) {
+        Write-Output $Message
+    }
+}
+
+function Fail-Stage([string] $Message, [int] $Code = 2) {
+    [Console]::Error.WriteLine("ERROR: $Message")
+    exit $Code
+}
+
+function Normalize-ComparableDir([string] $Path) {
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $root = [System.IO.Path]::GetPathRoot($full)
+    if ($full.Length -gt $root.Length) {
+        return $full.TrimEnd([char]'\', [char]'/')
+    }
+    return $full
+}
+
+function Test-IsReparsePoint([System.IO.FileSystemInfo] $Item) {
+    return ($Item.LinkType -in @('SymbolicLink', 'Junction')) -or (($Item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Test-IsSameOrDescendantPath([string] $Candidate, [string] $Base) {
+    $normCandidate = Normalize-ComparableDir $Candidate
+    $normBase = Normalize-ComparableDir $Base
+    if ([string]::Equals($normCandidate, $normBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $true
+    }
+    $prefix = if ($normBase.EndsWith('\')) { $normBase } else { $normBase + '\' }
+    return $normCandidate.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-FileSha256Lower([string] $Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $hash = $sha.ComputeHash($stream)
+        return ([System.BitConverter]::ToString($hash)).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
+}
+
+function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
+    if ([string]::IsNullOrWhiteSpace($RawOutDir)) {
+        Fail-Stage 'OutDir 不能为空。'
+    }
+
+    # 若原始入参直接为符号链接/目录联接（GetFullPath 不会解引用，但需先逐级核验）
+    $resolved = if (-not $WasExplicit) {
+        [System.IO.Path]::GetFullPath((Join-Path $repoRoot $RawOutDir))
+    } elseif ([System.IO.Path]::IsPathFullyQualified($RawOutDir)) {
+        [System.IO.Path]::GetFullPath($RawOutDir)
+    } else {
+        [System.IO.Path]::GetFullPath($RawOutDir, (Get-Location).ProviderPath)
+    }
+
+    $normOut = Normalize-ComparableDir $resolved
+    $pathRoot = Normalize-ComparableDir ([System.IO.Path]::GetPathRoot($normOut))
+    if ([string]::Equals($normOut, $pathRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Fail-Stage "OutDir 禁止指向磁盘根目录: $normOut"
+    }
+
+    # 禁止指向仓库根或其祖先目录，并禁止与受保护源码/清单/素材目录树发生双向重叠
+    if (Test-IsSameOrDescendantPath -Candidate $repoRoot -Base $normOut) {
+        Fail-Stage "OutDir 禁止指向仓库根目录或其上级目录: $normOut"
+    }
+
+    $protectedSubtrees = @(
+        '.git',
+        'app/src',
+        'app/src-tauri',
+        'app/scripts',
+        'app/tests',
+        'app/demo-art',
+        'app/node_modules',
+        'backend',
+        'manifests',
+        'assets_raw',
+        'assets_review',
+        'docs',
+        'public',
+        'tools'
+    )
+    foreach ($relProtected in $protectedSubtrees) {
+        $protectedFull = Join-Path $repoRoot ($relProtected.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+        if (
+            (Test-IsSameOrDescendantPath -Candidate $normOut -Base $protectedFull) -or
+            (Test-IsSameOrDescendantPath -Candidate $protectedFull -Base $normOut)
+        ) {
+            Fail-Stage "OutDir 触及受保护目录 ($relProtected)，已拒绝清理或写入: $normOut"
+        }
+    }
+
+    # 逐级检查所有已存在的祖先目录与目标自身，严禁穿越或删除符号链接/目录联接
+    $cursor = $normOut
+    $chain = [System.Collections.Generic.List[string]]::new()
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $chain.Add($cursor)
+        $parent = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($parent) -or [string]::Equals($parent, $cursor, [System.StringComparison]::OrdinalIgnoreCase)) {
+            break
+        }
+        $cursor = $parent
+    }
+    $chain.Reverse()
+    foreach ($node in $chain) {
+        if (Test-Path -LiteralPath $node) {
+            $item = Get-Item -LiteralPath $node -Force
+            if (Test-IsReparsePoint $item) {
+                Fail-Stage "OutDir 路径链包含符号链接或目录联接，已拒绝操作: $node"
+            }
+            if ([string]::Equals((Normalize-ComparableDir $item.FullName), $normOut, [System.StringComparison]::OrdinalIgnoreCase) -and (-not $item.PSIsContainer)) {
+                Fail-Stage "OutDir 已存在且不是目录: $normOut"
+            }
+        }
+    }
+
+    # 若目标目录已存在，清理前确认其内部不含符号链接或目录联接
+    if (Test-Path -LiteralPath $normOut) {
+        $stack = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
+        $stack.Push([System.IO.DirectoryInfo]::new($normOut))
+        while ($stack.Count -gt 0) {
+            $dir = $stack.Pop()
+            foreach ($child in $dir.EnumerateFileSystemInfos()) {
+                if (Test-IsReparsePoint $child) {
+                    Fail-Stage "现有 OutDir 内部包含符号链接或目录联接，已停止自动清理: $($child.FullName)"
+                }
+                if ($child -is [System.IO.DirectoryInfo]) {
+                    $stack.Push($child)
+                }
+            }
+        }
+    }
+
+    return $normOut
+}
+
+function New-WindowsReadmeText {
+    return @(
+        'GOdyssey Windows 离线便携版使用说明'
+        '===================================='
+        ''
+        '1. 直接双击看演示（完全离线）'
+        '   - 双击 GOdyssey.exe 即可直接进入内置游戏编年史合成演示，支持年度总览（A1 融合版 / A2 典藏版）、月度章节与连续回顾。'
+        '   - 无需联网、无需绑定平台账号、无需配置开发者密钥，也无需安装 Node.js、Python 或任何开发工具。'
+        ''
+        '2. 「我的报告」四大本机入口'
+        '   点击界面右上角「我的报告」即可切换至本机个人编年史（可随时点「切回演示」返回）：'
+        '   - 手动补录：按具体日期、月份或生涯累计录入游玩记录，支持精确时长、0 分钟或勾选「时长未知」只记足迹。'
+        '   - 管理记录：浏览、编辑、删除本机手填记录，支持「撤销上一步」以及与平台记录的重叠核对。'
+        '   - 平台与导入：按需导入或预览个人平台记录，所有数据仅保存在本机，单源异常不影响既有快照。'
+        '   - 备份与恢复：查看两份轮换自动副本、保存带备注的固定还原点，或在恢复后使用「回到恢复前」撤回。'
+        ''
+        '3. 便携模式（GOdyssey-Data 随身目录）'
+        '   - 默认模式：未启用便携目录时，仅在首次保存个人记录时于当前系统用户目录 %LOCALAPPDATA%\GOdyssey 下建档（只读看演示不写盘）。'
+        '   - 便携模式：若在 GOdyssey.exe 同级存在普通文件夹 GOdyssey-Data，程序将自动优先把个人档案与还原点存入 GOdyssey-Data，'
+        '     方便放在 U 盘或移动目录随身带走，在另一台 Windows 电脑上运行时也不会向宿主机 %LOCALAPPDATA% 写入档案。'
+        '   - 安全保护：若数据目录为符号链接或目录联接点，程序将自动拒绝读写个人档案并保持只读演示。'
+        ''
+        '4. 备份与数据安全提示'
+        '   - 自动副本与固定还原点与主库同目录存放且未加密，同盘备份无法抵御整盘损坏或设备遗失；重要记录请定期连同数据目录异地备份。'
+        ''
+        '5. Windows 系统与 WebView2 运行时要求'
+        '   - 支持 64 位 Windows 10 / Windows 11，依赖系统内置的官方 Microsoft Edge WebView2 Evergreen Runtime（常青版运行时）。'
+        '   - 若精简版或离线旧版系统缺失 WebView2 Runtime，启动时不会弹窗抢占焦点，而会在程序同级目录（或数据目录）生成'
+        '     GOdyssey-WebView2-缺失说明.txt 并安全退出（返回码 3）。安装微软官方 WebView2 常青版运行时后再次双击即可运行。'
+        ''
+        '6. 文件校验与字体许可'
+        '   - SHA256SUMS.txt 记录随包文件的 SHA-256 摘要，可用于离线核验完整性。'
+        '   - 内置字体遵循 SIL Open Font License 1.1，详见同目录 OFL.txt。'
+        ''
+    ) -join "`r`n"
+}
+
+$outFull = Assert-SafeOutputDirectory -RawOutDir $OutDir -WasExplicit $PSBoundParameters.ContainsKey('OutDir')
+
+if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) {
+    Fail-Stage "缺少净机白名单体检脚本: $checkScript"
+}
+if (-not (Test-Path -LiteralPath $oflSource -PathType Leaf)) {
+    Fail-Stage "缺少字体许可证文件: $oflSource"
+}
+$oflItem = Get-Item -LiteralPath $oflSource -Force
+if (Test-IsReparsePoint $oflItem) {
+    Fail-Stage "字体许可证文件不能是符号链接: $oflSource"
+}
+
+if (-not $SkipBuild) {
+    $appDir = Join-Path $repoRoot 'app'
+    $cargoManifest = Join-Path $repoRoot 'app/src-tauri/Cargo.toml'
+    Write-StageLog '[1/4] 构建桌面前端资源 (npm run build)...'
+    Push-Location -LiteralPath $appDir
+    try {
+        if ($Json) {
+            $npmOut = & npm run build 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                [Console]::Error.WriteLine(($npmOut | Out-String))
+                Fail-Stage "npm run build 失败 (exit $LASTEXITCODE)" 1
+            }
+        } else {
+            & npm run build
+            if ($LASTEXITCODE -ne 0) {
+                Fail-Stage "npm run build 失败 (exit $LASTEXITCODE)" 1
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+
+    Write-StageLog '[2/4] 编译 Rust Release 宿主 (cargo build --release --offline --locked -j 2)...'
+    Push-Location -LiteralPath $repoRoot
+    try {
+        if ($Json) {
+            $cargoOut = & cargo build --release --offline --locked --manifest-path $cargoManifest -j 2 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                [Console]::Error.WriteLine(($cargoOut | Out-String))
+                Fail-Stage "cargo build --release 失败 (exit $LASTEXITCODE)" 1
+            }
+        } else {
+            & cargo build --release --offline --locked --manifest-path $cargoManifest -j 2
+            if ($LASTEXITCODE -ne 0) {
+                Fail-Stage "cargo build --release 失败 (exit $LASTEXITCODE)" 1
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+} else {
+    Write-StageLog '[1/4] 已跳过编译 (-SkipBuild)。'
+}
+
+$resolvedExe = if ([string]::IsNullOrWhiteSpace($ExeSource)) {
+    Join-Path $repoRoot 'app/src-tauri/target/release/godyssey-demo.exe'
+} elseif ([System.IO.Path]::IsPathFullyQualified($ExeSource)) {
+    [System.IO.Path]::GetFullPath($ExeSource)
+} else {
+    [System.IO.Path]::GetFullPath($ExeSource, (Get-Location).ProviderPath)
+}
+
+if (-not (Test-Path -LiteralPath $resolvedExe -PathType Leaf)) {
+    Fail-Stage "未找到输入可执行文件: $resolvedExe"
+}
+$exeItem = Get-Item -LiteralPath $resolvedExe -Force
+if (Test-IsReparsePoint $exeItem) {
+    Fail-Stage "输入可执行文件不能是符号链接或重解析点: $resolvedExe"
+}
+if ($exeItem.Extension -ine '.exe') {
+    Fail-Stage "输入可执行文件扩展名必须为 .exe（严禁拷入 .pdb 或其他中间产物）: $resolvedExe"
+}
+
+Write-StageLog "[3/4] 重建干净候选目录并组装便携文件 -> $outFull"
+if (Test-Path -LiteralPath $outFull) {
+    Remove-Item -LiteralPath $outFull -Recurse -Force
+}
+$null = New-Item -ItemType Directory -Path $outFull -Force
+
+# 1) 拷入 GOdyssey.exe（重命名自 godyssey-demo.exe，不拷任何 .pdb 调试符号）
+$destExe = Join-Path $outFull 'GOdyssey.exe'
+[System.IO.File]::Copy($exeItem.FullName, $destExe, $false)
+
+# 2) 若源 EXE 同级存在 WebView2Loader.dll，验证非符号链接后一并拷入
+$sourceDir = Split-Path -Parent $exeItem.FullName
+$loaderCandidate = Join-Path $sourceDir 'WebView2Loader.dll'
+$copiedLoader = $false
+if (Test-Path -LiteralPath $loaderCandidate -PathType Leaf) {
+    $loaderItem = Get-Item -LiteralPath $loaderCandidate -Force
+    if (Test-IsReparsePoint $loaderItem) {
+        Fail-Stage "WebView2Loader.dll 不能是符号链接: $loaderCandidate"
+    }
+    [System.IO.File]::Copy($loaderItem.FullName, (Join-Path $outFull 'WebView2Loader.dll'), $false)
+    $copiedLoader = $true
+}
+
+# 3) 拷入字体许可证 OFL.txt
+[System.IO.File]::Copy($oflItem.FullName, (Join-Path $outFull 'OFL.txt'), $false)
+
+# 4) 生成中文离线双击说明 README-WINDOWS.txt（UTF-8 无 BOM）
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$readmePath = Join-Path $outFull 'README-WINDOWS.txt'
+[System.IO.File]::WriteAllText($readmePath, (New-WindowsReadmeText), $utf8NoBom)
+
+# 5) 可选创建空 GOdyssey-Data 便携目录
+if ($PortableDataFolder) {
+    $null = New-Item -ItemType Directory -Path (Join-Path $outFull 'GOdyssey-Data') -Force
+}
+
+# 6) 生成全文件 SHA256SUMS.txt（按相对路径字典序稳定输出）
+$stagedFiles = @(
+    Get-ChildItem -LiteralPath $outFull -Recurse -File -Force |
+        ForEach-Object {
+            [pscustomobject]@{
+                FullName = $_.FullName
+                RelPath  = [System.IO.Path]::GetRelativePath($outFull, $_.FullName).Replace('\', '/')
+                Bytes    = [int64]$_.Length
+            }
+        } |
+        Sort-Object -Property RelPath
+)
+
+$sumLines = [System.Collections.Generic.List[string]]::new()
+$fileEntries = [System.Collections.Generic.List[object]]::new()
+foreach ($f in $stagedFiles) {
+    $digest = Get-FileSha256Lower -Path $f.FullName
+    $sumLines.Add("$digest  $($f.RelPath)")
+    $fileEntries.Add([pscustomobject]@{
+        path   = $f.RelPath
+        bytes  = $f.Bytes
+        sha256 = $digest
+    })
+}
+$sumsPath = Join-Path $outFull 'SHA256SUMS.txt'
+[System.IO.File]::WriteAllText($sumsPath, (($sumLines -join "`n") + "`n"), $utf8NoBom)
+$sumsInfo = Get-Item -LiteralPath $sumsPath -Force
+$fileEntries.Add([pscustomobject]@{
+    path   = 'SHA256SUMS.txt'
+    bytes  = [int64]$sumsInfo.Length
+    sha256 = (Get-FileSha256Lower -Path $sumsPath)
+})
+
+# 7) 强制串联 check-release-bundle.ps1 执行 12/12 净机白名单体检
+Write-StageLog '[4/4] 执行净机白名单体检 (check-release-bundle.ps1)...'
+$global:LASTEXITCODE = 0
+$rawCheckOutput = & $checkScript -BundleDir $outFull -Json
+$checkExit = $LASTEXITCODE
+$rawJsonText = ($rawCheckOutput -join "`n").Trim()
+if ([string]::IsNullOrWhiteSpace($rawJsonText)) {
+    Fail-Stage "check-release-bundle.ps1 未返回有效 JSON 报告 (exit $checkExit)" 1
+}
+$bundleReport = $rawJsonText | ConvertFrom-Json -ErrorAction Stop
+
+$totalCheckCount = @($bundleReport.checks).Count
+$passed = (
+    ($checkExit -eq 0) -and
+    ($bundleReport.status -eq 'PASS') -and
+    ([int]$bundleReport.failedChecks -eq 0) -and
+    ($totalCheckCount -eq 12) -and
+    ([int]$bundleReport.passedChecks -eq 12)
+)
+
+$summary = [pscustomobject]@{
+    schemaVersion      = 1
+    passed             = [bool]$passed
+    status             = if ($passed) { 'PASS' } else { 'FAIL' }
+    outDir             = $outFull
+    portableDataFolder = [bool]$PortableDataFolder
+    webview2LoaderDll  = [bool]$copiedLoader
+    files              = $fileEntries.ToArray()
+    bundleCheck        = $bundleReport
+}
+
+if ($Json) {
+    $summary | ConvertTo-Json -Depth 8
+} else {
+    Write-Output "候选包目录: $outFull"
+    Write-Output ("已组装文件: {0} 个 | 便携目录 GOdyssey-Data: {1} | WebView2Loader.dll: {2}" -f `
+        $fileEntries.Count, $PortableDataFolder.IsPresent, $copiedLoader)
+    Write-Output ("净机白名单体检: {0} ({1}/{2} passed, {3} failed)" -f `
+        $bundleReport.status, $bundleReport.passedChecks, $totalCheckCount, $bundleReport.failedChecks)
+    if (-not $passed) {
+        foreach ($c in @($bundleReport.checks | Where-Object { $_.status -ne 'PASS' })) {
+            [Console]::Error.WriteLine(("  [FAIL] {0}: {1}" -f $c.id, $c.detail))
+            foreach ($finding in @($c.findings | Select-Object -First 10)) {
+                [Console]::Error.WriteLine("         - $finding")
+            }
+        }
+    }
+}
+
+if (-not $passed) {
+    exit 1
+}
+exit 0
