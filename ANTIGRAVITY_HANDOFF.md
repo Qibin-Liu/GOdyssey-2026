@@ -1,10 +1,16 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-25 全年演示 P0 与独立转场审片 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+**最后更新**　2026-12-25 沉浸总览启用日晷 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
 
-### 全年体验版交接
+### 当前体验版 · 日晷
 
-- `36f6de8` 增加[独立审片页](app/.checks/gate-art/index.html)。日晷、潮汐各 12 章往返通过，原交付 ZIP 和 EXE 校验值未变。[艺术总监复核单](docs/creative/gate-study.md)待领取，尚未将试作转场接入体验版。
+- 用户选定日晷。`deb4a95` 已接入 A1 演示与个人年度报告，用薄雾、门沿微光和渐清的月景处理穿门效果。A2 典藏沿用胶片。[实现与验收](docs/creative/gate-study.md) · [18 秒静音样片](app/.checks/art-renders/sundial-mist.mp4) · [初稿与新版对比](app/.checks/gate-art/index.html)。
+- [Windows x64 程序](app/.checks/Play-Sundial/GOdyssey-2026-Sundial/GOdyssey.exe) · [分享用干净 ZIP](app/.checks/GOdyssey-2026-Sundial.zip)。均为本机生成物。勿覆盖用户已用过的体验目录。ZIP 的 SHA-256 为 `dc05f05b135c2a249e3b17c15fa5ab5a4f2654e93899a35c31ab0980d51323c5`，EXE 为 `d2395e80daef853062fb30cd301e1d6b6e71fe577b65b63f236e4a6e25895741`。
+- 静默检查通过 49 项平台样例、142 项前端单测和 7 套无头界面回归。实际 Release 内嵌 44 文件与合成快照一致，12 章实时连播 108.9 秒。组装和解压各通过 12 项检查。未开原生窗口，异机双击与真机表现待验。未读取玩家档案。
+
+### 旧版全年体验与审片记录
+
+- `36f6de8` 增加独立审片页。日晷、潮汐各 12 章往返通过，原交付 ZIP 和 EXE 校验值未变。
 - `ea75297` 将普通宿主的 `read_demo` 切至[全年快照](docs/contracts/annual.synthetic.json)。`4848c89` 接入沉浸石门预览、全年胶片双向转场、十二篇合成手记及「年度足迹」。打开后应选中一月，共 29 款、594 小时、177 项已知解锁。独立声画试演和协议样例保留 8、9 月的 127 小时，个人报告仍按证据显示。
 - 交给玩家的[独立体验目录](app/.checks/Play-2026/GOdyssey-2026-Yearbook/GOdyssey.exe)来自[干净 ZIP](app/.checks/GOdyssey-2026-Yearbook.zip)。请保留已经交付的体验目录。若需重建，另选全新输出路径。分享用原 ZIP，勿复制用过的个人目录。[13 秒静音预览](app/.checks/annual-dev/passage.mp4)取自无头 Edge 的隔离合成页面。
 - 本轮 `./tools/check-quiet.ps1 -Backend -UI` 通过，平台样例 49 项，前端单测 142 项，Rust 工作区 219 项通过、4 项按原配置跳过，断网静音 Edge 7 套通过。另跑桌面宿主 8 项、独立试演 3 项、Windows 打包与校验 10 项。组装和解压后均通过 12 项白名单检查。普通 EXE 内逐字节匹配全年样本，未发现双月快照副本。
@@ -75,7 +81,7 @@
 | **Codex 主工程总控** | Codex 会话 | 额度充裕时承担主工程复核、真实试跑边缘修复、集成终验与架构拍板。 |
 | **Antigravity 对接专员（常驻置顶）** | 独立轻量置顶会话（见侧边栏 Pin） | **只做跨端状态同步与派单路由**：读 `git log` / `git status` / 本台账，更新交接单，输出给 Codex 或新工程会话的精准接手口令，按需串行调度 `%TEMP%` 下的 OpenCode worker；**不读大源码、不改业务代码、不跑 `cargo build`**，极低额度开销常驻至 12-31。 |
 | **Antigravity 工程总控（第一棒）** | `f9c17e7a-5129-4236-9e5a-da2564b41298` | 已完成 12-25 全量冲刺集成（`9d4d6d5`..`a61f163`）；额度恢复后可继续承担重度修复或交由新工程会话接棒。 |
-| **Antigravity 艺术总监** | `866a786c-258d-4283-ba5b-6438f31b245e` | 已完成全年 12 幅 2K 原片取回、十月 `v07` 签收及 `144/144` 视觉终检。新任务**待领取，未启动**。请按[石门转场审片单](docs/creative/gate-study.md)复核日晷和潮汐，先回传设计意见。交付版、已签收媒体及清单均保持原样。 |
+| **Antigravity 艺术总监** | `866a786c-258d-4283-ba5b-6438f31b245e` | 已完成全年 12 幅 2K 原片取回、十月 `v07` 签收及 `144/144` 视觉终检。[日晷已由用户选定](docs/creative/gate-study.md)，无需重复选版。本轮未启用该会话。 |
 | **OpenCode 隔离沙盒 Worker** | `opencode run --standalone --archived --auto`（`google-ai-plan/gemini-4-neon#high` 或 `gemini-4-carbon#high`） | 仅在仓库外独立临时目录（如 `%TEMP%\godyssey-oc-*`）**串行**执行可公开的最小合成任务包（关闭 stdin，单任务设超时保护），产出经主工程净机审查后再拷入仓库。试点截至 `2027-01-09`，禁止自动切付费 API。 |
 
 ### 2. 铁律提醒（任何接手方必守）
