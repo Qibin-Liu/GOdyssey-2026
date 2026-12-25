@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { project } from '../experience/layout.ts'
 import { prewarm } from '../experience/passage.ts'
 import { topicMedia as files } from '../media.ts'
@@ -6,6 +6,7 @@ import type { Reading } from '../experience/viewer.tsx'
 import { stageLayers, topicRegistry, type TopicId, type TopicStage, type TopicChoices } from '../topics.ts'
 import { stackedWidth, stageBox } from './geometry.ts'
 import { TopicPlaceholder } from './placeholder.tsx'
+import { StageFx } from './stage-fx.tsx'
 
 function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = []) {
   const available = new Set(files.keys())
@@ -62,7 +63,6 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
   const dock = useRef<HTMLDivElement>(null)
   const dishesRef = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
-  const fxId = useId()
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
   const [step, setStep] = useState(() =>
@@ -176,6 +176,11 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
           })
         }
       }
+      if (playing && dockEl && stacked) {
+        book.style.setProperty('--touch-dock-h', Math.ceil(dockEl.offsetHeight) + 'px')
+      } else {
+        book.style.removeProperty('--touch-dock-h')
+      }
     }
     const preventFling = (e: TouchEvent) => {
       if (e.cancelable) e.preventDefault()
@@ -195,6 +200,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
       observer.disconnect()
       delete book.dataset.hasTouch
       delete book.dataset.touchActive
+      book.style.removeProperty('--touch-dock-h')
     }
   }, [stage, raw, mode, touch, playing, step, dishes])
 
@@ -241,46 +247,13 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
   const stillSrc = still ? files.get(still) : undefined
   return <>
     <div class="art topic-art" aria-hidden="true" ref={root} data-channel={playing ? 'alternate' : 'base'}>
-      <div class="topic-image" ref={frame} data-bleed={!raw && stage.layout.bleedCrop ? 'true' : undefined}>
+      <div class="topic-image" ref={frame} data-bleed={stage.layout.bleedCrop ? 'true' : undefined}>
         {still && stillSrc ? <img key={still} data-still={still} alt="" src={stillSrc}
           onError={() => fail(ids => [...ids, still])} />
           : <TopicPlaceholder stage={stage} />}
-        {still && stillSrc && stage.id === 'one-more-floor' && <svg class="sword-layer"
-          data-tucked={playing ? 'true' : 'false'} viewBox="0 0 2720 1530"
-          preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <defs>
-            <clipPath id={fxId + '-patch'}>
-              <path d="M718 1044 L1036 1094 L1012 1255 L930 1290 L724 1245 L732 1160 L726 1148 L714 1126 Z" />
-            </clipPath>
-            <clipPath id={fxId + '-sword'}>
-              <path d="M744 1086 Q749 1063 770 1068 L994 1110 Q1013 1114 1008 1136 L942 1484 Q937 1505 916 1500 L692 1459 Q672 1456 676 1436 Z" />
-            </clipPath>
-            <clipPath id={fxId + '-hand'}>
-              <path d="M968 1223 Q976 1196 1003 1206 L1211 1273 Q1236 1281 1226 1308 L1151 1530 L855 1530 Z" />
-            </clipPath>
-            <filter id={fxId + '-shadow'} x="-10%" y="-10%" width="120%" height="120%">
-              <feDropShadow dx="-2" dy="4" stdDeviation="5" flood-color="#2c1405" flood-opacity="0.38" />
-            </filter>
-          </defs>
-          <g clip-path={`url(#${fxId}-patch)`}>
-            <image href={stillSrc} x="0" y="290" width="2720" height="1530" preserveAspectRatio="none" />
-          </g>
-          <g class="sword-group" filter={`url(#${fxId}-shadow)`}>
-            <image href={stillSrc} x="0" y="0" width="2720" height="1530" preserveAspectRatio="none"
-              clip-path={`url(#${fxId}-sword)`} />
-          </g>
-          <g filter={`url(#${fxId}-shadow)`}>
-            <image href={stillSrc} x="0" y="0" width="2720" height="1530" preserveAspectRatio="none"
-              clip-path={`url(#${fxId}-hand)`} />
-          </g>
-        </svg>}
+        <StageFx stage={stage} stillSrc={still && stillSrc ? stillSrc : undefined} playing={playing} step={step} />
         {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline
           onError={() => fail(ids => [...ids, loop])} />}
-        {playing && activeChannel && <svg class="radio-needle" viewBox="0 0 1000 562.5" aria-hidden="true">
-          <g transform={`translate(${832 + (step % channels!.length) * 32} 446) rotate(-14.5)`}>
-            <rect x="-2.2" y="-22" width="4.4" height="44" rx="2" fill="var(--accent)" />
-          </g>
-        </svg>}
       </div>
     </div>
     {touch && playing && dishes && <div ref={dishesRef} class="stage-dishes" role="group" aria-label="盘沿十二道小食"
@@ -351,7 +324,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
           aria-pressed={(step % cards.length) === idx}
           onClick={() => { pause(); setStep(idx) }}>{card.name}</button>)}
       </div>}
-      {dishes && <div class="stage-channels" role="group" aria-label="十二道小食"
+      {dishes && <div class="stage-channels" data-compact="true" role="group" aria-label="十二道小食"
         onKeyDown={e => {
           if (stepGroup(dishes.length, e.key)) {
             e.preventDefault()

@@ -32,7 +32,7 @@ assert(!inputs.some(name => name.endsWith('manual-backup-fixtures.json')), '还�
 assert(!inputs.some(name => /desktop-fixtures|assets_review|assets_raw|\.checks|profiles\//.test(name)))
 assert(!inputs.some(name => name.startsWith('src/review/')), '候选体验模块不得进入普通构建')
 files.set('app.js', result.outputFiles[0].contents)
-const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/topics/stage.css']
+const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/topics/stage.css', 'src/topics/stage-fx.css']
 if (kind !== 'preview') styles.push('src/manual/archive.css')
 files.set('app.css', styles.map(path => readFileSync(path, 'utf8')).join('\n'))
 files.set('index.html', readFileSync('src/index.html'))

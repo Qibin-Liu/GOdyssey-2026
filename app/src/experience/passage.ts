@@ -68,6 +68,8 @@ function readArt(book: Element, frameIndex?:number) {
   if (!art || !target || (!vector && (!src || (img?.complete && !img.naturalWidth)))) return
   const box = target.getBoundingClientRect()
   if (!box.width || !box.height) return
+  const clipParent = target.parentElement?.matches('.topic-image[data-bleed=true]') ? target.parentElement : undefined
+  const clipBox = clipParent?.getBoundingClientRect()
   const { objectFit, objectPosition, maskImage, maskComposite } = getComputedStyle(target)
   const after = getComputedStyle(art, '::after')
   const shade = after.content === 'none' || after.display === 'none' ? 'none' : after.backgroundImage
@@ -75,7 +77,7 @@ function readArt(book: Element, frameIndex?:number) {
     book.querySelectorAll('.frames button')[frameIndex]
   const frame = active?.getBoundingClientRect()
   return { src, vector: vector && copyVector(vector), id: vector?.dataset.vector ?? src,
-    box, frame, objectFit, objectPosition, maskImage, maskComposite, shade,
+    box, clipBox, frame, objectFit, objectPosition, maskImage, maskComposite, shade,
     artBox: art.getBoundingClientRect(), paper: getComputedStyle(book).backgroundColor }
 }
 
@@ -91,17 +93,32 @@ function photograph(layer: HTMLElement, art: Art, includeShade: boolean) {
     image.alt = ''
     image.src = art.src
   }
-  Object.assign(image.style, position(art.box), {
+  const placedBox = art.clipBox
+    ? {
+        x: art.box.x - art.clipBox.x,
+        y: art.box.y - art.clipBox.y,
+        width: art.box.width,
+        height: art.box.height
+      }
+    : art.box
+  Object.assign(image.style, position(placedBox), {
     objectFit: art.objectFit, objectPosition: art.objectPosition, maskComposite: art.maskComposite
   })
   if (art.maskImage && !art.maskImage.includes('url(')) image.style.maskImage = art.maskImage
-  layer.append(image)
+  let mounted: HTMLElement | SVGSVGElement = image
+  if (art.clipBox) {
+    const clip = document.createElement('div')
+    Object.assign(clip.style, position(art.clipBox), { overflow: 'hidden' })
+    clip.append(image)
+    mounted = clip
+  }
+  layer.append(mounted)
   if (includeShade && art.shade !== 'none' && !art.shade.includes('url(')) {
     const shade = document.createElement('div')
     Object.assign(shade.style, position(art.artBox), { backgroundImage: art.shade })
     layer.append(shade)
   }
-  return image
+  return mounted
 }
 
 function play(kind: PassageKind, before: Art, after: Art, book: Element, signal: AbortSignal, end: () => void) {
@@ -134,7 +151,7 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
   const frame = entering ? before.frame : after.frame
   const page = entering ? after : before
   const pose = (entering || kind === 'return') && frame && frame.x < innerWidth && frame.y < innerHeight &&
-    frame.x + frame.width > 0 && frame.y + frame.height > 0 && filmPose(frame, page.box)
+    frame.x + frame.width > 0 && frame.y + frame.height > 0 && filmPose(frame, page.clipBox ?? page.box)
   const duration = pose ? (entering ? 600 : 500) : kind === 'fade' ? 320 : 430
   const direction = kind === 'forward' ? 1 : kind === 'backward' ? -1 : 0
   if (!pose || entering) {
