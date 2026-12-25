@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
-import { createPassage } from './passage.ts'
+import { createPassage } from './threshold.ts'
 
 export type Reading = 'full' | 'short' | 'raw'
 const labels = { full: '完整', short: '简版', raw: '纯画面' }

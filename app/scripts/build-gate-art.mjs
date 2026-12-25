@@ -18,7 +18,7 @@ const result = await build({
     setup(ctx) {
       ctx.onResolve({ filter: /^\.\/book\.tsx$/ }, args =>
         args.importer === resolve('src/app.tsx') ? { path: resolve(dir, 'book.tsx') } : undefined)
-      ctx.onResolve({ filter: /^\.\/passage\.ts$/ }, args =>
+      ctx.onResolve({ filter: /^\.\/threshold\.ts$/ }, args =>
         args.importer === resolve('src/experience/viewer.tsx') ? { path: resolve(dir, 'passage.ts') } : undefined)
     }
   }]
@@ -34,7 +34,7 @@ for (const [file, item] of Object.entries(media)) {
   assert.equal(createHash('sha256').update(bytes).digest('hex'), item.sha256)
   files.set('media/' + file, bytes)
 }
-const sheets = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css',
+const sheets = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/experience/dial.css',
   'src/topics/stage.css', 'src/topics/stage-fx.css', dir + '/gate.css']
 files.set('app.css', sheets.map(s => readFileSync(s, 'utf8')).join('\n'))
 files.set('app.js', result.outputFiles[0].contents)

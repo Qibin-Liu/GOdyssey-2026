@@ -104,10 +104,11 @@ try {
       return [img.naturalWidth, img.naturalHeight]
     }), [2560, 1440], stage.title)
   }
-  const stop = () => page.locator('[data-passage]').waitFor({ state: 'detached' })
+  const stop = () => page.waitForFunction(() => !document.querySelector('[data-passage],[data-crossing]'))
   await page.goto(origin + '/index.html')
   await checkSelection(page, '01')
   await checkOverview(page)
+  assert.equal(await page.locator('.gate-choices,.gate-veil').count(), 0)
   const thumbs = await page.locator('.frames .topic-thumb img').evaluateAll(imgs =>
     Promise.all(imgs.map(async img => { await img.decode(); return [img.naturalWidth, img.naturalHeight] })))
   assert.deepEqual(thumbs, months.map(() => [384, 216]))
@@ -115,12 +116,14 @@ try {
   for (const [i, code] of months.entries()) {
     await filmFrame(page, code).hover()
     await checkSelection(page, code)
+    assert.equal(await page.locator('.sun-dial').getAttribute('data-seal'), String(i + 1))
+    assert.equal(await page.locator('.sun-dial .seal-light').count(), 1)
     const art = await page.locator('.year-window image').getAttribute('href')
     assert.equal(art, './media/topic-' + topics[i].id + '.webp')
     await openMonth(page, code)
     await waitStill(i)
     assert.equal(await page.locator('.topic-image img').first().getAttribute('src'), art)
-    assert.equal(await page.locator('[data-passage]').count(), 0)
+    assert.equal(await page.locator('[data-crossing],[data-passage]').count(), 0)
     await page.keyboard.press('Escape')
     await checkSelection(page, code)
     assert(await filmFrame(page, code).evaluate(el => el === document.activeElement))
@@ -130,7 +133,8 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.locator('.book[data-motion=on]').waitFor()
   await openMonth(page, '01')
-  await page.locator('[data-film=expand]').waitFor()
+  await page.waitForFunction(() => document.documentElement.dataset.crossing === 'enter' &&
+    document.getAnimations().some(a => a.animationName === 'inside-stone'))
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
   await waitStill(5)
   await page.keyboard.press('Escape')
@@ -158,6 +162,11 @@ try {
   await click('我的报告')
   await page.locator('.personal .frames button').first().waitFor()
   assert.equal(await page.locator('.personal .frames button').count(), 3)
+  for (const [position, i] of [2, 7, 10].entries()) {
+    await page.locator('.personal .frames button').nth(position).hover()
+    await page.locator('.personal .sun-dial[data-seal="' + (i + 1) + '"]').waitFor()
+    assert.equal(await page.locator('.personal .sun-dial image').getAttribute('href'), './media/topic-' + topics[i].id + '.webp')
+  }
   assert.doesNotMatch(await text(), /594\s*小时|环星假日|纸牌高塔|年度足迹.*177/)
   await page.locator('.personal .frames button').first().click()
   await waitStill(2)

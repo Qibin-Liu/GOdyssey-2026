@@ -86,7 +86,8 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
     <Icon name="next" />
   </button>
   return <Book scene={annual} chapter={chapter} motion={motion} view={view} idle={idle}
-    preview={!chapter && report.annual ? topics.resolved?.stage : undefined}
+    preview={!chapter && report.annual && topics.resolved
+      ? { period: month.key, stage: topics.resolved.stage } : undefined}
     topic={chapter && !done && topics.resolved ? {
       period: month.key, stage: topics.resolved.stage, pause: tour.pause,
       chooseTopic: id => transition('fade', () => topics.choose(id)),

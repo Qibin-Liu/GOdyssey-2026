@@ -13,50 +13,21 @@
 .gate-veil[data-water] { mix-blend-mode: screen; }
 .horizon:has(.gate-veil[data-water]) .year-window { opacity: .68; }
 @media (max-height:730px) { .gate-choices { top: 16px; } }
+@media (min-width:901px) and (max-width:1100px) {
+  .overview.horizon:has(.gate-choices) .crumb { display: none; }
+}
 @media (max-width:900px) {
   .gate-choices { position: static; transform: none; margin: .85rem auto 0; }
 }
 @media (max-width:600px) { .gate-veil { display: none; } }
 @media (prefers-reduced-motion:no-preference) {
-  [data-motion=on] .seal-light { animation: etch .43s ease-out; }
   [data-motion=on] .tide-froth { animation: swell 4.8s ease-in-out alternate infinite; }
 }
-@keyframes etch { from { opacity: .25; transform: scale(.8); } }
 @keyframes swell { to { opacity: .39; transform: translate(-3px, 2px); } }
 
-/* 每一层都使用浏览器截取的实际版面。正文独立淡入淡出，保持字形尺寸。 */
-html[data-crossing] { --span: 840ms; }
 html[data-gate=tide] { --span: 920ms; }
-html[data-crossing] .book > .art { view-transition-name: scenery; background-color: var(--paper); }
-html[data-crossing] .book > .intro { view-transition-name: type; }
-html[data-crossing] .book > footer { view-transition-name: trail; }
-html[data-crossing] .book > header { view-transition-name: controls; }
 html[data-crossing] .gate-choices { view-transition-name: proofs; }
-html[data-crossing]::view-transition { pointer-events: none; }
-html[data-crossing]::view-transition-group(*) { animation-duration: var(--span); }
-html[data-crossing]::view-transition-group(scenery) { z-index: 1; }
-html[data-crossing]::view-transition-group(type),
-html[data-crossing]::view-transition-group(trail),
-html[data-crossing]::view-transition-group(controls),
 html[data-crossing]::view-transition-group(proofs) { z-index: 2; animation-name: none; }
-html[data-crossing]::view-transition-old(*),
-html[data-crossing]::view-transition-new(*) {
-  animation: gate-off var(--span) linear both;
-  mix-blend-mode: normal; height: auto; width: 100%;
-}
-html[data-crossing]::view-transition-new(*) { animation-name: gate-on; }
-html[data-crossing]::view-transition-old(root),
-html[data-crossing]::view-transition-new(root) { animation: none; }
-html[data-crossing]::view-transition-old(scenery),
-html[data-crossing]::view-transition-new(scenery) { transform-origin: var(--eye-x) var(--eye-y); }
-html[data-gate=dial][data-crossing=enter]::view-transition-old(scenery),
-html[data-gate=dial][data-crossing=return]::view-transition-new(scenery) { animation-name: through-stone; }
-html[data-gate=dial][data-crossing=enter]::view-transition-new(scenery),
-html[data-gate=dial][data-crossing=return]::view-transition-old(scenery) {
-  animation-name: inside-stone; z-index: 1;
-  mask-image: radial-gradient(circle closest-side,black 72%,#000d 83%,transparent);
-  mask-repeat: no-repeat;
-}
 html[data-gate=tide][data-crossing=enter]::view-transition-old(scenery),
 html[data-gate=tide][data-crossing=return]::view-transition-new(scenery) { animation-name: tide-mist; }
 html[data-gate=tide][data-crossing=enter]::view-transition-new(scenery),
@@ -64,24 +35,6 @@ html[data-gate=tide][data-crossing=return]::view-transition-old(scenery) {
   animation-name: tide-rise; z-index: 1;
   mask-image: linear-gradient(173deg, transparent 40%, #0002 44%, black 52%);
   mask-size: 100% 400%; mask-repeat: no-repeat;
-}
-html[data-crossing=return]::view-transition-old(scenery),
-html[data-crossing=return]::view-transition-new(scenery) { animation-direction: reverse; }
-@keyframes gate-off { 0% { opacity: 1; } 23%,100% { opacity: 0; } }
-@keyframes gate-on { 0%,54% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes through-stone {
-  0% { transform: scale(1); }
-  18% { transform: scale(1.035); }
-  53% { transform: scale(1.95); }
-  80%,100% { transform: scale(3.6); }
-}
-@keyframes inside-stone {
-  0%,9% { mask-size: 28vmin 28vmin; mask-position: calc(var(--eye-x) - 14vmin) calc(var(--eye-y) - 14vmin); opacity: 0; transform: scale(.63); }
-  28% { mask-size: 47vmin 47vmin; mask-position: calc(var(--eye-x) - 23.5vmin) calc(var(--eye-y) - 23.5vmin); opacity: .97; }
-  /* 圆形遮罩接触视口之前先铺满月景，浅色纸张也不会露出矩形边线。 */
-  35% { transform: scale(1); }
-  52% { mask-size: 100vmin 100vmin; mask-position: calc(var(--eye-x) - 50vmin) calc(var(--eye-y) - 50vmin); opacity: 1; }
-  81%,100% { mask-size: 270vmax 270vmax; mask-position: calc(var(--eye-x) - 135vmax) calc(var(--eye-y) - 135vmax); opacity: 1; transform: scale(1); }
 }
 @keyframes tide-mist {
   0%,13% { filter: none; }

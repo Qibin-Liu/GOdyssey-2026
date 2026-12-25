@@ -35,13 +35,20 @@ function Reel({ months, selected, go, chapter }: {
   useLayoutEffect(() => {
     const el = strip.current?.querySelector<HTMLElement>('[aria-current]')
     if (el && strip.current && strip.current.scrollWidth > strip.current.clientWidth) {
-      strip.current.scrollLeft = el.offsetLeft - (strip.current.clientWidth - el.offsetWidth) / 2
+      const frame = el.getBoundingClientRect()
+      const band = strip.current.getBoundingClientRect()
+      if (frame.left < band.left || frame.right > band.right) {
+        strip.current.scrollLeft += frame.left - band.left - (band.width - frame.width) / 2
+      }
     }
   }, [selected.key, chapter])
   const step = (direction: number) => go({ key: moveMonth(months, selected.key, direction), chapter })
   return <div class="reel-wrap">
     <nav ref={strip} aria-label="有记录的月份" class={chapter ? 'pager personal-strip' : 'frames personal-strip'}>
       {months.map(m => <button key={m.key} aria-current={selected.key === m.key ? 'true' : undefined}
+        onPointerMove={e => {
+          if (!chapter && e.pointerType === 'mouse' && selected.key !== m.key) go({ key: m.key })
+        }}
         onClick={() => go({ key: m.key, chapter: true })}>
         {!chapter && <MonthlyThumbnail period={m.key} />}
         <span>{monthText(m.key)}</span>

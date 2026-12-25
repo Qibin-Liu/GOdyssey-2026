@@ -1,40 +1,17 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
-import { stills, topicMedia } from './media.ts'
+import { stills } from './media.ts'
+import { YearWindow, type DialPreview } from './experience/dial.tsx'
 import { annualNames, type Annual } from './theme.ts'
 import type { TopicId, TopicStage } from './topics.ts'
 import { Stage, stageStyle } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
-// 总览底图的石门内缘，坐标系与 horizon.webp 相同。云层处淡出，保留原画的海面和前景。
-function YearWindow({ stage }: { stage: TopicStage }) {
-  const src = topicMedia.get(stage.assets.background)
-  if (!src) return null
-  return <svg class="year-window" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <clipPath id="arch-edge">
-        <path d="M778 285 C780 205 828 154 898 154 Q982 158 1026 226 Q1078 340 1012 421 L980 447 L844 438 Q768 383 778 285Z"/>
-      </clipPath>
-      <radialGradient id="mist">
-        <stop offset="0" stop-color="white"/>
-        <stop offset=".63" stop-color="white" stop-opacity=".87"/>
-        <stop offset="1" stop-color="white" stop-opacity="0"/>
-      </radialGradient>
-      <mask id="sky" maskUnits="userSpaceOnUse" x="755" y="135" width="321" height="320">
-        <ellipse cx="915" cy="285" rx="149" ry="147" fill="url(#mist)"/>
-      </mask>
-    </defs>
-    <g clip-path="url(#arch-edge)" mask="url(#sky)">
-      <image key={src} href={src} x="521" y="123" width="576" height="324" />
-    </g>
-  </svg>
-}
-
 export function Book({ scene, chapter, motion, children, personal = false, view = 'full', idle = false, topic, preview }: {
   scene: Annual, chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
-  view?: Reading, idle?: boolean, preview?: TopicStage,
+  view?: Reading, idle?: boolean, preview?: DialPreview,
   topic?: {
     period: string
     stage: TopicStage
@@ -56,7 +33,7 @@ export function Book({ scene, chapter, motion, children, personal = false, view 
       cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
-      {scene === 'horizon' && preview && !missing.includes(scene) && <YearWindow stage={preview} />}
+      {scene === 'horizon' && preview && !missing.includes(scene) && <YearWindow {...preview} />}
     </div>}
     {children}
   </div>
