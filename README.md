@@ -12,11 +12,11 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 - **全年 12 个月 2K 定稿画卷与十月 `v07` 清锋正式入库**　12 幅 `2560×1440` 无元数据 WebP 背景静帧、12 幅 `384×216` WebP 胶片缩略图及十月《比雨快一刀》`v07` 清锋扩展资产共 **31 项正式媒体**已获批晋升入库（[正式资产清单](manifests/assets.json)，`releaseId: 2026-9ae071efa3f4`，总计 **`16.80 MiB / 150 MiB`**）。桌面前端与[离线只读演示](app/preview/index.html)（各 **44 个白名单文件**）已绑定真实 2K 月景、三母版（暗夜叠字 / 浅色画卷 / 分栏）及 12 章画内轻触点（含一月《乐园照常营业》、三月《再贪一层》五张底牌无残边分层收牌、十一月《日落调频》三台调频、十二月《十二声开饭》盘沿十二道小食回看）。详见[月景验收记录](docs/frontend/topics.md)与[增量实施计划](docs/MONTHLY_UPGRADE_PLAN.md)。
 - **四平台两阶段预览与事务入库打通**　打开「我的报告 → 平台与导入」可对四平台执行两阶段核对入库（`platform_preview` 生成内存预览并核对手填重叠 → 签发一次性 `previewToken` → 点击「放弃预览」零磁盘写入，或点击「确认写入本机档案」经 `platform_apply` 原子落盘）：
-  - **Steam**：个人版通过 WinRT `PasswordVault`（Windows 凭据管理器）本机隔离保管官方 Web API Key（不入库、不入快照）；便携通用版支持免 Key 导入历年 Steam Replay 月度占比与活跃足迹。
-  - **PSN**：纯本机零依赖解压解析官方导出 `.xlsx` 的 `Gameplay Online` 会话表（自动跳过 `Transaction Detail` 交易表与 `Stars` 表），并支持 2026 Wrap-Up 年度回顾与 PS4/PS5 分版奖杯录入。
-  - **Xbox**：支持本机合规结构化导入，按 `(profile, scid)` 自动合并 Play Anywhere 跨端记录防止双计，拦截 `0001-01-01` / `1970-01-01` 哨兵时刻与已撤销成就，Xbox 360 无时刻离线成就仅归入生涯。
-  - **Switch / Switch 2**：跨两代主机按活动日期自动消重，对「至少 50 小时」等官方约数门槛拒绝折算秒数、仅保留打卡足迹，并在协议层严格隐藏与拦截系统成就（`unlocks`）。详见[四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md)。
-- **诚实验收边界**　开发与回归测试全程仅使用合成夹具，**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；跨年前普通桌面版（`GOdyssey.exe`）与只读预览的月页维持静音运行，完整多轨拼刀声画保留在独立体验版（[声画体验说明](docs/frontend/experience.md)，`GOdyssey-Experience.exe`）；**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
+  - **Steam**：个人版通过 WinRT `PasswordVault`（Windows 凭据管理器）本机隔离保管官方 Web API Key（不入库、不入快照）；便携通用版支持免 Key 导入浏览器保存的官方 Steam Replay `.html` 离线网页或 `.json`（自动剥离账号标识与路径，提取月度占比与代表作活跃日）。
+  - **PSN**：纯本机零依赖解压解析官方导出 `.xlsx` 的 `Gameplay Online` 会话表（自动跳过 `Transaction Detail` 交易表与 `Stars` 表），并支持 2026 Wrap-Up 年度回顾、PS4/PS5 分版奖杯与多行卡片批量粘贴。
+  - **Xbox**：支持本机合规结构化导入与多行批量粘贴，按 `(profile, scid)` 自动合并 Play Anywhere 跨端记录防止双计，拦截 `0001-01-01` / `1970-01-01` 哨兵时刻与已撤销成就，Xbox 360 无时刻离线成就仅归入生涯。
+  - **Switch / Switch 2**：支持活动文件与多行批量粘贴，跨两代主机按活动日期自动消重，对「至少 50 小时」「少于 1 小时」等官方约数门槛拒绝折算秒数、仅保留打卡足迹，并在协议层严格隐藏与拦截系统成就（`unlocks`）。详见[四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md)。
+- **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；普通桌面版（`GOdyssey.exe`）与只读预览**默认静音启动**，用户可在月页右上角按需点击「开启触点音效」体验 12 章 0-MB 程序化双声道微拟音（切章或后台 `30ms` 淡出防串音；月度环境 BGM 跨年前保持静音，完整多轨拼刀声画保留在独立体验版 `GOdyssey-Experience.exe`，见[声画体验说明](docs/frontend/experience.md)与 [2027 全年动态与环境音扩充蓝图](docs/creative/2027-motion-audio-roadmap.md)）；**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
 ## P0 · 本机手动补录
 
@@ -55,13 +55,13 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 哪些决定已定，哪些操作有边界 | [项目协作约定](AGENTS.md) |
-| 如何构建候选包、跑 12 项净机体检、执行异机双击验收与回滚 | [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) · [正式资产清单](manifests/assets.json) · [媒体晋升与体检说明](docs/media/README.md) |
+| 如何开箱双击上手、构建候选包、跑 12 项净机体检、执行异机验收与回滚 | [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md) · [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) · [正式资产清单](manifests/assets.json) · [媒体晋升与体检说明](docs/media/README.md) |
 | Steam 个人版与便携版有什么区别，四平台两阶段导入怎样工作 | [四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md) · [两阶段导入契约 v1](docs/contracts/platform_import.v1.schema.json) · [首轮接入范围与确认步骤](docs/PLATFORM_ACCESS_PLAN.md) |
 | 哪些平台能补历史、能否持续同步、还要验证什么 | [多平台接入决策表](docs/platforms/FEASIBILITY.md) · [Steam](docs/platforms/STEAM.md) · [PSN](docs/platforms/PSN.md) · [Xbox](docs/platforms/XBOX.md) · [Nintendo](docs/platforms/NINTENDO.md) |
 | 旧年鉴、数据适配器和视觉原型在哪里，旧统计有哪些问题 | [旧项目与 v2 决策沿革](docs/PROJECT_HISTORY.md) |
 | 如何分派 Codex 和 OpenCode 工作，如何使用 Stitch、Gemini、Flow 并验收素材 | [多模态生产与版本管理](docs/ASSET_WORKFLOW.md) |
 | 如何评审年度总览与月度章节 | [年度定稿方向](assets_review/annual-overview-v3/index.html) · [月度交互稿](assets_review/monthly-v1/index.html) · [设计记录](docs/PROJECT_HISTORY.md) |
-| 如何比较 2026 年每月的两套原创选题 | [离线选稿页](assets_review/creative-2026/index.html) · [艺术总监候选表与发行依据](docs/creative/2026-topics.md) · [结构化选题](docs/creative/2026-topics.json) |
+| 如何比较 2026 年每月的两套原创选题与 2027 动态音景蓝图 | [离线选稿页](assets_review/creative-2026/index.html) · [艺术总监候选表与发行依据](docs/creative/2026-topics.md) · [触点音效设计稿](docs/creative/2026-sound-cues.md) · [2027 动态与环境音扩充蓝图](docs/creative/2027-motion-audio-roadmap.md) |
 | 如何核对月度数字、来源和后端分工 | [架构提案](docs/BACKEND_ARCHITECTURE.md) · [合成样本](docs/contracts/example.synthetic.json) · [首个里程碑](docs/backend/FIRST_MILESTONE.md) |
 
 ## 产品目标
@@ -76,7 +76,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测。加 `-UI` 在独立临时目录串行验证无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、四平台预览导入、十二个月景切换和 72 组触点布局。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测（含 32 组对抗证据与时区边界向量）。加 `-UI` 在独立临时目录串行验证 **7 套**无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、四平台预览导入（含离线 `.html`/`.xlsx`/批量粘贴）、十二个月景切换与 72 组触点布局，以及全站 WCAG 2.2 AA 对比度与 ARIA 无障碍巡检。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
 
 此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
 

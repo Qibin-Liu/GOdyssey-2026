@@ -2,7 +2,7 @@
 
 2026-12-25 · 适用资产基线 [`manifests/assets.json`](../manifests/assets.json)（`releaseId: 2026-9ae071efa3f4`，31 项正式资产，`16.80 MiB / 150 MiB`）
 
-本手册面向跨年前 Windows 候选包构建、12 项净机白名单离线体检、另一台纯净 Windows 10/11 电脑的 10 分钟物理双击验收，以及正式媒体与本机手填库的应急回滚。
+本手册面向跨年前 Windows 候选包构建、12 项净机白名单离线体检、另一台纯净 Windows 10/11 电脑的 10 分钟物理双击验收，以及正式媒体与本机手填库的应急回滚。面向终端玩家的 3 分钟开箱说明见 [`docs/PLAYER_QUICKSTART.md`](PLAYER_QUICKSTART.md)，2027 全年动态视频与环境音乐扩充预算见 [`docs/creative/2027-motion-audio-roadmap.md`](creative/2027-motion-audio-roadmap.md)。
 
 > **验收红线与不打扰用机原则**
 > - 开发机日常复核全程走后台静默命令（[`./tools/check-quiet.ps1`](../tools/check-quiet.ps1) 与离线打包体检脚本），不主动弹出原生窗口、不抢焦点、不外放、不读取私人档案或真实凭据。
@@ -20,7 +20,7 @@
   - 演示画作与字体许可 **17 项**：[`app/demo-art.json`](../app/demo-art.json) 登记的 4 幅 WebP 主图、10 幅 320px 缩略图、2 款 WOFF2 离线字体及 `OFL.txt`。
   - 2026 全年获批月景 **24 项**：从 [`manifests/assets.json`](../manifests/assets.json) 提取的 12 幅 `2560×1440` 无 EXIF/XMP 元数据 WebP 背景静帧（`media/topic-<topicId>.webp`）与 12 幅 `384×216` WebP 胶片缩略图（`media/topic-<topicId>-thumb.webp`）。
 - **跨年前声画分工与窗口权限边界**：
-  - 跨年前普通桌面版 `GOdyssey.exe` 与离线只读网页预览 [`app/preview/index.html`](../app/preview/index.html) 的 12 个月页统一**静音运行**；十月《比雨快一刀》`v07` 清锋的 8 秒静音循环视频与五条 `48 kHz` 双声道 OGG 多轨拼刀声画保留在本机独立体验程序 `GOdyssey-Experience.exe`（见[声画体验说明](frontend/experience.md)）。**`GOdyssey-Experience.exe` 与本机维护工具 `manual_backup.exe` 均不得混入普通发行包。**
+  - 普通桌面版 `GOdyssey.exe` 与离线只读网页预览 [`app/preview/index.html`](../app/preview/index.html) **默认静音启动**（零自动外放、未开启前零 `AudioContext` 实例）；进入月页后用户可按需点击右上角「开启触点音效」启用 12 章 0-MB 程序化双声道微拟音（切章或切后台 `30ms` 平滑淡出），月度环境 BGM 跨年前保持静音；十月《比雨快一刀》`v07` 清锋的 8 秒静音循环视频与五条 `48 kHz` 双声道 OGG 多轨拼刀声画保留在本机独立体验程序 `GOdyssey-Experience.exe`（见[声画体验说明](frontend/experience.md)）。**`GOdyssey-Experience.exe` 与本机维护工具 `manual_backup.exe` 均不得混入普通发行包。**
   - 主窗口仅允许随包来源 `http://tauri.localhost/` 与 `http://tauri.localhost/index.html`，禁用 DevTools、拖拽接管与打开新窗口，仅开放 [`app/src-tauri/permissions/reports.toml`](../app/src-tauri/permissions/reports.toml) 中的 **11 条本机白名单命令**（`read_demo`、`read_library`、`manual_list`、`manual_apply`、`manual_backup_status`、`manual_backup`、`manual_restore`、`platform_status`、`platform_steam_key`、`platform_preview`、`platform_apply`）。
 
 ### 2. 数据目录双模式：标准 `%LOCALAPPDATA%\GOdyssey` vs 同目录 `GOdyssey-Data/` 便携模式
@@ -36,7 +36,7 @@
 ### 3. WebView2 Evergreen 运行时离线预检机制
 
 - **离线预检原理**：Windows 11 全系与常规更新的 Windows 10 均已内置 Microsoft Edge WebView2 Evergreen Runtime。`GOdyssey.exe` 在初始化 Tauri 窗口前执行纯本机离线预检，依次核查系统级（`HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` 及对应 64 位项）或当前用户级（`HKCU\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`）的 `pv` 版本号有效且非 `0.0.0.0`。
-- **缺失时的友好降级**：若目标机器为移除了 WebView2 的极端精简版系统，程序不会静默闪退或卡在空白进程，而是直接弹出原生中文提示框，指引用户安装官方 Microsoft Edge WebView2 Evergreen Runtime 后再启动，并以非零退出码安全退出。预检全程不联网自动下载安装器、不改写注册表、不创建空个人档案目录。
+- **缺失时的无打扰降级**：若目标机器为移除了 WebView2 的极端精简版系统，程序不会静默闪退，也不会弹窗抢占桌面焦点，而是在可执行文件同级目录（或有效数据目录）生成离线中文诊断文件 `GOdyssey-WebView2-缺失说明.txt`，指引用户安装微软官方 Microsoft Edge WebView2 Evergreen Runtime（x64 常青版运行时），并以返回码 `3` 安全退出。预检全程不联网自动下载安装器、不改写注册表、不创建空个人档案目录。
 
 ---
 
@@ -52,7 +52,7 @@ git lfs status
 ./tools/check-quiet.ps1 -Backend -UI
 ```
 
-确认契约、平台合成与导入契约、TypeScript 类型与前端单测、Rust 工作区测试，以及 6 套断网无头静音 Edge 回归（演示、手填、月报、备份、12 个月景与 72 组触点布局、四平台预览导入）全部通过。
+确认契约、平台合成与导入契约、TypeScript 类型与前端单测（含 32 组对抗证据与时区边界向量）、Rust 工作区测试，以及 **7 套**断网无头静音 Edge 回归（演示、手填、月报、备份、12 个月景与 72 组触点布局、四平台离线 `.html`/`.xlsx`/批量粘贴预览导入、全站 WCAG 2.2 AA 对比度与 ARIA 无障碍巡检）全部通过。
 
 ### 2. 一键构建并归集 Windows 候选包
 
@@ -117,7 +117,7 @@ pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
 
 #### 第 2–4 分钟 · 步骤 2：12 个月 2K 画卷、三母版与窄窗排版
 
-- [ ] 在 8 月章节右上角点击当前主题按钮「五塔传声」，在面板中依次切换 2026 全年 12 个自然月 2K 画卷，确认实图清晰无破图、全程**静音无外放**：
+- [ ] 在 8 月章节右上角点击当前主题按钮「五塔传声」，在面板中依次切换 2026 全年 12 个自然月 2K 画卷，确认实图清晰无破图、**默认静音启动无自动外放**（点击右上角「开启触点音效」可按需试听轻拟音，再点「关闭触点音效」立即恢复静音）：
   - **01 月《乐园照常营业》**（暗夜叠字 + 「松开气球」轻触点）；
   - **03 月《再贪一层》**（浅色画卷深墨配色 + 左上对齐避让左下五张底牌 + 点击「收起剑牌」无残边分层收牌并巡览五张底牌文案）；
   - **11 月《日落调频》**（左右分栏母版 + 切换 FM 89.4 / FM 96.8 / FM 104.2 三个电台频道，刻度指针移动且插画无全图色相偏色，右侧下方动态留出字幕坞）；
