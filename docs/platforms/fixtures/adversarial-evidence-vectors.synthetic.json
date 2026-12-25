@@ -1,0 +1,1402 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "32 adversarial synthetic evidence and calendar edge-case test vectors covering the 5 mathematical laws of Personal Game Chronicle Evidence. Uses exclusively fictional game titles and synthetic identifiers.",
+  "vectors": [
+    {
+      "id": "V01-law1-tier1-prerounding-3601-vs-3600",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Tier 1 compares raw integer seconds BEFORE rounding to hours/minutes: 3601s beats 3600s even though both round to 60 minutes.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:glass-harbor", "title": "Glass Harbor" },
+          { "stableGameKey": "game:clockwork-orchard", "title": "Clockwork Orchard" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:clockwork-orchard", "granularity": "month", "period": "2026-08", "seconds": 3600, "monthCompleteCoverage": true },
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "month", "period": "2026-08", "seconds": 3601, "monthCompleteCoverage": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08"],
+        "months": {
+          "2026-08": {
+            "hero": "game:glass-harbor",
+            "heroTitle": "Glass Harbor",
+            "heroBasis": "playtime",
+            "heroConfirmedPlayed": true,
+            "heroEvidenceLabel": "已证实游玩",
+            "duration": { "kind": "complete", "seconds": 7201 },
+            "hideDurationWidget": false,
+            "footprintCount": 2,
+            "confirmedPlayedCount": 2
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 7201,
+          "totalUnlockCount": 0
+        }
+      }
+    },
+    {
+      "id": "V02-law1-tier1-subminute-59s-vs-0s",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Tier 1 pre-rounding: 59s beats explicit 0s even though 59s floors to 0 minutes, and explicit 0s never wins Tier 1.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:cobalt-spire", "title": "Cobalt Spire" },
+          { "stableGameKey": "game:velvet-lantern", "title": "Velvet Lantern" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:cobalt-spire", "granularity": "month", "period": "2026-08", "seconds": 0, "monthCompleteCoverage": true, "confirmedPlayed": false },
+          { "sourceId": "steam-1", "stableGameKey": "game:velvet-lantern", "granularity": "month", "period": "2026-08", "seconds": 59, "monthCompleteCoverage": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08"],
+        "months": {
+          "2026-08": {
+            "hero": "game:velvet-lantern",
+            "heroTitle": "Velvet Lantern",
+            "heroBasis": "playtime",
+            "heroConfirmedPlayed": true,
+            "heroEvidenceLabel": "已证实游玩",
+            "duration": { "kind": "complete", "seconds": 59 },
+            "hideDurationWidget": false,
+            "footprintCount": 2,
+            "confirmedPlayedCount": 1
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 59,
+          "totalUnlockCount": 0
+        }
+      }
+    },
+    {
+      "id": "V03-law1-tier1-explicit-zero-falls-through-to-tier3",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Explicit 0s does not qualify for Tier 1; election falls through to Tier 3 activeDays.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:amber-viaduct", "title": "Amber Viaduct" },
+          { "stableGameKey": "game:silver-kiln", "title": "Silver Kiln" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:amber-viaduct", "granularity": "month", "period": "2026-07", "seconds": 0, "monthCompleteCoverage": true, "confirmedPlayed": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "psn-1", "stableGameKey": "game:silver-kiln", "date": "2026-07-02" },
+          { "sourceId": "psn-1", "stableGameKey": "game:silver-kiln", "date": "2026-07-05" },
+          { "sourceId": "psn-1", "stableGameKey": "game:silver-kiln", "date": "2026-07-09" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-07"],
+        "months": {
+          "2026-07": {
+            "hero": "game:silver-kiln",
+            "heroTitle": "Silver Kiln",
+            "heroBasis": "activeDays",
+            "heroConfirmedPlayed": true,
+            "heroEvidenceLabel": "已证实游玩",
+            "duration": { "kind": "subtotal", "seconds": 0 },
+            "durationLabel": "已知时长小计",
+            "hideDurationWidget": false,
+            "footprintCount": 2,
+            "confirmedPlayedCount": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "V04-law1-tier2-comparable-same-denominator-wins",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Comparable Tier 2 shares (same sourceId, month-platform, same period, isPartialPeriod: false) strictly outrank Tier 3 activeDays.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "psn-wrapup-2026", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:paper-meridian", "title": "Paper Meridian" },
+          { "stableGameKey": "game:hollow-ferry", "title": "Hollow Ferry" }
+        ],
+        "shareRecords": [
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:paper-meridian", "period": "2026-04", "denominatorScope": "month-platform", "shareFraction": 0.42, "isPartialPeriod": false },
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:hollow-ferry", "period": "2026-04", "denominatorScope": "month-platform", "shareFraction": 0.38, "isPartialPeriod": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:paper-meridian", "date": "2026-04-01" },
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:hollow-ferry", "date": "2026-04-02" },
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:hollow-ferry", "date": "2026-04-03" },
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:hollow-ferry", "date": "2026-04-04" },
+          { "sourceId": "psn-wrapup-2026", "stableGameKey": "game:hollow-ferry", "date": "2026-04-05" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-04"],
+        "months": {
+          "2026-04": {
+            "hero": "game:paper-meridian",
+            "heroTitle": "Paper Meridian",
+            "heroBasis": "share",
+            "heroConfirmedPlayed": true,
+            "heroEvidenceLabel": "已证实游玩",
+            "tier2Comparable": true,
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true,
+            "footprintCount": 2,
+            "confirmedPlayedCount": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "V05-law1-tier2-incomparable-game-year-falls-through",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Shares with denominatorScope 'game-year' divide each game by its own annual total and cannot be ranked; skip Tier 2 and fall through to Tier 3.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-replay-2026", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:cinder-loom", "title": "Cinder Loom" },
+          { "stableGameKey": "game:mossy-observatory", "title": "Mossy Observatory" }
+        ],
+        "shareRecords": [
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:cinder-loom", "period": "2026-05", "denominatorScope": "game-year", "shareFraction": 0.90, "isPartialPeriod": false },
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:mossy-observatory", "period": "2026-05", "denominatorScope": "game-year", "shareFraction": 0.15, "isPartialPeriod": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:cinder-loom", "date": "2026-05-01" },
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:mossy-observatory", "date": "2026-05-01" },
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:mossy-observatory", "date": "2026-05-02" },
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:mossy-observatory", "date": "2026-05-03" },
+          { "sourceId": "steam-replay-2026", "stableGameKey": "game:mossy-observatory", "date": "2026-05-04" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-05"],
+        "months": {
+          "2026-05": {
+            "hero": "game:mossy-observatory",
+            "heroTitle": "Mossy Observatory",
+            "heroBasis": "activeDays",
+            "heroConfirmedPlayed": true,
+            "tier2Comparable": false,
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true
+          }
+        }
+      }
+    },
+    {
+      "id": "V06-law1-tier2-incomparable-different-sources-falls-through",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Month-platform shares from two different sources have different denominators and cannot be ranked; skip Tier 2 and fall through to Tier 3.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "psn-wrapup", "platform": "psn" },
+          { "sourceId": "xbox-wrapup", "platform": "xbox" }
+        ],
+        "games": [
+          { "stableGameKey": "game:quartz-reef", "title": "Quartz Reef" },
+          { "stableGameKey": "game:saffron-citadel", "title": "Saffron Citadel" }
+        ],
+        "shareRecords": [
+          { "sourceId": "psn-wrapup", "stableGameKey": "game:quartz-reef", "period": "2026-06", "denominatorScope": "month-platform", "shareFraction": 0.85, "isPartialPeriod": false },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "period": "2026-06", "denominatorScope": "month-platform", "shareFraction": 0.40, "isPartialPeriod": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "psn-wrapup", "stableGameKey": "game:quartz-reef", "date": "2026-06-10" },
+          { "sourceId": "psn-wrapup", "stableGameKey": "game:quartz-reef", "date": "2026-06-11" },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "date": "2026-06-10" },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "date": "2026-06-12" },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "date": "2026-06-14" },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "date": "2026-06-16" },
+          { "sourceId": "xbox-wrapup", "stableGameKey": "game:saffron-citadel", "date": "2026-06-18" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-06"],
+        "months": {
+          "2026-06": {
+            "hero": "game:saffron-citadel",
+            "heroTitle": "Saffron Citadel",
+            "heroBasis": "activeDays",
+            "tier2Comparable": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V07-law1-tier2-partial-december-vs-full-month-falls-through",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Partial-December share (isPartialPeriod: true) when a full-month candidate exists cannot be ranked in Tier 2; skip Tier 2 and fall through to Tier 3.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-replay-dec14", "platform": "steam" },
+          { "sourceId": "psn-full-dec", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:briar-engine", "title": "Briar Engine" },
+          { "stableGameKey": "game:echoing-foundry", "title": "Echoing Foundry" }
+        ],
+        "shareRecords": [
+          { "sourceId": "steam-replay-dec14", "stableGameKey": "game:briar-engine", "period": "2026-12", "denominatorScope": "month-platform", "shareFraction": 0.92, "isPartialPeriod": true },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "period": "2026-12", "denominatorScope": "month-platform", "shareFraction": 0.35, "isPartialPeriod": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "steam-replay-dec14", "stableGameKey": "game:briar-engine", "date": "2026-12-01" },
+          { "sourceId": "steam-replay-dec14", "stableGameKey": "game:briar-engine", "date": "2026-12-02" },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "date": "2026-12-15" },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "date": "2026-12-16" },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "date": "2026-12-17" },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "date": "2026-12-18" },
+          { "sourceId": "psn-full-dec", "stableGameKey": "game:echoing-foundry", "date": "2026-12-19" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-12"],
+        "months": {
+          "2026-12": {
+            "hero": "game:echoing-foundry",
+            "heroTitle": "Echoing Foundry",
+            "heroBasis": "activeDays",
+            "tier2Comparable": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V08-law1-tier2-platform-only-share-null-hero",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Platform-only month share (no game attached) creates a valid month chapter with hero: null and unknown duration.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "nintendo-wrapup-2026", "platform": "nintendo", "console": "Switch" }
+        ],
+        "games": [],
+        "shareRecords": [
+          { "sourceId": "nintendo-wrapup-2026", "stableGameKey": null, "period": "2026-03", "denominatorScope": "month-platform", "shareFraction": 1.0, "isPartialPeriod": false }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-03"],
+        "months": {
+          "2026-03": {
+            "hero": null,
+            "heroTitle": null,
+            "heroBasis": null,
+            "heroConfirmedPlayed": null,
+            "heroEvidenceLabel": null,
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true,
+            "footprintCount": 0,
+            "confirmedPlayedCount": 0
+          }
+        },
+        "career": {
+          "sources": {
+            "nintendo-wrapup-2026": {
+              "unlocks": "__UNDEFINED__",
+              "unlocksHidden": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "V09-law1-tier3-duplicate-session-dates-and-tier4-unlocks-only",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Duplicate dates across sessions of same source count once in Tier 3; unlock-only game wins Tier 4 with confirmedPlayed: false, label '有解锁记录', and unknown duration.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:linen-archipelago", "title": "Linen Archipelago" },
+          { "stableGameKey": "game:pebble-almanac", "title": "Pebble Almanac" },
+          { "stableGameKey": "game:ochre-lighthouse", "title": "Ochre Lighthouse" }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:linen-archipelago", "timestamp": "2026-07-04T01:00:00Z" },
+          { "sourceId": "steam-1", "stableGameKey": "game:linen-archipelago", "timestamp": "2026-07-04T04:00:00Z" },
+          { "sourceId": "steam-1", "stableGameKey": "game:linen-archipelago", "timestamp": "2026-07-04T09:00:00Z" },
+          { "sourceId": "steam-1", "stableGameKey": "game:linen-archipelago", "timestamp": "2026-07-04T12:00:00Z" },
+          { "sourceId": "steam-1", "stableGameKey": "game:pebble-almanac", "date": "2026-07-04" },
+          { "sourceId": "steam-1", "stableGameKey": "game:pebble-almanac", "date": "2026-07-05" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:ochre-lighthouse", "achievementSetId": "app-901", "achievementId": "ach-1", "unlockedAt": "2026-08-10T08:00:00Z" },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:ochre-lighthouse", "achievementSetId": "app-901", "achievementId": "ach-2", "unlockedAt": "2026-08-11T08:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-07", "2026-08"],
+        "months": {
+          "2026-07": {
+            "hero": "game:pebble-almanac",
+            "heroTitle": "Pebble Almanac",
+            "heroBasis": "activeDays",
+            "heroConfirmedPlayed": true,
+            "candidates": {
+              "game:linen-archipelago": { "activeDays": 1 },
+              "game:pebble-almanac": { "activeDays": 2 }
+            }
+          },
+          "2026-08": {
+            "hero": "game:ochre-lighthouse",
+            "heroTitle": "Ochre Lighthouse",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true,
+            "footprintCount": 1,
+            "confirmedPlayedCount": 0,
+            "candidates": {
+              "game:ochre-lighthouse": {
+                "datedUnlocks": 2,
+                "activeDays": 0,
+                "confirmedPlayed": false,
+                "evidenceLabel": "有解锁记录",
+                "duration": { "kind": "unknown" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "V10-law1-footprint-only-null-hero-and-lexicographic-tiebreak",
+      "category": "Law 1: Four-Tier Monthly Hero Election",
+      "description": "Footprint-only game counts toward footprintCount & confirmedPlayedCount with hero: null; exact ties in Tier 1 and Tier 4 break deterministically by lexicographic stableGameKey ascending.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:gilded-quarry", "title": "Gilded Quarry" },
+          { "stableGameKey": "game:b", "title": "Mistral Crossing" },
+          { "stableGameKey": "game:a", "title": "Cedar Astrolabe" }
+        ],
+        "footprintRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:gilded-quarry", "period": "2026-05", "minutes": null, "confirmedPlayed": true }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:b", "granularity": "month", "period": "2026-06", "seconds": 3600, "monthCompleteCoverage": true },
+          { "sourceId": "steam-1", "stableGameKey": "game:a", "granularity": "month", "period": "2026-06", "seconds": 3600, "monthCompleteCoverage": true }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:b", "achievementSetId": "set-b", "achievementId": "1", "unlockedAt": "2026-07-10T10:00:00Z" },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:a", "achievementSetId": "set-a", "achievementId": "1", "unlockedAt": "2026-07-10T10:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-05", "2026-06", "2026-07"],
+        "months": {
+          "2026-05": {
+            "hero": null,
+            "heroBasis": null,
+            "footprintCount": 1,
+            "confirmedPlayedCount": 1,
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true
+          },
+          "2026-06": {
+            "hero": "game:a",
+            "heroTitle": "Cedar Astrolabe",
+            "heroBasis": "playtime"
+          },
+          "2026-07": {
+            "hero": "game:a",
+            "heroTitle": "Cedar Astrolabe",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录"
+          }
+        }
+      }
+    },
+    {
+      "id": "V11-law2-all-unknown-hides-duration-widget",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Combining multiple unknown duration rows yields { kind: 'unknown' }, hides duration widget, and never outputs 0.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:porcelain-reef", "title": "Porcelain Reef" },
+          { "stableGameKey": "game:basalt-conservatory", "title": "Basalt Conservatory" }
+        ],
+        "footprintRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:porcelain-reef", "period": "2026-02", "minutes": null, "confirmedPlayed": true }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "psn-1", "stableGameKey": "game:basalt-conservatory", "granularity": "month", "period": "2026-02", "seconds": null, "confirmedPlayed": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-02"],
+        "months": {
+          "2026-02": {
+            "hero": null,
+            "duration": { "kind": "unknown", "seconds": "__UNDEFINED__" },
+            "hideDurationWidget": true,
+            "durationLabel": null,
+            "footprintCount": 2,
+            "confirmedPlayedCount": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "V12-law2-explicit-zero-plus-unknown-subtotal-zero",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Explicit 0 seconds combined with an unknown row yields { kind: 'subtotal', seconds: 0 } labeled '已知时长小计' and keeps duration widget visible.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:bramble-station", "title": "Bramble Station" },
+          { "stableGameKey": "game:opal-causeway", "title": "Opal Causeway" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:bramble-station", "granularity": "month", "period": "2026-03", "seconds": 0, "monthCompleteCoverage": true, "confirmedPlayed": false }
+        ],
+        "footprintRecords": [
+          { "sourceId": "psn-1", "stableGameKey": "game:opal-causeway", "period": "2026-03", "minutes": null, "confirmedPlayed": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-03"],
+        "months": {
+          "2026-03": {
+            "duration": { "kind": "subtotal", "seconds": 0 },
+            "durationLabel": "已知时长小计",
+            "hideDurationWidget": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V13-law2-18000s-plus-unknown-subtotal",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Explicit 18000 seconds with monthCompleteCoverage: true plus another unknown row downgrades to { kind: 'subtotal', seconds: 18000 }.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "xbox-1", "platform": "xbox" }
+        ],
+        "games": [
+          { "stableGameKey": "game:tallow-keep", "title": "Tallow Keep" },
+          { "stableGameKey": "game:slate-terrarium", "title": "Slate Terrarium" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:tallow-keep", "granularity": "month", "period": "2026-04", "seconds": 18000, "monthCompleteCoverage": true }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "xbox-1", "stableGameKey": "game:slate-terrarium", "date": "2026-04-12" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-04"],
+        "months": {
+          "2026-04": {
+            "hero": "game:tallow-keep",
+            "heroBasis": "playtime",
+            "duration": { "kind": "subtotal", "seconds": 18000 },
+            "durationLabel": "已知时长小计",
+            "hideDurationWidget": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V14-law2-18000s-without-complete-coverage-subtotal",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Explicit 18000 seconds from a source without monthCompleteCoverage: true stays { kind: 'subtotal', seconds: 18000 } even with no unknown rows.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-partial-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:vesper-mill", "title": "Vesper Mill" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-partial-1", "stableGameKey": "game:vesper-mill", "granularity": "month", "period": "2026-05", "seconds": 18000, "monthCompleteCoverage": false }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-05"],
+        "months": {
+          "2026-05": {
+            "hero": "game:vesper-mill",
+            "heroBasis": "playtime",
+            "duration": { "kind": "subtotal", "seconds": 18000 },
+            "durationLabel": "已知时长小计",
+            "hideDurationWidget": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V15-law2-explicit-zero-alone-complete-coverage",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Explicit 0 seconds alone with monthCompleteCoverage: true and zero uncovered rows produces { kind: 'complete', seconds: 0 }.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:sable-estuary", "title": "Sable Estuary" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:sable-estuary", "granularity": "month", "period": "2026-06", "seconds": 0, "monthCompleteCoverage": true, "confirmedPlayed": false }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-06"],
+        "months": {
+          "2026-06": {
+            "hero": null,
+            "heroBasis": null,
+            "duration": { "kind": "complete", "seconds": 0 },
+            "durationLabel": "完整时长",
+            "hideDurationWidget": false
+          }
+        }
+      }
+    },
+    {
+      "id": "V16-law2-daily-covered-by-same-source-monthly-total-no-double-add",
+      "category": "Law 2: Duration Knowledge Lattice",
+      "description": "Daily details (1800s + 1800s) covered by same-source monthly total (3600s) deduplicate to 3600s (never 7200s), while a second independent source (1200s) sums to 4800s.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:fennel-clocktower", "title": "Fennel Clocktower" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:fennel-clocktower", "granularity": "day", "date": "2026-08-01", "seconds": 1800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:fennel-clocktower", "granularity": "day", "date": "2026-08-02", "seconds": 1800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:fennel-clocktower", "granularity": "month", "period": "2026-08", "seconds": 3600, "monthCompleteCoverage": true },
+          { "sourceId": "psn-1", "stableGameKey": "game:fennel-clocktower", "granularity": "month", "period": "2026-08", "seconds": 1200, "monthCompleteCoverage": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08"],
+        "months": {
+          "2026-08": {
+            "hero": "game:fennel-clocktower",
+            "heroBasis": "playtime",
+            "duration": { "kind": "complete", "seconds": 4800 },
+            "hideDurationWidget": false,
+            "candidates": {
+              "game:fennel-clocktower": {
+                "playtimeSeconds": 4800,
+                "activeDays": 2,
+                "activeDates": ["2026-08-01", "2026-08-02"]
+              }
+            }
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 4800
+        }
+      }
+    },
+    {
+      "id": "V17-law3-asia-shanghai-month-boundary-split",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "In Asia/Shanghai (UTC+08:00), 2026-08-31T15:59:59Z buckets to 2026-08-31 (2026-08) while 2026-08-31T16:00:00Z buckets to 2026-09-01 (2026-09).",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:glass-harbor", "title": "Glass Harbor" },
+          { "stableGameKey": "game:velvet-lantern", "title": "Velvet Lantern" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "session", "timestamp": "2026-08-31T15:59:59Z", "seconds": 1200, "monthCompleteCoverage": true },
+          { "sourceId": "steam-1", "stableGameKey": "game:velvet-lantern", "granularity": "session", "timestamp": "2026-08-31T16:00:00Z", "seconds": 2400, "monthCompleteCoverage": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08", "2026-09"],
+        "months": {
+          "2026-08": {
+            "hero": "game:glass-harbor",
+            "duration": { "kind": "complete", "seconds": 1200 },
+            "candidates": {
+              "game:glass-harbor": { "activeDates": ["2026-08-31"] }
+            }
+          },
+          "2026-09": {
+            "hero": "game:velvet-lantern",
+            "duration": { "kind": "complete", "seconds": 2400 },
+            "candidates": {
+              "game:velvet-lantern": { "activeDates": ["2026-09-01"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "V18-law3-america-los-angeles-dst-pdt-and-pst-year-boundary",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "In America/Los_Angeles, PDT (UTC-07:00) splits 2026-09-01T06:59:59Z vs 07:00:00Z across Aug/Sep, and PST (UTC-08:00) maps 2026-01-01T07:59:59Z back to 2025-12-31.",
+      "reportTimezone": "America/Los_Angeles",
+      "input": {
+        "sources": [
+          { "sourceId": "xbox-1", "platform": "xbox" }
+        ],
+        "games": [
+          { "stableGameKey": "game:clockwork-orchard", "title": "Clockwork Orchard" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "xbox-1", "stableGameKey": "game:clockwork-orchard", "granularity": "session", "timestamp": "2026-01-01T07:59:59Z", "seconds": 900, "monthCompleteCoverage": true },
+          { "sourceId": "xbox-1", "stableGameKey": "game:clockwork-orchard", "granularity": "session", "timestamp": "2026-09-01T06:59:59Z", "seconds": 1500, "monthCompleteCoverage": true },
+          { "sourceId": "xbox-1", "stableGameKey": "game:clockwork-orchard", "granularity": "session", "timestamp": "2026-09-01T07:00:00Z", "seconds": 1800, "monthCompleteCoverage": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2025-12", "2026-08", "2026-09"],
+        "months": {
+          "2025-12": {
+            "duration": { "kind": "complete", "seconds": 900 },
+            "candidates": { "game:clockwork-orchard": { "activeDates": ["2025-12-31"] } }
+          },
+          "2026-08": {
+            "duration": { "kind": "complete", "seconds": 1500 },
+            "candidates": { "game:clockwork-orchard": { "activeDates": ["2026-08-31"] } }
+          },
+          "2026-09": {
+            "duration": { "kind": "complete", "seconds": 1800 },
+            "candidates": { "game:clockwork-orchard": { "activeDates": ["2026-09-01"] } }
+          }
+        }
+      }
+    },
+    {
+      "id": "V19-law3-leap-day-2024-valid",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "Leap day 2024-02-29 is accepted as a valid calendar date for sessions, active days, and dated unlocks.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:cobalt-spire", "title": "Cobalt Spire" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:cobalt-spire", "granularity": "day", "date": "2024-02-29", "seconds": 3600, "monthCompleteCoverage": true }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:cobalt-spire", "achievementSetId": "set-1", "achievementId": "leap", "unlockedAt": "2024-02-29T10:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2024-02"],
+        "months": {
+          "2024-02": {
+            "hero": "game:cobalt-spire",
+            "heroBasis": "playtime",
+            "duration": { "kind": "complete", "seconds": 3600 },
+            "candidates": {
+              "game:cobalt-spire": {
+                "activeDays": 1,
+                "activeDates": ["2024-02-29"],
+                "datedUnlocks": 1
+              }
+            }
+          }
+        },
+        "rejected": {
+          "invalidCalendarDates": 0
+        }
+      }
+    },
+    {
+      "id": "V20-law3-invalid-leap-days-2025-and-2026-rejected",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "Non-leap-year dates 2025-02-29 and 2026-02-29 are rejected without rolling over to March 1 and create zero ghost chapters.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:amber-viaduct", "title": "Amber Viaduct" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:amber-viaduct", "granularity": "day", "date": "2025-02-29", "seconds": 1800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:amber-viaduct", "granularity": "session", "timestamp": "2026-02-29T12:00:00Z", "seconds": 2400 }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:amber-viaduct", "date": "2026-02-29" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:amber-viaduct", "achievementSetId": "set-1", "achievementId": "bad-leap", "unlockedAt": "2025-02-29T08:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": [],
+        "career": {
+          "totalPlaytimeSeconds": 0,
+          "totalUnlockCount": 0
+        },
+        "rejected": {
+          "invalidCalendarDates": 4
+        }
+      }
+    },
+    {
+      "id": "V21-law3-sentinel-0001-and-1970-rejected-no-ghost-chapters",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "Sentinel timestamps 0001-01-01T00:00:00Z and 1970-01-01T00:00:00Z are rejected before timezone conversion (no 0001, 1970, or 1969 ghost chapters).",
+      "reportTimezone": "America/Los_Angeles",
+      "input": {
+        "sources": [
+          { "sourceId": "xbox-1", "platform": "xbox" }
+        ],
+        "games": [
+          { "stableGameKey": "game:silver-kiln", "title": "Silver Kiln" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "xbox-1", "stableGameKey": "game:silver-kiln", "granularity": "session", "timestamp": "0001-01-01T00:00:00Z", "seconds": 7200 },
+          { "sourceId": "xbox-1", "stableGameKey": "game:silver-kiln", "granularity": "session", "timestamp": "1970-01-01T00:00:00.000Z", "seconds": 3600 },
+          { "sourceId": "xbox-1", "stableGameKey": "game:silver-kiln", "granularity": "session", "timestamp": "2026-06-15T20:00:00Z", "seconds": 1800, "monthCompleteCoverage": true }
+        ],
+        "unlockRecords": [
+          { "sourceId": "xbox-1", "sourceScope": "xbox", "stableGameKey": "game:silver-kiln", "achievementSetId": "x-1", "achievementId": "s1", "unlockedAt": "0001-01-01T00:00:00Z" },
+          { "sourceId": "xbox-1", "sourceScope": "xbox", "stableGameKey": "game:silver-kiln", "achievementSetId": "x-1", "achievementId": "s2", "unlockedAt": "1970-01-01T00:00:00Z" }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "xbox-1", "stableGameKey": "game:silver-kiln", "date": "1970-01-01" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-06"],
+        "months": {
+          "2026-06": {
+            "hero": "game:silver-kiln",
+            "duration": { "kind": "complete", "seconds": 1800 }
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 1800,
+          "totalUnlockCount": 0
+        },
+        "rejected": {
+          "sentinelTimestamps": 5
+        }
+      }
+    },
+    {
+      "id": "V22-law3-unlock-timezone-boundary-shifts-tier4-hero",
+      "category": "Law 3: Timezone & Calendar Boundaries",
+      "description": "Converting UTC unlock timestamps to Asia/Shanghai before bucketing moves 2026-08-31T16:00:00Z into September and changes the Tier 4 hero in both months.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:paper-meridian", "title": "Paper Meridian" },
+          { "stableGameKey": "game:hollow-ferry", "title": "Hollow Ferry" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "psn-1", "sourceScope": "psn", "stableGameKey": "game:paper-meridian", "achievementSetId": "set-pm", "achievementId": "1", "unlockedAt": "2026-08-31T15:59:59Z" },
+          { "sourceId": "psn-1", "sourceScope": "psn", "stableGameKey": "game:hollow-ferry", "achievementSetId": "set-hf", "achievementId": "1", "unlockedAt": "2026-08-31T16:00:00Z" },
+          { "sourceId": "psn-1", "sourceScope": "psn", "stableGameKey": "game:hollow-ferry", "achievementSetId": "set-hf", "achievementId": "2", "unlockedAt": "2026-08-31T17:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08", "2026-09"],
+        "months": {
+          "2026-08": {
+            "hero": "game:paper-meridian",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" }
+          },
+          "2026-09": {
+            "hero": "game:hollow-ferry",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" }
+          }
+        },
+        "career": {
+          "totalUnlockCount": 3
+        }
+      }
+    },
+    {
+      "id": "V23-law4-lifetime-playtime-not-distributed-and-preserves-unlocks",
+      "category": "Law 4: Career Playtime vs. Career Unlocks Independence",
+      "description": "Lifetime playtime (37800s) is never distributed into monthly chapters and never drops dated or undated unlocks (aug:1 + sep:1 + undated:1 = 3 career unlocks).",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "xbox-1", "platform": "xbox" }
+        ],
+        "games": [
+          { "stableGameKey": "game:cinder-loom", "title": "Cinder Loom" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "xbox-1", "stableGameKey": "game:cinder-loom", "granularity": "lifetime", "seconds": 37800 }
+        ],
+        "unlockRecords": [
+          { "sourceId": "xbox-1", "sourceScope": "xbox", "stableGameKey": "game:cinder-loom", "achievementSetId": "x360-set", "achievementId": "a1", "unlockedAt": "2026-08-12T10:00:00Z" },
+          { "sourceId": "xbox-1", "sourceScope": "xbox", "stableGameKey": "game:cinder-loom", "achievementSetId": "x360-set", "achievementId": "a2", "unlockedAt": "2026-09-05T10:00:00Z" },
+          { "sourceId": "xbox-1", "sourceScope": "xbox", "stableGameKey": "game:cinder-loom", "achievementSetId": "x360-set", "achievementId": "a3", "unlockedAt": null }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08", "2026-09"],
+        "months": {
+          "2026-08": {
+            "hero": "game:cinder-loom",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true
+          },
+          "2026-09": {
+            "hero": "game:cinder-loom",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 37800,
+          "totalUnlockCount": 3,
+          "games": {
+            "game:cinder-loom": {
+              "playtimeSeconds": 37800,
+              "unlockCount": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "V24-law4-lifetime-max-authoritative-no-double-add-monthly-slices",
+      "category": "Law 4: Career Playtime vs. Career Unlocks Independence",
+      "description": "Career playtime takes max/authoritative lifetime cumulative playtime per source (37800s) without double-adding monthly sub-slices (3600s + 5400s), while summing across distinct sources.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:mossy-observatory", "title": "Mossy Observatory" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:mossy-observatory", "granularity": "lifetime", "seconds": 20000 },
+          { "sourceId": "steam-1", "stableGameKey": "game:mossy-observatory", "granularity": "lifetime", "seconds": 37800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:mossy-observatory", "granularity": "month", "period": "2026-08", "seconds": 3600, "monthCompleteCoverage": true },
+          { "sourceId": "steam-1", "stableGameKey": "game:mossy-observatory", "granularity": "month", "period": "2026-09", "seconds": 5400, "monthCompleteCoverage": true },
+          { "sourceId": "psn-1", "stableGameKey": "game:mossy-observatory", "granularity": "lifetime", "seconds": 7200 }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08", "2026-09"],
+        "months": {
+          "2026-08": { "duration": { "kind": "subtotal", "seconds": 3600 } },
+          "2026-09": { "duration": { "kind": "subtotal", "seconds": 5400 } }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 45000,
+          "games": {
+            "game:mossy-observatory": { "playtimeSeconds": 45000 }
+          },
+          "sources": {
+            "steam-1": { "playtimeSeconds": 37800 },
+            "psn-1": { "playtimeSeconds": 7200 }
+          }
+        }
+      }
+    },
+    {
+      "id": "V25-law4-distinct-achievement-sets-same-id-counts-2",
+      "category": "Law 4: Career Playtime vs. Career Unlocks Independence",
+      "description": "Same achievementId ('01') in two DIFFERENT achievement sets (ps4:trophySetA:01 vs ps5:trophySetB:01) counts as 2 unlocks.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "psn-ps4", "platform": "psn", "console": "PS4" },
+          { "sourceId": "psn-ps5", "platform": "psn", "console": "PS5" }
+        ],
+        "games": [
+          { "stableGameKey": "game:quartz-reef", "title": "Quartz Reef" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "psn-ps4", "sourceScope": "ps4", "stableGameKey": "game:quartz-reef", "achievementSetId": "trophySetA", "achievementId": "01", "unlockedAt": "2026-08-01T10:00:00Z" },
+          { "sourceId": "psn-ps5", "sourceScope": "ps5", "stableGameKey": "game:quartz-reef", "achievementSetId": "trophySetB", "achievementId": "01", "unlockedAt": "2026-08-02T10:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08"],
+        "months": {
+          "2026-08": {
+            "hero": "game:quartz-reef",
+            "heroBasis": "unlocks",
+            "candidates": {
+              "game:quartz-reef": { "datedUnlocks": 2 }
+            }
+          }
+        },
+        "career": {
+          "totalUnlockCount": 2,
+          "games": {
+            "game:quartz-reef": { "unlockCount": 2 }
+          }
+        }
+      }
+    },
+    {
+      "id": "V26-law4-shared-cross-gen-set-dedup-counts-1",
+      "category": "Law 4: Career Playtime vs. Career Unlocks Independence",
+      "description": "Shared cross-gen trophy set (psn:sharedSet:01 reported twice across PS4/PS5 plus an undated duplicate) deduplicates to 1 unlock.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "psn-ps4", "platform": "psn", "console": "PS4" },
+          { "sourceId": "psn-ps5", "platform": "psn", "console": "PS5" }
+        ],
+        "games": [
+          { "stableGameKey": "game:saffron-citadel", "title": "Saffron Citadel" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "psn-ps4", "sourceScope": "psn", "stableGameKey": "game:saffron-citadel", "achievementSetId": "sharedSet", "achievementId": "01", "unlockedAt": "2026-08-10T10:00:00Z" },
+          { "sourceId": "psn-ps5", "sourceScope": "psn", "stableGameKey": "game:saffron-citadel", "achievementSetId": "sharedSet", "achievementId": "01", "unlockedAt": "2026-08-10T10:00:00Z" },
+          { "sourceId": "psn-ps4", "sourceScope": "psn", "stableGameKey": "game:saffron-citadel", "achievementSetId": "sharedSet", "achievementId": "01", "unlockedAt": null }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08"],
+        "months": {
+          "2026-08": {
+            "hero": "game:saffron-citadel",
+            "heroBasis": "unlocks",
+            "candidates": {
+              "game:saffron-citadel": { "datedUnlocks": 1 }
+            }
+          }
+        },
+        "career": {
+          "totalUnlockCount": 1,
+          "games": {
+            "game:saffron-citadel": { "unlockCount": 1 }
+          }
+        }
+      }
+    },
+    {
+      "id": "V27-law4-revoked-and-unearned-achievements-count-zero",
+      "category": "Law 4: Career Playtime vs. Career Unlocks Independence",
+      "description": "Unearned (earned: false) and revoked (revoked: true, including revoking a previously earned tuple) count as 0 and create no ghost month chapters.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:briar-engine", "title": "Briar Engine" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:briar-engine", "achievementSetId": "app-7", "achievementId": "a1", "unlockedAt": "2026-04-10T10:00:00Z", "earned": false },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:briar-engine", "achievementSetId": "app-7", "achievementId": "a2", "unlockedAt": "2026-05-10T10:00:00Z", "earned": true },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:briar-engine", "achievementSetId": "app-7", "achievementId": "a2", "unlockedAt": "2026-05-11T10:00:00Z", "revoked": true },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:briar-engine", "achievementSetId": "app-7", "achievementId": "a3", "unlockedAt": null, "revoked": true }
+        ]
+      },
+      "expected": {
+        "monthKeys": [],
+        "career": {
+          "totalUnlockCount": 0,
+          "games": {
+            "game:briar-engine": { "unlockCount": 0 }
+          }
+        },
+        "rejected": {
+          "revokedOrUnearnedUnlocks": 4
+        }
+      }
+    },
+    {
+      "id": "V28-law5-nintendo-switch-and-switch2-zero-unlock-undefined",
+      "category": "Law 5: Nintendo Zero-Unlock Invariant",
+      "description": "Nintendo Switch and Switch 2 sources always expose unlocks: undefined (hidden in UI, 0 contribution to career unlocks), even if spurious unlock records are supplied.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "nin-switch", "platform": "nintendo", "console": "Switch", "accountId": "acct-1" },
+          { "sourceId": "nin-switch2", "platform": "nintendo", "console": "Switch 2", "accountId": "acct-1" }
+        ],
+        "games": [
+          { "stableGameKey": "game:echoing-foundry", "title": "Echoing Foundry" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "nin-switch", "stableGameKey": "game:echoing-foundry", "granularity": "month", "period": "2026-09", "seconds": 5400, "monthCompleteCoverage": true }
+        ],
+        "unlockRecords": [
+          { "sourceId": "nin-switch", "sourceScope": "nintendo", "stableGameKey": "game:echoing-foundry", "achievementSetId": "fake-sw1", "achievementId": "u1", "unlockedAt": "2026-09-02T10:00:00Z" },
+          { "sourceId": "nin-switch2", "sourceScope": "nintendo", "stableGameKey": "game:echoing-foundry", "achievementSetId": "fake-sw2", "achievementId": "u2", "unlockedAt": "2026-10-02T10:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-09"],
+        "months": {
+          "2026-09": {
+            "hero": "game:echoing-foundry",
+            "heroBasis": "playtime",
+            "candidates": {
+              "game:echoing-foundry": { "datedUnlocks": 0 }
+            }
+          }
+        },
+        "career": {
+          "totalUnlockCount": 0,
+          "games": {
+            "game:echoing-foundry": {
+              "unlockCount": 0,
+              "unlocks": "__UNDEFINED__",
+              "unlocksHidden": true
+            }
+          },
+          "sources": {
+            "nin-switch": { "unlocks": "__UNDEFINED__", "unlocksHidden": true },
+            "nin-switch2": { "unlocks": "__UNDEFINED__", "unlocksHidden": true }
+          }
+        },
+        "rejected": {
+          "nintendoUnlocksIgnored": 2
+        }
+      }
+    },
+    {
+      "id": "V29-law5-nintendo-dual-console-same-account-active-day-dedup",
+      "category": "Law 5: Nintendo Zero-Unlock Invariant",
+      "description": "Switch (2026-09-03) + Switch 2 (2026-09-03, 2026-09-04) under same account deduplicate 2026-09-03 to 1 active day (2 total), losing Tier 3 to a rival with 3 active days.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "nin-switch", "platform": "nintendo", "console": "Switch", "accountId": "acct-nin" },
+          { "sourceId": "nin-switch2", "platform": "nintendo", "console": "Switch 2", "accountId": "acct-nin" }
+        ],
+        "games": [
+          { "stableGameKey": "game:copper-hearth", "title": "Copper Hearth" },
+          { "stableGameKey": "game:indigo-trestle", "title": "Indigo Trestle" }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "nin-switch", "stableGameKey": "game:copper-hearth", "date": "2026-09-03" },
+          { "sourceId": "nin-switch2", "stableGameKey": "game:copper-hearth", "date": "2026-09-03" },
+          { "sourceId": "nin-switch2", "stableGameKey": "game:copper-hearth", "date": "2026-09-04" },
+          { "sourceId": "nin-switch2", "stableGameKey": "game:indigo-trestle", "date": "2026-09-01" },
+          { "sourceId": "nin-switch2", "stableGameKey": "game:indigo-trestle", "date": "2026-09-02" },
+          { "sourceId": "nin-switch2", "stableGameKey": "game:indigo-trestle", "date": "2026-09-05" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-09"],
+        "months": {
+          "2026-09": {
+            "hero": "game:indigo-trestle",
+            "heroTitle": "Indigo Trestle",
+            "heroBasis": "activeDays",
+            "candidates": {
+              "game:copper-hearth": {
+                "activeDays": 2,
+                "activeDates": ["2026-09-03", "2026-09-04"]
+              },
+              "game:indigo-trestle": {
+                "activeDays": 3,
+                "activeDates": ["2026-09-01", "2026-09-02", "2026-09-05"]
+              }
+            }
+          }
+        },
+        "career": {
+          "totalUnlockCount": 0,
+          "games": {
+            "game:copper-hearth": { "unlocks": "__UNDEFINED__", "unlocksHidden": true, "activeDays": 2 },
+            "game:indigo-trestle": { "unlocks": "__UNDEFINED__", "unlocksHidden": true, "activeDays": 3 }
+          },
+          "sources": {
+            "nin-switch": { "unlocks": "__UNDEFINED__", "unlocksHidden": true },
+            "nin-switch2": { "unlocks": "__UNDEFINED__", "unlocksHidden": true }
+          }
+        }
+      }
+    },
+    {
+      "id": "V30-law5-cross-platform-nintendo-plus-steam-unlock-isolation",
+      "category": "Law 5: Nintendo Zero-Unlock Invariant",
+      "description": "Multi-platform game on Nintendo Switch + Steam keeps Nintendo source unlocks: undefined (0 contribution) while preserving Steam's 2 unlocks and merging active dates.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "nin-switch", "platform": "nintendo", "console": "Switch", "accountId": "acct-nin" },
+          { "sourceId": "steam-1", "platform": "steam" }
+        ],
+        "games": [
+          { "stableGameKey": "game:thistle-spire", "title": "Thistle Spire" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:thistle-spire", "granularity": "day", "date": "2026-09-03", "seconds": 3600, "monthCompleteCoverage": true }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "nin-switch", "stableGameKey": "game:thistle-spire", "date": "2026-09-03" },
+          { "sourceId": "nin-switch", "stableGameKey": "game:thistle-spire", "date": "2026-09-04" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "nin-switch", "sourceScope": "nintendo", "stableGameKey": "game:thistle-spire", "achievementSetId": "fake", "achievementId": "n1", "unlockedAt": "2026-09-03T10:00:00Z" },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:thistle-spire", "achievementSetId": "app-42", "achievementId": "s1", "unlockedAt": "2026-09-03T10:00:00Z" },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:thistle-spire", "achievementSetId": "app-42", "achievementId": "s2", "unlockedAt": null }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-09"],
+        "months": {
+          "2026-09": {
+            "hero": "game:thistle-spire",
+            "heroBasis": "activeDays",
+            "duration": { "kind": "subtotal", "seconds": 3600 },
+            "durationLabel": "已知时长小计",
+            "candidates": {
+              "game:thistle-spire": {
+                "playtimeSeconds": 3600,
+                "activeDays": 2,
+                "activeDates": ["2026-09-03", "2026-09-04"],
+                "datedUnlocks": 1
+              }
+            }
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 3600,
+          "totalUnlockCount": 2,
+          "games": {
+            "game:thistle-spire": {
+              "unlockCount": 2,
+              "unlocks": 2,
+              "unlocksHidden": false
+            }
+          },
+          "sources": {
+            "nin-switch": { "unlocks": "__UNDEFINED__", "unlocksHidden": true },
+            "steam-1": { "unlocks": 2, "unlocksHidden": false }
+          }
+        },
+        "rejected": {
+          "nintendoUnlocksIgnored": 1
+        }
+      }
+    },
+    {
+      "id": "V31-cross-law-full-chaos-all-5-laws-combined",
+      "category": "Cross-Law Integration",
+      "description": "Combines all 5 laws: Asia/Shanghai rollover, invalid 2026-02-29 & sentinel 1970 rejection, explicit 0s + unknown subtotal, game-year Tier 2 fallback, Nintendo Switch/Switch 2 dedup + undefined unlocks, lifetime non-distribution, and cross-gen/revoked unlock dedup.",
+      "reportTimezone": "Asia/Shanghai",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-ps4", "platform": "psn", "console": "PS4" },
+          { "sourceId": "psn-ps5", "platform": "psn", "console": "PS5" },
+          { "sourceId": "nin-sw1", "platform": "nintendo", "console": "Switch", "accountId": "acct-x" },
+          { "sourceId": "nin-sw2", "platform": "nintendo", "console": "Switch 2", "accountId": "acct-x" }
+        ],
+        "games": [
+          { "stableGameKey": "game:glass-harbor", "title": "Glass Harbor" },
+          { "stableGameKey": "game:velvet-lantern", "title": "Velvet Lantern" },
+          { "stableGameKey": "game:copper-hearth", "title": "Copper Hearth" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "lifetime", "seconds": 50000 },
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "month", "period": "2026-08", "seconds": 0, "monthCompleteCoverage": true, "confirmedPlayed": false },
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "session", "timestamp": "1970-01-01T00:00:00Z", "seconds": 9999 },
+          { "sourceId": "steam-1", "stableGameKey": "game:glass-harbor", "granularity": "day", "date": "2026-02-29", "seconds": 9999 }
+        ],
+        "shareRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:velvet-lantern", "period": "2026-08", "denominatorScope": "game-year", "shareFraction": 0.95, "isPartialPeriod": false }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "nin-sw1", "stableGameKey": "game:copper-hearth", "date": "2026-08-31" },
+          { "sourceId": "nin-sw2", "stableGameKey": "game:copper-hearth", "timestamp": "2026-08-31T15:59:59Z" },
+          { "sourceId": "nin-sw2", "stableGameKey": "game:copper-hearth", "timestamp": "2026-08-31T16:00:00Z" },
+          { "sourceId": "steam-1", "stableGameKey": "game:velvet-lantern", "date": "2026-08-10" },
+          { "sourceId": "steam-1", "stableGameKey": "game:velvet-lantern", "date": "2026-08-11" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "psn-ps4", "sourceScope": "psn", "stableGameKey": "game:glass-harbor", "achievementSetId": "shared", "achievementId": "01", "unlockedAt": "2026-08-31T16:00:00Z" },
+          { "sourceId": "psn-ps5", "sourceScope": "psn", "stableGameKey": "game:glass-harbor", "achievementSetId": "shared", "achievementId": "01", "unlockedAt": "2026-08-31T16:00:00Z" },
+          { "sourceId": "psn-ps5", "sourceScope": "psn", "stableGameKey": "game:glass-harbor", "achievementSetId": "shared", "achievementId": "02", "unlockedAt": null },
+          { "sourceId": "psn-ps5", "sourceScope": "psn", "stableGameKey": "game:glass-harbor", "achievementSetId": "shared", "achievementId": "03", "unlockedAt": "2026-08-15T10:00:00Z", "revoked": true },
+          { "sourceId": "nin-sw1", "sourceScope": "nintendo", "stableGameKey": "game:copper-hearth", "achievementSetId": "fake", "achievementId": "01", "unlockedAt": "2026-09-01T00:00:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-08", "2026-09"],
+        "months": {
+          "2026-08": {
+            "hero": "game:velvet-lantern",
+            "heroBasis": "activeDays",
+            "tier2Comparable": false,
+            "duration": { "kind": "subtotal", "seconds": 0 },
+            "durationLabel": "已知时长小计",
+            "hideDurationWidget": false,
+            "candidates": {
+              "game:copper-hearth": { "activeDays": 1, "activeDates": ["2026-08-31"] },
+              "game:velvet-lantern": { "activeDays": 2 }
+            }
+          },
+          "2026-09": {
+            "hero": "game:copper-hearth",
+            "heroBasis": "activeDays",
+            "duration": { "kind": "unknown" },
+            "hideDurationWidget": true,
+            "candidates": {
+              "game:copper-hearth": { "activeDays": 1, "activeDates": ["2026-09-01"], "datedUnlocks": 0 },
+              "game:glass-harbor": { "datedUnlocks": 1, "confirmedPlayed": false, "evidenceLabel": "有解锁记录" }
+            }
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 50000,
+          "totalUnlockCount": 2,
+          "games": {
+            "game:glass-harbor": { "playtimeSeconds": 50000, "unlockCount": 2 },
+            "game:copper-hearth": { "unlockCount": 0, "unlocks": "__UNDEFINED__", "unlocksHidden": true, "activeDays": 2 }
+          },
+          "sources": {
+            "nin-sw1": { "unlocks": "__UNDEFINED__", "unlocksHidden": true },
+            "nin-sw2": { "unlocks": "__UNDEFINED__", "unlocksHidden": true }
+          }
+        },
+        "rejected": {
+          "invalidCalendarDates": 1,
+          "sentinelTimestamps": 1,
+          "revokedOrUnearnedUnlocks": 1,
+          "nintendoUnlocksIgnored": 1
+        }
+      }
+    },
+    {
+      "id": "V32-cross-law-tier-precedence-ladder-and-tiebreaks-all-4-tiers",
+      "category": "Cross-Law Integration",
+      "description": "Four-month ladder verifying deterministic lexicographic tie-breaks across all 4 tiers (T1 with daily/monthly dedup, T2 same denominator, T3 after partial-period rejection, T4 under America/Los_Angeles boundary).",
+      "reportTimezone": "America/Los_Angeles",
+      "input": {
+        "sources": [
+          { "sourceId": "steam-1", "platform": "steam" },
+          { "sourceId": "psn-1", "platform": "psn" }
+        ],
+        "games": [
+          { "stableGameKey": "game:a-dawn", "title": "Opal Causeway" },
+          { "stableGameKey": "game:b-dusk", "title": "Tallow Keep" }
+        ],
+        "playtimeRecords": [
+          { "sourceId": "steam-1", "stableGameKey": "game:a-dawn", "granularity": "day", "date": "2026-01-05", "seconds": 1800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:a-dawn", "granularity": "day", "date": "2026-01-06", "seconds": 1800 },
+          { "sourceId": "steam-1", "stableGameKey": "game:a-dawn", "granularity": "month", "period": "2026-01", "seconds": 3600, "monthCompleteCoverage": true },
+          { "sourceId": "steam-1", "stableGameKey": "game:b-dusk", "granularity": "month", "period": "2026-01", "seconds": 3600, "monthCompleteCoverage": true }
+        ],
+        "shareRecords": [
+          { "sourceId": "psn-1", "stableGameKey": "game:b-dusk", "period": "2026-02", "denominatorScope": "month-platform", "shareFraction": 0.50, "isPartialPeriod": false },
+          { "sourceId": "psn-1", "stableGameKey": "game:a-dawn", "period": "2026-02", "denominatorScope": "month-platform", "shareFraction": 0.50, "isPartialPeriod": false },
+          { "sourceId": "psn-1", "stableGameKey": "game:b-dusk", "period": "2026-03", "denominatorScope": "month-platform", "shareFraction": 0.90, "isPartialPeriod": true }
+        ],
+        "activeDayRecords": [
+          { "sourceId": "psn-1", "stableGameKey": "game:b-dusk", "date": "2026-03-10" },
+          { "sourceId": "psn-1", "stableGameKey": "game:b-dusk", "date": "2026-03-11" },
+          { "sourceId": "psn-1", "stableGameKey": "game:a-dawn", "date": "2026-03-12" },
+          { "sourceId": "psn-1", "stableGameKey": "game:a-dawn", "date": "2026-03-13" }
+        ],
+        "unlockRecords": [
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:b-dusk", "achievementSetId": "s-b", "achievementId": "1", "unlockedAt": "2026-05-01T06:59:59Z" },
+          { "sourceId": "steam-1", "sourceScope": "steam", "stableGameKey": "game:a-dawn", "achievementSetId": "s-a", "achievementId": "1", "unlockedAt": "2026-05-01T06:30:00Z" }
+        ]
+      },
+      "expected": {
+        "monthKeys": ["2026-01", "2026-02", "2026-03", "2026-04"],
+        "months": {
+          "2026-01": {
+            "hero": "game:a-dawn",
+            "heroBasis": "playtime",
+            "duration": { "kind": "subtotal", "seconds": 7200 }
+          },
+          "2026-02": {
+            "hero": "game:a-dawn",
+            "heroBasis": "share",
+            "tier2Comparable": true,
+            "duration": { "kind": "unknown" }
+          },
+          "2026-03": {
+            "hero": "game:a-dawn",
+            "heroBasis": "activeDays",
+            "tier2Comparable": false,
+            "duration": { "kind": "unknown" }
+          },
+          "2026-04": {
+            "hero": "game:a-dawn",
+            "heroBasis": "unlocks",
+            "heroConfirmedPlayed": false,
+            "heroEvidenceLabel": "有解锁记录",
+            "duration": { "kind": "unknown" }
+          }
+        },
+        "career": {
+          "totalPlaytimeSeconds": 7200,
+          "totalUnlockCount": 2
+        }
+      }
+    }
+  ]
+}

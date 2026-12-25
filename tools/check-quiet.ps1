@@ -15,7 +15,7 @@ function Invoke-QuietBrowserChecks {
     if ((Get-Item -LiteralPath $checks -Force).LinkType) { throw '测试目录不能是链接。' }
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
-    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics', 'platforms')
+    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y')
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
     try {
@@ -25,8 +25,10 @@ function Invoke-QuietBrowserChecks {
         }
         # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
-            'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs','manifests/assets.json',
-            'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json')
+            'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs',
+            'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
+            'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
+            'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
             $files += Get-ChildItem -LiteralPath (Join-Path $root $dir) -Recurse -File |

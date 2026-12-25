@@ -66,6 +66,7 @@ function comparableShares(rows: Ranked[]) {
     if (values.has(row.key)) return
     values.set(row.key, share.fraction)
   }
+  if (!values.size || rows.some(r => r.confirmed && !values.has(r.key))) return
   return values
 }
 
