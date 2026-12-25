@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
 import { stills } from './media.ts'
-import { YearWindow, type DialPreview } from './experience/dial.tsx'
+import { PortalEntry, YearWindow, type DialPreview } from './experience/dial.tsx'
 import { annualNames, type Annual } from './theme.ts'
 import type { TopicId, TopicStage } from './topics.ts'
 import { Stage, stageStyle } from './topics/stage.tsx'
@@ -22,6 +22,7 @@ export function Book({ scene, chapter, motion, children, personal = false, view 
   }
 }) {
   const [missing, setMissing] = useState<Annual[]>([])
+  const dial = !chapter && scene === 'horizon' && !missing.includes(scene) && preview
   return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : scene}${personal ? ' personal' : ''}`}
     data-motion={motion.enabled ? 'on' : 'off'} data-view={chapter ? view : 'full'} data-idle={idle || undefined}
     data-period={topic?.period} data-topic={topic?.stage.id} data-layout={topic?.stage.layout.mode}
@@ -33,8 +34,9 @@ export function Book({ scene, chapter, motion, children, personal = false, view 
       cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
-      {scene === 'horizon' && preview && !missing.includes(scene) && <YearWindow {...preview} />}
+      {dial && <YearWindow {...dial} />}
     </div>}
+    {dial && <PortalEntry {...dial} />}
     {children}
   </div>
 }

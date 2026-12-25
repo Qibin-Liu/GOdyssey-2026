@@ -287,7 +287,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   </Book>
   return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
     preview={!chapter && !view.lifetime && month && topics.resolved
-      ? { period: month.key, stage: topics.resolved.stage } : undefined}
+      ? { period: month.key, stage: topics.resolved.stage, enter: () => visit({ key: month.key, chapter: true }) } : undefined}
     topic={chapter && month && topics.resolved ? {
       period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause,
       chooseTopic: id => reader.transition('fade', () => topics.choose(id)),

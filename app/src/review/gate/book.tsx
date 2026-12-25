@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from 'preact/hooks'
 import { Book as Base } from '../../book.tsx'
 import { topicMedia } from '../../media.ts'
 import { topics, type TopicStage } from '../../topics.ts'
-import { glazes, SealRing } from '../../experience/dial.tsx'
+import { glazes, seals } from '../../experience/dial.tsx'
 export { Edition, MotionButton } from '../../book.tsx'
 
 const editions = { film: '原版', solid: '日晷初稿', dial: '日晷', tide: '潮汐' } as const
@@ -32,6 +32,25 @@ function OriginalWindow({ stage }: { stage: TopicStage }) {
       <image key={src} href={src} x="521" y="123" width="576" height="324" />
     </g>
   </svg>
+}
+
+function OriginalSeals({ index, color }: { index: number, color: string }) {
+  return <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    {seals.map((path, i) => {
+      const a = (i / 11 - .5) * 244 * Math.PI / 180
+      const x = 905 + 170 * Math.sin(a), y = 299 - 186 * Math.cos(a)
+      const lit = index === i
+      return <g key={i} transform={`translate(${x} ${y})`}>
+        {lit && <g class="seal-light">
+          <circle r="70" fill="url(#sun-on-stone)" />
+          <circle r="16" fill="#171e1aba" stroke={color} stroke-width="1.2" />
+          <path d="M-21 0h2M19 0h2M0-21v2M0 19v2" stroke="#fff3ce" />
+        </g>}
+        <path d={path} stroke="#121f21" stroke-width="3.4" opacity={lit ? .8 : .48} />
+        <path d={path} stroke={lit ? '#fff2cd' : '#e4d9b7'} stroke-width={lit ? 1.65 : 1.2} opacity={lit ? 1 : .67} />
+      </g>
+    })}
+  </g>
 }
 
 function Veil({ mode, index, current }: { mode: EditionKey, index: number, current: number }) {
@@ -64,7 +83,7 @@ function Veil({ mode, index, current }: { mode: EditionKey, index: number, curre
         })}
       </clipPath>
     </defs>
-    {mode === 'solid' ? <SealRing index={index} color={color}/> : <>
+    {mode === 'solid' ? <OriginalSeals index={index} color={color}/> : <>
       <ellipse fill="url(#sun-on-stone)" cx="892" cy="429" rx="216" ry="56" opacity=".48"/>
       <g mask="url(#ripples)" clip-path="url(#water-lines)">
         <image href={src} x="497" y="-690" width="575" height="323.44" transform="scale(1,-1)" opacity=".55"/>

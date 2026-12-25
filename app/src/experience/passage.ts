@@ -92,6 +92,11 @@ function copyVector(svg: SVGSVGElement) {
     ids.set(def.id, prefix + def.id)
     def.id = prefix + def.id
   }
+  for (const instance of copy.querySelectorAll('use[href^="#"]')) {
+    const target = ids.get(instance.getAttribute('href')!.slice(1))
+    if (target) instance.setAttribute('href', '#' + target)
+    else instance.remove()
+  }
   for (const shape of copy.querySelectorAll('[fill],[stroke],[mask],[clip-path],[filter]')) {
     for (const attr of ['fill', 'stroke', 'mask', 'clip-path', 'filter']) {
       const id = shape.getAttribute(attr)?.match(/^url\(#([^)]+)\)$/)?.[1]

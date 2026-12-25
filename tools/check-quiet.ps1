@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work

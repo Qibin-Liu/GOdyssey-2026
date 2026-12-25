@@ -87,7 +87,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   </button>
   return <Book scene={annual} chapter={chapter} motion={motion} view={view} idle={idle}
     preview={!chapter && report.annual && topics.resolved
-      ? { period: month.key, stage: topics.resolved.stage } : undefined}
+      ? { period: month.key, stage: topics.resolved.stage, enter: () => open(index) } : undefined}
     topic={chapter && !done && topics.resolved ? {
       period: month.key, stage: topics.resolved.stage, pause: tour.pause,
       chooseTopic: id => transition('fade', () => topics.choose(id)),
@@ -113,6 +113,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
                 ? '十二个月的手记串起了一整年。点「年度足迹」可按游戏追溯玩过的月份。'
                 : `${report.year} 年仅展示${report.range}，统计只涵盖这些月份。`}</p>
               <p>用 ← 和 → 选择月份，点击胶片进入章节。按 Esc 返回总览，按 1、2 切换沉浸和典藏。</p>
+              {report.annual && <p>沉浸总览里，把鼠标移到石门中央可看清月景，点击门心即可进入选中的月份。</p>}
               <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
               <p>月景按自然月展示，右上角可换景或恢复本月默认。换景只影响当前年月的画面，胶片和游戏记录保持原样。</p>
               <p>「日落调频」可用 Tab 聚焦换台按钮，按空格或回车操作。可跳过互动。月景默认静音，可按需开启触点音效。</p>
