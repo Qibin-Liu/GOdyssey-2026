@@ -4,7 +4,7 @@ import { Chapter } from './chapter.tsx'
 import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
 import { Book, Edition, MotionButton } from './book.tsx'
 import { TopicPicker, useTopics } from './topics/picker.tsx'
-import { StageSoundButton, useStageSfx } from './topics/stage-sfx.tsx'
+import { Listening, useListening } from './topics/listening.tsx'
 import { Ending, useReader } from './experience/reader.tsx'
 import { ModePicker } from './experience/viewer.tsx'
 import type { Personal } from './manual/personal.tsx'
@@ -39,7 +39,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   const { view, raw, idle, done, turn, open, close, tour, transition, choose } = reader
   const stageKey = !show && chapter && !done && topics.resolved
     ? `${month.key}:${topics.resolved.stage.id}:${view}` : undefined
-  const sound = useStageSfx(stageKey)
+  const sound = useListening(show ? undefined : chapter && !done ? topics.resolved?.stage.id : 'annual', stageKey)
 
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return }
@@ -98,6 +98,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
         (report.footprintCount === report.played ? '' : `已证实游玩 ${report.played} 款。`) : '平台时间占比'}>
       {report.duration.kind === 'subtotal' && <span>已知时长小计</span>}
       <Time seconds={report.seconds} />
+      <Listening sound={sound} />
     </Ending> : <>
       <header>
         <Mark />
@@ -116,12 +117,13 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
               {report.annual && <p>沉浸总览里，把鼠标移到石门中央可看清月景，点击门心即可进入选中的月份。</p>}
               <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
               <p>月景按自然月展示，右上角可换景或恢复本月默认。换景只影响当前年月的画面，胶片和游戏记录保持原样。</p>
-              <p>「日落调频」可用 Tab 聚焦换台按钮，按空格或回车操作。可跳过互动。月景默认静音，可按需开启触点音效。</p>
+              <p>右上角的音符开启配乐，扬声器开启穿门、翻页与触点音效。初次打开和切回前台时保持静音。</p>
+              <p>「日落调频」可用 Tab 聚焦换台按钮。十二月可直接点盘沿小食看各月画境。按 Esc 跳过互动。</p>
             </div>
           </Modal>
           {chapter && topics.resolved && <TopicPicker current={topics.resolved} pause={tour.pause}
             choose={id => transition('fade', () => topics.choose(id))} />}
-          {chapter && topics.resolved && <StageSoundButton sound={sound} />}
+          <Listening sound={sound} />
           <MotionButton motion={motion} />
           {openPersonal && <button class="action my-report" onClick={() => openPersonal(annual)}>我的报告</button>}
         </div>

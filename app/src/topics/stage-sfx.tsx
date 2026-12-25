@@ -93,7 +93,9 @@ export function normalizeCueStep(step: number, modulo: number): number {
   return ((int % modulo) + modulo) % modulo
 }
 
-function stepModuloForTopic(topicId: TopicId): number {
+type CueId = TopicId | 'gate-in' | 'gate-out' | 'chapter-turn'
+
+function stepModuloForTopic(topicId: CueId): number {
   switch (topicId) {
     case 'auto-save':
     case 'sunset-radio':
@@ -843,13 +845,42 @@ function synthTwelveChimes(sr: number, step: number): SynthesizedStageCue {
   return finalizeCue(left, right, sr, isMidnightFinale ? 0.39 : 0.36)
 }
 
+// 门内浪声缓慢聚拢再散开，翻页只留一记短促的纸响。
+function threshold(sr: number, id: 'gate-in' | 'gate-out' | 'chapter-turn') {
+  const page = id === 'chapter-turn'
+  const n = Math.round((page ? .26 : .94) * sr)
+  const left = new Float32Array(n), right = new Float32Array(n)
+  const noise = createRng(id,0)
+  let fast = 0, slow = 0, air = 0
+  for (let i = 0; i < n; i++) {
+    const u = i / n, x = id === 'gate-out' ? 1-u : u
+    const t = i / sr
+    const v = noise()
+    fast += (1 - Math.exp(-TWO_PI * (page ? 2800 : 460 + x*930) / sr)) * (v-fast)
+    slow += (1 - Math.exp(-TWO_PI * (page ? 720 : 140) / sr)) * (v-slow)
+    air += .06 * (noise()-air)
+    const env = Math.sin(u*Math.PI) ** 2 * (1.1 - x*.56)
+    addStereo(left,right,i,env*(fast-slow), x-.5)
+    addStereo(left,right,i,env*air*.6, .76-x)
+    if (!page) {
+      const shimmer = Math.sin(TWO_PI*293.66*t) + .46*Math.sin(TWO_PI*440*t)
+      addStereo(left,right,i,shimmer*.088*Math.sin(Math.PI*u)*x,.25-x*.56)
+    }
+  }
+  return finalizeCue(left,right,sr,page ? .097 : .19)
+}
+
 export function synthesizeStageCue(
   sampleRate: number,
-  topicId: TopicId,
+  topicId: CueId,
   step = 0
 ): SynthesizedStageCue {
   const sr = Number.isFinite(sampleRate) && sampleRate >= 8000 ? Math.round(sampleRate) : 48000
   switch (topicId) {
+    case 'gate-in':
+    case 'gate-out':
+    case 'chapter-turn':
+      return threshold(sr,topicId)
     case 'arcadia-open':
       return synthArcadiaOpen(sr)
     case 'auto-save':
@@ -1093,7 +1124,7 @@ export class StageSfxPlayer {
     }
   }
 
-  private getOrCreateBuffer(ctx: AudioContextLike, topicId: TopicId, step: number): AudioBufferLike {
+  private getOrCreateBuffer(ctx: AudioContextLike, topicId: CueId, step: number): AudioBufferLike {
     const normalized = normalizeCueStep(step, stepModuloForTopic(topicId))
     const key = `${ctx.sampleRate}:${topicId}:${normalized}`
     let buffer = this.cache.get(key)
@@ -1107,7 +1138,7 @@ export class StageSfxPlayer {
     return buffer
   }
 
-  async play(topicId: TopicId, step = 0): Promise<boolean> {
+  async play(topicId: CueId, step = 0): Promise<boolean> {
     if (this.closed) return false
     if (this.checkHidden()) {
       this.handleBackgrounded()
@@ -1231,7 +1262,7 @@ export function useStageSfx(
     }
   }, [activeKey, player])
 
-  function play(topicId: TopicId, step = 0): Promise<boolean> {
+  function play(topicId: CueId, step = 0): Promise<boolean> {
     if (!player.enabled) return Promise.resolve(false)
     const id = ++generation.current
     return player.play(topicId, step).then(ok => {
@@ -1244,7 +1275,7 @@ export function useStageSfx(
     })
   }
 
-  function cue(topicId: TopicId, step = 0): void {
+  function cue(topicId: CueId, step = 0): void {
     if (!player.enabled) return
     void play(topicId, step)
   }

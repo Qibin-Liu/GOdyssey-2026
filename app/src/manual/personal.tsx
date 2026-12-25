@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Book, Edition, MotionButton } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
 import { TopicPicker, useTopics } from '../topics/picker.tsx'
-import { StageSoundButton, useStageSfx } from '../topics/stage-sfx.tsx'
+import { Listening, useListening } from '../topics/listening.tsx'
 import { Ending, useReader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
@@ -58,8 +58,10 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     enabled: motion.enabled, blocked: !!panel || !!archive || platformOpen || busy,
     navigate: (i, next) => go({ key: months[i]?.key, chapter: next })
   })
-  const sound = useStageSfx(
-    !panel && !archive && !platformOpen && !busy && chapter && !reader.done && month && topics.resolved
+  const listening = view && !panel && !archive && !platformOpen && !busy
+  const sound = useListening(
+    !listening ? undefined : chapter && !reader.done ? topics.resolved?.stage.id : 'annual',
+    listening && chapter && !reader.done && month && topics.resolved
       ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined
   )
   function visit(next: Cursor) {
@@ -283,6 +285,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     <Ending reader={reader} eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
       summary="这一年的个人足迹">
       <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
+      <Listening sound={sound} />
     </Ending>
   </Book>
   return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
@@ -302,7 +305,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         {chapter && topics.resolved ? <TopicPicker current={topics.resolved} pause={reader.tour.pause}
           choose={id => reader.transition('fade', () => topics.choose(id))} />
           : <Edition annual={annual} setAnnual={setAnnual} />}
-        {chapter && topics.resolved && <StageSoundButton sound={sound} />}
+        <Listening sound={sound} />
         <MotionButton motion={motion} />
         {back}
       </div>
