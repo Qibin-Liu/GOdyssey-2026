@@ -1,8 +1,16 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-25 日晷门心可交互，更新 Windows 体验包 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+**最后更新**　2026-12-26 跨年声画版 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
 
-### 当前体验版 · 交互日晷
+### 当前体验版 · 跨年声画
+
+[Windows x64 程序](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Midnight.zip) · [29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4) · [全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a) · [浏览器只读预览](app/preview/index.html)
+
+- `09676bb` 和 `ac8b0ec` 已集成年度与月景音乐、操作音、十月获批多轨和十二章环境动效。[实施和试听](docs/creative/2026-midnight.md)。右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。
+- 十二月保留 B2 瓷盘，矢量阳伞挞覆盖旧主题的听筒糖。十月保留独立试演，普通版使用获批雨景视频与五条声音。其他场景的 WebAudio 音乐为本机原创小样，尚无正式混音晋升。清单、正式素材、Cargo 依赖均未改。艺术总监、前端、资产和对接专员已交回本轮结果，OpenCode 内置 Ultra 有两份隔离建议返回。Antigravity 仍未确认静默入口。
+- 148 项前端单测、49 项平台样例、九组无头界面回归通过。发行版匹配 50 个内嵌文件及合成快照，十二章实时连播 108.8 秒。组装和解压各通过 12 项体检。ZIP 的 SHA-256 为 `64169472d22b71033fe31034ac16379a15a11fa7b95f23dbb5af5947b39d1ce9`，EXE 为 `a41ccd3cb5da36f3280e71206517c245b46128efc251d991c21840b217810c9c`。仅使用合成数据、无头临时浏览器和模拟 IPC。实际音响试听、[异机签收](docs/WINDOWS_DELIVERY.md)与真实数据首验仍待办。
+
+### 上一版 · 交互日晷
 
 - [Windows x64 程序](app/.checks/Play-Gateway/GOdyssey-2026-Gateway/GOdyssey.exe) · [分享用原始 ZIP](app/.checks/GOdyssey-2026-Gateway.zip) · [15 秒穿门演示](app/.checks/art-renders/portal-in-action.mp4) · [三月悬停前后](app/.checks/art-renders/portal-hover.jpg)。保留旧版目录，只用新的原始 ZIP 分享。ZIP 的 SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`，EXE 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。
 - `b929814` 将门心做成独立的椭圆按钮。选月后悬停渐清，移开复雾，单击进入，按 Esc 返回该月。十二枚石刻沿石带落位。键盘聚焦也能看清月景。典藏与窄屏仍可用胶片。[实现与验证](docs/creative/gate-study.md)。
@@ -10,7 +18,7 @@
 - 通过 49 项平台样例、144 项前端单测、八组无头界面检查及 Rust 工作区默认测试。发行版 44 个资源和全年快照与构建匹配。合成个人报告与演示隔离，十二章实时连播 108.9 秒，期间未新增宿主请求。组装和解压各通过 12 项检查，包内三份摘要均一致。仅用离线无头 Edge 与模拟宿主，未读取个人数据或打开原生程序。实际凭据库写入异常、真实账号和[异机双击](docs/WINDOWS_DELIVERY.md)仍待单独验收。
 - 六位 Codex 负责人已交回前端、艺术、后端、平台、资产与跨端协调任务。主工程与各组通过 OpenCode 内置 Google AI Ultra plan 合计收回五份独立建议。无法确认档位或超时的任务改由本机完成，未自动切换到付费 API。[Antigravity 艺术复核](docs/creative/ANTIGRAVITY_REVIEW_QUEUE.md)已留单，静默入口和专属额度未确认，未直派。
 
-### 上一版 · 日晷
+### 早期版本 · 日晷
 
 - 用户选定日晷。`deb4a95` 已接入 A1 演示与个人年度报告，用薄雾、门沿微光和渐清的月景处理穿门效果。A2 典藏沿用胶片。[实现与验收](docs/creative/gate-study.md) · [18 秒静音样片](app/.checks/art-renders/sundial-mist.mp4) · [初稿与新版对比](app/.checks/gate-art/index.html)。
 - [Windows x64 程序](app/.checks/Play-Sundial/GOdyssey-2026-Sundial/GOdyssey.exe) · [分享用干净 ZIP](app/.checks/GOdyssey-2026-Sundial.zip)。均为本机生成物。勿覆盖用户已用过的体验目录。ZIP 的 SHA-256 为 `dc05f05b135c2a249e3b17c15fa5ab5a4f2654e93899a35c31ab0980d51323c5`，EXE 为 `d2395e80daef853062fb30cd301e1d6b6e71fe577b65b63f236e4a6e25895741`。

@@ -4,7 +4,9 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
-**2026 全年体验版 · 交互日晷**　[Windows x64 程序](app/.checks/Play-Gateway/GOdyssey-2026-Gateway/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Gateway.zip) · [15 秒穿门演示](app/.checks/art-renders/portal-in-action.mp4) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。分享请用原始 ZIP，保留旧版体验目录。
+**2026 全年体验版 · 跨年声画**　[Windows x64 程序](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Midnight.zip) · [29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4) · [全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。分享请用原始 ZIP，保留旧版体验目录。
+
+右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。 可查看[曲目、舞台与验收说明](docs/creative/2026-midnight.md)。
 
 沉浸版从一月开场。悬停胶片或按左右键选月，对应的石刻会亮起。把鼠标移入石门，雾散开后能看清月景。移开会复雾，单击门心即可进入，无需等雾散完。按 Esc 回到刚才选中的月份。也可以直接点胶片，典藏版沿用胶片转场。「年度足迹」可按作品跳转，「连续回顾」可从头看完十二章。个人报告只显示有记录的月份。
 
@@ -20,7 +22,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
   - **PSN**：纯本机零依赖解压解析官方导出 `.xlsx` 的 `Gameplay Online` 会话表（自动跳过 `Transaction Detail` 交易表与 `Stars` 表），并支持 2026 Wrap-Up 年度回顾、PS4/PS5 分版奖杯与多行卡片批量粘贴。
   - **Xbox**：支持本机合规结构化导入与多行批量粘贴，按 `(profile, scid)` 自动合并 Play Anywhere 跨端记录防止双计，拦截 `0001-01-01` / `1970-01-01` 哨兵时刻与已撤销成就，Xbox 360 无时刻离线成就仅归入生涯。
   - **Switch / Switch 2**：支持活动文件与多行批量粘贴，跨两代主机按活动日期自动消重，对「至少 50 小时」「少于 1 小时」等官方约数门槛拒绝折算秒数、仅保留打卡足迹，并在协议层严格隐藏与拦截系统成就（`unlocks`）。详见[四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md)。
-- **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；普通桌面版（`GOdyssey.exe`）与只读预览**默认静音启动**，用户可在月页右上角按需点击「开启触点音效」体验 12 章 0-MB 程序化双声道微拟音（切章或后台 `30ms` 淡出防串音；月度环境 BGM 跨年前保持静音，完整多轨拼刀声画保留在独立体验版 `GOdyssey-Experience.exe`，见[声画体验说明](docs/frontend/experience.md)与 [2027 全年动态与环境音扩充蓝图](docs/creative/2027-motion-audio-roadmap.md)）；**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
+- **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；本机普通版默认静音，可按需开启背景音乐与操作音。十月有正式音视频，其余为原创实时配乐小样。**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
 ## P0 · 本机手动补录
 
@@ -82,7 +84,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测（含 32 组对抗证据与时区边界向量）。加 `-UI` 在独立临时目录串行验证 **7 套**无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、四平台预览导入（含离线 `.html`/`.xlsx`/批量粘贴）、十二个月景切换与 72 组触点布局，以及全站 WCAG 2.2 AA 对比度与 ARIA 无障碍巡检。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
 
-构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 44 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)。
+构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 50 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)。
 
 此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
 

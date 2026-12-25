@@ -16,10 +16,10 @@
 | --- | ---: | --- |
 | 全年月景背景 | 12 幅，8,297,788 B | 2560 × 1440 WebP，按 `media/topic-<题材>.webp` 内嵌 |
 | 胶片缩略图 | 12 幅，187,020 B | 384 × 216 WebP，按 `media/topic-<题材>-thumb.webp` 内嵌 |
-| 十月 v07 扩展 | 7 项，9,126,138 B | 独立底板、8 秒无声 H.264、1 条配乐和 4 条音效，均不在普通 EXE 中 |
-| 清单总计 | 31 项，17,610,946 B | 16.80 MiB，低于 150 MiB 预算。普通版取其中 24 项，共 8,484,808 B |
+| 十月 v07 扩展 | 7 项，9,126,138 B | 普通版内嵌 8 秒无声 H.264、配乐、雨声和三种触点音效。独立底板 1,125,050 B 不进普通版 |
+| 清单总计 | 31 项，17,610,946 B | 16.80 MiB，低于 150 MiB 预算。普通版取其中 30 项，共 16,485,896 B |
 
-[构建器](../app/scripts/build.mjs)按[月景映射](../app/scripts/release-media.mjs)取上述 24 项，加上 [17 项演示画作、字体与许可](../app/demo-art.json)及 `index.html`、`app.js`、`app.css`，共 **44 个前端文件**。全年合成快照另行内嵌。普通版默认静音、可选程序化触点音效，不要求播放十月多轨声画。该效果见[独立体验说明](frontend/experience.md)，后续预算见[声画扩充计划](creative/2027-motion-audio-roadmap.md)。普通包不得附带 `GOdyssey-Experience.exe`、`manual_backup.exe`、原片、审阅包或开发工具。
+[构建器](../app/scripts/build.mjs)从[正式映射](../app/scripts/release-media.mjs)取 30 项媒体，加上 [17 项演示画作、字体与许可](../app/demo-art.json)及 `index.html`、`app.js`、`app.css`，共 **50 个前端文件**。全年合成快照另行内嵌。普通版默认静音，[跨年声画说明](creative/2026-midnight.md)列出配乐与动效范围。不得附带 `GOdyssey-Experience.exe`、`manual_backup.exe`、原片、审阅包或开发工具。
 
 ### 2. 净 ZIP、验收副本、个人目录分别管理
 
@@ -60,7 +60,9 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**本轮交互日晷。** [GOdyssey-2026-Gateway.zip](../app/.checks/GOdyssey-2026-Gateway.zip) 共 15,145,736 B，SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`。包内 x64 EXE 为 26,440,192 B，SHA-256 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。该程序含门心按钮和悬停显影层。构建输出、组装版与解压版 EXE 摘要一致。组装及重新解压后各通过 12 项检查。异机物理双击仍待签收。
+**跨年声画版。** [GOdyssey-2026-Midnight.zip](../app/.checks/GOdyssey-2026-Midnight.zip) 共 23,154,076 B，SHA-256 为 `64169472d22b71033fe31034ac16379a15a11fa7b95f23dbb5af5947b39d1ce9`。包内 x64 EXE 为 34,478,080 B，SHA-256 为 `a41ccd3cb5da36f3280e71206517c245b46128efc251d991c21840b217810c9c`。构建输出、组装版与解压版 EXE 摘要一致。组装和解压各通过 12 项检查。
+
+**历史版本 · 交互日晷。** [GOdyssey-2026-Gateway.zip](../app/.checks/GOdyssey-2026-Gateway.zip) 共 15,145,736 B，SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`。包内 x64 EXE 为 26,440,192 B，SHA-256 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。该程序含门心按钮和悬停显影层。构建输出、组装版与解压版 EXE 摘要一致。组装及重新解压后各通过 12 项检查。异机物理双击仍待签收。
 
 **已核对的基线指纹，仅供追溯。** 基线 `480dc23` 所指日晷 ZIP 为 15,136,962 B，SHA-256 为 `dc05f05b135c2a249e3b17c15fa5ab5a4f2654e93899a35c31ab0980d51323c5`。其中 x64 EXE 为 26,383,360 B，SHA-256 为 `d2395e80daef853062fb30cd301e1d6b6e71fe577b65b63f236e4a6e25895741`。在内存中核对了全部条目 CRC、三项随包摘要、空便携目录、44 个内嵌键和对应字节，以及全年合成快照。该 EXE 包含胶片选月和日晷刻印，未含新版 `portal-entry` 按钮与 `portal-reveal` 悬停层。遇到此摘要时，第三节的门心交互仍待新版实测。
 
@@ -82,7 +84,7 @@ if (-not $?) { throw '发行版前端检查失败' }
 Get-FileHash -LiteralPath (Join-Path $stage 'GOdyssey.exe') -Algorithm SHA256
 ```
 
-[发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、44 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
+[发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、50 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
 
 ### 3. 组装后和解压后都要做 12 项体检
 
@@ -134,7 +136,7 @@ if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 
 ### 2–4 分钟 · 2　月报与画面
 
-- [ ] 从「年度足迹」点《潮汐之外》进入八月。应有 9 款、86 小时，主角 38 小时、16 项成就。换主题看三月、十月、十一月、十二月，画面清晰且统计不变。「恢复本月默认」回到八月《五塔传声》。普通版十月只验静帧。
+- [ ] 从「年度足迹」点《潮汐之外》进入八月。应有 9 款、86 小时，主角 38 小时、16 项成就。换主题看三月、十月、十一月、十二月，画面清晰且统计不变。「恢复本月默认」回到八月《五塔传声》。十月应有静音雨景视频与触点交锋，减少动效后保留静帧。十二月选一点钟海湾阳伞挞换景，确认统计保持，再恢复默认。
 - [ ] 按 `M` 看简版、纯画面，按 `Esc` 退出纯画面。缩至 `960×600` 检查正文、底栏与字幕不重叠，再恢复窗口。翻到九月，应有 6 款、41 小时，《长风原野》19 小时、12 天，Switch 2 隐藏成就栏。
 - [ ] 返回总览。仅检查本次验收副本的 `GOdyssey-Data/`，此时应无 `profiles/` 或数据库。
 
