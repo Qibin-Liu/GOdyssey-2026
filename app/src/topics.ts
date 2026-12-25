@@ -174,7 +174,7 @@ const defaults = {
     anchor: [.717, .854],
     label: '试看倒月',
     activeLabel: '收起涟漪',
-    caption: '水面之上始终并肩，水中双刃只拼这一刀；松手后半截红穗落水。',
+    caption: '桥上的人依然并肩而行。水下双刃一碰，半截红穗落进了月亮。',
     resetMs: 4600
   }),
   '11': stage('sunset-radio', '日落调频', ['#1b1021', '#8f3c55', '#ffbe6b'], {
@@ -202,7 +202,7 @@ const defaults = {
     caption: '12 月 · 星树姜饼：叉和勺快碰到树顶了。十二个月都到齐，开饭。',
     resetMs: 0,
     dishes: [
-      { month: '01', targetTopicId: 'arcadia-open', targetTitle: '乐园照常营业', snack: '橘子听筒糖', uv: [.774, .216], story: '保留旧题《雪线来电》纪念糖果；点击回看一月打开已定稿《乐园照常营业》。' },
+      { month: '01', targetTopicId: 'arcadia-open', targetTitle: '乐园照常营业', snack: '海湾阳伞挞', uv: [.774, .216], story: '红黄小伞撑在海盐糖霜上。天边裂开了一道缝，躺椅还在照常计费。' },
       { month: '02', targetTopicId: 'auto-save', targetTitle: '谁在替我存档', snack: '打字机黑巧', uv: [.844, .334], story: '白纸露出半截。按下最后一粒巧克力键，这个月就存好了。' },
       { month: '03', targetTopicId: 'one-more-floor', targetTitle: '再贪一层', snack: '金剑巧克力牌', uv: [.865, .506], story: '把那张大剑牌抽出来一点。再往上一层，还是先吃掉它？' },
       { month: '04', targetTopicId: 'lunar-studio', targetTitle: '月背照相馆', snack: '蓝镜头方糖', uv: [.843, .667], story: '蓝袖边的一抹光落到镜头上。四月的小相机，正好占了方糖的位置。' },

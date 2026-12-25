@@ -35,7 +35,7 @@ for (const [file, item] of Object.entries(media)) {
   files.set('media/' + file, bytes)
 }
 const sheets = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/experience/dial.css',
-  'src/topics/stage.css', 'src/topics/stage-fx.css', dir + '/gate.css']
+  'src/topics/stage.css', 'src/topics/stage-fx.css', 'src/topics/ambient.css', 'src/topics/midnight.css', dir + '/gate.css']
 files.set('app.css', sheets.map(s => readFileSync(s, 'utf8')).join('\n'))
 files.set('app.js', result.outputFiles[0].contents)
 files.set('index.html', readFileSync('src/index.html'))

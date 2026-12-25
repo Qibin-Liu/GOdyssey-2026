@@ -12,15 +12,19 @@ const topicIds = [
 ] as const
 
 // 仅在这里绑定通过正式发行清单（manifests/assets.json）与构建白名单核验的月景 ID，不从快照、手填或审阅路径取文件。
-// 跨年前普通版仅绑定 12 个月 2K 静帧与胶片缩略图，舞台保持静音；缺图时自动回退至矢量占位。
-export const topicMedia: ReadonlyMap<string, string> = new Map(
-  topicIds.flatMap(id => [
+// 音效的前端键与文件名使用 sfx-，对应清单里的 sfx.<key>。此处只绑定地址，不加载或播放。
+export const topicMedia: ReadonlyMap<string, string> = new Map<string, string>([
+  ...topicIds.flatMap(id => [
     [`theme.${id}.background`, `./media/topic-${id}.webp`],
     [`theme.${id}.thumbnail`, `./media/topic-${id}-thumb.webp`]
-  ])
-)
+  ] as const),
+  ['theme.ink-rain.loop', './media/topic-ink-rain-motion.mp4'],
+  ['theme.ink-rain.bgm', './media/topic-ink-rain-bgm.ogg'],
+  ...['clash', 'draw', 'drop', 'rain'].map(key =>
+    [`theme.ink-rain.sfx-${key}`, `./media/topic-ink-rain-sfx-${key}.ogg`] as const)
+])
 
-// 十月已有矢量占位。以下槽位未绑定任何文件。
+// 保持月景注册表的四个通用槽位。单独的触点音效按上方键取用。
 export const inkRainSlots = {
   background: 'theme.ink-rain.background',
   thumbnail: 'theme.ink-rain.thumbnail',

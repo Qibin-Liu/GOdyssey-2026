@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { chromium } from 'playwright-core'
 import media from '../demo-art.json' with { type: 'json' }
-import { expectedReleaseTopicPaths } from './release-media.mjs'
+import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
 import { checkOverview, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
 import { example, sample } from '../tests/manual-data.ts'
 import { topics } from '../src/topics.ts'
@@ -30,26 +30,29 @@ function renderedHTML(bytes) {
   return Buffer.from(html)
 }
 
+const releaseMedia = new Map(readReleaseTopicManifest().map(entry => [entry.mediaPath, entry]))
 const paths = ['index.html', 'app.js', 'app.css', ...Object.keys(media).map(k => 'media/' + k),
-  ...expectedReleaseTopicPaths()]
+  ...releaseMedia.keys()]
 const files = new Map()
+assertNoReviewMedia(exe, 'Release EXE')
 for (const path of paths) {
   const bytes = readFileSync('dist/' + path)
+  if (releaseMedia.has(path)) verifyReleaseTopicBytes(releaseMedia.get(path), bytes)
   assert(exe.includes('/' + path), '缺少本地资源键 ' + path)
   files.set('/' + path, embedded(path, path === 'index.html' ? renderedHTML(bytes) : bytes))
 }
-assert.equal(files.size, 44)
+assert.equal(files.size, 50)
 const annual = embedded('annual.synthetic.json', readFileSync('../docs/contracts/annual.synthetic.json'))
 assert(!exe.includes(readFileSync('../docs/contracts/example.synthetic.json')), '普通版误打入双月演示')
 const demo = JSON.parse(annual.toString('utf8'))
 assert.equal(demo.mode, 'synthetic')
-console.log('Release 44 个前端文件、全年快照与构建匹配。SHA-256 ' + digest)
+console.log(`Release ${files.size} 个前端文件、全年快照与构建匹配。SHA-256 ` + digest)
 
 // 保留随包页面使用的来源和 CSP。请求由 Playwright 在内存响应，未命中一律拒绝。
 const origin = 'http://tauri.localhost'
 const csp = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.security.csp
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-  '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' }
+  '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain', '.ogg': 'audio/ogg', '.mp4': 'video/mp4' }
 const list = sample([
   example({ id: 'a', workId: 'w1', date: '2026-03', minutes: null, title: '三月信箱' }),
   example({ id: 'b', workId: 'w2', date: '2026-08', minutes: 90 }),
@@ -93,6 +96,10 @@ try {
   })
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = { invoke: window.offlineRead }
+    window.musicTracks = []
+    window.Audio = class extends Audio {
+      constructor() { super(); window.musicTracks.push(this) }
+    }
     window.cspErrors = []
     document.addEventListener('securitypolicyviolation', e => window.cspErrors.push(e.effectiveDirective))
   })
@@ -157,6 +164,12 @@ try {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await waitStill(11)
+  await stop()
+  await page.locator('.midnight').waitFor()
+  await click('按钟点回看')
+  await page.locator('.stage-caption .stage-channels').getByRole('button', {name:'01',exact:true}).click()
+  assert.match(await page.locator('.stage-caption').innerText(),/海湾阳伞挞/)
+  await click('跳过')
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1280, height: 720 })
   await stop()
@@ -177,7 +190,22 @@ try {
   await portal.click()
   await page.locator('.chapter[data-period="2026-03"]').waitFor()
   await waitStill(9)
+  assert.equal(await page.locator('video').count(),0)
+  assert.equal(await page.evaluate(() => window.musicTracks.length),0)
+  await page.emulateMedia({ reducedMotion:'no-preference' })
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v?.muted && v.loop && v.currentTime > 0 && v.videoWidth === 1920
+  })
+  await click('开启背景音乐')
+  await page.waitForFunction(() => window.musicTracks.filter(t => t.currentTime > 0 && t.loop).length === 2)
+  await click('开启触点音效')
+  await click('试看倒月')
+  await page.waitForFunction(() => window.musicTracks.filter(t => t.currentTime > 0 && !t.loop).length === 3)
   await click('我的报告')
+  await page.waitForFunction(() => window.musicTracks.every(t => t.paused))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  console.log('Release 十月五轨、静音视频与十二月海湾阳伞挞通过，离开演示已释放声音。')
   await page.locator('.personal .frames button').first().waitFor()
   assert.equal(await page.locator('.personal .frames button').count(), 3)
   await click('平台与导入')

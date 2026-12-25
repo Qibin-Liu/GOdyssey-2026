@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fixture from '../../docs/contracts/example.synthetic.json' with { type: 'json' }
 import { derive, duration, type Snapshot } from '../src/report.ts'
 import { chooseTopic, topicRegistry } from '../src/topics.ts'
-import { cover, inkRainSlots, stills } from '../src/media.ts'
+import { cover, inkRainSlots, stills, topicMedia } from '../src/media.ts'
 
 const sample = () => structuredClone(fixture) as Snapshot
 
@@ -89,7 +89,7 @@ test('拒绝非演示、非 v2、混入其他来源的快照', () => {
   assert.throws(() => derive(s))
 })
 
-test('按年月手选、恢复本月默认，主题和胶片与标签独立，墨雨未绑定媒体', () => {
+test('按年月手选、恢复本月默认，墨雨通过月景 ID 取媒体且不改变年度底图', () => {
   const [aug, sep] = derive(sample()).months
   const prefs = chooseTopic(new Map(), sep.key, 'ink-rain')
   assert.equal(topicRegistry.resolve(sep.key, prefs).stage.id, 'ink-rain')
@@ -98,6 +98,7 @@ test('按年月手选、恢复本月默认，主题和胶片与标签独立，�
   assert.equal(prefs.has(aug.key), false)
   assert.equal(topicRegistry.resolve(sep.key, chooseTopic(prefs, sep.key, 'auto')).stage.id, 'autumn-rise')
   assert.deepEqual(Object.values(inkRainSlots), ['background', 'thumbnail', 'loop', 'bgm'].map(k => 'theme.ink-rain.' + k))
+  assert.ok(Object.values(inkRainSlots).every(id => topicMedia.has(id)))
   assert.ok(!Object.values(stills).some(p => p.includes('ink-rain')))
   assert.equal(cover('https://example.invalid/image'), undefined)
 })

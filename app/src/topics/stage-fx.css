@@ -162,7 +162,34 @@
   animation: stageFxLeafUp 2.6s 840ms ease-out infinite both;
 }
 
-/* 10 比雨快一刀：水面倒月克制双圈涟漪与一点红穗微光 */
+/* 水下两道刃光在第 550 毫秒交会，红穗随后落水。关闭动效只保留涟漪。 */
+.water-cut { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .water-cut { display: block; }
+  [data-motion=on] .water-cut > .edge-west, [data-motion=on] .water-cut > .edge-east {
+    stroke-dasharray: .58 1; animation: blade-through .61s .29s cubic-bezier(.42,0,.3,1) both;
+    filter: drop-shadow(0 0 5px #cfecff);
+  }
+  [data-motion=on] .water-cut .edge-east { animation-delay: .32s; }
+  [data-motion=on] .water-spark { animation: blades-meet .49s .515s ease-out both; }
+  [data-motion=on] .water-thread { animation: thread-fall .98s .62s ease-in both; }
+  @keyframes blade-through {
+    0% { stroke-dashoffset: .58; opacity: 0; }
+    42% { stroke-dashoffset: -.15; opacity: 1; }
+    100% { stroke-dashoffset: -1; opacity: 0; }
+  }
+  @keyframes blades-meet {
+    0% { opacity: 0; transform: scale(.08); }
+    14% { opacity: 1; transform: scale(.91); }
+    100% { opacity: 0; transform: scale(1.42); }
+  }
+  @keyframes thread-fall {
+    0% { opacity: 0; transform: translate(0,-20px) rotate(-13deg); }
+    28% { opacity: 1; transform: translate(9px,-39px) rotate(34deg); }
+    85% { opacity: 1; transform: translate(18px,54px) rotate(123deg); }
+    100% { opacity: 0; transform: translate(19px,55px) rotate(126deg); }
+  }
+}
 [data-motion=on] .stage-fx-m10-group {
   animation: stageFxFadeIn 340ms ease both;
 }

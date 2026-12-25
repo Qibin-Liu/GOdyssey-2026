@@ -2,16 +2,19 @@
 import { strict as assert } from 'node:assert'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import media from '../demo-art.json' with { type: 'json' }
-import { expectedReleaseTopicPaths } from './release-media.mjs'
+import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
 
+const topics = new Map(readReleaseTopicManifest().map(entry => [entry.mediaPath, entry]))
 const expected = ['app.js', 'index.html', 'app.css',
   ...Object.keys(media).map(name => 'media/' + name),
-  ...expectedReleaseTopicPaths()].sort()
+  ...topics.keys()].sort()
+assert.equal(expected.length, topics.size === 0 ? 20 : 50, '前端白名单数量不符')
 const markers = ['纸月航行', '自定义甲', '虚构备注', 'fixture-only', 'isolated-test-data', 'test-token',
-  'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe',
-  'ink-rain.hero.v', '墨雨试演', '水先拔刀', 'B-plate.webp', 'rain-loop.mp4', 'review/sound.js','review/drawing.js']
-function check(file) {
+  'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe']
+function check(file, entry) {
   const data = readFileSync(file)
+  if (entry) verifyReleaseTopicBytes(entry, data)
+  assertNoReviewMedia(data, file)
   for (const marker of markers) {
     assert(!data.includes(Buffer.from(marker)) && !data.includes(Buffer.from(marker, 'utf16le')),
       '发现隔离测试标记，停止验收 ' + file)
@@ -20,7 +23,7 @@ function check(file) {
 for (const dir of ['dist', 'preview']) {
   const paths = readdirSync(dir, { recursive: true }).map(s => s.replaceAll('\\', '/')).filter(s => s !== 'media')
   assert.deepEqual(paths.sort(), expected)
-  for (const file of expected) check(dir + '/' + file)
+  for (const file of expected) check(dir + '/' + file, topics.get(file))
 }
 check('src-tauri/target/debug/godyssey-demo.exe')
 // 读取 Tauri 构建器已解析的权限，避免把“业务检查拒绝”误当成“窗口没有权限”。

@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'platforms', 'a11y' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
@@ -42,12 +42,11 @@ function Invoke-QuietBrowserChecks {
                 Where-Object { $_.Extension -in '.ts','.tsx','.html','.css','.woff2','.webp' -or $_.Name -eq 'OFL.txt' } |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
-        $themesDir = Join-Path $root 'public/assets/themes'
-        if (Test-Path -LiteralPath $themesDir) {
-            $files += Get-ChildItem -LiteralPath $themesDir -Recurse -File |
-                Where-Object { $_.Name -in 'background.webp','thumbnail.webp' } |
-                ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
-        }
+        # 复用构建白名单。只复制 24 幅月景和 6 项十月音视频，不遍历其他媒体或审阅目录。
+        $files += node --input-type=module --eval '
+            import { readReleaseTopicManifest } from "./app/scripts/release-media.mjs"
+            for (const entry of readReleaseTopicManifest(process.cwd())) console.log(entry.src)
+        '
         foreach ($relative in $files) {
             $source = Get-Item -LiteralPath (Join-Path $root $relative)
             if ($source.LinkType) { throw '测试输入不能是链接。' }

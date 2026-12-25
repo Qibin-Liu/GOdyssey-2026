@@ -16,7 +16,8 @@ for (const [name, entry] of Object.entries(media)) {
   assert.equal(createHash('sha256').update(data).digest('hex'), entry.sha256, name)
   files.set('media/' + name, data)
 }
-for (const [mediaPath, data] of loadReleaseTopicMedia()) {
+const topics = loadReleaseTopicMedia()
+for (const [mediaPath, data] of topics) {
   assert(!files.has(mediaPath), mediaPath)
   files.set(mediaPath, data)
 }
@@ -34,10 +35,12 @@ assert(!inputs.some(name => /desktop-fixtures|assets_review|assets_raw|\.checks|
 assert(!inputs.some(name => name.startsWith('src/review/')), '候选体验模块不得进入普通构建')
 files.set('app.js', result.outputFiles[0].contents)
 const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/experience/dial.css',
-  'src/topics/stage.css', 'src/topics/stage-fx.css']
+  'src/topics/stage.css', 'src/topics/stage-fx.css', 'src/topics/ambient.css', 'src/topics/midnight.css']
 if (kind !== 'preview') styles.push('src/manual/archive.css')
 files.set('app.css', styles.map(path => readFileSync(path, 'utf8')).join('\n'))
 files.set('index.html', readFileSync('src/index.html'))
+// 3 个入口文件、17 个演示文件、24 幅月景与 6 项十月音视频。空清单仍可构建占位版。
+assert.equal(files.size, topics.size === 0 ? 20 : 50, '前端白名单数量不符')
 mkdirSync(dir + '/media', { recursive: true })
 for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
   const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/').slice(dir.length + 1)

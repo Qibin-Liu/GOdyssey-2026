@@ -452,6 +452,19 @@ export function StageFx({ stage, stillSrc, playing, step }: StageFxProps) {
         data-fx="ink-rain" data-bleed={bleed ? 'true' : undefined}
         viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"
         aria-hidden="true" focusable="false">
+        <g class="water-cut" transform={`translate(${ripple.cx} ${ripple.cy - 55})`}>
+          <path class="edge-west" pathLength="1" d="M-184 -110 Q-48 -11 0 0 Q57 16 141 34"
+            fill="none" stroke="#ebfaff" stroke-width="3.6" stroke-linecap="round" />
+          <path class="edge-east" pathLength="1" d="M194 -108 Q44 -15 0 0 Q-64 32 -150 54"
+            fill="none" stroke="#fff2cd" stroke-width="3.2" stroke-linecap="round" />
+          <g class="water-spark">
+            <path d="M0 -46L4 -5 74 1 4 5 0 36 -4 4 -70 2 -4 -3Z" fill="#fffadc" />
+            {[0,42,97,148,211,263,319].map((angle,i) =>
+              <path key={angle} transform={`rotate(${angle})`} d={`M0 -20l1 -${17 + 9*(i%3)}`}
+                stroke="#ffce82" stroke-width="2.4" stroke-linecap="round" />)}
+          </g>
+          <path class="water-thread" d="M-7 -4 Q-2 -13 0 -12 Q6 -7 4 -2 L-1 10Z" fill="#bf392a"/>
+        </g>
         <g class="stage-fx-m10-group">
           <ellipse class="stage-fx-m10-ripple stage-fx-m10-inner"
             cx={ripple.cx} cy={ripple.cy} rx="46" ry="14"
@@ -497,7 +510,7 @@ export function StageFx({ stage, stillSrc, playing, step }: StageFxProps) {
         data-fx="twelve-chimes" data-bleed={bleed ? 'true' : undefined}
         viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"
         aria-hidden="true" focusable="false">
-        <g class="stage-fx-m12-halo" data-month={halo.month}>
+        <g key={halo.month} class="stage-fx-m12-halo" data-month={halo.month}>
           <circle class="stage-fx-m12-outer" cx={halo.cx} cy={halo.cy} r={halo.outerR}
             fill="rgba(255, 229, 156, 0.14)" stroke="#ffe59c" stroke-width="2.5" stroke-dasharray="6 5" />
           <circle class="stage-fx-m12-inner" cx={halo.cx} cy={halo.cy} r={halo.innerR}

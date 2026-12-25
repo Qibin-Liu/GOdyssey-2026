@@ -1,0 +1,29 @@
+.midnight { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .candle-wick { animation: wick 2.1s ease-in-out infinite alternate; transform-origin: 0 11px; }
+  [data-motion=on] .plate-glint { animation: glint 6.3s ease-in-out infinite; }
+  [data-motion=on] .village-light { animation: window-light 5.8s ease-in-out infinite both; }
+  [data-motion=on] .chime-trail { stroke-dasharray: 1; animation: fill-sector 1.25s ease both; }
+  [data-motion=on] .chime-star { transform-box: fill-box; transform-origin: center; animation: gild .95s .3s both; }
+  [data-motion=on] .chime-fire { animation: midnight-burst 1.55s ease-out both; }
+  @keyframes wick {
+    0%, 74% { transform: scale(.91,1.07) rotate(4deg); opacity: .74; }
+    31%, 100% { transform: scale(1.1,.95) rotate(-8deg); opacity: 1; }
+    58% { transform: scale(.85,1.12) rotate(9deg); opacity: .54; }
+  }
+  @keyframes glint {
+    0%, 25%, 100% { opacity: 0; transform: scale(.24) rotate(-24deg); }
+    10% { opacity: 1; transform: scale(1.15) rotate(4deg); }
+  }
+  @keyframes window-light { 0%, 92%, 100% { opacity: .06; } 26%, 62% { opacity: 1; } }
+  @keyframes fill-sector {
+    0% { stroke-dashoffset: 1; } 44% { stroke-dashoffset: 0; opacity: .9; }
+    100% { stroke-dashoffset: -1; opacity: 0; }
+  }
+  @keyframes gild { 0%,100% { opacity: 0; } 28% { opacity: 1; } }
+  @keyframes midnight-burst {
+    0% { transform: scale(.09); opacity: 0; }
+    30% { transform: scale(.87); opacity: .92; }
+    100% { transform: scale(1.25); opacity: 0; }
+  }
+}

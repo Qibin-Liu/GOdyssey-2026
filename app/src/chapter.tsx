@@ -1,11 +1,17 @@
 import { Arrows, Icon, Modal, Stat, Summary, Time, monthLabel } from './common.tsx'
-import { cover, emblems } from './media.ts'
+import { cover, emblems, topicMedia } from './media.ts'
+import { ArcadiaTart } from './topics/arcadia-tart.tsx'
 import { compactMetric, dayText, formatTime, shareText, unlockText } from './metric-text.ts'
 import { hasPlatinum, two, type RecordView, type Report } from './report.ts'
 import type { Reading } from './experience/viewer.tsx'
 
 function Illustration({ id }: { id: string }) {
   const src = cover(id)
+  if (src && src === topicMedia.get('theme.twelve-chimes.thumbnail')) return <svg class="cover-tile"
+    aria-hidden="true" viewBox="0 0 1600 900">
+    <image href={src} width="1600" height="900" />
+    <ArcadiaTart />
+  </svg>
   if (src) return <img src={src} alt="" loading="lazy"
     onError={event => { event.currentTarget.style.visibility = 'hidden' }} />
   const mark = emblems.get(id)

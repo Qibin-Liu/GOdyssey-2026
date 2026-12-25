@@ -7,6 +7,9 @@ import { stageLayers, topicRegistry, type TopicId, type TopicStage, type TopicCh
 import { stackedWidth, stageBox } from './geometry.ts'
 import { TopicPlaceholder } from './placeholder.tsx'
 import { StageFx } from './stage-fx.tsx'
+import { ArcadiaTart } from './arcadia-tart.tsx'
+import { AmbientLayer } from './ambient.tsx'
+import { Midnight } from './midnight.tsx'
 
 function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = []) {
   const available = new Set(files.keys())
@@ -30,6 +33,8 @@ export function TopicThumbnail({ stage }: { stage: TopicStage }) {
   return <span class="topic-thumb" aria-hidden="true" data-thumb={stage.id} style={{ backgroundColor: stage.palette[0] }}>
     {thumbnail ? <img key={thumbnail} alt="" src={files.get(thumbnail)} onError={() => fail(ids => [...ids, thumbnail])} />
       : <TopicPlaceholder stage={stage} thumbnail />}
+    {thumbnail && stage.id === 'twelve-chimes' &&
+      <svg class="plate-art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><ArcadiaTart /></svg>}
   </span>
 }
 
@@ -133,9 +138,12 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           const item = children[idx]
           if (!item) return
           const [dx, dy] = project(image, dish.uv)
-          const clear = !stacked && dy >= (raw ? 72 : top + 14) && dy <= (raw ? rect.height - 52 : bottom - 14)
+          const size = Math.max(30, Math.min(115, image.width * .073))
+          const clear = !stacked && dx > size / 2 && dx < rect.width - size / 2 &&
+            dy >= (raw ? 72 : top + 14) && dy <= (raw ? rect.height - 52 : bottom - 14)
           item.hidden = !clear
           if (clear) {
+            item.style.width = item.style.height = Math.round(size) + 'px'
             item.style.left = Math.round(dx) + 'px'
             item.style.top = Math.round(dy) + 'px'
           }
@@ -232,6 +240,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
 
   const selectStep = (idx: number) => {
     pause()
+    setPlaying(true)
     setStep(idx)
     cue?.(stage.id, idx)
   }
@@ -254,6 +263,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
   const stepGroup = (total: number, key: string) => {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
     pause()
+    setPlaying(true)
     const next = ((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total
     setStep(next)
     cue?.(stage.id, next)
@@ -267,14 +277,18 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
         {still && stillSrc ? <img key={still} data-still={still} alt="" src={stillSrc}
           onError={() => fail(ids => [...ids, still])} />
           : <TopicPlaceholder stage={stage} />}
-        <StageFx stage={stage} stillSrc={still && stillSrc ? stillSrc : undefined} playing={playing} step={step} />
-        {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline
+        {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline disablePictureInPicture
+          onPlaying={e => { e.currentTarget.dataset.ready = 'true' }}
           onError={() => fail(ids => [...ids, loop])} />}
+        {stillSrc && (dishes
+          ? <Midnight motion={motion} active={playing ? activeDish : undefined} />
+          : <AmbientLayer stage={stage} motion={motion} playing={playing} />)}
+        <StageFx stage={stage} stillSrc={still && stillSrc ? stillSrc : undefined} playing={playing} step={step} />
       </div>
     </div>
-    {touch && playing && dishes && <div ref={dishesRef} class="stage-dishes" role="group" aria-label="盘沿十二道小食"
+    {touch && dishes && <div ref={dishesRef} class="stage-dishes" role="group" aria-label="盘沿十二道小食"
       onKeyDown={e => {
-        if (e.key === 'Escape') {
+        if (playing && e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
           closeAndFocus()
@@ -285,9 +299,9 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       }}>
       {dishes.map((dish, idx) => <button type="button" key={dish.month} class="stage-dish"
         aria-label={`${dish.month} 月 · ${dish.snack}`}
-        aria-pressed={(step % dishes.length) === idx}
+        aria-pressed={playing && (step % dishes.length) === idx}
         onClick={() => selectStep(idx)}>
-        <span>{dish.month}</span>
+        <span aria-hidden="true">{dish.month}</span>
       </button>)}
     </div>}
     {touch && <div ref={control} class="stage-touch" data-active={playing || undefined}

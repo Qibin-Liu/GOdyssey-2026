@@ -1,4 +1,5 @@
 import { topicMedia } from '../media.ts'
+import { ArcadiaTart } from '../topics/arcadia-tart.tsx'
 import type { TopicStage } from '../topics.ts'
 
 export type DialPreview = { period: string, stage: TopicStage, enter: () => void }
@@ -83,7 +84,10 @@ export function YearWindow({ period, stage }: DialPreview) {
   return <svg class="year-window sun-dial" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice"
     aria-hidden="true" data-seal={index + 1}>
     <defs>
-      <image id="dial-horizon" key={src} href={src} x="521" y="123" width="576" height="324"/>
+      <g id="dial-landscape">
+        <image id="dial-horizon" key={src} href={src} x="521" y="123" width="576" height="324"/>
+        {stage.id === 'twelve-chimes' && <g transform="translate(521 123) scale(.36)"><ArcadiaTart /></g>}
+      </g>
       <clipPath id="doorway">
         <path d="M778 285 C780 205 828 154 898 154 Q982 158 1026 226 Q1078 340 1012 421 L980 447 L844 438 Q768 383 778 285Z"/>
       </clipPath>
@@ -139,10 +143,10 @@ export function YearWindow({ period, stage }: DialPreview) {
       <ellipse cx="908" cy="298" rx="148" ry="151" fill="url(#sky-depth)"/>
       <g class="far-shore">
         <g mask="url(#distance)" opacity={paper ? .66 : .78}>
-          <use class="far-glimpse" href="#dial-horizon" filter="url(#far-soft)"/>
+          <use class="far-glimpse" href="#dial-landscape" filter="url(#far-soft)"/>
         </g>
         <g class="portal-reveal" mask="url(#portal-aperture)">
-          <use href="#dial-horizon"/>
+          <use href="#dial-landscape"/>
         </g>
       </g>
       <g class="near-mist">
