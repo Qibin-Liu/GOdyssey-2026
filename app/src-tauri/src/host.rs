@@ -10,11 +10,16 @@ fn bundled_page(url: &Url) -> bool {
 }
 
 pub fn run(root: Option<&Path>) {
-    launch(root, tauri::generate_context!(), "GOdyssey");
+    launch(
+        DesktopHost::new().expect("invalid annual demo"),
+        root, tauri::generate_context!(), "GOdyssey",
+    );
 }
 
-pub fn launch(root: Option<&Path>, context: tauri::Context<tauri::Wry>, title: &'static str) {
-    let mut host = DesktopHost::new().expect("invalid embedded demo");
+pub fn launch(
+    mut host: DesktopHost, root: Option<&Path>,
+    context: tauri::Context<tauri::Wry>, title: &'static str,
+) {
     // 只配置宿主控制的目标。没有可信目录时，保留只读演示并让个人命令拒绝访问。
     if let Some(path) = root {
         host.configure_manual(path, "local").expect("invalid local profile target");
@@ -81,6 +86,10 @@ mod tests {
         let snapshot: Value = reply.deserialize().unwrap();
         assert_eq!(snapshot["mode"], "synthetic");
         assert_eq!(snapshot["schemaVersion"], 2);
+        let annual: Value = serde_json::from_str(include_str!(
+            "../../../docs/contracts/annual.synthetic.json"
+        )).unwrap();
+        assert_eq!(snapshot, annual);
         for cmd in [
             "library_status", "login", "bind", "open_file", "manual_export",
             "manual_import", "restore_file", "export_to", "plugin:fs|read_file", "plugin:sql|execute",

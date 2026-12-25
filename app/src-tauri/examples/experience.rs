@@ -6,6 +6,7 @@ mod host;
 
 fn main() {
     host::launch(
+        godyssey_desktop::DesktopHost::exhibition().expect("invalid exhibition demo"),
         None,
         tauri::generate_context!("review/tauri.conf.json"),
         "GOdyssey · 本机声画体验",
@@ -24,7 +25,7 @@ fn exhibit_permission_only_reads_the_demo() {
     };
     let directory = tempfile::tempdir().unwrap();
     let profile = directory.path().join("isolated");
-    let mut host = DesktopHost::new().unwrap();
+    let mut host = DesktopHost::exhibition().unwrap();
     // 即使意外给宿主预置了目标，试演窗口的权限仍应阻止访问。
     host.configure_manual(&profile, "local").unwrap();
     let app = host

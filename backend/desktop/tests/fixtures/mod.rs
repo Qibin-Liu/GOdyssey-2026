@@ -29,9 +29,10 @@ fn capture(window: &Window, demo: &Value, state: &str, backup: Option<&str>) -> 
 
 fn collect() -> Value {
     let root = tempdir().unwrap();
-    let (mut host, _app, window) = setup();
+    // 固定协议样本和独立声画试演均沿用原始双月快照。
+    let (mut host, _app, window) = setup_with(DesktopHost::exhibition().unwrap());
     let demo = read(&window, "read_demo");
-    assert_eq!(demo, serde_json::from_slice::<Value>(DEMO).unwrap());
+    assert_eq!(demo, serde_json::from_slice::<Value>(TWO_MONTHS).unwrap());
     let unbound = capture(&window, &demo, "unbound", None);
     host.bind(root.path(), ALIAS).unwrap();
     let empty = capture(&window, &demo, "empty", Some("empty"));

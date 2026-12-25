@@ -18,7 +18,8 @@ use tauri::{
 };
 use tempfile::tempdir;
 
-const DEMO: &[u8] = include_bytes!("../../../docs/contracts/example.synthetic.json");
+const DEMO: &[u8] = include_bytes!("../../../docs/contracts/annual.synthetic.json");
+const TWO_MONTHS: &[u8] = include_bytes!("../../../docs/contracts/example.synthetic.json");
 const LOCAL: &str = if cfg!(windows) { "http://tauri.localhost/" } else { "tauri://localhost/" };
 const ALIAS: &str = "private-profile";
 const CURSOR: &[u8] = b"private-cursor";
@@ -26,7 +27,10 @@ const CURSOR: &[u8] = b"private-cursor";
 type Window = WebviewWindow<MockRuntime>;
 
 fn setup() -> (DesktopHost, App<MockRuntime>, Window) {
-    let host = DesktopHost::new().unwrap();
+    setup_with(DesktopHost::new().unwrap())
+}
+
+fn setup_with(host: DesktopHost) -> (DesktopHost, App<MockRuntime>, Window) {
     let app = host.install(mock_builder()).build(mock_context(noop_assets())).unwrap();
     let window = WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
     (host, app, window)
@@ -51,7 +55,7 @@ fn read(window: &Window, cmd: &str) -> Value {
 
 fn personal_fixture() -> CheckedV2 {
     // 仅用合成数据覆盖个人模式下的分支，测试目录由 tempfile 自动清理。
-    let snapshot = validate_v2(DEMO, Mode::Synthetic).unwrap();
+    let snapshot = validate_v2(TWO_MONTHS, Mode::Synthetic).unwrap();
     let mut view = snapshot.view().clone();
     view.mode = Mode::Personal;
     for window in view.windows.values_mut() {
@@ -99,6 +103,40 @@ fn demo_matches_contract_and_never_fills_an_empty_profile() {
         "snapshot": null
     }));
     assert_eq!(read(&window, "read_demo"), demo);
+}
+
+#[test]
+fn annual_and_exhibition_hosts_keep_their_own_calendar_and_totals() {
+    let (_, _annual_app, annual) = setup();
+    let (_, _show_app, show) = setup_with(DesktopHost::exhibition().unwrap());
+    for (window, minutes) in [
+        (
+            &annual,
+            &[2837, 1666, 4283, 1932, 3273, 1341, 3567, 5160, 2460, 3825, 3088, 2208][..],
+        ),
+        (&show, &[86 * 60, 41 * 60][..]),
+    ] {
+        let response = read(window, "read_demo");
+        let bytes = serde_json::to_vec(&response).unwrap();
+        let demo = validate_v2(&bytes, Mode::Synthetic).unwrap();
+        let mut months = std::collections::BTreeMap::new();
+        for source in &demo.view().sources {
+            for game in &source.games {
+                for play in game.play.iter().flatten() {
+                    if let Some(seconds) = play.seconds {
+                        let span = &demo.view().windows[&play.window];
+                        assert_eq!(span.grain, godyssey_core::Grain::Month);
+                        *months.entry(&span.from).or_insert(0_u64) += seconds;
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            months.into_values().collect::<Vec<_>>(),
+            minutes.iter().map(|m| m * 60_u64).collect::<Vec<_>>()
+        );
+        assert!(read(window, "read_library")["snapshot"].is_null());
+    }
 }
 
 #[test]

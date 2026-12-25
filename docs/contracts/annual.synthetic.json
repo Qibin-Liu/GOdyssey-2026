@@ -1,0 +1,2396 @@
+{
+  "schemaVersion": 2,
+  "mode": "synthetic",
+  "generatedAt": "2027-01-01T00:05:00Z",
+  "reportZone": "Asia/Shanghai",
+  "windows": {
+    "jan": {
+      "origin": "synthetic",
+      "from": "2026-01-01",
+      "until": "2026-02-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "feb": {
+      "origin": "synthetic",
+      "from": "2026-02-01",
+      "until": "2026-03-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "mar": {
+      "origin": "synthetic",
+      "from": "2026-03-01",
+      "until": "2026-04-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "apr": {
+      "origin": "synthetic",
+      "from": "2026-04-01",
+      "until": "2026-05-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "may": {
+      "origin": "synthetic",
+      "from": "2026-05-01",
+      "until": "2026-06-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "jun": {
+      "origin": "synthetic",
+      "from": "2026-06-01",
+      "until": "2026-07-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "jul": {
+      "origin": "synthetic",
+      "from": "2026-07-01",
+      "until": "2026-08-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "aug": {
+      "origin": "synthetic",
+      "from": "2026-08-01",
+      "until": "2026-09-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "sep": {
+      "origin": "synthetic",
+      "from": "2026-09-01",
+      "until": "2026-10-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "oct": {
+      "origin": "synthetic",
+      "from": "2026-10-01",
+      "until": "2026-11-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "nov": {
+      "origin": "synthetic",
+      "from": "2026-11-01",
+      "until": "2026-12-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "dec": {
+      "origin": "synthetic",
+      "from": "2026-12-01",
+      "until": "2027-01-01",
+      "zone": "Asia/Shanghai",
+      "grain": "month",
+      "coverage": "complete"
+    },
+    "returnDates": {
+      "origin": "synthetic",
+      "from": "2026-05-06",
+      "until": "2026-08-09",
+      "zone": "Asia/Shanghai",
+      "grain": "range",
+      "coverage": "complete"
+    }
+  },
+  "sources": [
+    {
+      "id": "demo-a",
+      "platform": "steam",
+      "state": "ok",
+      "lastSuccessAt": "2027-01-01T00:01:00Z",
+      "completePlayWindows": [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "oct",
+        "nov",
+        "dec"
+      ],
+      "games": [
+        {
+          "id": "tides",
+          "title": "潮汐之外",
+          "tags": [
+            "深海",
+            "科幻",
+            "探索"
+          ],
+          "play": [
+            {
+              "window": "may",
+              "seconds": 5100,
+              "activeDates": [
+                "2026-05-06"
+              ]
+            },
+            {
+              "window": "returnDates",
+              "activeDates": [
+                "2026-05-06",
+                "2026-08-08"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 136800
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "aug",
+              "events": [
+                {
+                  "id": "u01",
+                  "kind": "achievement",
+                  "at": "2026-08-08T12:09:00Z"
+                },
+                {
+                  "id": "u02",
+                  "kind": "achievement",
+                  "at": "2026-08-08T13:53:00Z"
+                },
+                {
+                  "id": "u03",
+                  "kind": "achievement",
+                  "at": "2026-08-09T02:16:00Z"
+                },
+                {
+                  "id": "u04",
+                  "kind": "achievement",
+                  "at": "2026-08-09T04:01:00Z"
+                },
+                {
+                  "id": "u05",
+                  "kind": "achievement",
+                  "at": "2026-08-11T12:41:00Z"
+                },
+                {
+                  "id": "u06",
+                  "kind": "achievement",
+                  "at": "2026-08-12T13:04:00Z"
+                },
+                {
+                  "id": "u07",
+                  "kind": "achievement",
+                  "at": "2026-08-14T14:48:00Z"
+                },
+                {
+                  "id": "u08",
+                  "kind": "achievement",
+                  "at": "2026-08-15T02:30:00Z"
+                },
+                {
+                  "id": "u09",
+                  "kind": "achievement",
+                  "at": "2026-08-15T08:07:00Z"
+                },
+                {
+                  "id": "u10",
+                  "kind": "achievement",
+                  "at": "2026-08-17T13:33:00Z"
+                },
+                {
+                  "id": "u11",
+                  "kind": "achievement",
+                  "at": "2026-08-19T12:22:00Z"
+                },
+                {
+                  "id": "u12",
+                  "kind": "achievement",
+                  "at": "2026-08-21T15:11:00Z"
+                },
+                {
+                  "id": "u13",
+                  "kind": "achievement",
+                  "at": "2026-08-22T03:28:00Z"
+                },
+                {
+                  "id": "u14",
+                  "kind": "achievement",
+                  "at": "2026-08-25T12:04:00Z"
+                },
+                {
+                  "id": "u15",
+                  "kind": "achievement",
+                  "at": "2026-08-29T12:47:00Z"
+                },
+                {
+                  "id": "u16",
+                  "kind": "achievement",
+                  "at": "2026-08-30T16:02:00Z"
+                }
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-05-06"
+        },
+        {
+          "id": "clouds",
+          "title": "云端遗迹",
+          "tags": [
+            "幻想",
+            "冒险"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 26400,
+              "activeDates": [
+                "2026-01-02",
+                "2026-01-05",
+                "2026-01-13",
+                "2026-01-24"
+              ]
+            },
+            {
+              "window": "feb",
+              "seconds": 5100,
+              "activeDates": [
+                "2026-02-28"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 28800
+            },
+            {
+              "window": "sep",
+              "seconds": 28800
+            },
+            {
+              "window": "nov",
+              "seconds": 21600,
+              "activeDates": [
+                "2026-11-04",
+                "2026-11-11",
+                "2026-11-18",
+                "2026-11-25"
+              ]
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "jan",
+              "events": [
+                {
+                  "id": "clouds-jan-01",
+                  "kind": "achievement",
+                  "at": "2026-01-05T12:37:37.000Z"
+                },
+                {
+                  "id": "clouds-jan-02",
+                  "kind": "achievement",
+                  "at": "2026-01-24T06:14:20.000Z"
+                }
+              ]
+            },
+            {
+              "window": "nov",
+              "events": [
+                {
+                  "id": "clouds-nov-01",
+                  "kind": "achievement",
+                  "at": "2026-11-25T11:51:47.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sunken",
+          "title": "沉海之城",
+          "tags": [
+            "解谜"
+          ],
+          "play": [
+            {
+              "window": "mar",
+              "seconds": 12000,
+              "activeDates": [
+                "2026-03-11",
+                "2026-03-16"
+              ]
+            },
+            {
+              "window": "jul",
+              "seconds": 6000,
+              "activeDates": [
+                "2026-07-06"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 7200
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "mar",
+              "events": [
+                {
+                  "id": "sunken-mar-01",
+                  "kind": "achievement",
+                  "at": "2026-03-11T11:15:25.000Z"
+                },
+                {
+                  "id": "sunken-mar-02",
+                  "kind": "achievement",
+                  "at": "2026-03-16T12:53:30.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "orbit",
+          "title": "环星假日",
+          "tags": [
+            "太空",
+            "经营"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 83820,
+              "activeDates": [
+                "2026-01-01",
+                "2026-01-02",
+                "2026-01-03",
+                "2026-01-04",
+                "2026-01-07",
+                "2026-01-09",
+                "2026-01-10",
+                "2026-01-11",
+                "2026-01-17",
+                "2026-01-18",
+                "2026-01-23",
+                "2026-01-25",
+                "2026-01-31"
+              ]
+            },
+            {
+              "window": "feb",
+              "seconds": 20100,
+              "activeDates": [
+                "2026-02-01",
+                "2026-02-11",
+                "2026-02-19",
+                "2026-02-22"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-01-01",
+          "unlocks": [
+            {
+              "window": "jan",
+              "events": [
+                {
+                  "id": "orbit-jan-01",
+                  "kind": "achievement",
+                  "at": "2026-01-01T11:42:57.000Z"
+                },
+                {
+                  "id": "orbit-jan-02",
+                  "kind": "achievement",
+                  "at": "2026-01-01T12:21:52.000Z"
+                },
+                {
+                  "id": "orbit-jan-03",
+                  "kind": "achievement",
+                  "at": "2026-01-02T12:38:34.000Z"
+                },
+                {
+                  "id": "orbit-jan-04",
+                  "kind": "achievement",
+                  "at": "2026-01-03T07:34:11.000Z"
+                },
+                {
+                  "id": "orbit-jan-05",
+                  "kind": "achievement",
+                  "at": "2026-01-07T11:16:39.000Z"
+                },
+                {
+                  "id": "orbit-jan-06",
+                  "kind": "achievement",
+                  "at": "2026-01-10T05:03:30.000Z"
+                },
+                {
+                  "id": "orbit-jan-07",
+                  "kind": "achievement",
+                  "at": "2026-01-11T05:59:07.000Z"
+                },
+                {
+                  "id": "orbit-jan-08",
+                  "kind": "achievement",
+                  "at": "2026-01-18T06:28:26.000Z"
+                },
+                {
+                  "id": "orbit-jan-09",
+                  "kind": "achievement",
+                  "at": "2026-01-23T11:06:31.000Z"
+                },
+                {
+                  "id": "orbit-jan-10",
+                  "kind": "achievement",
+                  "at": "2026-01-31T06:31:27.000Z"
+                }
+              ]
+            },
+            {
+              "window": "feb",
+              "events": [
+                {
+                  "id": "orbit-feb-01",
+                  "kind": "achievement",
+                  "at": "2026-02-11T12:09:18.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "post",
+          "title": "泡沫邮局",
+          "tags": [
+            "短篇",
+            "解谜"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 2400,
+              "activeDates": [
+                "2026-01-14"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-01-14",
+          "unlocks": [
+            {
+              "window": "jan",
+              "events": [
+                {
+                  "id": "post-jan-01",
+                  "kind": "achievement",
+                  "at": "2026-01-14T12:14:57.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "deck",
+          "title": "纸牌高塔",
+          "tags": [
+            "构筑",
+            "策略"
+          ],
+          "play": [
+            {
+              "window": "mar",
+              "seconds": 159780,
+              "activeDates": [
+                "2026-03-01",
+                "2026-03-02",
+                "2026-03-04",
+                "2026-03-05",
+                "2026-03-06",
+                "2026-03-07",
+                "2026-03-08",
+                "2026-03-10",
+                "2026-03-13",
+                "2026-03-14",
+                "2026-03-15",
+                "2026-03-17",
+                "2026-03-19",
+                "2026-03-20",
+                "2026-03-21",
+                "2026-03-22",
+                "2026-03-24",
+                "2026-03-25",
+                "2026-03-27",
+                "2026-03-29",
+                "2026-03-30"
+              ]
+            },
+            {
+              "window": "apr",
+              "seconds": 29700,
+              "activeDates": [
+                "2026-04-01",
+                "2026-04-04",
+                "2026-04-10",
+                "2026-04-17",
+                "2026-04-21"
+              ]
+            },
+            {
+              "window": "may",
+              "seconds": 23700,
+              "activeDates": [
+                "2026-05-05",
+                "2026-05-11",
+                "2026-05-18",
+                "2026-05-27"
+              ]
+            },
+            {
+              "window": "jul",
+              "seconds": 19200,
+              "activeDates": [
+                "2026-07-07",
+                "2026-07-14",
+                "2026-07-21",
+                "2026-07-28"
+              ]
+            },
+            {
+              "window": "oct",
+              "seconds": 23820,
+              "activeDates": [
+                "2026-10-07",
+                "2026-10-09",
+                "2026-10-14",
+                "2026-10-21",
+                "2026-10-28"
+              ]
+            },
+            {
+              "window": "dec",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-12-07",
+                "2026-12-17"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-03-01",
+          "unlocks": [
+            {
+              "window": "mar",
+              "events": [
+                {
+                  "id": "deck-mar-01",
+                  "kind": "achievement",
+                  "at": "2026-03-01T06:44:30.000Z"
+                },
+                {
+                  "id": "deck-mar-02",
+                  "kind": "achievement",
+                  "at": "2026-03-01T07:23:25.000Z"
+                },
+                {
+                  "id": "deck-mar-03",
+                  "kind": "achievement",
+                  "at": "2026-03-02T13:40:07.000Z"
+                },
+                {
+                  "id": "deck-mar-04",
+                  "kind": "achievement",
+                  "at": "2026-03-04T12:31:21.000Z"
+                },
+                {
+                  "id": "deck-mar-05",
+                  "kind": "achievement",
+                  "at": "2026-03-06T11:22:35.000Z"
+                },
+                {
+                  "id": "deck-mar-06",
+                  "kind": "achievement",
+                  "at": "2026-03-07T06:18:12.000Z"
+                },
+                {
+                  "id": "deck-mar-07",
+                  "kind": "achievement",
+                  "at": "2026-03-07T06:57:07.000Z"
+                },
+                {
+                  "id": "deck-mar-08",
+                  "kind": "achievement",
+                  "at": "2026-03-08T07:13:49.000Z"
+                },
+                {
+                  "id": "deck-mar-09",
+                  "kind": "achievement",
+                  "at": "2026-03-10T12:05:03.000Z"
+                },
+                {
+                  "id": "deck-mar-10",
+                  "kind": "achievement",
+                  "at": "2026-03-13T11:51:54.000Z"
+                },
+                {
+                  "id": "deck-mar-11",
+                  "kind": "achievement",
+                  "at": "2026-03-15T07:43:08.000Z"
+                },
+                {
+                  "id": "deck-mar-12",
+                  "kind": "achievement",
+                  "at": "2026-03-17T12:34:22.000Z"
+                },
+                {
+                  "id": "deck-mar-13",
+                  "kind": "achievement",
+                  "at": "2026-03-20T12:21:13.000Z"
+                },
+                {
+                  "id": "deck-mar-14",
+                  "kind": "achievement",
+                  "at": "2026-03-22T05:12:27.000Z"
+                },
+                {
+                  "id": "deck-mar-15",
+                  "kind": "achievement",
+                  "at": "2026-03-24T13:03:41.000Z"
+                },
+                {
+                  "id": "deck-mar-16",
+                  "kind": "achievement",
+                  "at": "2026-03-25T13:59:18.000Z"
+                },
+                {
+                  "id": "deck-mar-17",
+                  "kind": "achievement",
+                  "at": "2026-03-29T05:41:46.000Z"
+                },
+                {
+                  "id": "deck-mar-18",
+                  "kind": "achievement",
+                  "at": "2026-03-30T12:37:23.000Z"
+                }
+              ]
+            },
+            {
+              "window": "apr",
+              "events": [
+                {
+                  "id": "deck-apr-01",
+                  "kind": "achievement",
+                  "at": "2026-04-10T12:15:14.000Z"
+                },
+                {
+                  "id": "deck-apr-02",
+                  "kind": "achievement",
+                  "at": "2026-04-21T13:27:01.000Z"
+                }
+              ]
+            },
+            {
+              "window": "may",
+              "events": [
+                {
+                  "id": "deck-may-01",
+                  "kind": "achievement",
+                  "at": "2026-05-11T13:21:02.000Z"
+                }
+              ]
+            },
+            {
+              "window": "jul",
+              "events": [
+                {
+                  "id": "deck-jul-01",
+                  "kind": "achievement",
+                  "at": "2026-07-28T11:26:53.000Z"
+                }
+              ]
+            },
+            {
+              "window": "oct",
+              "events": [
+                {
+                  "id": "deck-oct-01",
+                  "kind": "achievement",
+                  "at": "2026-10-09T12:20:43.000Z"
+                },
+                {
+                  "id": "deck-oct-02",
+                  "kind": "achievement",
+                  "at": "2026-10-21T11:28:07.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "parry",
+          "title": "一招之差",
+          "tags": [
+            "动作",
+            "对战"
+          ],
+          "play": [
+            {
+              "window": "mar",
+              "seconds": 2400,
+              "activeDates": [
+                "2026-03-26"
+              ]
+            },
+            {
+              "window": "apr",
+              "seconds": 6300,
+              "activeDates": [
+                "2026-04-24"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-03-26",
+          "unlocks": [
+            {
+              "window": "apr",
+              "events": [
+                {
+                  "id": "parry-apr-01",
+                  "kind": "achievement",
+                  "at": "2026-04-24T13:01:40.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "flat",
+          "title": "暖潮公寓",
+          "tags": [
+            "装饰",
+            "休闲"
+          ],
+          "play": [
+            {
+              "window": "oct",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-10-04",
+                "2026-10-31"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-10-04",
+          "unlocks": [
+            {
+              "window": "oct",
+              "events": [
+                {
+                  "id": "flat-oct-01",
+                  "kind": "achievement",
+                  "at": "2026-10-04T05:40:36.000Z"
+                },
+                {
+                  "id": "flat-oct-02",
+                  "kind": "achievement",
+                  "at": "2026-10-31T06:42:15.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "late",
+          "title": "海湾夜班",
+          "tags": [
+            "公路",
+            "开放世界"
+          ],
+          "play": [
+            {
+              "window": "nov",
+              "seconds": 103380,
+              "activeDates": [
+                "2026-11-01",
+                "2026-11-02",
+                "2026-11-06",
+                "2026-11-07",
+                "2026-11-08",
+                "2026-11-10",
+                "2026-11-12",
+                "2026-11-13",
+                "2026-11-14",
+                "2026-11-15",
+                "2026-11-20",
+                "2026-11-21",
+                "2026-11-22",
+                "2026-11-27",
+                "2026-11-28",
+                "2026-11-29"
+              ]
+            },
+            {
+              "window": "dec",
+              "seconds": 21600,
+              "activeDates": [
+                "2026-12-03",
+                "2026-12-08",
+                "2026-12-16",
+                "2026-12-22"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-11-01",
+          "unlocks": [
+            {
+              "window": "nov",
+              "events": [
+                {
+                  "id": "late-nov-01",
+                  "kind": "achievement",
+                  "at": "2026-11-01T05:57:50.000Z"
+                },
+                {
+                  "id": "late-nov-02",
+                  "kind": "achievement",
+                  "at": "2026-11-02T12:53:27.000Z"
+                },
+                {
+                  "id": "late-nov-03",
+                  "kind": "achievement",
+                  "at": "2026-11-06T13:35:55.000Z"
+                },
+                {
+                  "id": "late-nov-04",
+                  "kind": "achievement",
+                  "at": "2026-11-07T05:31:32.000Z"
+                },
+                {
+                  "id": "late-nov-05",
+                  "kind": "achievement",
+                  "at": "2026-11-07T06:10:27.000Z"
+                },
+                {
+                  "id": "late-nov-06",
+                  "kind": "achievement",
+                  "at": "2026-11-08T06:27:09.000Z"
+                },
+                {
+                  "id": "late-nov-07",
+                  "kind": "achievement",
+                  "at": "2026-11-10T11:18:23.000Z"
+                },
+                {
+                  "id": "late-nov-08",
+                  "kind": "achievement",
+                  "at": "2026-11-12T13:09:37.000Z"
+                },
+                {
+                  "id": "late-nov-09",
+                  "kind": "achievement",
+                  "at": "2026-11-14T06:00:51.000Z"
+                },
+                {
+                  "id": "late-nov-10",
+                  "kind": "achievement",
+                  "at": "2026-11-15T06:56:28.000Z"
+                },
+                {
+                  "id": "late-nov-11",
+                  "kind": "achievement",
+                  "at": "2026-11-21T06:30:10.000Z"
+                },
+                {
+                  "id": "late-nov-12",
+                  "kind": "achievement",
+                  "at": "2026-11-22T07:25:47.000Z"
+                },
+                {
+                  "id": "late-nov-13",
+                  "kind": "achievement",
+                  "at": "2026-11-28T06:59:29.000Z"
+                },
+                {
+                  "id": "late-nov-14",
+                  "kind": "achievement",
+                  "at": "2026-11-29T07:55:06.000Z"
+                }
+              ]
+            },
+            {
+              "window": "dec",
+              "events": [
+                {
+                  "id": "late-dec-01",
+                  "kind": "achievement",
+                  "at": "2026-12-08T12:37:20.000Z"
+                },
+                {
+                  "id": "late-dec-02",
+                  "kind": "achievement",
+                  "at": "2026-12-22T13:35:58.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo-b",
+      "platform": "nintendo",
+      "state": "ok",
+      "lastSuccessAt": "2027-01-01T00:02:00Z",
+      "completePlayWindows": [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "oct",
+        "nov",
+        "dec"
+      ],
+      "games": [
+        {
+          "id": "prairie",
+          "title": "长风原野",
+          "device": "Switch 2",
+          "tags": [
+            "田园",
+            "治愈",
+            "探索"
+          ],
+          "firstPlayedOn": "2026-09-03",
+          "play": [
+            {
+              "window": "sep",
+              "seconds": 68400,
+              "activeDates": [
+                "2026-09-03",
+                "2026-09-04",
+                "2026-09-05",
+                "2026-09-08",
+                "2026-09-10",
+                "2026-09-12",
+                "2026-09-13",
+                "2026-09-17",
+                "2026-09-19",
+                "2026-09-22",
+                "2026-09-26",
+                "2026-09-29"
+              ]
+            },
+            {
+              "window": "oct",
+              "seconds": 24000,
+              "activeDates": [
+                "2026-10-02",
+                "2026-10-03",
+                "2026-10-09",
+                "2026-10-13",
+                "2026-10-16",
+                "2026-10-22",
+                "2026-10-28"
+              ]
+            },
+            {
+              "window": "nov",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-11-17",
+                "2026-11-19",
+                "2026-11-26"
+              ]
+            },
+            {
+              "window": "dec",
+              "seconds": 19200,
+              "activeDates": [
+                "2026-12-01",
+                "2026-12-04",
+                "2026-12-09",
+                "2026-12-14",
+                "2026-12-21",
+                "2026-12-29"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "moss",
+          "title": "苔光森林",
+          "device": "Switch",
+          "tags": [
+            "治愈",
+            "冒险"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 12900,
+              "activeDates": [
+                "2026-01-08",
+                "2026-01-11",
+                "2026-01-26",
+                "2026-01-28"
+              ]
+            },
+            {
+              "window": "apr",
+              "seconds": 10800,
+              "activeDates": [
+                "2026-04-13",
+                "2026-04-20",
+                "2026-04-26"
+              ]
+            },
+            {
+              "window": "jul",
+              "seconds": 21600,
+              "activeDates": [
+                "2026-07-05",
+                "2026-07-12",
+                "2026-07-16",
+                "2026-07-18",
+                "2026-07-25",
+                "2026-07-27"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 21600
+            },
+            {
+              "window": "sep",
+              "seconds": 21600
+            },
+            {
+              "window": "oct",
+              "seconds": 4800,
+              "activeDates": [
+                "2026-10-29"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "soup",
+          "title": "热汤号",
+          "tags": [
+            "合作",
+            "烹饪"
+          ],
+          "device": "Switch",
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 5100,
+              "activeDates": [
+                "2026-01-18"
+              ]
+            },
+            {
+              "window": "feb",
+              "seconds": 18000,
+              "activeDates": [
+                "2026-02-16",
+                "2026-02-17",
+                "2026-02-18"
+              ]
+            },
+            {
+              "window": "mar",
+              "seconds": 5400,
+              "activeDates": [
+                "2026-03-08"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-01-18"
+        },
+        {
+          "id": "stars",
+          "title": "牧星小队",
+          "tags": [
+            "策略",
+            "冒险"
+          ],
+          "device": "Switch 2",
+          "play": [
+            {
+              "window": "mar",
+              "seconds": 23400,
+              "activeDates": [
+                "2026-03-05",
+                "2026-03-12",
+                "2026-03-14",
+                "2026-03-18",
+                "2026-03-21",
+                "2026-03-25"
+              ]
+            },
+            {
+              "window": "jun",
+              "seconds": 6600,
+              "activeDates": [
+                "2026-06-21",
+                "2026-06-27"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-03-05"
+        },
+        {
+          "id": "lens",
+          "title": "月轨相簿",
+          "tags": [
+            "探索",
+            "摄影"
+          ],
+          "device": "Switch 2",
+          "play": [
+            {
+              "window": "apr",
+              "seconds": 51120,
+              "activeDates": [
+                "2026-04-04",
+                "2026-04-05",
+                "2026-04-06",
+                "2026-04-08",
+                "2026-04-11",
+                "2026-04-12",
+                "2026-04-16",
+                "2026-04-18",
+                "2026-04-19",
+                "2026-04-23",
+                "2026-04-25"
+              ]
+            },
+            {
+              "window": "may",
+              "seconds": 28800,
+              "activeDates": [
+                "2026-05-04",
+                "2026-05-05",
+                "2026-05-08",
+                "2026-05-10",
+                "2026-05-19",
+                "2026-05-21",
+                "2026-05-29",
+                "2026-05-31"
+              ]
+            },
+            {
+              "window": "dec",
+              "seconds": 16800,
+              "activeDates": [
+                "2026-12-02",
+                "2026-12-10",
+                "2026-12-15",
+                "2026-12-23",
+                "2026-12-30"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-04-04"
+        },
+        {
+          "id": "mini",
+          "title": "小满便利店",
+          "tags": [
+            "模拟"
+          ],
+          "device": "Switch",
+          "play": [
+            {
+              "window": "jun",
+              "seconds": 4200,
+              "activeDates": [
+                "2026-06-03",
+                "2026-06-11"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-06-03"
+        },
+        {
+          "id": "dinner",
+          "title": "小镇团圆饭",
+          "tags": [
+            "合作",
+            "聚会"
+          ],
+          "device": "Switch 2",
+          "play": [
+            {
+              "window": "dec",
+              "seconds": 53280,
+              "activeDates": [
+                "2026-12-05",
+                "2026-12-06",
+                "2026-12-11",
+                "2026-12-12",
+                "2026-12-13",
+                "2026-12-19",
+                "2026-12-20",
+                "2026-12-24",
+                "2026-12-25",
+                "2026-12-26",
+                "2026-12-27",
+                "2026-12-31"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "id": "demo-c",
+      "platform": "psn",
+      "state": "ok",
+      "lastSuccessAt": "2027-01-01T00:03:00Z",
+      "completePlayWindows": [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "oct",
+        "nov",
+        "dec"
+      ],
+      "games": [
+        {
+          "id": "sand",
+          "title": "赤砂纪事",
+          "tags": [
+            "动作",
+            "奇幻"
+          ],
+          "play": [
+            {
+              "window": "may",
+              "seconds": 10800,
+              "activeDates": [
+                "2026-05-14",
+                "2026-05-28"
+              ]
+            },
+            {
+              "window": "jun",
+              "seconds": 10800,
+              "activeDates": [
+                "2026-06-09",
+                "2026-06-25"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 50400
+            },
+            {
+              "window": "sep",
+              "seconds": 10800
+            },
+            {
+              "window": "oct",
+              "seconds": 28800,
+              "activeDates": [
+                "2026-10-07",
+                "2026-10-12",
+                "2026-10-14",
+                "2026-10-19",
+                "2026-10-26"
+              ]
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "may",
+              "events": [
+                {
+                  "id": "sand-may-01",
+                  "kind": "bronze",
+                  "at": "2026-05-14T11:22:38.000Z"
+                },
+                {
+                  "id": "sand-may-02",
+                  "kind": "bronze",
+                  "at": "2026-05-28T12:21:16.000Z"
+                }
+              ]
+            },
+            {
+              "window": "jun",
+              "events": [
+                {
+                  "id": "sand-jun-01",
+                  "kind": "bronze",
+                  "at": "2026-06-09T12:54:44.000Z"
+                }
+              ]
+            },
+            {
+              "window": "oct",
+              "events": [
+                {
+                  "id": "sand-oct-01",
+                  "kind": "bronze",
+                  "at": "2026-10-12T13:22:19.000Z"
+                },
+                {
+                  "id": "sand-oct-02",
+                  "kind": "silver",
+                  "at": "2026-10-14T12:13:33.000Z"
+                },
+                {
+                  "id": "sand-oct-03",
+                  "kind": "gold",
+                  "at": "2026-10-26T11:20:57.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "garden",
+          "title": "风起花庭",
+          "tags": [
+            "策略"
+          ],
+          "play": [
+            {
+              "window": "mar",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-03-21",
+                "2026-03-31"
+              ]
+            },
+            {
+              "window": "apr",
+              "seconds": 18000,
+              "activeDates": [
+                "2026-04-02",
+                "2026-04-09",
+                "2026-04-29"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 14400
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "mar",
+              "events": [
+                {
+                  "id": "garden-mar-01",
+                  "kind": "bronze",
+                  "at": "2026-03-31T11:59:57.000Z"
+                }
+              ]
+            },
+            {
+              "window": "apr",
+              "events": [
+                {
+                  "id": "garden-apr-01",
+                  "kind": "bronze",
+                  "at": "2026-04-02T12:17:15.000Z"
+                },
+                {
+                  "id": "garden-apr-02",
+                  "kind": "bronze",
+                  "at": "2026-04-09T12:46:34.000Z"
+                },
+                {
+                  "id": "garden-apr-03",
+                  "kind": "silver",
+                  "at": "2026-04-29T13:18:54.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "castle",
+          "title": "永夜城堡",
+          "tags": [
+            "暗黑奇幻"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 25200,
+              "activeDates": [
+                "2026-01-06",
+                "2026-01-16",
+                "2026-01-20",
+                "2026-01-29"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 3600
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "jan",
+              "events": [
+                {
+                  "id": "castle-jan-01",
+                  "kind": "bronze",
+                  "at": "2026-01-06T13:33:14.000Z"
+                },
+                {
+                  "id": "castle-jan-02",
+                  "kind": "bronze",
+                  "at": "2026-01-20T11:31:52.000Z"
+                },
+                {
+                  "id": "castle-jan-03",
+                  "kind": "silver",
+                  "at": "2026-01-29T13:52:25.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rain",
+          "title": "雨夜留声",
+          "tags": [
+            "悬疑",
+            "解谜"
+          ],
+          "device": "PS5",
+          "play": [
+            {
+              "window": "feb",
+              "seconds": 45960,
+              "activeDates": [
+                "2026-02-06",
+                "2026-02-07",
+                "2026-02-08",
+                "2026-02-12",
+                "2026-02-13",
+                "2026-02-14",
+                "2026-02-21"
+              ]
+            },
+            {
+              "window": "mar",
+              "seconds": 28800,
+              "activeDates": [
+                "2026-03-03",
+                "2026-03-09",
+                "2026-03-18",
+                "2026-03-23",
+                "2026-03-28"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-02-06",
+          "unlocks": [
+            {
+              "window": "feb",
+              "events": [
+                {
+                  "id": "rain-feb-01",
+                  "kind": "bronze",
+                  "at": "2026-02-06T11:58:10.000Z"
+                },
+                {
+                  "id": "rain-feb-02",
+                  "kind": "bronze",
+                  "at": "2026-02-07T06:53:47.000Z"
+                },
+                {
+                  "id": "rain-feb-03",
+                  "kind": "bronze",
+                  "at": "2026-02-07T07:32:42.000Z"
+                },
+                {
+                  "id": "rain-feb-04",
+                  "kind": "silver",
+                  "at": "2026-02-08T07:49:24.000Z"
+                },
+                {
+                  "id": "rain-feb-05",
+                  "kind": "bronze",
+                  "at": "2026-02-12T11:31:52.000Z"
+                },
+                {
+                  "id": "rain-feb-06",
+                  "kind": "bronze",
+                  "at": "2026-02-13T12:27:29.000Z"
+                },
+                {
+                  "id": "rain-feb-07",
+                  "kind": "silver",
+                  "at": "2026-02-13T13:06:24.000Z"
+                },
+                {
+                  "id": "rain-feb-08",
+                  "kind": "bronze",
+                  "at": "2026-02-14T07:23:06.000Z"
+                },
+                {
+                  "id": "rain-feb-09",
+                  "kind": "gold",
+                  "at": "2026-02-21T07:52:25.000Z"
+                }
+              ]
+            },
+            {
+              "window": "mar",
+              "events": [
+                {
+                  "id": "rain-mar-01",
+                  "kind": "bronze",
+                  "at": "2026-03-03T12:21:30.000Z"
+                },
+                {
+                  "id": "rain-mar-02",
+                  "kind": "silver",
+                  "at": "2026-03-09T11:55:12.000Z"
+                },
+                {
+                  "id": "rain-mar-03",
+                  "kind": "silver",
+                  "at": "2026-03-23T12:53:50.000Z"
+                },
+                {
+                  "id": "rain-mar-04",
+                  "kind": "gold",
+                  "at": "2026-03-28T05:31:55.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pier",
+          "title": "第七码头",
+          "tags": [
+            "潜入",
+            "谍战"
+          ],
+          "device": "PS5",
+          "play": [
+            {
+              "window": "jun",
+              "seconds": 44460,
+              "activeDates": [
+                "2026-06-05",
+                "2026-06-06",
+                "2026-06-07",
+                "2026-06-12",
+                "2026-06-13",
+                "2026-06-19",
+                "2026-06-20"
+              ]
+            },
+            {
+              "window": "jul",
+              "seconds": 39600,
+              "activeDates": [
+                "2026-07-02",
+                "2026-07-09",
+                "2026-07-13",
+                "2026-07-20",
+                "2026-07-22",
+                "2026-07-29"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-06-05",
+          "unlocks": [
+            {
+              "window": "jun",
+              "events": [
+                {
+                  "id": "pier-jun-01",
+                  "kind": "bronze",
+                  "at": "2026-06-05T13:45:19.000Z"
+                },
+                {
+                  "id": "pier-jun-02",
+                  "kind": "bronze",
+                  "at": "2026-06-06T05:40:56.000Z"
+                },
+                {
+                  "id": "pier-jun-03",
+                  "kind": "bronze",
+                  "at": "2026-06-06T06:19:51.000Z"
+                },
+                {
+                  "id": "pier-jun-04",
+                  "kind": "silver",
+                  "at": "2026-06-07T06:36:33.000Z"
+                },
+                {
+                  "id": "pier-jun-05",
+                  "kind": "bronze",
+                  "at": "2026-06-12T11:14:38.000Z"
+                },
+                {
+                  "id": "pier-jun-06",
+                  "kind": "bronze",
+                  "at": "2026-06-13T06:10:15.000Z"
+                },
+                {
+                  "id": "pier-jun-07",
+                  "kind": "bronze",
+                  "at": "2026-06-19T11:43:57.000Z"
+                },
+                {
+                  "id": "pier-jun-08",
+                  "kind": "silver",
+                  "at": "2026-06-20T06:39:34.000Z"
+                }
+              ]
+            },
+            {
+              "window": "jul",
+              "events": [
+                {
+                  "id": "pier-jul-01",
+                  "kind": "bronze",
+                  "at": "2026-07-02T11:08:39.000Z"
+                },
+                {
+                  "id": "pier-jul-02",
+                  "kind": "silver",
+                  "at": "2026-07-13T12:20:26.000Z"
+                },
+                {
+                  "id": "pier-jul-03",
+                  "kind": "silver",
+                  "at": "2026-07-22T11:40:59.000Z"
+                },
+                {
+                  "id": "pier-jul-04",
+                  "kind": "gold",
+                  "at": "2026-07-29T12:10:18.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bridge",
+          "title": "夜雨断桥",
+          "tags": [
+            "武侠",
+            "动作"
+          ],
+          "device": "PS5",
+          "play": [
+            {
+              "window": "oct",
+              "seconds": 126480,
+              "activeDates": [
+                "2026-10-01",
+                "2026-10-02",
+                "2026-10-03",
+                "2026-10-04",
+                "2026-10-05",
+                "2026-10-06",
+                "2026-10-08",
+                "2026-10-10",
+                "2026-10-11",
+                "2026-10-15",
+                "2026-10-17",
+                "2026-10-18",
+                "2026-10-20",
+                "2026-10-23",
+                "2026-10-24",
+                "2026-10-25",
+                "2026-10-27",
+                "2026-10-30",
+                "2026-10-31"
+              ]
+            },
+            {
+              "window": "nov",
+              "seconds": 31500,
+              "activeDates": [
+                "2026-11-03",
+                "2026-11-05",
+                "2026-11-09",
+                "2026-11-16",
+                "2026-11-23",
+                "2026-11-24"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-10-01",
+          "unlocks": [
+            {
+              "window": "oct",
+              "events": [
+                {
+                  "id": "bridge-oct-01",
+                  "kind": "bronze",
+                  "at": "2026-10-01T12:57:49.000Z"
+                },
+                {
+                  "id": "bridge-oct-02",
+                  "kind": "bronze",
+                  "at": "2026-10-01T13:36:44.000Z"
+                },
+                {
+                  "id": "bridge-oct-03",
+                  "kind": "bronze",
+                  "at": "2026-10-02T13:53:26.000Z"
+                },
+                {
+                  "id": "bridge-oct-04",
+                  "kind": "bronze",
+                  "at": "2026-10-03T05:49:03.000Z"
+                },
+                {
+                  "id": "bridge-oct-05",
+                  "kind": "bronze",
+                  "at": "2026-10-03T06:27:58.000Z"
+                },
+                {
+                  "id": "bridge-oct-06",
+                  "kind": "silver",
+                  "at": "2026-10-04T06:44:40.000Z"
+                },
+                {
+                  "id": "bridge-oct-07",
+                  "kind": "bronze",
+                  "at": "2026-10-05T13:40:17.000Z"
+                },
+                {
+                  "id": "bridge-oct-08",
+                  "kind": "bronze",
+                  "at": "2026-10-05T14:19:12.000Z"
+                },
+                {
+                  "id": "bridge-oct-09",
+                  "kind": "silver",
+                  "at": "2026-10-06T11:35:54.000Z"
+                },
+                {
+                  "id": "bridge-oct-10",
+                  "kind": "bronze",
+                  "at": "2026-10-08T13:27:08.000Z"
+                },
+                {
+                  "id": "bridge-oct-11",
+                  "kind": "bronze",
+                  "at": "2026-10-10T06:18:22.000Z"
+                },
+                {
+                  "id": "bridge-oct-12",
+                  "kind": "bronze",
+                  "at": "2026-10-11T07:13:59.000Z"
+                },
+                {
+                  "id": "bridge-oct-13",
+                  "kind": "silver",
+                  "at": "2026-10-17T06:47:41.000Z"
+                },
+                {
+                  "id": "bridge-oct-14",
+                  "kind": "silver",
+                  "at": "2026-10-18T07:43:18.000Z"
+                },
+                {
+                  "id": "bridge-oct-15",
+                  "kind": "bronze",
+                  "at": "2026-10-20T12:34:32.000Z"
+                },
+                {
+                  "id": "bridge-oct-16",
+                  "kind": "bronze",
+                  "at": "2026-10-23T12:21:23.000Z"
+                },
+                {
+                  "id": "bridge-oct-17",
+                  "kind": "silver",
+                  "at": "2026-10-25T05:12:37.000Z"
+                },
+                {
+                  "id": "bridge-oct-18",
+                  "kind": "silver",
+                  "at": "2026-10-30T12:50:42.000Z"
+                },
+                {
+                  "id": "bridge-oct-19",
+                  "kind": "gold",
+                  "at": "2026-10-31T07:46:19.000Z"
+                }
+              ]
+            },
+            {
+              "window": "nov",
+              "events": [
+                {
+                  "id": "bridge-nov-01",
+                  "kind": "bronze",
+                  "at": "2026-11-03T11:59:14.000Z"
+                },
+                {
+                  "id": "bridge-nov-02",
+                  "kind": "bronze",
+                  "at": "2026-11-09T11:32:56.000Z"
+                },
+                {
+                  "id": "bridge-nov-03",
+                  "kind": "silver",
+                  "at": "2026-11-16T12:02:15.000Z"
+                },
+                {
+                  "id": "bridge-nov-04",
+                  "kind": "silver",
+                  "at": "2026-11-23T12:31:34.000Z"
+                },
+                {
+                  "id": "bridge-nov-05",
+                  "kind": "gold",
+                  "at": "2026-11-24T13:27:11.000Z"
+                },
+                {
+                  "id": "bridge-nov-06",
+                  "kind": "platinum",
+                  "at": "2026-11-24T13:27:13.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "card",
+          "title": "无字请柬",
+          "tags": [
+            "叙事",
+            "短篇"
+          ],
+          "device": "PS5",
+          "play": [
+            {
+              "window": "dec",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-12-28"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-12-28",
+          "unlocks": [
+            {
+              "window": "dec",
+              "events": [
+                {
+                  "id": "card-dec-01",
+                  "kind": "bronze",
+                  "at": "2026-12-28T11:48:49.000Z"
+                },
+                {
+                  "id": "card-dec-02",
+                  "kind": "silver",
+                  "at": "2026-12-28T12:27:44.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo-d",
+      "platform": "xbox",
+      "state": "ok",
+      "lastSuccessAt": "2027-01-01T00:04:00Z",
+      "completePlayWindows": [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "oct",
+        "nov",
+        "dec"
+      ],
+      "games": [
+        {
+          "id": "harbor",
+          "title": "雾港来信",
+          "tags": [
+            "悬疑",
+            "叙事"
+          ],
+          "play": [
+            {
+              "window": "aug",
+              "seconds": 36000
+            },
+            {
+              "window": "sep",
+              "seconds": 14400
+            }
+          ]
+        },
+        {
+          "id": "frost",
+          "title": "霜线",
+          "tags": [
+            "战术"
+          ],
+          "play": [
+            {
+              "window": "feb",
+              "seconds": 10800,
+              "activeDates": [
+                "2026-02-04",
+                "2026-02-26"
+              ]
+            },
+            {
+              "window": "mar",
+              "seconds": 18000,
+              "activeDates": [
+                "2026-03-12",
+                "2026-03-14",
+                "2026-03-27"
+              ]
+            },
+            {
+              "window": "may",
+              "seconds": 6000,
+              "activeDates": [
+                "2026-05-26"
+              ]
+            },
+            {
+              "window": "aug",
+              "seconds": 10800
+            },
+            {
+              "window": "sep",
+              "seconds": 3600
+            },
+            {
+              "window": "oct",
+              "seconds": 14400,
+              "activeDates": [
+                "2026-10-16",
+                "2026-10-23",
+                "2026-10-30"
+              ]
+            }
+          ],
+          "unlocks": [
+            {
+              "window": "feb",
+              "events": [
+                {
+                  "id": "frost-feb-01",
+                  "kind": "achievement",
+                  "at": "2026-02-26T12:42:42.000Z"
+                }
+              ]
+            },
+            {
+              "window": "mar",
+              "events": [
+                {
+                  "id": "frost-mar-01",
+                  "kind": "achievement",
+                  "at": "2026-03-14T07:45:29.000Z"
+                },
+                {
+                  "id": "frost-mar-02",
+                  "kind": "achievement",
+                  "at": "2026-03-27T13:48:30.000Z"
+                }
+              ]
+            },
+            {
+              "window": "oct",
+              "events": [
+                {
+                  "id": "frost-oct-01",
+                  "kind": "achievement",
+                  "at": "2026-10-16T13:48:00.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ridge",
+          "title": "白线以北",
+          "tags": [
+            "竞速",
+            "山道"
+          ],
+          "play": [
+            {
+              "window": "jan",
+              "seconds": 14400,
+              "activeDates": [
+                "2026-01-22",
+                "2026-01-25",
+                "2026-01-30"
+              ]
+            },
+            {
+              "window": "may",
+              "seconds": 109980,
+              "activeDates": [
+                "2026-05-01",
+                "2026-05-02",
+                "2026-05-03",
+                "2026-05-04",
+                "2026-05-07",
+                "2026-05-09",
+                "2026-05-10",
+                "2026-05-13",
+                "2026-05-15",
+                "2026-05-16",
+                "2026-05-17",
+                "2026-05-20",
+                "2026-05-23",
+                "2026-05-24",
+                "2026-05-30"
+              ]
+            },
+            {
+              "window": "jun",
+              "seconds": 14400,
+              "activeDates": [
+                "2026-06-01",
+                "2026-06-14",
+                "2026-06-28"
+              ]
+            },
+            {
+              "window": "jul",
+              "seconds": 28800,
+              "activeDates": [
+                "2026-07-01",
+                "2026-07-08",
+                "2026-07-15",
+                "2026-07-23",
+                "2026-07-30"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-01-22",
+          "unlocks": [
+            {
+              "window": "jan",
+              "events": [
+                {
+                  "id": "ridge-jan-01",
+                  "kind": "achievement",
+                  "at": "2026-01-22T11:37:51.000Z"
+                },
+                {
+                  "id": "ridge-jan-02",
+                  "kind": "achievement",
+                  "at": "2026-01-25T05:24:42.000Z"
+                },
+                {
+                  "id": "ridge-jan-03",
+                  "kind": "achievement",
+                  "at": "2026-01-30T13:02:47.000Z"
+                }
+              ]
+            },
+            {
+              "window": "may",
+              "events": [
+                {
+                  "id": "ridge-may-01",
+                  "kind": "achievement",
+                  "at": "2026-05-01T13:50:38.000Z"
+                },
+                {
+                  "id": "ridge-may-02",
+                  "kind": "achievement",
+                  "at": "2026-05-02T05:46:15.000Z"
+                },
+                {
+                  "id": "ridge-may-03",
+                  "kind": "achievement",
+                  "at": "2026-05-02T06:25:10.000Z"
+                },
+                {
+                  "id": "ridge-may-04",
+                  "kind": "achievement",
+                  "at": "2026-05-03T06:41:52.000Z"
+                },
+                {
+                  "id": "ridge-may-05",
+                  "kind": "achievement",
+                  "at": "2026-05-07T13:24:20.000Z"
+                },
+                {
+                  "id": "ridge-may-06",
+                  "kind": "achievement",
+                  "at": "2026-05-09T06:15:34.000Z"
+                },
+                {
+                  "id": "ridge-may-07",
+                  "kind": "achievement",
+                  "at": "2026-05-10T07:11:11.000Z"
+                },
+                {
+                  "id": "ridge-may-08",
+                  "kind": "achievement",
+                  "at": "2026-05-13T12:58:02.000Z"
+                },
+                {
+                  "id": "ridge-may-09",
+                  "kind": "achievement",
+                  "at": "2026-05-15T11:49:16.000Z"
+                },
+                {
+                  "id": "ridge-may-10",
+                  "kind": "achievement",
+                  "at": "2026-05-17T07:40:30.000Z"
+                },
+                {
+                  "id": "ridge-may-11",
+                  "kind": "achievement",
+                  "at": "2026-05-20T13:27:21.000Z"
+                },
+                {
+                  "id": "ridge-may-12",
+                  "kind": "achievement",
+                  "at": "2026-05-24T05:09:49.000Z"
+                },
+                {
+                  "id": "ridge-may-13",
+                  "kind": "achievement",
+                  "at": "2026-05-30T07:43:31.000Z"
+                }
+              ]
+            },
+            {
+              "window": "jun",
+              "events": [
+                {
+                  "id": "ridge-jun-01",
+                  "kind": "achievement",
+                  "at": "2026-06-14T05:03:50.000Z"
+                }
+              ]
+            },
+            {
+              "window": "jul",
+              "events": [
+                {
+                  "id": "ridge-jul-01",
+                  "kind": "achievement",
+                  "at": "2026-07-08T11:40:19.000Z"
+                },
+                {
+                  "id": "ridge-jul-02",
+                  "kind": "achievement",
+                  "at": "2026-07-23T13:34:34.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dusk",
+          "title": "会合在黄昏",
+          "tags": [
+            "合作",
+            "冒险"
+          ],
+          "play": [
+            {
+              "window": "may",
+              "seconds": 12000,
+              "activeDates": [
+                "2026-05-08",
+                "2026-05-22"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-05-08",
+          "unlocks": [
+            {
+              "window": "may",
+              "events": [
+                {
+                  "id": "dusk-may-01",
+                  "kind": "achievement",
+                  "at": "2026-05-08T13:34:11.000Z"
+                },
+                {
+                  "id": "dusk-may-02",
+                  "kind": "achievement",
+                  "at": "2026-05-22T11:32:49.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sail",
+          "title": "风帆合伙人",
+          "tags": [
+            "合作",
+            "航海"
+          ],
+          "play": [
+            {
+              "window": "jul",
+              "seconds": 98820,
+              "activeDates": [
+                "2026-07-03",
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-10",
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-17",
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-24",
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-31"
+              ]
+            },
+            {
+              "window": "nov",
+              "seconds": 21600,
+              "activeDates": [
+                "2026-11-06",
+                "2026-11-20",
+                "2026-11-27"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-07-03",
+          "unlocks": [
+            {
+              "window": "jul",
+              "events": [
+                {
+                  "id": "sail-jul-01",
+                  "kind": "achievement",
+                  "at": "2026-07-03T13:31:13.000Z"
+                },
+                {
+                  "id": "sail-jul-02",
+                  "kind": "achievement",
+                  "at": "2026-07-04T05:26:50.000Z"
+                },
+                {
+                  "id": "sail-jul-03",
+                  "kind": "achievement",
+                  "at": "2026-07-05T06:22:27.000Z"
+                },
+                {
+                  "id": "sail-jul-04",
+                  "kind": "achievement",
+                  "at": "2026-07-10T11:00:32.000Z"
+                },
+                {
+                  "id": "sail-jul-05",
+                  "kind": "achievement",
+                  "at": "2026-07-11T05:56:09.000Z"
+                },
+                {
+                  "id": "sail-jul-06",
+                  "kind": "achievement",
+                  "at": "2026-07-11T06:35:04.000Z"
+                },
+                {
+                  "id": "sail-jul-07",
+                  "kind": "achievement",
+                  "at": "2026-07-17T11:29:51.000Z"
+                },
+                {
+                  "id": "sail-jul-08",
+                  "kind": "achievement",
+                  "at": "2026-07-19T07:21:05.000Z"
+                },
+                {
+                  "id": "sail-jul-09",
+                  "kind": "achievement",
+                  "at": "2026-07-25T06:54:47.000Z"
+                },
+                {
+                  "id": "sail-jul-10",
+                  "kind": "achievement",
+                  "at": "2026-07-31T12:28:29.000Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "snow",
+          "title": "落雪之前",
+          "tags": [
+            "剧情",
+            "冒险"
+          ],
+          "play": [
+            {
+              "window": "dec",
+              "seconds": 7200,
+              "activeDates": [
+                "2026-12-18"
+              ]
+            }
+          ],
+          "firstPlayedOn": "2026-12-18",
+          "unlocks": [
+            {
+              "window": "dec",
+              "events": [
+                {
+                  "id": "snow-dec-01",
+                  "kind": "achievement",
+                  "at": "2026-12-18T13:16:23.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ fn register<R: Runtime>(builder: Builder<R>) -> Result<(Builder<R>, DesktopHost)
 }
 ```
 
-1. `new()` 校验内嵌的合成样本。默认没有个人档案。`install` 在一个 `invoke_handler` 中注册三个读取命令、两个补录命令和三个手填备份命令。后续新增命令时应合并注册，避免重复设置相互覆盖。
+1. 普通版用 `DesktopHost::new()` 校验内嵌全年合成演示，独立声画试演用 `DesktopHost::exhibition()` 沿用八、九月演示。选择由 Rust 入口完成，页面不能自行更换数据文件。两者默认都没有个人档案。由 `install` 统一注册读取、手填、备份与平台命令，各入口再通过权限清单限制可用命令。
 2. 无需账号时，使用 `host.configure_manual(root, alias)?` 指定可信的绝对路径和档案别名。此调用不访问磁盘。用户首次请求手填数据后才在后台打开档案。无平台历史时不会创建平台数据库，三个读取命令仍返回原有的演示或未绑定结果。打开已有平台历史时会加载对应的确认版供用户核对。
 3. 宿主需要主动管理平台库时，在 Rust 后台线程调用 `bind(root, alias)`。该方法同时配置同一档案的手填库。切换前撤下旧档案，打开目标失败则页面拿不到上一份数据。仅此模式下宿主可通过 `profile_mut()` 提交已验证的批次或明确执行 `restore_primary()`。变更后调用 `reload()` 发布并整体更新缓存。
 4. 退出档案时调用 `unbind()`。后端使旧的排队任务失效，前端应清空已取得的个人快照、手填列表、表单、派生结果并丢弃迟到响应。释放宿主也会解除绑定。
@@ -39,9 +39,11 @@ fn register<R: Runtime>(builder: Builder<R>) -> Result<(Builder<R>, DesktopHost)
 
 | 命令 | 返回值 |
 | --- | --- |
-| `read_demo` | 经校验的 [v2 合成快照](../../docs/contracts/example.synthetic.json)。首次启动可直接读取，和个人档案相互独立。 |
+| `read_demo` | 经校验的 [2026 全年合成快照](../../docs/contracts/annual.synthetic.json)，共 29 款、594 小时。独立声画试演和旧接口样例沿用[双月基准](../../docs/contracts/example.synthetic.json)，共 10 款、127 小时。两者均与个人档案独立。 |
 | `read_library` | 同一次缓存更新的 `{status, snapshot}`。有数据时 `snapshot` 是完整的 [v2](../../docs/contracts/library_snapshot.v2.schema.json) 个人快照，没有数据时为 `null`。 |
 | `library_status` | 只返回当前 `status`，适合检查可用性。需要与快照严格一致时使用 `read_library` 的返回值。 |
+
+在项目根目录执行 `node tools/generate-annual.mjs` 可只读复核[生成器](../../tools/generate-annual.mjs)与随包快照一致。若调整了合成内容，显式添加 `--write` 更新全年 JSON，随后重跑桌面与界面用例。原双月基准保留八月 86 小时和九月 41 小时。五月六日与八月八日的重返证据只记日期，不参与时长累加。
 
 首次打开空档案的响应如下。
 

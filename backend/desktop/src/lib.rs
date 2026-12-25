@@ -22,7 +22,8 @@ use tauri::{
     ipc::{InvokeBody, Request},
 };
 
-const DEMO: &[u8] = include_bytes!("../../../docs/contracts/example.synthetic.json");
+const ANNUAL: &[u8] = include_bytes!("../../../docs/contracts/annual.synthetic.json");
+const EXHIBITION: &[u8] = include_bytes!("../../../docs/contracts/example.synthetic.json");
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,11 +125,20 @@ pub struct DesktopHost {
 }
 
 impl DesktopHost {
-    /// 仅校验随包演示，不打开或创建个人目录。
+    /// 普通版使用完整年度演示，不打开或创建个人目录。
     pub fn new() -> Result<Self, DataError> {
+        Self::from_demo(ANNUAL)
+    }
+
+    /// 独立声画试演沿用八、九月基准，十月声画不算作游玩。
+    pub fn exhibition() -> Result<Self, DataError> {
+        Self::from_demo(EXHIBITION)
+    }
+
+    fn from_demo(bytes: &[u8]) -> Result<Self, DataError> {
         Ok(Self {
             cache: Cache {
-                demo: Arc::new(validate_v2(DEMO, Mode::Synthetic)?),
+                demo: Arc::new(validate_v2(bytes, Mode::Synthetic)?),
                 library: Arc::new(RwLock::new(Arc::new(Library::without_profile(
                     LibraryState::Unbound,
                 )))),
