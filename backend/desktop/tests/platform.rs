@@ -40,6 +40,9 @@ fn read(window: &Window, cmd: &str) -> Value {
 struct MemorySteamTransport {
     saved_key: Mutex<Option<String>>,
     deny: Mutex<bool>,
+    invalid_owned: Mutex<bool>,
+    fail_save: Mutex<bool>,
+    calls: Mutex<Vec<&'static str>>,
 }
 
 impl SteamTransport for MemorySteamTransport {
@@ -52,6 +55,10 @@ impl SteamTransport for MemorySteamTransport {
     }
 
     fn save_key(&self, api_key: &str) -> Result<(), PlatformError> {
+        self.calls.lock().unwrap().push("save");
+        if *self.fail_save.lock().unwrap() {
+            return Err(PlatformError::Unavailable);
+        }
         *self.saved_key.lock().unwrap() = Some(api_key.to_owned());
         Ok(())
     }
@@ -67,8 +74,13 @@ impl SteamTransport for MemorySteamTransport {
         _steam_id: u64,
         single_app_id: Option<u32>,
     ) -> Result<String, Failure> {
+        self.calls.lock().unwrap().push("fetch");
         if *self.deny.lock().unwrap() {
             return Err(Failure::Denied);
+        }
+        if *self.invalid_owned.lock().unwrap() {
+            // 传输成功，条数却与明细不符，必须由预览核验拦截。
+            return Ok(json!({"response": {"game_count": 1, "games": []}}).to_string());
         }
         let body = match single_app_id {
             Some(app_id) => json!({
@@ -132,6 +144,96 @@ fn setup_with_mock_steam() -> (
         .build()
         .unwrap();
     (host, app, window, transport)
+}
+
+fn live_request() -> Value {
+    json!({
+        "kind": "steamOfficialLive",
+        "steamId": "76561198000000042",
+        "apiKey": "ab".repeat(16),
+        "rememberKey": true,
+        "scope": { "mode": "singleOwned", "appId": 4115450 }
+    })
+}
+
+#[test]
+fn live_key_replacement_waits_for_fetch_and_validated_preview() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let old = "1".repeat(32);
+    *transport.saved_key.lock().unwrap() = Some(old.clone());
+    let preview = |body| invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(body));
+
+    *transport.deny.lock().unwrap() = true;
+    assert_eq!(preview(live_request()).unwrap_err()["code"], "remoteFailed");
+    assert_eq!(transport.read_saved_key().unwrap().as_ref(), Some(&old));
+    *transport.deny.lock().unwrap() = false;
+    *transport.invalid_owned.lock().unwrap() = true;
+    assert_eq!(
+        preview(live_request()).unwrap_err(),
+        json!({"code": "invalidInput", "field": "gameCount"})
+    );
+    assert_eq!(transport.read_saved_key().unwrap().as_ref(), Some(&old));
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch", "fetch"]);
+    let status = read(&main, "platform_status");
+    assert!(status["steamKeySaved"].is_null());
+    assert_eq!(status["hasStagedPreview"], false);
+
+    *transport.invalid_owned.lock().unwrap() = false;
+    let result = preview(live_request()).unwrap();
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch", "fetch", "fetch", "save"]);
+    let normalized = "AB".repeat(16);
+    assert_eq!(transport.read_saved_key().unwrap().as_ref(), Some(&normalized));
+    assert!(!result.to_string().to_ascii_uppercase().contains(&normalized));
+    let status = read(&main, "platform_status");
+    assert_eq!(status["steamKeySaved"], true);
+    assert_eq!(status["hasStagedPreview"], true);
+
+    // 复用已存值不应再写一次，即使表单保留了记住选项。
+    transport.calls.lock().unwrap().clear();
+    let mut saved = live_request();
+    saved.as_object_mut().unwrap().remove("apiKey");
+    saved["useSavedKey"] = json!(true);
+    preview(saved).unwrap();
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch"]);
+}
+
+#[test]
+fn failed_live_save_blocks_apply_until_a_successful_new_preview() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let version = read(&main, "manual_list")["version"].clone();
+    let preview = |body| invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(body));
+    let apply = |ticket: &Value| {
+        invoke(
+            &main,
+            "platform_apply",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "previewToken": ticket["previewToken"], "expectedManualVersion": version
+            })),
+        )
+    };
+    let mut once = live_request();
+    once["rememberKey"] = json!(false);
+    let earlier = preview(once.clone()).unwrap();
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch"]);
+    *transport.fail_save.lock().unwrap() = true;
+    assert_eq!(preview(live_request()).unwrap_err(), json!({"code": "unavailable"}));
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch", "fetch", "save"]);
+    assert!(transport.read_saved_key().unwrap().is_none());
+    let status = read(&main, "platform_status");
+    assert!(status["steamKeySaved"].is_null());
+    assert_eq!(status["hasStagedPreview"], false);
+    assert_eq!(apply(&earlier).unwrap_err()["code"], "stalePreview");
+    assert!(read(&main, "read_library")["snapshot"].is_null());
+
+    let retry = preview(once).unwrap();
+    assert_eq!(apply(&retry).unwrap()["sources"][0]["platform"], "steam");
+    assert_eq!(apply(&retry).unwrap_err()["code"], "stalePreview");
+    assert!(transport.read_saved_key().unwrap().is_none());
 }
 
 #[test]

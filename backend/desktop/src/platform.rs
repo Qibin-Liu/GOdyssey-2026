@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use godyssey_core::store::{
     manual::ManualList,
@@ -24,6 +24,8 @@ use super::{
 pub(super) struct PlatformRuntime {
     pub(super) transport: Arc<dyn SteamTransport>,
     pub(super) cached_key_saved: Arc<Mutex<Option<bool>>>,
+    // 手填服务在核验成功时即暂存预览。保存失败的票据不能经状态或提交命令重新启用。
+    preview_blocked: Arc<Mutex<bool>>,
 }
 
 impl Default for PlatformRuntime {
@@ -31,7 +33,22 @@ impl Default for PlatformRuntime {
         Self {
             transport: Arc::new(SystemSteamTransport),
             cached_key_saved: Arc::new(Mutex::new(None)),
+            preview_blocked: Arc::new(Mutex::new(false)),
         }
+    }
+}
+
+impl PlatformRuntime {
+    fn preview_guard(&self) -> Result<MutexGuard<'_, bool>, PlatformError> {
+        self.preview_blocked.lock().map_err(|_| PlatformError::Unavailable)
+    }
+
+    fn save_key(&self, validated: &str) -> Result<(), PlatformError> {
+        self.transport.save_key(validated)?;
+        if let Ok(mut guard) = self.cached_key_saved.lock() {
+            *guard = Some(true);
+        }
+        Ok(())
     }
 }
 
@@ -129,7 +146,10 @@ pub(super) async fn platform_status<R: Runtime>(
     empty_body(&request).map_err(platform_permission)?;
     let session = cache.manual.platform_session()?;
     let library = cache.current().map_err(platform_permission)?;
-    let has_staged_preview = cache.manual.has_staged_preview(&session).unwrap_or(false);
+    let has_staged_preview = {
+        let blocked = cache.platform.preview_guard()?;
+        !*blocked && cache.manual.has_staged_preview(&session).unwrap_or(false)
+    };
     let steam_key_saved = cache
         .platform
         .cached_key_saved
@@ -179,10 +199,7 @@ pub(super) async fn platform_steam_key<R: Runtime>(
                     .as_deref()
                     .ok_or(PlatformError::invalid("apiKey"))?;
                 let validated = validate_steam_api_key(raw)?;
-                runtime.transport.save_key(&validated)?;
-                if let Ok(mut guard) = runtime.cached_key_saved.lock() {
-                    *guard = Some(true);
-                }
+                runtime.save_key(&validated)?;
                 true
             }
             SteamKeyAction::Clear => {
@@ -219,46 +236,49 @@ pub(super) async fn platform_preview<R: Runtime>(
             .get("kind")
             .and_then(JsonValue::as_str)
             .is_some_and(|k| k == "steamOfficialLive");
-        let input = if is_live_steam {
+        let (input, key_to_save) = if is_live_steam {
             let live = LiveSteamRequest::deserialize(&payload)
                 .map_err(|_| PlatformError::invalid("request"))?;
             if live.kind != "steamOfficialLive" {
                 return Err(PlatformError::invalid("kind"));
             }
-            let key = match live
+            let (key, remember) = match live
                 .api_key
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                Some(provided) => {
-                    let clean = validate_steam_api_key(provided)?;
-                    if live.remember_key {
-                        cache.platform.transport.save_key(&clean)?;
-                        if let Ok(mut guard) = cache.platform.cached_key_saved.lock() {
-                            *guard = Some(true);
-                        }
-                    }
-                    clean
-                }
-                None if live.use_saved_key => cache
-                    .platform
-                    .transport
-                    .read_saved_key()?
-                    .ok_or(PlatformError::MissingApiKey)?,
+                Some(provided) => (validate_steam_api_key(provided)?, live.remember_key),
+                None if live.use_saved_key => (
+                    cache
+                        .platform
+                        .transport
+                        .read_saved_key()?
+                        .ok_or(PlatformError::MissingApiKey)?,
+                    false,
+                ),
                 None => return Err(PlatformError::MissingApiKey),
             };
-            PlatformInput::SteamOfficial(fetch_live_steam_batch(
+            let batch = fetch_live_steam_batch(
                 cache.platform.transport.as_ref(),
                 live.slot,
                 &live.steam_id,
                 &key,
                 live.scope,
-            )?)
+            )?;
+            (PlatformInput::SteamOfficial(batch), remember.then_some(key))
         } else {
-            parse_platform_input(&payload)?
+            (parse_platform_input(&payload)?, None)
         };
-        cache.manual.preview_platform(&cache, session, &input)
+        // 拉取不持锁。串行核验、可选保存和票据发布，防止并发提交抢在保存结果之前。
+        let mut blocked = cache.platform.preview_guard()?;
+        let preview = cache.manual.preview_platform(&cache, session, &input)?;
+        if let Some(key) = key_to_save {
+            *blocked = true;
+            cache.platform.save_key(&key)?;
+        }
+        *blocked = false;
+        Ok(preview)
     })
     .await
     .map_err(|_| PlatformError::Unavailable)?
@@ -284,6 +304,10 @@ pub(super) async fn platform_apply<R: Runtime>(
     let session = cache.manual.platform_session()?;
     let cache = cache.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let blocked = cache.platform.preview_guard()?;
+        if *blocked {
+            return Err(PlatformError::StalePreview);
+        }
         cache.manual.apply_platform(
             &cache,
             session,
