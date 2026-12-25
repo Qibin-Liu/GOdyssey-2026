@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
 import { formatTime } from './model.ts'
 import {
-  parseOfflineTextPayload, platformErrorMessage, platformLabels,
+  parseOfflineTextPayload, platformErrorMessage, platformLabels, replayShareLine,
   type ConnectedSource, type PlatformApplyResponse, type PlatformClient,
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
@@ -19,10 +19,18 @@ type Props = {
 
 const ALL_PLATFORMS: PlatformKind[] = ['steam', 'psn', 'xbox', 'nintendo']
 
+// 宿主按事件是否有 at 分组。PSN 的 earnedOn 只有日窗口，仍可按该日归月。
+function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | 'undatedUnlocks'>, showZero = false) {
+  return [
+    showZero || counts.datedUnlocks > 0 ? `精确时刻奖杯 ${counts.datedUnlocks} 项` : undefined,
+    showZero || counts.undatedUnlocks > 0 ? `仅记日期奖杯 ${counts.undatedUnlocks} 项（按日期归月）` : undefined
+  ].filter(Boolean).join(' · ')
+}
+
 export function PlatformHub({ client, manualVersion, temporary, close, applied }: Props) {
   const [tab, setTab] = useState<PlatformKind>('steam')
   const [sources, setSources] = useState<ConnectedSource[]>([])
-  const [keySaved, setKeySaved] = useState<boolean>(false)
+  const [keySaved, setKeySaved] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [error, setError] = useState('')
@@ -94,21 +102,26 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         const st = await client.status()
         if (!alive) return
         setSources(st.sources)
-        if (st.steamKeySaved !== null) {
-          setKeySaved(st.steamKeySaved)
-          if (st.steamKeySaved) setSteamUseSavedKey(true)
-        } else if (client.steamKey) {
-          const ks = await client.steamKey({ action: 'status' })
-          if (!alive) return
-          setKeySaved(ks.steamKeySaved)
-          if (ks.steamKeySaved) setSteamUseSavedKey(true)
-        }
       } catch {
         // 状态读取失败不锁死表单，提交时由宿主再次强校验
       }
     })()
     return () => { alive = false }
   }, [client])
+
+  // 状态查询在 Windows 上也可能访问凭据库。离线导入和其他平台不触发该操作。
+  useLayoutEffect(() => {
+    if (tab !== 'steam' || steamMode !== 'api' || keySaved !== null || !client.steamKey || steamApiKey) return
+    let active = true
+    void client.steamKey({ action: 'status' }).then(result => {
+      if (!active) return
+      setKeySaved(result.steamKeySaved)
+      setSteamUseSavedKey(result.steamKeySaved)
+    }, () => {
+      if (active) setKeySaved(false)
+    })
+    return () => { active = false }
+  }, [client, tab, steamMode, keySaved, steamApiKey])
 
   function switchTab(next: PlatformKind) {
     if (busy) return
@@ -126,6 +139,11 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     setNotice('')
     try {
       const res = await client.preview(payload)
+      if (payload.kind === 'steamOfficialLive' && payload.rememberKey) {
+        setKeySaved(true)
+        setSteamUseSavedKey(true)
+        setSteamApiKey('')
+      }
       setPreview(res)
     } catch (err) {
       setError(platformErrorMessage(err))
@@ -230,14 +248,12 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     for (const line of replaySharesText.split(/\r?\n/)) {
       const clean = line.trim()
       if (!clean) continue
-      const m = /^(\d{4}-\d{2})\s*[:：=,，\s]\s*(\d+(?:\.\d+)?)%?$/.exec(clean)
-      if (!m) {
-        setError(`月度占比格式有误（示例 2026-08: 60）：${clean}`)
+      const share = replayShareLine(clean)
+      if (!share) {
+        setError('请按月份填写 0% 到 100% 的占比，例如 2026-08: 60%。')
         return
       }
-      const pct = Number(m[2])
-      const fraction = pct > 1 ? pct / 100 : pct
-      monthlyShares.push({ month: m[1]!, fraction })
+      monthlyShares.push(share)
     }
     const games: NonNullable<Extract<PlatformPreviewPayload, { kind: 'steamReplay' }>['games']> = []
     if (replayTitle.trim() || replayAppId.trim()) {
@@ -430,7 +446,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           <p>
             {preview.platform === 'nintendo'
               ? 'Nintendo 来源按契约隐藏且不写入系统成就'
-              : `有日期解锁 ${preview.summary.datedUnlocks} 项 · 无时刻仅计生涯 ${preview.summary.undatedUnlocks} 项`}
+              : preview.platform === 'psn' ? psnTrophies(preview.summary, true)
+                : `有日期解锁 ${preview.summary.datedUnlocks} 项 · 无时刻仅计生涯 ${preview.summary.undatedUnlocks} 项`}
           </p>
         </section>
       </div>
@@ -447,8 +464,10 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
                   g.device,
                   g.lifetimeSeconds !== undefined ? `生涯 ${formatTime(g.lifetimeSeconds)}` : undefined,
                   g.activeDays > 0 ? `活跃 ${g.activeDays} 天` : undefined,
-                  g.datedUnlocks > 0 ? `归月解锁 ${g.datedUnlocks} 项` : undefined,
-                  g.undatedUnlocks > 0 ? `生涯无日期解锁 ${g.undatedUnlocks} 项` : undefined
+                  ...(preview.platform === 'psn' ? [psnTrophies(g)] : [
+                    g.datedUnlocks > 0 ? `归月解锁 ${g.datedUnlocks} 项` : undefined,
+                    g.undatedUnlocks > 0 ? `生涯无日期解锁 ${g.undatedUnlocks} 项` : undefined
+                  ])
                 ].filter(Boolean).join(' · ') || '已记录来源元数据'}
               </span>
             </div>
@@ -497,7 +516,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           </button>
         </div>
         {steamMode === 'replay' ? <>
-          <p class="subtle">导入本地保存的 Steam Replay 离线网页（`.html`）或 `.json`，或直接按官方回顾页录入各月游玩时间占比（不虚构小时数，12 月中旬截断自动标为部分覆盖）。</p>
+          <p class="subtle">本机导入 Steam Replay 网页或 JSON，也可按官方回顾录入月度占比。只有切到个人版直连时才会检查已存的 Windows 凭据。</p>
           <div class="fields">
             <label class="wide">从本机选择 Steam Replay 离线网页或 JSON（`.html` / `.json`，不上传路径）
               <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={e => void handleFileSelect(e)} />
@@ -509,7 +528,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
               <label><input type="checkbox" checked={replayDecPartial}
                 onChange={e => setReplayDecPartial(e.currentTarget.checked)} />12 月为年中截断（partial）</label>
             </div>
-            <label class="wide">月度时间占比（每行 `YYYY-MM: 百分比`）
+            <label class="wide">月度时间占比（每行如 2026-08: 1%，不带百分号的 1 代表 100%）
               <textarea name="replayShares" rows={3} value={replaySharesText}
                 onInput={e => setReplaySharesText(e.currentTarget.value)} placeholder="2026-08: 60&#10;2026-12: 40" />
             </label>

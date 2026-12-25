@@ -211,6 +211,23 @@ export function platformErrorMessage(error: unknown): string {
   }
 }
 
+// 选文件会立即预览。只有用户主动提交官方直连表单才能构造联网请求。
+const offlineKinds: Record<PlatformKind, readonly Exclude<PlatformPreviewPayload['kind'], 'steamOfficialLive'>[]> = {
+  steam: ['steamReplay', 'steamOfficial'],
+  psn: ['psnGameplay', 'psnWrapUp'],
+  xbox: ['xboxStructured'],
+  nintendo: ['nintendoActivity']
+}
+
+// 带百分号时按百分数解释，包括小于或等于 1 的数。兼容早期手填的小数比例。
+export function replayShareLine(text: string) {
+  const pair = /^(\d{4}-\d{2})\s*[:：=,，\s]\s*(\d+(?:\.\d+)?)\s*([%％])?$/.exec(text.trim())
+  if (!pair) return
+  const value = Number(pair[2])
+  if (!Number.isFinite(value) || value > 100) return
+  return { month: pair[1]!, fraction: pair[3] || value > 1 ? value / 100 : value }
+}
+
 // 解析用户在各平台面板上传的离线 JSON、HTML、TXT 或 CSV 文件（仅在内存转换为标准载荷，不保留文件路径）
 export function parseOfflineTextPayload(
   tab: PlatformKind,
@@ -288,7 +305,10 @@ export function parseOfflineTextPayload(
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('JSON 顶层须为对象。')
   }
-  if (typeof parsed.kind === 'string') {
+  if (Object.hasOwn(parsed, 'kind')) {
+    if (!offlineKinds[tab].some(kind => kind === parsed.kind)) {
+      throw new Error('请选择当前平台的离线数据。文件不能发起联网请求或切换平台。')
+    }
     return parsed as unknown as PlatformPreviewPayload
   }
   if (tab === 'steam') {

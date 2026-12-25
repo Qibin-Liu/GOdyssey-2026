@@ -52,6 +52,32 @@ try {
   // 2. PSN 官方导出 .xlsx 真实二进制上传（含 Transaction Detail 与 Stars 自动忽略）
   await page.getByRole('button', { name: '平台与导入', exact: true }).click()
   await modal.getByRole('button', { name: 'PSN', exact: true }).click()
+  // PSN 同组同代号分版计数。只有日期的奖杯也归月，完全相同的重复行只算一次。
+  await modal.getByRole('button', { name: '2026 年度回顾与分版奖杯' }).click()
+  const dayOnly = { version: 'bay-ps4', group: 'base', id: 'clear', grade: 'gold', earnedOn: '2026-08-31' }
+  await modal.locator('input[name="psnWrapFile"]').setInputFiles({
+    name: 'psn-dates.synthetic.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      versions: [
+        { id: 'bay-ps4', title: '雾湾旧航', edition: 'ps4' },
+        { id: 'bay-ps5', title: '雾湾新航', edition: 'ps5' }
+      ],
+      trophies: [dayOnly, dayOnly, { ...dayOnly, id: 'start', earnedOn: '2026-08-01' },
+        { version: 'bay-ps5', group: 'base', id: 'clear', grade: 'gold', earnedAt: '2026-09-01T01:15:00+10:00' }]
+    }))
+  })
+  const games = modal.locator('.platform-game-list li')
+  assert.match(await modal.locator('.platform-metrics').innerText(), /精确时刻奖杯 1 项 · 仅记日期奖杯 2 项（按日期归月）/)
+  const daily = await games.filter({ hasText: '雾湾旧航' }).innerText()
+  const instant = await games.filter({ hasText: '雾湾新航' }).innerText()
+  assert.match(daily, /仅记日期奖杯 2 项（按日期归月）/)
+  assert.doesNotMatch(daily, /精确时刻/)
+  assert.match(instant, /精确时刻奖杯 1 项/)
+  assert.doesNotMatch(instant, /仅记日期/)
+  assert.doesNotMatch(await modal.innerText(), /无时刻仅计生涯|生涯无日期解锁/)
+  await modal.getByRole('button', { name: '放弃预览', exact: true }).click()
+  await modal.getByRole('button', { name: '官方个人导出 Excel（Gameplay Online）' }).click()
+
   const xlsxBytes = await buildSyntheticXlsx([
     { name: 'Transaction Detail', rows: [['Order', 'Amount'], ['ORD-1', '398 HKD']] },
     { name: 'Gameplay Online', rows: [['Name', 'Date Of Play', 'Session Duration'], ['Glass Harbor', '2026-08-15', '01:30:00']] },

@@ -217,6 +217,19 @@ function makeHubClient(): PlatformClient {
       if (payload.kind === 'psnWrapUp') {
         const versions = payload.versions ?? []
         const lifetimeMap = new Map((payload.lifetime ?? []).map(l => [l.version, l]))
+        // 与宿主相同，按版本、奖杯组和代号去重。earnedOn 在日窗口内，事件自身没有 at。
+        const trophies = new Map((payload.trophies ?? []).map(t => [JSON.stringify([t.version, t.group, t.id]), t]))
+        const byVersion = new Map(versions.map(v => [v.id, { datedUnlocks: 0, undatedUnlocks: 0 }]))
+        const totals = { datedUnlocks: 0, undatedUnlocks: 0 }
+        for (const trophy of trophies.values()) {
+          const row = byVersion.get(trophy.version)
+          if (!row || (trophy.earnedAt != null) === (trophy.earnedOn != null)) {
+            throw { code: 'invalidInput', field: 'trophies' }
+          }
+          const field = trophy.earnedAt != null ? 'datedUnlocks' : 'undatedUnlocks'
+          row[field]++
+          totals[field]++
+        }
         const preview: PlatformPreview = {
           previewToken: token,
           platform: 'psn',
@@ -226,7 +239,7 @@ function makeHubClient(): PlatformClient {
           summary: {
             newGames: versions.length, updatedGames: 0, totalSourceGames: versions.length,
             lifetimeGames: payload.lifetime?.length ?? 0, periodPlayRows: 0, timeShares: 0,
-            datedUnlocks: payload.trophies?.length ?? 0, undatedUnlocks: 0, manualOverlaps: 0, unchanged: false
+            ...totals, manualOverlaps: 0, unchanged: false
           },
           games: versions.map(v => {
             const lt = lifetimeMap.get(v.id)
@@ -234,7 +247,7 @@ function makeHubClient(): PlatformClient {
             return {
               id: v.id, title: v.title, device: v.edition.toUpperCase(),
               ...(secs !== undefined && Number.isFinite(secs) ? { lifetimeSeconds: secs } : {}),
-              periodRows: 0, activeDays: 0, datedUnlocks: 0, undatedUnlocks: 0, isNew: true
+              periodRows: 0, activeDays: 0, ...byVersion.get(v.id)!, isNew: true
             }
           }),
           notes: ['已按 PSN 分版记录核验。'],
@@ -246,7 +259,7 @@ function makeHubClient(): PlatformClient {
             hubSources = [...hubSources.filter(s => s.sourceId !== 'psn-local-1'), {
               sourceId: 'psn-local-1', platform: 'psn', state: 'ok',
               gameCount: versions.length, lifetimeGames: payload.lifetime?.length ?? 0,
-              periodGames: 0, unlockEvents: payload.trophies?.length ?? 0, timeShares: 0
+              periodGames: 0, unlockEvents: trophies.size, timeShares: 0
             }]
           }
         }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import { buildSyntheticXlsx, parseDurationText, parseGameplayOnlineXlsx, XlsxError } from '../src/manual/xlsx-gameplay.ts'
-import { parseOfflineTextPayload, platformErrorMessage } from '../src/manual/platform.ts'
+import { parseOfflineTextPayload, platformErrorMessage, replayShareLine } from '../src/manual/platform.ts'
 import { personalReport } from '../src/manual/report.ts'
 import type { Library, ManualList } from '../src/manual/model.ts'
 
@@ -68,6 +68,31 @@ describe('PSN 官方导出 .xlsx 零依赖内存解析器', () => {
 })
 
 describe('四平台离线文本转换与错误脱敏提示', () => {
+  it('手录 Replay 时尊重百分号，并支持旧版的小数比例', () => {
+    for (const [text, fraction] of [['1%', .01], ['1 ％', .01], ['0.5%', .005], ['0.01', .01],
+      ['1', 1], ['0%', 0], ['60', .6], ['100%', 1]] as const) {
+      assert.deepEqual(replayShareLine('2026-08: ' + text), { month: '2026-08', fraction })
+    }
+    assert.equal(replayShareLine('2026-08: 120%'), undefined)
+  })
+
+  it('文件只能触发当前平台的离线预览，不能请求直连或跨平台提交', () => {
+    const inputs = {
+      steam: ['steamReplay', 'steamOfficial'], psn: ['psnGameplay', 'psnWrapUp'],
+      nintendo: ['nintendoActivity'], xbox: ['xboxStructured']
+    }
+    for (const tab of Object.keys(inputs) as (keyof typeof inputs)[]) {
+      const read = (kind: unknown) => parseOfflineTextPayload(tab, 'default', 'synthetic.json', JSON.stringify({ kind }))
+      for (const kind of Object.values(inputs).flat()) {
+        if (inputs[tab].includes(kind)) assert.equal(read(kind).kind, kind)
+        else assert.throws(() => read(kind), /当前平台的离线数据/)
+      }
+      for (const kind of ['steamOfficialLive', '', 'unknown', null, 4, ['steamReplay']]) {
+        assert.throws(() => read(kind), /当前平台的离线数据/)
+      }
+    }
+  })
+
   it('支持 CSV 与 JSON 载荷归一化并剥离 PSN 草案 draft 头', () => {
     const psnWrap = parseOfflineTextPayload(
       'psn',

@@ -58,6 +58,7 @@ const list = sample([
 const health = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8')).initialized
 const replies = new Map([
   ['read_demo', demo], ['manual_list', list],
+  ['platform_status', { libraryState: 'empty', sources: [], hasStagedPreview: false, steamKeySaved: null }],
   ['read_library', { status: { state: 'empty', failures: [] }, snapshot: null }],
   ['manual_backup_status', { ...health, entries: list.entries.length, revision: '3' }]
 ])
@@ -81,6 +82,9 @@ try {
   })
   await page.exposeFunction('offlineRead', (cmd, args) => {
     calls.push(cmd)
+    if (cmd === 'platform_steam_key' && args?.action === 'status' && Object.keys(args).length === 1) {
+      return { steamKeySaved: true }
+    }
     if (!replies.has(cmd) || !args || Object.keys(args).length) {
       errors.push('拦截非预期宿主调用')
       throw new Error('Unexpected call')
@@ -132,7 +136,14 @@ try {
   // 开着动效跳月，光标留在原先的一月位置。返回不应重新选中一月。
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.locator('.book[data-motion=on]').waitFor()
-  await openMonth(page, '01')
+  await filmFrame(page, '01').hover()
+  const portal = page.locator('button.portal-entry')
+  const focused = () => page.waitForFunction(() =>
+    Number(getComputedStyle(document.querySelector('.portal-reveal')).opacity) >= .9)
+  await portal.hover()
+  await focused()
+  await portal.click()
+  await page.locator('.chapter[data-period="2026-01"]').waitFor()
   await page.waitForFunction(() => document.documentElement.dataset.crossing === 'enter' &&
     document.getAnimations().some(a => a.animationName === 'inside-stone'))
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
@@ -151,7 +162,7 @@ try {
   await stop()
   await checkSelection(page, '12')
   assert.deepEqual(calls, ['read_demo'])
-  console.log('Release 页面通过全年 12 组石门、胶片与 2K 月景匹配，快速翻月、首尾边界与返回定位正确。')
+  console.log('Release 页面通过全年 12 组石门、胶片与 2K 月景匹配，门心点击、快速翻月、首尾边界与返回定位正确。')
 
   // 合成个人页只有三个非连续的月份。验证未知、90 分钟与显式零不会被演示污染。
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -159,16 +170,40 @@ try {
   await click('月度主题')
   await click('10 月 · ' + topics[9].title)
   await waitStill(9)
+  await page.keyboard.press('Escape')
+  await checkSelection(page, '03')
+  assert.equal(await page.locator('.sun-dial').getAttribute('data-seal'), '3')
+  assert.equal(await page.locator('.sun-dial image').getAttribute('href'), './media/topic-' + topics[9].id + '.webp')
+  await portal.click()
+  await page.locator('.chapter[data-period="2026-03"]').waitFor()
+  await waitStill(9)
   await click('我的报告')
   await page.locator('.personal .frames button').first().waitFor()
   assert.equal(await page.locator('.personal .frames button').count(), 3)
+  await click('平台与导入')
+  const imports = page.getByRole('dialog')
+  await imports.locator('[name="steamReplayFile"]').setInputFiles({
+    name: 'offline-only.synthetic.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ kind: 'steamOfficialLive' }))
+  })
+  await imports.getByText(/文件不能发起联网请求/).waitFor()
+  assert.deepEqual(calls.slice(4), ['platform_status'])
+  await imports.getByRole('button', { name: '官方 Web API 直连（个人版）' }).click()
+  await imports.getByText(/复用本机 Windows 凭据管理器/).waitFor()
+  assert.deepEqual(calls.slice(4), ['platform_status', 'platform_steam_key'])
+  await page.keyboard.press('Escape')
+  await imports.waitFor({ state: 'detached' })
   for (const [position, i] of [2, 7, 10].entries()) {
     await page.locator('.personal .frames button').nth(position).hover()
     await page.locator('.personal .sun-dial[data-seal="' + (i + 1) + '"]').waitFor()
     assert.equal(await page.locator('.personal .sun-dial image').getAttribute('href'), './media/topic-' + topics[i].id + '.webp')
   }
   assert.doesNotMatch(await text(), /594\s*小时|环星假日|纸牌高塔|年度足迹.*177/)
-  await page.locator('.personal .frames button').first().click()
+  await page.locator('.personal .frames button').first().hover()
+  await portal.hover()
+  await focused()
+  await portal.click()
+  await page.locator('.personal.chapter[data-period="2026-03"]').waitFor()
   await waitStill(2)
   assert.match(await text(), /三月信箱/)
   assert.doesNotMatch(await text(), /小时|分钟/)
@@ -184,7 +219,9 @@ try {
   await openMonth(page, '03')
   await waitStill(2)
   assert.doesNotMatch(await text(), /三月信箱|纸月航行|十一月夜航/)
-  assert.deepEqual(calls, ['read_demo', 'manual_list', 'read_library', 'manual_backup_status', 'read_demo'])
+  assert.deepEqual(calls, ['read_demo', 'manual_list', 'read_library', 'manual_backup_status',
+    'platform_status', 'platform_steam_key', 'read_demo'])
+  const beforePlayback = [...calls]
   assert.deepEqual(await page.evaluate(() => window.cspErrors), [])
   assert.deepEqual(errors, [])
   console.log('合成个人档案与演示往返隔离通过。无外部请求、无写入、无 CSP 违规。IPC 为内存模拟。')
@@ -216,7 +253,7 @@ try {
   await click('年度总览')
   await stop()
   await checkSelection(page, '12')
-  assert.equal(calls.length, 5, '播放期间不应请求宿主')
+  assert.deepEqual(calls, beforePlayback, '播放期间不应请求宿主')
   assert.deepEqual(await page.evaluate(() => window.cspErrors), [])
   assert.deepEqual(errors, [])
   console.log('Release 全年自动播放到终章，用时 ' + elapsed.toFixed(1) + ' 秒，返回保留十二月。')
