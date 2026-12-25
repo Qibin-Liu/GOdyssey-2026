@@ -1,8 +1,16 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-25 沉浸总览启用日晷 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+**最后更新**　2026-12-25 日晷门心可交互，更新 Windows 体验包 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
 
-### 当前体验版 · 日晷
+### 当前体验版 · 交互日晷
+
+- [Windows x64 程序](app/.checks/Play-Gateway/GOdyssey-2026-Gateway/GOdyssey.exe) · [分享用原始 ZIP](app/.checks/GOdyssey-2026-Gateway.zip) · [15 秒穿门演示](app/.checks/art-renders/portal-in-action.mp4) · [三月悬停前后](app/.checks/art-renders/portal-hover.jpg)。保留旧版目录，只用新的原始 ZIP 分享。ZIP 的 SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`，EXE 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。
+- `b929814` 将门心做成独立的椭圆按钮。选月后悬停渐清，移开复雾，单击进入，按 Esc 返回该月。十二枚石刻沿石带落位。键盘聚焦也能看清月景。典藏与窄屏仍可用胶片。[实现与验证](docs/creative/gate-study.md)。
+- `14d1bbb` 覆盖跨年导入和手填恢复后旧预览失效。`ea164d2` 将直连时勾选的新 Key 保存推迟到拉取和预览核验成功后。前端 `eb8e389` 限制离线文本类型，切入个人版官方直连才查凭据，修正 Replay 的 `1%` 及 PSN 仅有日期的奖杯说明。[个人速览](docs/PLAYER_QUICKSTART.md) · [单来源首验](docs/platforms/FIRST_CHECK.md)。
+- 通过 49 项平台样例、144 项前端单测、八组无头界面检查及 Rust 工作区默认测试。发行版 44 个资源和全年快照与构建匹配。合成个人报告与演示隔离，十二章实时连播 108.9 秒，期间未新增宿主请求。组装和解压各通过 12 项检查，包内三份摘要均一致。仅用离线无头 Edge 与模拟宿主，未读取个人数据或打开原生程序。实际凭据库写入异常、真实账号和[异机双击](docs/WINDOWS_DELIVERY.md)仍待单独验收。
+- 六位 Codex 负责人已交回前端、艺术、后端、平台、资产与跨端协调任务。主工程与各组通过 OpenCode 内置 Google AI Ultra plan 合计收回五份独立建议。无法确认档位或超时的任务改由本机完成，未自动切换到付费 API。[Antigravity 艺术复核](docs/creative/ANTIGRAVITY_REVIEW_QUEUE.md)已留单，静默入口和专属额度未确认，未直派。
+
+### 上一版 · 日晷
 
 - 用户选定日晷。`deb4a95` 已接入 A1 演示与个人年度报告，用薄雾、门沿微光和渐清的月景处理穿门效果。A2 典藏沿用胶片。[实现与验收](docs/creative/gate-study.md) · [18 秒静音样片](app/.checks/art-renders/sundial-mist.mp4) · [初稿与新版对比](app/.checks/gate-art/index.html)。
 - [Windows x64 程序](app/.checks/Play-Sundial/GOdyssey-2026-Sundial/GOdyssey.exe) · [分享用干净 ZIP](app/.checks/GOdyssey-2026-Sundial.zip)。均为本机生成物。勿覆盖用户已用过的体验目录。ZIP 的 SHA-256 为 `dc05f05b135c2a249e3b17c15fa5ab5a4f2654e93899a35c31ab0980d51323c5`，EXE 为 `d2395e80daef853062fb30cd301e1d6b6e71fe577b65b63f236e4a6e25895741`。
@@ -39,7 +47,7 @@
 | **统计与对抗验证** | 生涯修复 `5ab18f7`<br>`Q3` 对抗向量 `37b50f9` | 已在 [`app/src/evidence.ts`](app/src/evidence.ts) 与 [`app/src/monthly.ts`](app/src/monthly.ts) 独立聚合生涯时长与去重解锁（补入累计 `37800s` 前后生涯解锁均稳保不丢），并修复同月多作单侧 `denominator: 'game'` 占比跨作误选主边界；新增 **32 组对抗合成向量** [`docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json`](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json) 与 [`app/tests/evidence-adversarial.test.ts`](app/tests/evidence-adversarial.test.ts) 全量通过。 |
 | **2026 全年美术与正式资产** | `A1` `4ceaffb` · 管线 `3aec9cd`<br>2K 补齐 `d5a3a8d` / `7cf10b0`<br>`A2` 正式晋升 `8b6784a` | 用户已在艺术总监会话终审签收全年 12 幅 `2720×1530` 2K 原片与十月 `v07` 清锋。通过 [`tools/asset-pipeline/promote-2026.mjs`](tools/asset-pipeline/promote-2026.mjs) 正式晋升 **31 项发行媒体**入 [`manifests/assets.json`](manifests/assets.json)（`releaseId: 2026-9ae071efa3f4`，体积 **`16.80 MiB / 150 MiB`**，6 个音视频走 Git LFS，回滚快照 `snap-2026-12-24T18-55-12-602Z-2c9d4b91`）。 |
 | **月度舞台、画内叠层与微音效** | `F1` `49a7a4d` · `F2` `c12106b`<br>`F3` `e3745b9` · `F4` `3405854`<br>`F5` `e393685` · `F6` `2ee6a76` | 一月已定稿切换为 `arcadia-open`《乐园照常营业》（兼容旧键回退）；桌面 `dist` 与只读 `preview`（各 **44 项白名单文件**）已绑定 24 幅正式 2K WebP 主图与缩略图；实装三母版（8 暗 + 4 浅 `03/04/07/08` + 分栏 `04/11`）、三月五张底牌 `2720×1530` 无残边分层收牌、十二月盘沿 12 道小食热区、全 12 章 SVG [`stage-fx.tsx`](app/src/topics/stage-fx.tsx) 视觉叠层，以及**默认静音启动**的 0-MB 程序化双声道 WebAudio 触点微拟音 [`stage-sfx.tsx`](app/src/topics/stage-sfx.tsx)（右上角 `开启触点音效` / `关闭触点音效`，切章 `30ms` 淡出；月度环境 BGM 跨年前保持静音；十月 `v07` 多轨拼刀保留在独立 `GOdyssey-Experience.exe`）。 |
-| **四平台两阶段预览与离线导入** | 契约 `18d47f2` · `P1-P4` `a11dced`<br>面板 `766fb3f` · `P5` `7e2e886`<br>`P6` `58010a8` | 后端 [`backend/core/src/store/platform.rs`](backend/core/src/store/platform.rs) 与 Tauri 总枢纽 [`backend/desktop/src/platform.rs`](backend/desktop/src/platform.rs) 已开放 4 条白名单 IPC（总计 11 条）：支持 `platform_preview`（一次性 `previewToken` + 手填重叠核对 + 放弃零写盘）→ `platform_apply` 事务落盘。<br>• **Steam**：个人版通过 WinRT `PasswordVault` 本机保管 32 位官方 Key；便携版支持免 Key 上传浏览器另存为的官方 Replay `.html` 离线网页或 `.json`（[`offline-batch-parsers.ts`](app/src/manual/offline-batch-parsers.ts)）。<br>• **PSN**：纯本机解压官方导出 `.xlsx`（[`xlsx-gameplay.ts`](app/src/manual/xlsx-gameplay.ts)，兼容 Excel 数值序列日期/`date1904`/`>24h` 时长，仅读 `Gameplay Online` 并跳过 `Transaction Detail` / `Stars`），附本机零泄露 CLI 预检工具 [`tools/verify-psn-xlsx-local.mjs`](tools/verify-psn-xlsx-local.mjs)；同时支持 2026 Wrap-Up 分版录入与多行批量粘贴。<br>• **Xbox / Switch & Switch 2**：支持 `.json` / `.csv` / `.txt` 与面板内多行卡片批量粘贴，强校验 `(profile, scid)` 防双计、哨兵日期拦截、Nintendo 约数不转秒数与全链路零 `unlocks`。 |
+| **四平台两阶段预览与离线导入** | 契约 `18d47f2` · `P1-P4` `a11dced`<br>面板 `766fb3f` · `P5` `7e2e886`<br>`P6` `58010a8` | 后端 [`backend/src/store/platform/mod.rs`](backend/src/store/platform/mod.rs) 与 Tauri 总枢纽 [`backend/desktop/src/platform.rs`](backend/desktop/src/platform.rs) 已开放 4 条白名单 IPC（总计 11 条）：支持 `platform_preview`（一次性 `previewToken` + 手填重叠核对 + 放弃零写盘）→ `platform_apply` 事务落盘。<br>• **Steam**：个人版通过 WinRT `PasswordVault` 本机保管 32 位官方 Key；便携版支持免 Key 在本机读取浏览器另存为的官方 Replay `.html` 离线网页或 `.json`（[`offline-batch-parsers.ts`](app/src/manual/offline-batch-parsers.ts)）。<br>• **PSN**：纯本机解压官方导出 `.xlsx`（[`xlsx-gameplay.ts`](app/src/manual/xlsx-gameplay.ts)，兼容 Excel 数值序列日期/`date1904`/`>24h` 时长，仅读 `Gameplay Online` 并跳过 `Transaction Detail` / `Stars`），附本机零泄露 CLI 预检工具 [`tools/verify-psn-xlsx-local.mjs`](tools/verify-psn-xlsx-local.mjs)；同时支持 2026 Wrap-Up 分版录入与多行批量粘贴。<br>• **Xbox / Switch & Switch 2**：支持 `.json` / `.csv` / `.txt` 与面板内多行卡片批量粘贴，强校验 `(profile, scid)` 防双计、哨兵日期拦截、Nintendo 约数不转秒数与全链路零 `unlocks`。 |
 | **Windows 交付、无障碍与回归门禁** | `R1` `dbaf064` · `Q2` `1fdb4aa`<br>`Q3` `37b50f9` · 文档 `5704cb7` / `a61f163` | [`app/src-tauri/src/preflight.rs`](app/src-tauri/src/preflight.rs) 已实现同级 `GOdyssey-Data/` 便携目录自动识别（防符号链接/联接点劫持）与 WebView2 离线无弹窗预检（缺失时写 `GOdyssey-WebView2-缺失说明.txt` 并以退出码 `3` 退出）；一键组装脚本 [`tools/stage-windows-release.ps1`](tools/stage-windows-release.ps1) 已产出 Release 候选包 `app/.checks/release-win-x64/GOdyssey.exe` 并通过 [`tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) **`12/12 PASS`**；新增全站无头 WCAG 2.2 AA 与 ARIA 巡检 [`app/scripts/check-a11y.mjs`](app/scripts/check-a11y.mjs)、玩家指南 [`docs/PLAYER_QUICKSTART.md`](docs/PLAYER_QUICKSTART.md)、异机验收与回滚手册 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 及 2027 扩充蓝图 [`docs/creative/2027-motion-audio-roadmap.md`](docs/creative/2027-motion-audio-roadmap.md)。 |
 
 ---
@@ -68,7 +76,7 @@
    - 用户本人在本机打开 `GOdyssey.exe`（建议先拷到独立测试目录配 `GOdyssey-Data/`），实测本人单个 Steam `AppID` 官方 API Key 只读预览、本人 Steam Replay `.html` 离线导入，或本人 Sony GDPR `.xlsx` 离线导入（亦可先在终端跑 `node ./tools/verify-psn-xlsx-local.mjs "<本地路径>"` 查看零落盘脱敏摘要）。
    - 若真实导出文件暴露出任何新型表头/编码边缘格式，由当班主工程（Codex 或 Antigravity）只用**脱敏结构化合成样例**补单测与兼容分支（严禁将真实个人文件写入仓库或云端上下文）。
 2. **【必做 · 异机纯净 Windows 10/11 物理双击终验签收】**（发行前唯一硬门禁）：
-   - 将 `app/.checks/GOdyssey-2026-Yearbook.zip` 在另一台无 Node.js / Rust / Python / 开发者 Key 的普通 Windows 10/11 电脑上完整解压，物理断网执行 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 第三节的 **10 分钟双击验收清单**，实跑通过后如实回填签收表（实跑前严禁代填“通过”）。
+   - 将 [README 顶部所指的便携 ZIP](README.md) 在另一台无 Node.js / Rust / Python / 开发者 Key 的普通 Windows 10/11 电脑上完整解压，物理断网执行 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 第三节的 **10 分钟双击验收清单**，实跑通过后如实回填签收表（实跑前严禁代填“通过”）。
 
 ---
 
@@ -81,7 +89,7 @@
 | **Codex 主工程总控** | Codex 会话 | 额度充裕时承担主工程复核、真实试跑边缘修复、集成终验与架构拍板。 |
 | **Antigravity 对接专员（常驻置顶）** | 独立轻量置顶会话（见侧边栏 Pin） | **只做跨端状态同步与派单路由**：读 `git log` / `git status` / 本台账，更新交接单，输出给 Codex 或新工程会话的精准接手口令，按需串行调度 `%TEMP%` 下的 OpenCode worker；**不读大源码、不改业务代码、不跑 `cargo build`**，极低额度开销常驻至 12-31。 |
 | **Antigravity 工程总控（第一棒）** | `f9c17e7a-5129-4236-9e5a-da2564b41298` | 已完成 12-25 全量冲刺集成（`9d4d6d5`..`a61f163`）；额度恢复后可继续承担重度修复或交由新工程会话接棒。 |
-| **Antigravity 艺术总监** | `866a786c-258d-4283-ba5b-6438f31b245e` | 已完成全年 12 幅 2K 原片取回、十月 `v07` 签收及 `144/144` 视觉终检。[日晷已由用户选定](docs/creative/gate-study.md)，无需重复选版。本轮未启用该会话。 |
+| **Antigravity 艺术总监** | `866a786c-258d-4283-ba5b-6438f31b245e` | 已完成全年 12 幅 2K 原片取回、十月 `v07` 签收及 `144/144` 视觉终检。[日晷已由用户选定](docs/creative/gate-study.md)，无需重复选版。[AG-1225-01 石刻复核](docs/creative/ANTIGRAVITY_REVIEW_QUEUE.md)待领取。 |
 | **OpenCode 隔离沙盒 Worker** | `opencode run --standalone --archived --auto`（`google-ai-plan/gemini-4-neon#high` 或 `gemini-4-carbon#high`） | 仅在仓库外独立临时目录（如 `%TEMP%\godyssey-oc-*`）**串行**执行可公开的最小合成任务包（关闭 stdin，单任务设超时保护），产出经主工程净机审查后再拷入仓库。试点截至 `2027-01-09`，禁止自动切付费 API。 |
 
 ### 2. 铁律提醒（任何接手方必守）

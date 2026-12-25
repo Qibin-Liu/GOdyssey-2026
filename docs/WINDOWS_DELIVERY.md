@@ -1,96 +1,100 @@
-# GOdyssey v2 Windows 便携包交付、异机双击验收与回滚手册
+# GOdyssey v2 Windows 便携包交付与异机验收
 
-2026-12-25 · 适用资产基线 [`manifests/assets.json`](../manifests/assets.json)（`releaseId: 2026-9ae071efa3f4`，31 项正式资产，`16.80 MiB / 150 MiB`）
+**异机物理双击待签收。** 每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
 
-本手册面向跨年前 Windows 候选包构建、12 项净机白名单离线体检、另一台纯净 Windows 10/11 电脑的 10 分钟物理双击验收，以及正式媒体与本机手填库的应急回滚。面向终端玩家的 3 分钟开箱说明见 [`docs/PLAYER_QUICKSTART.md`](PLAYER_QUICKSTART.md)，2027 全年动态视频与环境音乐扩充预算见 [`docs/creative/2027-motion-audio-roadmap.md`](creative/2027-motion-audio-roadmap.md)。
+- **给测试人**　只交接原始净 ZIP 和主工程另给的校验值。玩家操作见[速览卡](PLAYER_QUICKSTART.md)。禁止复制、打包或覆盖已运行的体验目录，包括 `Play-*`、个人自用目录和旧解压副本。
+- **给主工程**　第一节说明资产和本机数据边界，第二节用于核对候选。开发机只做静默检查，不启动原生窗口、不读取玩家目录、不外放。原生实测需独立机器或获准的隔离系统会话。
+- **给签收人**　要验证的是 README 选定的同一份程序。若当前包仅支持胶片进入，门心项目记为「待换包」，不能用胶片点击代签。浏览器只读预览、无头模拟和旧包原生测试均不能代替异机实测。
 
-> **验收红线与不打扰用机原则**
-> - 开发机日常复核全程走后台静默命令（[`./tools/check-quiet.ps1`](../tools/check-quiet.ps1) 与离线打包体检脚本），不主动弹出原生窗口、不抢焦点、不外放、不读取私人档案或真实凭据。
-> - **另一台无 Node.js / Rust / Python / 开发者 Key 的纯净 Windows 10/11 电脑物理双击实测，是发行前不可替代的最终签收项；未在异机实跑并填妥签收记录前，绝不标为已完成或对外发布。**
+## 一、交付内容与数据隔离
 
----
+### 1. 正式资产与普通程序的范围
 
-## 一、Windows 交付架构与运行机制
+2026-12-25 只读复核，源码基线 `480dc23`，资产版本 [`2026-9ae071efa3f4`](../manifests/assets.json)。下表是**核对时的快照**。已逐项核实 31 个稳定 ID、文件长度、SHA-256 与媒体规格，6 个 LFS 音视频均为实际内容。
 
-### 1. 单文件内嵌 44 项前端资源的 `GOdyssey.exe`
+| 范围 | 数量与原始字节 | 普通 Windows 包内的结果 |
+| --- | ---: | --- |
+| 全年月景背景 | 12 幅，8,297,788 B | 2560 × 1440 WebP，按 `media/topic-<题材>.webp` 内嵌 |
+| 胶片缩略图 | 12 幅，187,020 B | 384 × 216 WebP，按 `media/topic-<题材>-thumb.webp` 内嵌 |
+| 十月 v07 扩展 | 7 项，9,126,138 B | 独立底板、8 秒无声 H.264、1 条配乐和 4 条音效，均不在普通 EXE 中 |
+| 清单总计 | 31 项，17,610,946 B | 16.80 MiB，低于 150 MiB 预算。普通版取其中 24 项，共 8,484,808 B |
 
-- **单一可执行文件交付**：桌面主程序基于 Tauri 2 + Rust + WebView2 构建（配置见 [`app/src-tauri/tauri.conf.json`](../app/src-tauri/tauri.conf.json)），编译时将 `app/dist` 产出的 **44 个白名单前端文件**完整内嵌进单文件 `GOdyssey.exe`，运行期无需携带 `node_modules/`、外部静态资源目录、本地 HTTP 开发服务器或创作工具依赖。
-- **44 项内嵌白名单组成**（由 [`app/scripts/build.mjs`](../app/scripts/build.mjs) 与 [`app/scripts/release-media.mjs`](../app/scripts/release-media.mjs) 强校验 SHA-256）：
-  - 入口与样式脚本 **3 项**：`index.html`、`app.js`、`app.css`（构建器强制断言桌面包依赖图不含浏览器内联演示快照、不含 `tests/` 夹具、不含 `src/review/` 试演模块）。
-  - 演示画作与字体许可 **17 项**：[`app/demo-art.json`](../app/demo-art.json) 登记的 4 幅 WebP 主图、10 幅 320px 缩略图、2 款 WOFF2 离线字体及 `OFL.txt`。
-  - 2026 全年获批月景 **24 项**：从 [`manifests/assets.json`](../manifests/assets.json) 提取的 12 幅 `2560×1440` 无 EXIF/XMP 元数据 WebP 背景静帧（`media/topic-<topicId>.webp`）与 12 幅 `384×216` WebP 胶片缩略图（`media/topic-<topicId>-thumb.webp`）。
-- **跨年前声画分工与窗口权限边界**：
-  - 普通桌面版 `GOdyssey.exe` 与离线只读网页预览 [`app/preview/index.html`](../app/preview/index.html) **默认静音启动**（零自动外放、未开启前零 `AudioContext` 实例）；进入月页后用户可按需点击右上角「开启触点音效」启用 12 章 0-MB 程序化双声道微拟音（切章或切后台 `30ms` 平滑淡出），月度环境 BGM 跨年前保持静音；十月《比雨快一刀》`v07` 清锋的 8 秒静音循环视频与五条 `48 kHz` 双声道 OGG 多轨拼刀声画保留在本机独立体验程序 `GOdyssey-Experience.exe`（见[声画体验说明](frontend/experience.md)）。**`GOdyssey-Experience.exe` 与本机维护工具 `manual_backup.exe` 均不得混入普通发行包。**
-  - 主窗口仅允许随包来源 `http://tauri.localhost/` 与 `http://tauri.localhost/index.html`，禁用 DevTools、拖拽接管与打开新窗口，仅开放 [`app/src-tauri/permissions/reports.toml`](../app/src-tauri/permissions/reports.toml) 中的 **11 条本机白名单命令**（`read_demo`、`read_library`、`manual_list`、`manual_apply`、`manual_backup_status`、`manual_backup`、`manual_restore`、`platform_status`、`platform_steam_key`、`platform_preview`、`platform_apply`）。
+[构建器](../app/scripts/build.mjs)按[月景映射](../app/scripts/release-media.mjs)取上述 24 项，加上 [17 项演示画作、字体与许可](../app/demo-art.json)及 `index.html`、`app.js`、`app.css`，共 **44 个前端文件**。全年合成快照另行内嵌。普通版默认静音、可选程序化触点音效，不要求播放十月多轨声画。该效果见[独立体验说明](frontend/experience.md)，后续预算见[声画扩充计划](creative/2027-motion-audio-roadmap.md)。普通包不得附带 `GOdyssey-Experience.exe`、`manual_backup.exe`、原片、审阅包或开发工具。
 
-### 2. 数据目录双模式：标准 `%LOCALAPPDATA%\GOdyssey` vs 同目录 `GOdyssey-Data/` 便携模式
+### 2. 净 ZIP、验收副本、个人目录分别管理
 
-| 运行模式 | 触发条件 | 个人档案与快照实际落盘路径 | 适用场景与隔离特性 |
-| --- | --- | --- | --- |
-| **标准本机模式**（默认） | `GOdyssey.exe` 同级目录**不存在** `GOdyssey-Data/` 文件夹 | `%LOCALAPPDATA%\GOdyssey\profiles\p-local\` | 日常个人电脑固定使用。即使将 `GOdyssey.exe` 单独拷给朋友，也不会把本机 SQLite 个人档案一并带出。 |
-| **便携随身模式** | 启动前在 `GOdyssey.exe` 同级目录新建 `GOdyssey-Data/` 文件夹 | `<EXE所在目录>\GOdyssey-Data\profiles\p-local\` | U 盘随身携带、跨机个人自用或纯净测试机隔离验收。验收结束后删除 `GOdyssey-Data/` 即可彻底清空本轮个人测试痕迹。 |
+| 对象 | 操作边界 |
+| --- | --- |
+| 原始净 ZIP | 只读保留。应有一个顶层程序目录，内含 `GOdyssey.exe`、`OFL.txt`、`README-WINDOWS.txt`、`SHA256SUMS.txt` 和空的 `GOdyssey-Data/`。只有本次构建明确附带且有校验记录时才接受 `WebView2Loader.dll`。 |
+| 验收副本 | 每次将净 ZIP 完整解压到本机可写的全新目录。首次双击前检查 EXE 同级的 `GOdyssey-Data` 确为普通空目录。如果解压工具漏掉空目录，先核对压缩包本身有空目录项，再在新副本补建并记录。遇到非空、链接或联接点就停止，换全新目录。 |
+| 已使用的目录 | 一旦运行就按可能含私人内容处理，不改名冒充净包，不清空、覆盖、回传或重新压缩。即使 EXE 哈希未变，旁边也可能已有数据库、备注及明文备份。再次验收从原 ZIP 重新解压。 |
 
-- **惰性零建库**　两种模式下，浏览合成演示、切换 A1/A2 总览或翻看十二章都只需 `read_demo`，**不会提前创建 `profiles/p-local/`、`manual.sqlite3` 或 `library.sqlite3`**。仅在用户主动提交手填记录或确认写入平台预览后才按需建库。
-- **凭据不随便携目录拷走**：个人版在「我的报告 → 平台与导入」中若勾选保存官方 32 位 Steam Web API Key，密钥仅写入当前 Windows 登录账户的系统凭据管理器（WinRT `Windows.Security.Credentials.PasswordVault`，资源名 `GOdyssey.SteamWebApiKey`），**绝不写入 `%LOCALAPPDATA%\GOdyssey` 或 `GOdyssey-Data/` 下的任何文件**。在他人电脑或免 Key 便携场景下，请使用 Steam「免 Key 年度回顾（便携通用）」或其他本机离线导入渠道。
+[启动预检](../app/src-tauri/src/preflight.rs)优先使用 EXE 同级的普通 `GOdyssey-Data/`。个人记录落在该目录的 `profiles\p-local\` 下。**缺少整个便携目录会改用 `%LOCALAPPDATA%\GOdyssey`**，可能读到原有本机档案。检测到不可信的便携目录时禁用个人档案，保留只读演示。不要通过移走、重命名或删除现有玩家目录来测试。
 
-### 3. WebView2 Evergreen 运行时离线预检机制
+仅浏览合成演示不应创建个人库。手填保存或确认平台预览后才允许在验收副本内出现个人记录。便携目录隔离的是应用档案，不保证 Windows 或 WebView2 没有缓存。凭据保存在 Windows 账户的系统凭据管理器中，换解压目录不会隔离该账户。使用无历史凭据的专用测试账户，全程不用真实登录、Key 或个人导出文件。
 
-- **离线预检原理**：Windows 11 全系与常规更新的 Windows 10 均已内置 Microsoft Edge WebView2 Evergreen Runtime。`GOdyssey.exe` 在初始化 Tauri 窗口前执行纯本机离线预检，依次核查系统级（`HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` 及对应 64 位项）或当前用户级（`HKCU\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`）的 `pv` 版本号有效且非 `0.0.0.0`。
-- **缺失时的无打扰降级**：若目标机器为移除了 WebView2 的极端精简版系统，程序不会静默闪退，也不会弹窗抢占桌面焦点，而是在可执行文件同级目录（或有效数据目录）生成离线中文诊断文件 `GOdyssey-WebView2-缺失说明.txt`，指引用户安装微软官方 Microsoft Edge WebView2 Evergreen Runtime（x64 常青版运行时），并以返回码 `3` 安全退出。预检全程不联网自动下载安装器、不改写注册表、不创建空个人档案目录。
+### 3. WebView2 缺失时
 
----
+[宿主入口](../app/src-tauri/src/main.rs)在创建窗口前离线检查运行时安装目录与注册表。普通启动若缺少运行时，将以代码 `3` 退出，优先在 EXE 同级写入 `GOdyssey-WebView2-缺失说明.txt`，不可写时尝试有效的数据目录。记录为环境阻塞，由测试机负责人按指引准备 WebView2 Evergreen x64 后重新验收。不要在用户正在使用的桌面上补装或试跑。
 
-## 二、候选包一键构建与 12 项净机白名单体检
+## 二、主工程移交前的核对
 
-在开发机工程根目录（`D:\GOdyssey`）使用 **PowerShell 7.5+** 离线执行以下步骤。全程后台运行，不启动桌面 GUI。
+### 1. 从 README 锁定本轮净包
 
-### 1. 打包前后台静默全量回归
+以下 PowerShell 7.5+ 命令在仓库根目录运行。仅读取 README 和它指向的 ZIP，不扫描已有解压目录。将输出与本次主工程交接记录逐项比对，缺包、入口不唯一或哈希不符时停止。包内 `SHA256SUMS.txt` 不含 ZIP 自身的摘要。
+
+```powershell
+$readme = Get-Content -LiteralPath README.md -Raw -Encoding UTF8
+$links = [regex]::Matches($readme, '\[便携 ZIP\]\((app/\.checks/[A-Za-z0-9_-][A-Za-z0-9._-]*\.zip)\)')
+if ($links.Count -ne 1) { throw '请核对 README 便携 ZIP 入口' }
+$zipPath = (Get-Item -LiteralPath $links[0].Groups[1].Value -ErrorAction Stop).FullName
+"ZIP  $([IO.Path]::GetFileName($zipPath))  $((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash)"
+$archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
+try {
+    $archive.Entries | Select-Object FullName, Length
+    $exeEntry = @($archive.Entries | Where-Object Name -eq 'GOdyssey.exe')
+    if ($exeEntry.Count -ne 1) { throw '普通 EXE 数量不符' }
+    $stream = $exeEntry[0].Open()
+    try { "EXE  $($exeEntry[0].FullName)  $((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash)" }
+    finally { $stream.Dispose() }
+} finally { $archive.Dispose() }
+```
+
+**本轮交互日晷。** [GOdyssey-2026-Gateway.zip](../app/.checks/GOdyssey-2026-Gateway.zip) 共 15,145,736 B，SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`。包内 x64 EXE 为 26,440,192 B，SHA-256 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。该程序含门心按钮和悬停显影层。构建输出、组装版与解压版 EXE 摘要一致。组装及重新解压后各通过 12 项检查。异机物理双击仍待签收。
+
+**已核对的基线指纹，仅供追溯。** 基线 `480dc23` 所指日晷 ZIP 为 15,136,962 B，SHA-256 为 `dc05f05b135c2a249e3b17c15fa5ab5a4f2654e93899a35c31ab0980d51323c5`。其中 x64 EXE 为 26,383,360 B，SHA-256 为 `d2395e80daef853062fb30cd301e1d6b6e71fe577b65b63f236e4a6e25895741`。在内存中核对了全部条目 CRC、三项随包摘要、空便携目录、44 个内嵌键和对应字节，以及全年合成快照。该 EXE 包含胶片选月和日晷刻印，未含新版 `portal-entry` 按钮与 `portal-reveal` 悬停层。遇到此摘要时，第三节的门心交互仍待新版实测。
+
+### 2. 重新组装时只用新目录
+
+以下由主工程在需要构建时执行，接收现成 ZIP 的测试人跳过。组装脚本会清理已存在的输出目录。每次分配新名称，绝不将 `-OutDir` 指向交付目录、解压副本或任何个人目录。程序目录组装与压缩 ZIP 是两个步骤。
 
 ```powershell
 git status --short --branch
 git lfs status
 ./tools/check-quiet.ps1 -Backend -UI
-```
-
-确认契约、平台合成与导入契约、TypeScript 类型与前端单测（含 32 组对抗证据与时区边界向量）、Rust 工作区测试，以及 **7 套**断网无头静音 Edge 回归（演示、手填、月报、备份、12 个月景与 72 组触点布局、四平台离线 `.html`/`.xlsx`/批量粘贴预览导入、全站 WCAG 2.2 AA 对比度与 ARIA 无障碍巡检）全部通过。
-
-### 2. 一键构建并归集 Windows 候选包
-
-运行 `./tools/stage-windows-release.ps1` 构建 44 项白名单前端与 Release 版 `GOdyssey.exe`，归集至干净候选目录并自动触发白名单体检：
-
-```powershell
-# 每次使用新的空目录，保留交付过的程序和用过的档案
-pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir ./app/.checks/Yearbook-Rebuild -PortableDataFolder
-```
-
-**可选的发行版前端检查**　在同一份源码上完成 Release 构建后，可运行下面的命令。全程断网、静音，无原生窗口。自动回顾按真实时间播放，单是十二章就需要约 108 秒。
-
-```powershell
+if (-not $?) { throw '静默回归失败' }
+$stage = Join-Path (Resolve-Path ./app) ('.checks/Stage-' + [guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $stage) { throw '输出位置已占用' }
+pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir $stage -PortableDataFolder
+if ($LASTEXITCODE -ne 0) { throw '组装失败' }
 ./tools/check-quiet.ps1 -ReleaseUI
-Get-FileHash -Algorithm SHA256 -LiteralPath ./app/.checks/Yearbook-Rebuild/GOdyssey.exe
+if (-not $?) { throw '发行版前端检查失败' }
+Get-FileHash -LiteralPath (Join-Path $stage 'GOdyssey.exe') -Algorithm SHA256
 ```
 
-- [检查脚本](../app/scripts/check-release-ui.mjs)用临时目录重新构建桌面前端，核对 Cargo 输出 `app/src-tauri/target/release/godyssey-demo.exe` 内的 44 个资源键、文件内容与全年合成快照。需要把输出的 EXE 哈希与要交付的文件比对，尤其是手动指定 `-ExeSource` 或复用旧目录时。双月版、内容过期或缺件会在加载页面前被拒绝。
-- 脚本只把与白名单匹配的字节交给无头 Edge。沿用随包页面的来源与内容安全策略，在内存里模拟四条只读命令，核对 12 幅 2K 月景、快速翻月、返回位置、两种档案的相互隔离，以及最小窗口从一月到片尾的自动播放。
-- 这项检查依赖当前不压缩前端资源的构建配置及 Tauri 对 HTML 的序列化方式。打包方式变更后应复核比对规则。实机 WebView2 加载、本机 IPC 和跨机双击仍按下文单独验收。
+[发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、44 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
 
-> **防污染提醒**：切勿在待发行的候选包目录内直接双击试跑并写入「我的报告」，以免在候选包内生成 `GOdyssey-Data/`、`profiles/` 或 `*.sqlite3*` 导致净机体检拦截。本机冒烟请将候选包复制到 `%TEMP%` 下的独立临时目录进行。
+### 3. 组装后和解压后都要做 12 项体检
 
-### 3. 执行 12 项净机白名单离线体检
-
-移交压缩或拷入 U 盘前，对候选包目录显式执行 [`./tools/check-release-bundle.ps1`](../tools/check-release-bundle.ps1)（可将报告输出至候选目录**外部**留档）：
+用 [check-release-bundle.ps1](../tools/check-release-bundle.ps1) 先检查 `$stage`。压缩时保留空便携目录。再把本轮 ZIP 解压到全新隔离位置，将 `$bundle` 指向其中直接包含 EXE 的目录，重复下列检查。两次均需 `12/12 PASS` 和退出码 `0`。不要把使用过的目录送检。若需 `-ReportPath`，报告放在被检目录外。
 
 ```powershell
-pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
-  -BundleDir ./app/.checks/Yearbook-Rebuild `
-  -MaxMediaBytes 157286400 `
-  -MaxTotalBytes 262144000 `
-  -ReportPath "$env:TEMP\godyssey-release-bundle-check.json"
+$bundle = $stage  # 第二次改为新解压副本中 EXE 所在目录
+pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir $bundle -MaxMediaBytes 157286400 -MaxTotalBytes 262144000
+if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 ```
 
-（若 `./tools/stage-windows-release.ps1` 指定了自定义输出目录，请将 `-BundleDir` 替换为实际候选包路径；注意 `-ReportPath` 严禁指向被检候选包目录内部。）
-
-**放行标准：12 项检查必须 `12/12 PASS`（退出码 `0`）**；任一项为 `FAIL`（退出码 `1`）或参数/路径异常（退出码 `2`）均禁止移交：
+文件及预算体检不会代替压缩包完整性验证。对照第一节检查唯一顶层目录、文件名、空目录和多余文件，逐项核对 `SHA256SUMS.txt` 中除该清单自身以外的所有随包文件。新旧包不能混用。**本次文档复核未重建、解压或运行程序。**
 
 | 序号 | 检查 ID | 放行条件 |
 | --- | --- | --- |
@@ -98,100 +102,84 @@ pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
 | 2 | `NO_SQLITE_OR_BACKUP` | 零 `*.sqlite3*`、`*.db`、`*.godyssey-backup*`、`.godyssey-*.part*` 及含 `SQLite format 3\0` 魔数头的文件。 |
 | 3 | `NO_PLAYER_PROFILES` | 零 `profiles/`、`user-data/`、`local-tools/` 目录，且不含 `manual_backup.exe`、`GOdyssey-Experience.exe` 或玩家快照夹具。 |
 | 4 | `NO_ENV_OR_KEY_FILES` | 零 `.env*`、私钥证书（`*.pem`、`*.key`、`*.pfx` 等）及 `credentials.*` / `secrets.*` / `tokens.*` / `cookies.*`。 |
-| 5 | `NO_SUSPECTED_SECRETS` | 文本与 `.exe`/`.dll`（UTF-8 + UTF-16LE）中零私钥块、API Key、Steam Web API Key、PSN `npsso` 或 Bearer 令牌。 |
+| 5 | `NO_SUSPECTED_SECRETS` | 文本与 `.exe`、`.dll` 未命中脚本识别的私钥、API Key、`npsso` 或 Bearer 令牌模式。 |
 | 6 | `NO_GIT_LFS_POINTERS` | 零 `version https://git-lfs.github.com/spec/v1` 未拉取指针文件或可执行文件内嵌指针文本。 |
 | 7 | `NO_RAW_OR_REVIEW_DIRS` | 零 `assets_raw/`、`assets_review/`、`.checks/`、`pipeline-check/` 目录或路径引用残留。 |
 | 8 | `NO_REVIEW_MODULES` | 零 `src/review/`、`localReview`、`墨雨试演`、`B-plate.webp`、`rain-loop.mp4`、`fixture-only`、`__archiveHarness` 等试演/测试夹具标记。 |
 | 9 | `WHITELIST_CLEANLINESS` | 零 `.git`、`node_modules`、`target`、`tools`、`tests` 目录，且所有文件均在净机白名单扩展名内（拒绝 `.pdb`、`.log`、`.ts`、`.rs`、`.ps1` 等）。 |
-| 10 | `RELEASE_MANIFEST_INTEGRITY` | 若附带独立 `manifests/assets.json`，`schemaVersion === 1`、`scope === "release"`、`releaseEligible === true` 且全部稳定资产字节数与 SHA-256 自洽。 |
-| 11 | `MEDIA_BUDGET` | 包内媒体体积 ≤ `150.00 MiB`（`157,286,400 B`；当前正式清单 31 项总计 `16.80 MiB`）。 |
-| 12 | `TOTAL_BUDGET` | 候选包总体积 ≤ `250.00 MiB`（`262,144,000 B`）。 |
+| 10 | `RELEASE_MANIFEST_INTEGRITY` | 附带独立 `manifests/assets.json` 时，核对 schema、发行资格、长度和 SHA-256。普通包没有外置清单，因此另核对 EXE 内嵌字节。 |
+| 11 | `MEDIA_BUDGET` | 可单独识别的媒体文件 ≤ 150 MiB。普通包的这项读数为 0，内嵌媒体计入 EXE 体积。第一节另列完整清单预算。 |
+| 12 | `TOTAL_BUDGET` | 解压后全部文件合计 ≤ 250 MiB（262,144,000 B）。 |
 
 ---
 
-## 三、异机（纯净 Windows 10/11）10 分钟双击验收清单
+## 三、异机 Windows 10/11 x64 十分钟双击验收（待签收）
 
-### 测试机前置条件
+### 计时前
 
-1. **纯净环境**：另一台未安装 Node.js、Rust、Python、FFmpeg、Git / Git LFS，未配置任何开发环境变量或 Steam Web API Key 的普通 Windows 10（22H2 及以上）或 Windows 11 电脑。
-2. **物理断网与便携隔离**：将通过 `12/12 PASS` 体检的候选包拷入目标机本地普通目录（如桌面 `GOdyssey-Verify\`），在 `GOdyssey.exe` 同级新建空文件夹 `GOdyssey-Data/`，并**断开 Wi-Fi 与有线网络**，全程离线验证。
+- [ ] 在另一台 Windows 10 22H2 或 Windows 11 x64 普通电脑上，用独立测试账户。要有 WebView2 Evergreen，无需开发环境、游戏平台账号或 Key。先准备原始 ZIP、独立传递的摘要和本轮体检结果，再断开有线和无线网络。
+- [ ] 在测试机用 `Get-FileHash -LiteralPath '<本轮 ZIP 文件>' -Algorithm SHA256` 核对 ZIP。按第一节解压，核对 EXE 及其余文件的摘要、空便携目录。只在这个新副本上运行。若缺少交接记录、摘要不符或出现意外文件，先停测。
+- [ ] 全程使用内置合成演示和下列虚构记录。不开启声音，不登录、不选真实导出文件、不接入平台。若看到任何既有个人记录，立即停止，不浏览、不截图、不覆盖。
 
-### 10 分钟逐项双击核对步骤
+### 0–2 分钟 · 1　日晷选月、悬停与穿门
 
-#### 第 0–2 分钟 · 步骤 1：首次演示基准与惰性零建库
+- [ ] **开场**　双击 `GOdyssey.exe`，应直接进入 A1 沉浸总览，默认窗口 `1280×720`。一月选中，全年 29 款、594 小时、177 项已知解锁。分平台为 Steam 219、Switch 118、PSN 140、Xbox 117 小时。无命令行黑框、联网报错或自动外放。
+- [ ] **选月**　指针移到三月胶片，只悬停。三月胶片选中，日晷仅三月刻印点亮，石门内换成三月画面，仍在总览。
+- [ ] **悬停门心**　从胶片移到石门内椭圆的正中央，不按键。约一秒内雾气渐退、三月画面变清晰，月份不变、没有跳页。
+- [ ] **移开**　移至门外且不碰胶片或按钮的空白处。约一秒内复雾，三月仍选中。再快速划入划出一次，不应卡在清晰态或误入章节。若用过键盘，先将焦点移出门心。
+- [ ] **穿门**　重新悬停门心，保持指针不动按一次 `→`。画面和唯一亮印应一起切到四月，无三月残影。**单击门心一次**，应从门心向前推进，直接进入四月，无白屏、重复跳转或错月。把指针移到空白处，按一次 `Esc`，应回到四月胶片，门内复雾。
+- [ ] **对照**　按 `2` 切 A2 典藏版，胶片可以进入并返回，按 `1` 切回 A1。A2 不要求门心。A1 若只有胶片可进入，先核对 EXE 摘要，旧版标「待换包」，新版标「阻塞」。
 
-- [ ] 双击 `GOdyssey.exe`，无命令行黑框闪烁、无联网报错，直接打开 `1280×720` 主窗口进入年度总览（默认 A1 沉浸，按键盘 `1`、`2` 可在 A1 沉浸与 A2 典藏间切换）。
-- [ ] 核对全年合成演示的 **29 款游戏、594 小时、177 项已知解锁**，Steam 219 小时、Switch 118 小时、PSN 140 小时、Xbox 117 小时。首次选中一月，十二张胶片都能到达。
-- [ ] 选三月预览石门内的画面，进入三月再翻到十二月。按 Esc 返回后应选中十二月。打开「年度足迹」，从《潮汐之外》跳转到八月。系统开启减少动效时应即时切换。
-- [ ] 点击进入 **8 月**：核对 **9 款、86 小时**，月度主角《潮汐之外》**38 小时、16 项成就**（5 月 6 日至 8 月 8 日重返间隔 94 天）。
-- [ ] 翻到 **9 月**：核对 **6 款、41 小时**，月度主角《长风原野》**19 小时、游玩 12 天**，Switch 2 主角**隐藏成就栏**。
-- [ ] 打开资源管理器查看 `GOdyssey-Data/`：确认仅浏览演示期间目录仍为空，未生成 `profiles/` 或任何 `.sqlite3` 文件。
+在支持视图转场的 WebView2、宽度大于 900 CSS 像素且动效开启时核对穿门动画。减少动效时渐清、复雾和切页应直接完成。窄窗或不支持视图转场时可退回胶片过渡。记录实际条件，不改机器设置，未看到的动效另列待验。
 
-#### 第 2–4 分钟 · 步骤 2：12 个月 2K 画卷、三母版与窄窗排版
+### 2–4 分钟 · 2　月报与画面
 
-- [ ] 在 8 月章节右上角点击当前主题按钮「五塔传声」，在面板中依次切换 2026 全年 12 个自然月 2K 画卷，确认实图清晰无破图、**默认静音启动无自动外放**（点击右上角「开启触点音效」可按需试听轻拟音，再点「关闭触点音效」立即恢复静音）：
-  - **01 月《乐园照常营业》**（暗夜叠字 + 「松开气球」轻触点）；
-  - **03 月《再贪一层》**（浅色画卷深墨配色 + 左上对齐避让左下五张底牌 + 点击「收起剑牌」无残边分层收牌并巡览五张底牌文案）；
-  - **11 月《日落调频》**（左右分栏母版 + 切换 FM 89.4 / FM 96.8 / FM 104.2 三个电台频道，刻度指针移动且插画无全图色相偏色，右侧下方动态留出字幕坞）；
-  - **12 月《十二声开饭》**（盘心枢纽展开盘沿十二道小食钟点回看）。
-- [ ] 核对舞台与数据隔离：切换任意 Topic 前后，左侧《潮汐之外》、38 小时、16 项成就与故事文案逐字不变；点击「恢复本月默认」仅重置当前月份手选。
-- [ ] 按 `M` 键依次切换「完整 → 简版 → 纯画面」（按 `Esc` 退出纯画面），并将窗口缩窄至最小尺寸 `960×600`（及最大化/高 DPI 缩放），确认文案、底栏与触点字幕均不压盖插画核心主体。
+- [ ] 从「年度足迹」点《潮汐之外》进入八月。应有 9 款、86 小时，主角 38 小时、16 项成就。换主题看三月、十月、十一月、十二月，画面清晰且统计不变。「恢复本月默认」回到八月《五塔传声》。普通版十月只验静帧。
+- [ ] 按 `M` 看简版、纯画面，按 `Esc` 退出纯画面。缩至 `960×600` 检查正文、底栏与字幕不重叠，再恢复窗口。翻到九月，应有 6 款、41 小时，《长风原野》19 小时、12 天，Switch 2 隐藏成就栏。
+- [ ] 返回总览。仅检查本次验收副本的 `GOdyssey-Data/`，此时应无 `profiles/` 或数据库。
 
-#### 第 4–6 分钟 · 步骤 3：手动补录「时长未知」与备份恢复回退
+### 4–6 分钟 · 3　手填与还原
 
-- [ ] 返回年度总览，点击 **「我的报告」** 进入本机个人视图（此时 `GOdyssey-Data/` 仍未强制写入记录），点击 **「手动补录」**。
-- [ ] 按**月**新建一条 `2026-03` 虚构作品（如《测试灯塔》，设备 `PC`，来源 `本地自填`），勾选 **「时长未知（仅记本月足迹）」** 并保存：确认生成 2026 年 3 月章节，页面仅展示本月足迹而不显示 `0 小时`；再按月补录一条明确 `0` 分钟记录，确认明确零值正常保留显示。
-- [ ] 点击顶栏 **「备份与恢复」** → 点击 **「保存固定还原点」** → **「确认保存」**，看到固定还原点建立成功提示后关闭对话框。
-- [ ] 点击顶栏 **「管理记录」**，将《测试灯塔》编辑修改为 `90` 分钟并保存，确认 3 月月报更新为已知时长（1 小时 30 分钟）；顶栏出现「撤销上一步」按钮。
-- [ ] 再次打开 **「备份与恢复」**，在可用还原点列表中找到刚才的固定还原点，点击 **「恢复」** → **「确认整库恢复」**，确认《测试灯塔》退回「时长未知」状态。
-- [ ] 再次打开 **「备份与恢复」**，在可用还原点列表中点击 **「回到恢复前」** → **「确认回到恢复前」**，确认 `90` 分钟修改状态无损找回。
+- [ ] 「我的报告 → 手动补录」按月填 `2026-03`，设备 PC、来源本地自填。《测试灯塔》勾「时长未知」后保存，足迹不能显示成零小时。再填《测试零点》明确 0 分钟，保留零值。
+- [ ] 「备份与恢复 → 保存固定还原点 → 确认保存」。在「管理记录」把《测试灯塔》改为 90 分钟并保存。回到固定还原点，点「恢复 → 确认整库恢复」，应恢复未知。再点「回到恢复前 → 确认回到恢复前」，应找回 90 分钟。
 
-#### 第 6–8 分钟 · 步骤 4：四平台两阶段预览、放弃与确认入库
+### 6–8 分钟 · 4　两阶段导入
 
-- [ ] 在「我的报告」顶栏点击 **「平台与导入」**，确认四个标签页显示为 `Steam`、`PSN`、`Xbox`、`Switch / Switch 2`。
-- [ ] **演练放弃预览零写入**：在 `Steam` 页保持默认的「免 Key 年度回顾（便携通用）」，直接点击 **「生成内存预览」** 进入「核对平台预览差异」页，再点击 **「放弃预览」** 并关闭弹窗，确认个人报告没有新增任何 Steam 月份或占比记录。
-- [ ] **演练确认入库与规则拦截**：再次打开 **「平台与导入」**，切换到 `Switch / Switch 2` 页，填写虚构作品名称 `测试果园`、设备选 `Switch 2`、精确累计分钟留空、官方约数提示填 `至少 50 小时`、活跃打卡日期填 `2026-09-03, 2026-09-05`，点击 **「生成内存预览」**；核对预览页提示「Nintendo 来源按契约隐藏且不写入系统成就」且未虚构秒数，点击 **「确认写入本机档案」**，确认 2026 年 9 月个人报告出现《测试果园》活跃 2 天足迹且无成就栏。
-- [ ] （可选加验）在 `Xbox` 页填入虚构作品与解锁时刻留空的成就代号（模拟 Xbox 360 离线成就），点 **「生成内存预览」** 核对「有日期解锁 0 项 · 无时刻仅计生涯 1 项」后点 **「放弃预览」**；若携带了**脱敏合成** `.xlsx` 夹具（严禁在未授权测试机拷入玩家真实个人导出原件），可在 `PSN` 页选择该合成文件核对自动解析 `Gameplay Online` 并提示跳过 `Transaction Detail` / `Stars`。
+打开「平台与导入」后保持在离线导入方式。不要选择个人版官方直连，选择直连会检查 Windows 凭据保存状态。全程只用合成数据。
 
-#### 第 8–10 分钟 · 步骤 5：断网离线重开与演示隔离
+- [ ] 核对 Steam、PSN、Xbox、Switch / Switch 2 四个页签。选 Steam「免 Key 年度回顾」，仅手填合成占比 `2026-08: 60`、`2026-12: 40`，每月一行。点「生成内存预览」，只展示占比，不折成小时。点「放弃预览」，个人报告无新增 Steam 记录。
+- [ ] Switch / Switch 2 填《测试果园》，选 Switch 2。精确分钟与单日记录留空，约数填「至少 50 小时」，活跃日填 `2026-09-03, 2026-09-05`。点「生成内存预览」，核对后点「确认写入本机档案」。九月只记活跃 2 天，不推算精确时长，无成就栏。
 
-- [ ] 保持物理断网，完全关闭 `GOdyssey.exe` 窗口并重新双击启动。
-- [ ] 确认重启后默认仍展示 **29 款、594 小时**只读合成演示，个人补录的《测试灯塔》与《测试果园》未混入演示视图。
-- [ ] 点击 **「我的报告」**，确认断网下秒开刚才保存的 `2026` 年与 `生涯` 范围数据（含 3 月 90 分钟手填与 9 月 Switch 2 活跃足迹）；点击右上角 **「切回演示」** 可随时返回合成演示。
-- [ ] 关闭 `GOdyssey.exe`：检查系统托盘与任务管理器无驻留后台进程；若本轮为测试机验收，删除 `GOdyssey-Data/` 目录确认无残留个人档案。
+### 8–10 分钟 · 5　离线重开与隔离
 
-### 异机物理双击终验签收表（实跑前请保持待签收）
+- [ ] 关闭后断网重开同一验收副本，演示仍为 29 款、594 小时、177 项已知解锁。「我的报告」三月仍有 90 分钟，若第 4 步已提交，九月仍有 2 天足迹。切回演示，个人测试作品不得出现。
+- [ ] 正常关闭，确认程序退出。该解压目录现已使用，仅留在测试机，不随记录回传。只交接下表中的非个人结论。
 
-| 核验项 | 实测记录（待真机实跑后如实填写） |
+**可另行加验**　A1 用 `Tab` 聚焦门心后按 `Enter` 进入，检查回到对应胶片。连续回顾从一月到片尾，逐月查十二幅画面与缩略图。另用合成输入检查 PSN、Xbox 的预览与放弃，详见[四平台首验卡](platforms/FIRST_CHECK.md)。未实测的项目单独留空。
+
+### 异机签收记录（每个 ZIP 独立填写）
+
+| 项目 | 结果 |
 | --- | --- |
-| 验收日期与签收人 | _待异机实跑签收_ |
-| 目标机器 Windows 版本与系统架构 | _待填写（如 Windows 11 24H2 x64，确认无 Node / Rust / Python / Key）_ |
-| 目标机器 WebView2 Evergreen 版本 | _待填写_ |
-| 候选包 SHA-256 与 `check-release-bundle` 结果 | _待填写（须 `12/12 PASS`）_ |
-| 步骤 1–5 实测结论与阻断项 | _待异机实跑后逐项勾选，未实跑前禁止填「通过」_ |
+| 日期、Windows 版本、WebView2 版本、窗口大小、缩放和动效 | 待填写 |
+| README 对应的 ZIP 文件名、ZIP 与 EXE 各自的 SHA-256 | 待填写 |
+| 原包与空目录检查、组装和解压两次 12 项体检 | 待填写 |
+| 1　选月 / 渐清 / 移开复雾 / 换月 / 单击穿门 / Esc 返回 / A2 | 逐项待验 |
+| 2　八九月、主题与零建库 | 待验 |
+| 3　未知、零值、还原与撤回 | 待验 |
+| 4　放弃与写入 | 待验 |
+| 5　离线重开与隔离 | 待验 |
+| 复现步骤、降级原因、待补验项与放行结论 | **未签收** |
 
 ---
 
 ## 四、应急回滚手册
 
-### 1. 正式媒体清单与 2K 资产一键回滚（开发机）
+### 1. 正式媒体清单与 2K 资产回滚（仅主工程）
 
-若打包复核或异机验收发现某幅正式 2K 媒体存在视觉瑕疵、需要退回上一版已批准清单或退回矢量占位状态，可在开发机工程根目录直接调用 [`tools/asset-pipeline/promote-2026.mjs`](../tools/asset-pipeline/promote-2026.mjs) 的原子回滚命令（快照默认保存在 `assets_review/pipeline-check/snapshots/`）：
+发现素材错误先暂停移交，保留失败包的指纹与复现条件。仅由主工程确认回滚目标后，在开发机使用 [promote-2026.mjs](../tools/asset-pipeline/promote-2026.mjs)。`--rollback` 使用最近一次晋升前快照，指定旧快照时用 `--rollback --snapshot "<snapshotId>"`，两者择一。不得在测试机或玩家目录操作。
 
-```powershell
-# 1. 一键回滚至 latest.json 指向的最近一次晋升前状态，并全量复验 SHA-256
-node ./tools/asset-pipeline/promote-2026.mjs --rollback
-
-# （可选）回滚至指定历史快照 ID
-node ./tools/asset-pipeline/promote-2026.mjs --rollback --snapshot "<snapshotId>"
-
-# 2. 重新构建前端与桌面候选包，并复跑静默检查与白名单体检
-./tools/check-quiet.ps1 -UI
-pwsh -NoProfile -File ./tools/stage-windows-release.ps1
-```
-
-- **回滚安全机制**：`--rollback` 执行前会先核对快照目录内备份清单与全部备份资产的字节数及 SHA-256（若备份损坏立即以 `SNAPSHOT_INTEGRITY_FAILED` 退出码 `2` 中止，绝不破坏当前工作区）；通过后依次原子恢复旧资产文件、原子恢复 [`manifests/assets.json`](../manifests/assets.json)、清理本次晋升新增的文件与空目录，最后再次全量复验磁盘哈希并在快照目录写入 `rollback-receipt.json`。
-- **前端自动降级保护**：若回滚至晋升前的空正式清单（`assets: []`），重新构建后的桌面版与只读预览会自动退回 12 个自然月轻量矢量占位组件（`TopicPlaceholder`），不会影响任何玩家统计、手填记录或四平台快照读取。
+工具在恢复前校验快照内的清单、文件长度与 SHA-256。校验失败时停止，检查 `SNAPSHOT_INTEGRITY_FAILED`。恢复后复核清单、磁盘哈希和 `rollback-receipt.json`。若退回空正式清单，月景为矢量占位，不能按本轮 2K 资产签收。按第二节分配全新输出目录、重建、体检，更新 README 入口后再做第三节。
 
 ### 2. 本机手填库误恢复、异常或跨版升级回退（玩家机 / 测试机）
 
@@ -208,8 +196,8 @@ pwsh -NoProfile -File ./tools/stage-windows-release.ps1
    - 若需从该独立文件找回升级前内容，请先完全退出 `GOdyssey.exe`，使用与当前桌面版本配套的本机维护工具 `manual_backup.exe`（不随发行包分发）先预览核对、再恢复至空白新根目录（已升级的 v2 库不能交回旧版程序直接打开）：
      ```powershell
      $tool = '<配套新版 manual_backup.exe 完整路径>'
-     $backup = "$env:LOCALAPPDATA\GOdyssey\profiles\p-local\manual.before-v2\r3.godyssey-backup"
-     $targetRoot = "$env:LOCALAPPDATA\GOdyssey-Recovered"
+     $backup = '<本人已核对的独立备份完整路径，按原档案所在模式选择>'
+     $targetRoot = '<全新空白恢复根目录，不能指向现有档案或交付目录>'
      $preview = & $tool $targetRoot local preview $backup | ConvertFrom-Json
      $preview | Select-Object primary, currentEntries, backupRevision, backupEntries, canUndo
      # 核对无误后显式确认恢复：

@@ -4,7 +4,9 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
-**2026 全年体验版 · 日晷**　[Windows x64 程序](app/.checks/Play-Sundial/GOdyssey-2026-Sundial/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Sundial.zip) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。沉浸版从一月开场，移到胶片上会点亮日晷刻印，透过海雾可看见月景。点击胶片穿过石门，按 Esc 返回。典藏版沿用胶片转场。点「年度足迹」可按作品跳转，点「连续回顾」从头看完十二章。个人报告只显示有记录的月份。
+**2026 全年体验版 · 交互日晷**　[Windows x64 程序](app/.checks/Play-Gateway/GOdyssey-2026-Gateway/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Gateway.zip) · [15 秒穿门演示](app/.checks/art-renders/portal-in-action.mp4) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。分享请用原始 ZIP，保留旧版体验目录。
+
+沉浸版从一月开场。悬停胶片或按左右键选月，对应的石刻会亮起。把鼠标移入石门，雾散开后能看清月景。移开会复雾，单击门心即可进入，无需等雾散完。按 Esc 回到刚才选中的月份。也可以直接点胶片，典藏版沿用胶片转场。「年度足迹」可按作品跳转，「连续回顾」可从头看完十二章。个人报告只显示有记录的月份。
 
 **2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
 
