@@ -12,7 +12,7 @@
 
 ## 看什么
 
-默认进入 A1 沉浸，选中八月。鼠标移到胶片、按左右方向键或点两端箭头可换月。点击胶片或「进入」打开章节。按 Esc 或点「年度总览」返回，保持当前月和总览主题。总览支持 1、2 切换沉浸和典藏。
+普通版默认进入 A1 沉浸，选中一月。鼠标移到胶片、按左右方向键或点两端箭头可换月。石门里的月景会随选择变化。点击胶片或「进入」打开章节，按 Esc 或点「年度总览」返回当前月。按 1、2 切换沉浸和典藏。「年度足迹」按全年时长排序，29 款游戏共 77 个可跳转的月份入口。
 
 在演示或个人年度页点「连续回顾」，按已有记录顺序每月看 9 秒。按 M 切换完整、简版与纯画面。选「日落调频」后可点「换台」或按回车、空格触发换景，月景均为静音插画。生涯累计数据不参与播放，个人报告只使用自己的章节。
 
@@ -20,11 +20,12 @@
 
 | 范围 | 已核对的数据 |
 | --- | --- |
-| 2026 年 8 月、9 月小计 | 10 款游戏，127 小时。Steam 56 h、Switch 31 h、PSN 22 h、Xbox 18 h |
+| 普通版 2026 全年 | 29 款游戏，594 小时，177 项已知解锁。Steam 219 h、Switch 118 h、PSN 140 h、Xbox 117 h |
+| 独立试演 8 月、9 月小计 | 10 款游戏，127 小时。Steam 56 h、Switch 31 h、PSN 22 h、Xbox 18 h |
 | 8 月 | 9 款、86 小时。《潮汐之外》38 小时，该作解锁 16 项。5 月 6 日到 8 月 8 日相隔 94 天 |
 | 9 月 | 6 款、41 小时。《长风原野》9 月 3 日首玩，19 小时、游玩 12 天。Switch 2 不显示成就 |
 
-演示只有八、九月有完整的月时长。5 月的日期证据只用于核实重返。演示的月页「查看全部」可预填个人补录月份，演示记录本身始终只读。
+普通桌面版由 Rust 内嵌[全年合成快照](../contracts/annual.synthetic.json)。只读预览与隔离测试页从同一文件构建。五月的 85 分钟只计一次，跨月日期证据只核实重返。月页「查看全部」可预填个人补录月份，演示记录始终只读。独立声画试演保留[双月回归样本](../contracts/example.synthetic.json)。
 
 ## 静默验收
 
@@ -53,7 +54,7 @@ cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 npm run test:outputs
 ```
 
-- `npm run preview` 用 [preview.tsx](../../app/src/preview.tsx) 将[合成快照](../contracts/example.synthetic.json)内联到浏览器入口。构建会检查个人报告的运行模块未进入只读预览。可双击 `preview/index.html`，也可直接在离线浏览器中打开。
+- `npm run preview` 用 [preview.tsx](../../app/src/preview.tsx) 将[全年合成快照](../contracts/annual.synthetic.json)内联到浏览器入口。构建会检查个人报告的运行模块未进入只读预览。可双击 `preview/index.html`，也可直接在离线浏览器中打开。
 - `npm run build` 只构建桌面前端。构建器校验演示媒体的 SHA-256 和文件白名单，并确认桌面 JS 依赖图中没有浏览器快照。单独打开 `dist/index.html` 应显示读取失败。
 - `npm run desktop` 先构建桌面前端，再用独立的 [Cargo.toml](../../app/src-tauri/Cargo.toml) 与锁文件生成调试 EXE。只通过本地路径依赖 [godyssey-desktop](../../backend/desktop/README.md)。未开启安装包构建。
 - `npm run test:desktop` 构建桌面程序和隔离测试程序，先走只读演示，再用独立临时档案测补录和关联。`npm run test:outputs` 检查普通 EXE 与两个前端目录中的测试标记。

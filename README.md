@@ -4,6 +4,8 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
+**2026 全年体验版**　[Windows x64 程序](app/.checks/Play-2026/GOdyssey-2026-Yearbook/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Yearbook.zip) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。沉浸版从一月开场，移动到胶片可透过石门看到月景。点「年度足迹」可以按作品跳转，点「连续回顾」从头看完十二章。个人报告仍然只显示有记录的月份。
+
 **2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
 
 **2026-12-24 联调进展**　[Windows 隔离测试版](docs/frontend/manual-entry.md)已支持按日或月勾选「时长未知」，完成跨版本恢复、回退和撤销验证。可用[临时合成预览](app/.checks/manual/index.html)试填，刷新后清空。
@@ -42,13 +44,13 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 | 负责人 | 本轮写入范围 | 首个可验收结果 |
 | --- | --- | --- |
-| 前端与交互架构师 | `app/`、`docs/frontend/` | Windows 宿主调用 `read_demo`，可从 A1、A2 进入八月和九月，再返回原选月。浏览器预览和桌面实测分开记录。 |
+| 前端与交互架构师 | `app/`、`docs/frontend/` | Windows 宿主调用 `read_demo`，可从 A1、A2 进入十二个月，再返回当前月。浏览器预览和桌面实测分开记录。 |
 | 后端架构师 | `backend/`、`docs/backend/` | 为桌面读取命令提供七种情形的合成响应，用测试核对实际序列化结果。覆盖未绑定、空档案、就绪、部分来源失败、旧版可读、副本恢复和不可用。 |
 | 多平台数据接入可行性专题 | `docs/platforms/` | 优先核对 Steam Web API、历年 Replay、PSN 个人数据导出和限时年度回顾，同轮覆盖 Xbox 和 Nintendo Switch / Switch 2。分别判断补历史、持续同步和手填的可行性。 |
 | 艺术总监 | `docs/creative/ink-rain/` | 根据[十月声画试演](assets_review/ink-rain-v01/index.html)三稿交付安全区、倒月交互坐标、动作时序、声音和无障碍回退方案。保留候选状态。 |
 | 资产工程负责人 | `tools/asset-pipeline/`、`manifests/`、`docs/media/`、`assets_review/pipeline-check/` | 只读检查已有候选，生成缩略图、媒体规格与校验报告。试演资源与可发行资产分开管理。 |
 
-**集成检查**　以[合成快照](docs/contracts/example.synthetic.json)为准。八月 9 款、86 小时，主角 38 小时、16 项解锁。九月 6 款、41 小时，主角 19 小时、游玩 12 天，隐藏成就。127 小时只表示这两个月的合计。十月《比雨快一刀》单独验收声画，不能据此添加十月游玩记录。候选素材不随正式版本发布。
+**集成检查**　普通版与预览使用[全年合成快照](docs/contracts/annual.synthetic.json)，共 29 款、594 小时、177 项已知解锁。用 `node tools/generate-annual.mjs` 校验可复现性，确认数据改动后加 `--write` 重建。独立声画试演与旧契约继续使用[双月样例](docs/contracts/example.synthetic.json)，127 小时只表示八月和九月的合计。十月主角《夜雨断桥》来自演示游玩记录，独立声画的《比雨快一刀》不参与统计。
 
 ## 接手入口
 
@@ -85,4 +87,4 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 1. **四平台本机核验**　在「我的报告 → 平台与导入」通过「生成内存预览」（或 Steam 官方 API 页「只读拉取并预览」）先核对差异与手填重叠，确认无误再点「确认写入本机档案」，或点「放弃预览」无痕退出。真实账号请求与个人导出文件读取仅在玩家本人于本机主动操作并按[首轮核验卡](docs/platforms/FIRST_CHECK.md)确认范围后执行。
 2. **月报、2K 舞台与声画分工**　桌面与只读预览已内嵌 24 项正式 2K 月景与缩略图，固定同一份月报切换 12 个 Topic 并恢复本月默认，故事、主角和数据保持一致，必要时可点右上角「切回演示」。跨年前普通版月页维持静音，十月 `v07` 清锋完整多轨拼刀声画在独立 `GOdyssey-Experience.exe` 验收。
 3. **版本管理与净机白名单**　本地 Git 和 LFS 已初始化，候选包移交前须通过 [`./tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) 的 12 项净机白名单离线体检（拦截 `.sqlite3*`、`profiles/`、凭据密钥、LFS 指针、原片与审阅试演残留，核验 `150 MiB` 媒体预算）。每个里程碑核对工作区、暂存内容与 LFS 状态后再按模块提交。
-4. **异机物理双击终验（待签收）**　按 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) 在另一台无 Node / Rust / Python / Key 的纯净 Windows 10/11 设备上实跑 10 分钟双击清单（首次演示 127 小时、12 月 2K 画卷与窄窗、手填未知时长与备份回退、四平台预览放弃与确认入库、断网离线回放）。未完成真机实跑签收前，保持待终验状态。
+4. **异机物理双击终验（待签收）**　按 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) 在另一台无 Node / Rust / Python / Key 的纯净 Windows 10/11 设备上实跑 10 分钟双击清单（首次演示 594 小时、全年胶片与窄窗、手填未知时长与备份回退、四平台预览放弃与确认入库、断网离线回放）。未完成真机实跑签收前，保持待终验状态。

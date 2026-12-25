@@ -1,6 +1,14 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**：2026-12-25 14:20（北京时间） · **工作区**：`D:\GOdyssey` · **分支**：`main`（工作区干净，未配置远端，仅本地提交）
+**最后更新**　2026-12-25 全年演示 P0 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+
+### 全年体验版交接
+
+- `ea75297` 将普通宿主的 `read_demo` 切至[全年快照](docs/contracts/annual.synthetic.json)。`4848c89` 接入沉浸石门预览、全年胶片双向转场、十二篇合成手记及「年度足迹」。打开后应选中一月，共 29 款、594 小时、177 项已知解锁。独立声画试演和协议样例保留 8、9 月的 127 小时，个人报告仍按证据显示。
+- 交给玩家的[独立体验目录](app/.checks/Play-2026/GOdyssey-2026-Yearbook/GOdyssey.exe)来自[干净 ZIP](app/.checks/GOdyssey-2026-Yearbook.zip)。请保留已经交付的体验目录。若需重建，另选全新输出路径。分享用原 ZIP，勿复制用过的个人目录。[13 秒静音预览](app/.checks/annual-dev/passage.mp4)取自无头 Edge 的隔离合成页面。
+- 本轮 `./tools/check-quiet.ps1 -Backend -UI` 通过，平台样例 49 项，前端单测 142 项，Rust 工作区 219 项通过、4 项按原配置跳过，断网静音 Edge 7 套通过。另跑桌面宿主 8 项、独立试演 3 项、Windows 打包与校验 10 项。组装和解压后均通过 12 项白名单检查。普通 EXE 内逐字节匹配全年样本，未发现双月快照副本。
+- ZIP SHA-256 为 `9ecb5da7231d7782bd448f9928089a80ed9ca148d0ae74e9d29cc65eb59bd755`。EXE SHA-256 为 `67a6c878997a50ce0ae7242c4c9546ffc5d3854eb03bb642cd90272afc44dbe8`。
+- 下文原版 WebView2 7 套实测记录只对应 `7298699` 交接的旧候选。全年体验版未开启原生窗口，待在获准的隔离环境或异机复核。没有读取玩家档案或发起平台请求。OpenCode 使用隔离的 Neon High 和 Carbon High 提供合成手记草案及交互用例建议。
 
 本文是 **Codex 主会话**、**Antigravity 规划/工程/艺术会话** 与 **OpenCode 隔离沙盒 worker** 之间切换时的**磁盘唯一事实源（Single Source of Truth）**。任何一方接手或交班前，**必须先读本文、`git status --short --branch` 与 `git log -n 8 --oneline`**，严禁基于 12 月 24 日旧基线（`1eb82a2`）重复施工或回退已封板模块。
 
@@ -28,7 +36,7 @@
 
 ---
 
-## 三、最新回归验证基线（2026-12-25 实跑全绿）
+## 三、原双月候选回归记录（2026-12-25，全年体验版结果见文首）
 
 1. **后台静默全量门禁**（`./tools/check-quiet.ps1 -Backend -UI`，锁屏安全、零原生窗口）：
    - 契约与平台 Schema 合成验证：**`49/49 PASS`**
@@ -46,13 +54,13 @@
 
 ## 四、跨年前仅剩的待办与人工签收项（2026-12-25 ~ 12-31）
 
-目前**所有可凭合成数据完成的开发与自动化验证已 100% 收口**，剩余两项均须由用户本人触发或真机签收：
+全年体验版已经完成静默回归。实际数据和新版 Windows 原生窗口仍需分别确认。
 
 1. **【可选 · 本机个人真实数据首轮试跑】**（需用户逐项确认授权，按 [`docs/platforms/FIRST_CHECK.md`](docs/platforms/FIRST_CHECK.md) 执行）：
    - 用户本人在本机打开 `GOdyssey.exe`（建议先拷到独立测试目录配 `GOdyssey-Data/`），实测本人单个 Steam `AppID` 官方 API Key 只读预览、本人 Steam Replay `.html` 离线导入，或本人 Sony GDPR `.xlsx` 离线导入（亦可先在终端跑 `node ./tools/verify-psn-xlsx-local.mjs "<本地路径>"` 查看零落盘脱敏摘要）。
    - 若真实导出文件暴露出任何新型表头/编码边缘格式，由当班主工程（Codex 或 Antigravity）只用**脱敏结构化合成样例**补单测与兼容分支（严禁将真实个人文件写入仓库或云端上下文）。
 2. **【必做 · 异机纯净 Windows 10/11 物理双击终验签收】**（发行前唯一硬门禁）：
-   - 将 `app/.checks/release-win-x64/` 拷入另一台无 Node.js / Rust / Python / 开发者 Key 的普通 Windows 10/11 电脑，物理断网执行 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 第三节的 **10 分钟双击验收清单**，实跑通过后如实回填签收表（实跑前严禁代填“通过”）。
+   - 将 `app/.checks/GOdyssey-2026-Yearbook.zip` 在另一台无 Node.js / Rust / Python / 开发者 Key 的普通 Windows 10/11 电脑上完整解压，物理断网执行 [`docs/WINDOWS_DELIVERY.md`](docs/WINDOWS_DELIVERY.md) 第三节的 **10 分钟双击验收清单**，实跑通过后如实回填签收表（实跑前严禁代填“通过”）。
 
 ---
 

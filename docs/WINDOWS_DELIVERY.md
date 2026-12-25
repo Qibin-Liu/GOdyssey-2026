@@ -30,7 +30,7 @@
 | **标准本机模式**（默认） | `GOdyssey.exe` 同级目录**不存在** `GOdyssey-Data/` 文件夹 | `%LOCALAPPDATA%\GOdyssey\profiles\p-local\` | 日常个人电脑固定使用。即使将 `GOdyssey.exe` 单独拷给朋友，也不会把本机 SQLite 个人档案一并带出。 |
 | **便携随身模式** | 启动前在 `GOdyssey.exe` 同级目录新建 `GOdyssey-Data/` 文件夹 | `<EXE所在目录>\GOdyssey-Data\profiles\p-local\` | U 盘随身携带、跨机个人自用或纯净测试机隔离验收。验收结束后删除 `GOdyssey-Data/` 即可彻底清空本轮个人测试痕迹。 |
 
-- **惰性零建库**：无论处于哪种模式，首次启动浏览合成演示、切换 A1/A2 总览或翻看八、九月章节时只调用 `read_demo`（状态查询亦保持惰性只读），**不会提前创建 `profiles/p-local/`、`manual.sqlite3` 或 `library.sqlite3`**；仅在用户主动提交手填记录或确认写入平台预览后才按需建库。
+- **惰性零建库**　两种模式下，浏览合成演示、切换 A1/A2 总览或翻看十二章都只需 `read_demo`，**不会提前创建 `profiles/p-local/`、`manual.sqlite3` 或 `library.sqlite3`**。仅在用户主动提交手填记录或确认写入平台预览后才按需建库。
 - **凭据不随便携目录拷走**：个人版在「我的报告 → 平台与导入」中若勾选保存官方 32 位 Steam Web API Key，密钥仅写入当前 Windows 登录账户的系统凭据管理器（WinRT `Windows.Security.Credentials.PasswordVault`，资源名 `GOdyssey.SteamWebApiKey`），**绝不写入 `%LOCALAPPDATA%\GOdyssey` 或 `GOdyssey-Data/` 下的任何文件**。在他人电脑或免 Key 便携场景下，请使用 Steam「免 Key 年度回顾（便携通用）」或其他本机离线导入渠道。
 
 ### 3. WebView2 Evergreen 运行时离线预检机制
@@ -59,8 +59,8 @@ git lfs status
 运行 `./tools/stage-windows-release.ps1` 构建 44 项白名单前端与 Release 版 `GOdyssey.exe`，归集至干净候选目录并自动触发白名单体检：
 
 ```powershell
-# 一键生成默认候选包目录并执行净机白名单体检
-pwsh -NoProfile -File ./tools/stage-windows-release.ps1
+# 每次使用新的空目录，保留交付过的程序和用过的档案
+pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir ./app/.checks/Yearbook-Rebuild -PortableDataFolder
 ```
 
 > **防污染提醒**：切勿在待发行的候选包目录内直接双击试跑并写入「我的报告」，以免在候选包内生成 `GOdyssey-Data/`、`profiles/` 或 `*.sqlite3*` 导致净机体检拦截。本机冒烟请将候选包复制到 `%TEMP%` 下的独立临时目录进行。
@@ -71,7 +71,7 @@ pwsh -NoProfile -File ./tools/stage-windows-release.ps1
 
 ```powershell
 pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
-  -BundleDir ./dist-candidate `
+  -BundleDir ./app/.checks/Yearbook-Rebuild `
   -MaxMediaBytes 157286400 `
   -MaxTotalBytes 262144000 `
   -ReportPath "$env:TEMP\godyssey-release-bundle-check.json"
@@ -110,7 +110,8 @@ pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
 #### 第 0–2 分钟 · 步骤 1：首次演示基准与惰性零建库
 
 - [ ] 双击 `GOdyssey.exe`，无命令行黑框闪烁、无联网报错，直接打开 `1280×720` 主窗口进入年度总览（默认 A1 沉浸，按键盘 `1`、`2` 可在 A1 沉浸与 A2 典藏间切换）。
-- [ ] 核对合成演示基准数字：年度总计显示 **10 款游戏、127 小时**（仅计八月 + 九月；Steam 56 小时、Switch 31 小时、PSN 22 小时、Xbox 18 小时），不存在虚构的十月章节。
+- [ ] 核对全年合成演示的 **29 款游戏、594 小时、177 项已知解锁**，Steam 219 小时、Switch 118 小时、PSN 140 小时、Xbox 117 小时。首次选中一月，十二张胶片都能到达。
+- [ ] 选三月预览石门内的画面，进入三月再翻到十二月。按 Esc 返回后应选中十二月。打开「年度足迹」，从《潮汐之外》跳转到八月。系统开启减少动效时应即时切换。
 - [ ] 点击进入 **8 月**：核对 **9 款、86 小时**，月度主角《潮汐之外》**38 小时、16 项成就**（5 月 6 日至 8 月 8 日重返间隔 94 天）。
 - [ ] 翻到 **9 月**：核对 **6 款、41 小时**，月度主角《长风原野》**19 小时、游玩 12 天**，Switch 2 主角**隐藏成就栏**。
 - [ ] 打开资源管理器查看 `GOdyssey-Data/`：确认仅浏览演示期间目录仍为空，未生成 `profiles/` 或任何 `.sqlite3` 文件。
@@ -144,7 +145,7 @@ pwsh -NoProfile -File ./tools/check-release-bundle.ps1 `
 #### 第 8–10 分钟 · 步骤 5：断网离线重开与演示隔离
 
 - [ ] 保持物理断网，完全关闭 `GOdyssey.exe` 窗口并重新双击启动。
-- [ ] 确认重启后默认仍展示 **10 款、127 小时**只读合成演示，个人补录的《测试灯塔》与《测试果园》未混入演示视图。
+- [ ] 确认重启后默认仍展示 **29 款、594 小时**只读合成演示，个人补录的《测试灯塔》与《测试果园》未混入演示视图。
 - [ ] 点击 **「我的报告」**，确认断网下秒开刚才保存的 `2026` 年与 `生涯` 范围数据（含 3 月 90 分钟手填与 9 月 Switch 2 活跃足迹）；点击右上角 **「切回演示」** 可随时返回合成演示。
 - [ ] 关闭 `GOdyssey.exe`：检查系统托盘与任务管理器无驻留后台进程；若本轮为测试机验收，删除 `GOdyssey-Data/` 目录确认无残留个人档案。
 
