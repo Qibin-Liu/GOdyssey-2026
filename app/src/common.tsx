@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
 import { duration, two, type Month } from './report.ts'
-import { countText } from './metric-text.ts'
+import { countText, formatTime } from './metric-text.ts'
 
 export function Mark() {
   return <span class="mark">
@@ -42,19 +42,17 @@ export function Stat({ n, label }: { n: number, label: string }) {
 
 export function Time({ seconds }: { seconds?: number }) {
   if (seconds === undefined) return null
+  if (seconds > 3600 && seconds % 3600 !== 0) {
+    return <span class="stat"><strong>{Math.floor(seconds / 3600)}</strong> 小时 {formatTime(seconds % 3600)}</span>
+  }
   const { value, unit } = duration(seconds)
   return <Stat n={value} label={unit} />
-}
-
-export function lengthText(seconds: number) {
-  const { value, unit } = duration(seconds)
-  return `${value} ${unit}`
 }
 
 export function Summary({ month }: { month: Month }) {
   return <span class="summary">{month.footprintCount && month.footprintCount === month.played
     ? `${month.played} 款游戏` : countText(month)}
-    {month.seconds !== undefined && <> · {month.duration.kind === 'subtotal' && '已知时长小计 '}{lengthText(month.seconds)}</>}
+    {month.seconds !== undefined && <> · {month.duration.kind === 'subtotal' && '已知时长小计 '}{formatTime(month.seconds)}</>}
   </span>
 }
 

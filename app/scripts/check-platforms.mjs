@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { checkOverview } from './check-annual.mjs'
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
 
 const browser = await chromium.launch({
@@ -91,7 +92,7 @@ try {
   assert.match(await modal.innerText(), /新增 2 款/)
   await modal.getByRole('button', { name: '确认写入本机档案', exact: true }).click()
 
-  // 5. 核对年度与生涯汇总：4 个来源全部点亮，无横向滚动溢出，切回演示仍为 127 小时
+  // 5. 四个来源全部点亮，无横向滚动溢出，切回演示仍完整显示全年
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.getByLabel('报告范围').selectOption('all')
   const careerText = await page.locator('body').innerText()
@@ -100,7 +101,7 @@ try {
 
   await page.getByRole('button', { name: '切回演示', exact: true }).click()
   const demoText = await page.locator('body').innerText()
-  assert.match(demoText, /127/)
+  await checkOverview(page)
   assert.doesNotMatch(demoText, /Glass Harbor|Clockwork Orchard|Velvet Lantern/)
   assert.deepEqual(errors, [])
   console.log('PASS: headless offline 4-platform hub preview, cancel, xlsx filter, apply, career & demo isolation.')

@@ -25,7 +25,8 @@ const result = await build({
   outfile: 'app.js', write: false, minify: true, metafile: true, charset: 'utf8'
 })
 const inputs = Object.keys(result.metafile.inputs)
-assert.equal(inputs.some(name => name.endsWith('example.synthetic.json')), kind !== 'desktop', '桌面前端禁止内置快照副本')
+assert.equal(inputs.some(name => name.endsWith('annual.synthetic.json')), kind !== 'desktop', '桌面前端禁止内置快照副本')
+assert(!inputs.some(name => name.endsWith('example.synthetic.json')), '双月基准只能用于独立声画试演与单测')
 assert.equal(inputs.some(name => name.startsWith('tests/')), testing, '隔离测试入口不得打入桌面或正式浏览器预览')
 assert.equal(inputs.some(name => name.startsWith('src/manual/')), kind !== 'preview', '只读预览不得加载个人报告模块')
 assert(!inputs.some(name => name.endsWith('manual-backup-fixtures.json')), '还原点样例不得进入应用')

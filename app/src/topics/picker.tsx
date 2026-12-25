@@ -10,7 +10,7 @@ export function useTopics(months: readonly { key: string }[], active?: string) {
   const i = months.findIndex(m => m.key === active)
   const prev = i > 0 ? months[i-1].key : undefined
   const next = i >= 0 ? months[i+1]?.key : undefined
-  useEffect(() => warmNeighbours([prev,next], choices), [prev, next, choices])
+  useEffect(() => warmNeighbours([active, prev, next], choices), [active, prev, next, choices])
   return {
     resolved,
     choose: (id: TopicId | 'auto') => {

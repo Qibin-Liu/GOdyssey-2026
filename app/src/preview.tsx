@@ -1,4 +1,4 @@
-import fixture from '../../docs/contracts/example.synthetic.json'
+import fixture from '../../docs/contracts/annual.synthetic.json'
 import type { Snapshot } from './report.ts'
 import { start } from './app.tsx'
 

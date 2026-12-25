@@ -1,5 +1,5 @@
 // 专供隔离浏览器交互测试。刷新清空，不使用浏览器缓存、文件或 Tauri。
-import fixture from '../../docs/contracts/example.synthetic.json'
+import fixture from '../../docs/contracts/annual.synthetic.json'
 import { start } from '../src/app.tsx'
 import { Personal } from '../src/manual/personal.tsx'
 import type { Snapshot } from '../src/report.ts'

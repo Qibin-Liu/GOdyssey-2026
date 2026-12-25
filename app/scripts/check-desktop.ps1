@@ -115,6 +115,13 @@ function Assert-DemoText([string[]] $expected, [string[]] $absent = @()) {
     foreach ($term in $absent) { if ($content.Contains($term)) { throw "Unexpected test text: $term" } }
 }
 
+# 普通版从一月进入 12 章。独立声画试演保留 8、9 月和 127 小时的基准。
+$annualDuration = '594小时'
+function Assert-AnnualOverview([string[]] $extra = @(), [string[]] $absent = @()) {
+    $months = 1..12 | ForEach-Object { '打开{0:00}月·' -f $_ }
+    Assert-DemoText (@('全年', '29款游戏', '177项已知解锁', '年度足迹', $annualDuration) + $months + $extra) (@('8月、9月小计') + $absent)
+}
+
 function Save-DemoWindow([string] $name) {
     if ($Archive -or $Unknown -or $Platforms) { Start-Sleep -Milliseconds 620 }
     $rect = New-Object DemoWindow+Rect
@@ -159,7 +166,7 @@ function Restart-TestHost([string] $fixture = '') {
     }
     $script:process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -WorkingDirectory $run
     [void](Find-DemoElement '我的报告' $true)
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲')
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲')
 }
 
 function Remove-IsolatedRun {
@@ -190,7 +197,7 @@ function Set-TestRecord {
 
 function Test-ManualFlow {
     if ((Test-Path -LiteralPath (Join-Path $run 'isolated-test-data'))) { throw 'Demo touched manual root' }
-    Invoke-DemoButton '进入 08 月'
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     Invoke-DemoButton '查看全部'
     Invoke-DemoButton '手动补录'
     Set-TestRecord
@@ -230,7 +237,7 @@ function Test-ManualFlow {
     Invoke-DemoButton '关闭'
     Assert-DemoText @('1小时30分钟','1款游戏') @('3小时45分钟')
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲')
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲')
     Write-Output 'PASS: overlap, reference-only, demo isolation'
     Restart-TestHost '--fixture'
     Invoke-DemoButton '我的报告'
@@ -250,7 +257,7 @@ function Test-ManualFlow {
     Invoke-DemoButton '进入 08 月'
     Assert-DemoText @('纸月航行','含手填','4小时30分钟')
     Invoke-DemoButton '简版'
-    Assert-DemoText @('本月已记录1款','4小时30分钟','纸月航行') @('潮汐之外','127小时')
+    Assert-DemoText @('本月已记录1款','4小时30分钟','纸月航行') @('潮汐之外',$annualDuration)
     Invoke-DemoButton '月度主题'
     Invoke-DemoButton '11 月 · 日落调频'
     Invoke-DemoButton '纯画面'
@@ -265,7 +272,7 @@ function Test-ManualFlow {
     Invoke-DemoButton '年度总览'
     Invoke-DemoButton '连续回顾'
     Invoke-DemoButton '暂停回顾'
-    Assert-DemoText @('纸月航行','4小时30分钟','1/1') @('127小时','潮汐之外')
+    Assert-DemoText @('纸月航行','4小时30分钟','1/1') @($annualDuration,'潮汐之外')
     Save-DemoWindow 'native-reader'
     Invoke-DemoButton '结束连续回顾'
     Invoke-DemoButton '完整'
@@ -289,7 +296,7 @@ function Test-ManualFlow {
     Invoke-DemoButton '关闭'
     Assert-DemoText @('1款游戏','5小时30分钟','2个来源')
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲')
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲')
     Write-Output 'PASS: refresh held previous 90 minutes for review, confirmed to 330 minutes, demo isolated'
 }
 
@@ -355,7 +362,7 @@ function Test-ExperienceFlow {
 
 function Test-PlatformsFlow {
     if (Test-Path -LiteralPath (Join-Path $run 'isolated-test-data')) { throw 'Demo touched personal profile root' }
-    Assert-DemoText @('8月、9月小计','127小时','10款游戏')
+    Assert-AnnualOverview
     Invoke-DemoButton '我的报告'
     Invoke-DemoButton '平台与导入'
     Assert-DemoText @('平台与导入','Steam','PSN','Xbox','Switch/Switch2','未接入')
@@ -388,31 +395,32 @@ function Test-PlatformsFlow {
     Invoke-DemoButton '生成内存预览'
     Assert-DemoText @('核对平台预览差异','Nintendo来源按契约隐藏且不写入系统成就','ClockworkOrchard','至少50小时','未折算为精确秒数')
     Invoke-DemoButton '确认写入本机档案'
-    Assert-DemoText @('Switch/Switch2','已写入本机档案','已记录3个月','1款游戏','2个来源','ClockworkOrchard') @('127小时','解锁','成就')
+    Assert-DemoText @('Switch/Switch2','已写入本机档案','已记录3个月','1款游戏','2个来源','ClockworkOrchard') @($annualDuration,'解锁','成就')
     Write-Output 'PASS: WebView2 Switch / Switch 2 activity preview, zero-unlock contract verified, confirmed apply'
 
-    # 3. 杀掉进程并在同一 $run 目录冷重启 isolated.exe -> 验证平台快照持久化可读 & 127 小时演示完全隔离
+    # 3. 在同一 $run 目录冷重启 isolated.exe，验证平台快照持久化可读与全年演示隔离
     if (!$process.HasExited) {
         $process.Kill()
         [void]$process.WaitForExit(5000)
     }
     $script:process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -WorkingDirectory $run
     [void](Find-DemoElement '我的报告' $true)
-    Assert-DemoText @('8月、9月小计','127小时','10款游戏') @('ClockworkOrchard','已写入本机档案')
+    Assert-AnnualOverview -absent @('ClockworkOrchard','已写入本机档案')
     Invoke-DemoButton '我的报告'
-    Assert-DemoText @('已记录3个月','1款游戏','2个来源','ClockworkOrchard') @('127小时','潮汐之外','解锁','成就')
+    Assert-DemoText @('已记录3个月','1款游戏','2个来源','ClockworkOrchard') @($annualDuration,'潮汐之外','解锁','成就')
     Invoke-DemoButton '平台与导入'
     Assert-DemoText @('0款·2项占比','1款')
     Invoke-DemoButton '关闭'
     Invoke-DemoButton '切回演示'
-    [void](Find-DemoElement '进入 08 月' $true)
-    Assert-DemoText @('8月、9月小计','127小时','10款游戏') @('ClockworkOrchard','已写入本机档案','已记录3个月')
+    [void](Find-DemoElement '进入 01 月' $true)
+    Assert-AnnualOverview -absent @('ClockworkOrchard','已写入本机档案','已记录3个月')
     Save-DemoWindow 'desktop-platforms'
-    Write-Output 'PASS: cold restart in same isolated directory preserved platform snapshot, demo 127h completely isolated'
+    Write-Output 'PASS: cold restart in same isolated directory preserved platform snapshot, full year demo completely isolated'
 }
 
 try {
-    [void](Find-DemoElement '进入 08 月' $true)
+    if ($Experience) { [void](Find-DemoElement '进入 08 月' $true) }
+    else { [void](Find-DemoElement '进入 01 月' $true) }
     if ($Archive) {
         . (Join-Path $PSScriptRoot 'check-backup.ps1')
         Test-ArchiveFlow
@@ -427,9 +435,15 @@ try {
     if ($Experience) { Test-ExperienceFlow; return }
     if ($Platforms) { Test-PlatformsFlow; return }
     Start-Sleep -Milliseconds 650
-    Assert-DemoText @('8月、9月小计', '127小时', '10款游戏')
+    Assert-AnnualOverview
     Save-DemoWindow 'desktop-A1'
-    Invoke-DemoButton '进入 08 月'
+    Invoke-DemoButton '进入 01 月'
+    Assert-DemoText @('环星假日','本月足迹')
+    Invoke-DemoButton '12 月'
+    Assert-DemoText @('小镇团圆饭','本月足迹')
+    Invoke-DemoButton '年度总览'
+    [void](Find-DemoElement '进入 12 月' $true)
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     [void](Find-DemoElement '重返深蓝')
     Assert-DemoText @('潮汐之外', '38小时', '16项成就', '时隔94天', '86小时')
     Save-DemoWindow 'desktop-08'
@@ -445,9 +459,9 @@ try {
     Invoke-DemoButton '年度总览'
     Invoke-DemoButton '典藏'
     [void](Find-DemoElement '进入 09 月' $true)
-    Assert-DemoText @('8月、9月小计', '127小时', '长风原野')
+    Assert-AnnualOverview -extra @('长风原野')
     Save-DemoWindow 'desktop-A2'
-    Write-Output 'PASS: isolated EXE, WebView2, read_demo, August, September, preserved selection, collector.'
+    Write-Output 'PASS: isolated EXE, WebView2, 12 chapters, January, December, August, September, preserved selection, collector.'
 } catch {
     $testFailed = $true
     Write-Warning ("Test step failed at line {0}: {1}" -f $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message)

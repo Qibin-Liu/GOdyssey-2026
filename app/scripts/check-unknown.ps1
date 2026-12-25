@@ -33,7 +33,7 @@ function Assert-ManualFormat([string] $file, [int] $version) {
 
 function Test-MigrationFlow {
     Assert-UnknownHost
-    Invoke-DemoButton '进入 08 月'
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     Invoke-DemoButton '查看全部'
     Invoke-DemoButton '手动补录'
     Set-TestRecord
@@ -107,14 +107,14 @@ function Test-MigrationFlow {
     }
     Invoke-DemoButton '关闭'
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲','待核对')
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲','待核对')
     Write-Output 'PASS: platform conflict recomputed after restore, both original copies unchanged, demo isolated.'
 }
 
 function Test-UnknownFlow {
     Assert-UnknownHost
-    $absent = @('小时','分钟','127','潮汐之外','月度主角')
-    Invoke-DemoButton '进入 08 月'
+    $absent = @('小时','分钟','环星假日','潮汐之外','月度主角')
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     Invoke-DemoButton '查看全部'
     Invoke-DemoButton '手动补录'
     Set-TestRecord
@@ -191,8 +191,8 @@ function Test-UnknownFlow {
     Assert-DemoText @('2条记录','仅备查','0分钟','仅记足迹')
     Invoke-DemoButton '关闭'
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲','仅记足迹')
-    Invoke-DemoButton '进入 08 月'
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲','仅记足迹')
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     Invoke-DemoButton '09 月'
     Assert-DemoText @('长风原野','12天','19小时') @('纸月航行','成就','解锁')
     Invoke-DemoButton '查看全部'
@@ -201,13 +201,13 @@ function Test-UnknownFlow {
     Set-ManualField '游戏名' '九月的空信封'
     Invoke-DemoButton '保存记录'
     Invoke-DemoButton '进入 09 月'
-    Assert-DemoText @('九月的空信封','已知时长小计2小时15分钟') @('纸月航行','长风原野','127小时')
+    Assert-DemoText @('九月的空信封','已知时长小计2小时15分钟') @('纸月航行','长风原野',$annualDuration)
     Invoke-DemoButton '08 月'
     Assert-DemoText @('纸月航行','仅记足迹','已证实游玩1款') ($absent + @('九月的空信封'))
     Save-DemoWindow 'unknown-switch'
     Invoke-DemoButton '09 月'
     Assert-DemoText @('九月的空信封','2小时15分钟') @('纸月航行','仅记足迹')
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时') @('纸月航行','自定义甲','九月的空信封')
+    Assert-AnnualOverview -absent @('纸月航行','自定义甲','九月的空信封')
     Write-Output 'PASS: restored trace-only SQLite, restarted, returned to pre-restore records, switched personal months, isolated demo.'
 }

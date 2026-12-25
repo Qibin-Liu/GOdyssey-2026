@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { checkOverview } from './check-annual.mjs'
 
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
@@ -20,7 +21,7 @@ try {
   const click = name => btn(name).click()
   const modal = page.getByRole('dialog')
   const text = () => page.locator('body').innerText()
-  const noTime = async () => assert.doesNotMatch(await text(), /小时|分钟|[0-9]\s*秒|时长小计|127/)
+  const noTime = async () => assert.doesNotMatch(await text(), /小时|分钟|[0-9]\s*秒|时长小计|环星假日/)
   const shot = async name => {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: resolve(output, 'monthly-' + name + '.png'), animations: 'disabled', fullPage: true })
@@ -123,7 +124,7 @@ try {
     await click('完整')
     await noTime()
     await click('切回演示')
-    assert.match(await text(), /127\s*小时/)
+    await checkOverview(page)
     assert.doesNotMatch(await text(), /十万盏灯/)
   }
   assert.deepEqual(errors, [])

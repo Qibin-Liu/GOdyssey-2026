@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { annualTime, checkOverview, openMonth } from './check-annual.mjs'
 
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
@@ -41,7 +42,7 @@ try {
   }
   const trace = modal.getByRole('checkbox', { name: '时长未知', exact: true })
   const focusIs = loc => loc.evaluate(el => document.activeElement === el)
-  const noDuration = async () => assert.doesNotMatch(await body(), /分钟|小时|已知时长小计|127/)
+  const noDuration = async () => assert.doesNotMatch(await body(), /分钟|小时|已知时长小计|环星假日/)
   await launch()
   await click('手动补录')
   await details()
@@ -145,7 +146,8 @@ try {
   await submit()
   await btn('进入 08 月').waitFor()
   assert.match(await body(), /2\s*小时\s*15\s*分钟/)
-  assert.doesNotMatch(await body(), /全成就|备注|127/)
+  assert.doesNotMatch(await body(), /全成就|备注|环星假日/)
+  assert.doesNotMatch(await body(), annualTime)
   await shot('overview')
   await click('管理记录')
   await page.locator('details summary').click()
@@ -191,9 +193,9 @@ try {
   await submit()
   await btn('进入 02 月').waitFor()
   await click('切回演示')
-  assert.match(await body(), /127\s*小时/)
+  await checkOverview(page)
   assert.doesNotMatch(await body(), /纸月航行|闰日的星图|自定义甲|无日期的微光/)
-  await click('进入 08 月')
+  await openMonth(page, '08')
   await click('查看全部')
   await click('手动补录', modal)
   assert.equal(await modal.locator('[name="month"]').inputValue(), '2026-08')
@@ -256,7 +258,8 @@ try {
   await click('连续回顾')
   await page.locator('.personal.chapter[data-view=short]').waitFor()
   assert.match(await body(),/纸月航行/)
-  assert.doesNotMatch(await body(),/潮汐之外|墨雨试演|127/)
+  assert.doesNotMatch(await body(),/潮汐之外|墨雨试演|环星假日/)
+  assert.doesNotMatch(await body(), annualTime)
   await click('手动补录')
   await page.keyboard.press('Escape')
   await btn('继续回顾').waitFor()
@@ -292,7 +295,7 @@ try {
   await launch('delayed')
   await click('切回演示')
   await page.waitForTimeout(900)
-  assert.match(await body(), /127\s*小时/)
+  await checkOverview(page)
   assert.equal(await page.locator('.personal').count(), 0)
   await launch('review')
   await click('管理记录 · 1 待核对')

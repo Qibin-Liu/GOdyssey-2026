@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { openMonth } from './check-annual.mjs'
 import { monthCodes, topics } from '../src/topics.ts'
 import { sample } from '../tests/manual-data.ts'
 import { auditDocumentAccessibility } from './a11y-dom-auditor.mjs'
@@ -43,15 +44,29 @@ try {
   // 1. 只读离线预览：A1 沉浸总览、A2 典藏总览
   await page.goto(pathToFileURL(resolve('preview/index.html')).href)
   await assertAccessible('preview:annual-horizon')
+  await page.getByRole('button', { name: '年度足迹', exact: true }).click()
+  const yearPanel = page.getByRole('dialog', { name: '年度足迹', exact: true })
+  await yearPanel.waitFor()
+  await assertAccessible('preview:annual-index-dialog')
+  await page.keyboard.press('Escape')
+  await yearPanel.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: '典藏', exact: true }).click()
   await assertAccessible('preview:annual-collector')
 
   // 2. 进入月度章节：月度主题选择器弹窗 + 全 12 个月景（8 暗 + 4 浅 + 分栏）+ 代表性触点字幕坞
-  await page.getByRole('button', { name: '进入 08 月', exact: true }).click()
+  await openMonth(page, '08')
   await page.getByRole('button', { name: '月度主题', exact: true }).click()
   await assertAccessible('preview:topic-picker-dialog')
   await page.keyboard.press('Escape')
 
+  for (const [i, t] of topics.entries()) {
+    await page.getByRole('button', { name: monthCodes[i] + ' 月', exact: true }).click()
+    await page.locator(`.chapter[data-period="2026-${monthCodes[i]}"][data-topic="${t.id}"]`).waitFor()
+    await assertAccessible(`preview:monthly-${monthCodes[i]}`)
+  }
+
+  // 同一份八月报告换遍各景，保持原有长文案和触点字幕回归。
+  await page.getByRole('button', { name: '08 月', exact: true }).click()
   for (const [i, t] of topics.entries()) {
     await page.getByRole('button', { name: '月度主题', exact: true }).click()
     await page.getByRole('button', { name: `${monthCodes[i]} 月 · ${t.title}`, exact: true }).click()

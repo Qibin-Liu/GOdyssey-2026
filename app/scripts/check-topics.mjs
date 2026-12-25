@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { topics, monthCodes } from '../src/topics.ts'
 import { checkMonths } from './check-topic-layout.mjs'
+import { annualTime, checkSelection, months, openMonth } from './check-annual.mjs'
 
 const out=resolve('.checks/screens')
 mkdirSync(out,{recursive:true})
@@ -44,6 +45,7 @@ try {
     assert.equal(await page.locator('video,audio').count(),0)
   }
   const film=()=>page.locator('.frames .topic-thumb').evaluateAll(nodes=>nodes.map(el=>el.dataset.thumb))
+  const fullFilm=topics.map(t=>t.id)
   const restore=async()=>{await click('月度主题');await click('恢复本月默认')}
   const pick=async index=>{
     await click('月度主题')
@@ -100,10 +102,10 @@ try {
   await launch()
   await checkMonths({page,click,key,ready,expect,results:{},log:console.log})
   await launch()
-  assert.deepEqual(await film(),['five-towers','autumn-rise'])
+  assert.deepEqual(await film(),fullFilm)
   await click('典藏')
-  assert.deepEqual(await film(),['five-towers','autumn-rise'])
-  await click('进入 08 月')
+  assert.deepEqual(await film(),fullFilm)
+  await openMonth(page,'08')
   await at('five-towers')
   await click('月度主题')
   await shot('picker')
@@ -165,7 +167,7 @@ try {
   await pick(10)
   await at('sunset-radio')
   await click('年度总览')
-  assert.deepEqual(await film(),['five-towers','autumn-rise'])
+  assert.deepEqual(await film(),fullFilm)
   await click('进入 08 月')
   await at('sunset-radio')
   await restore()
@@ -175,7 +177,18 @@ try {
   await restore()
   await click('年度总览')
   await click('连续回顾')
-  await at('five-towers')
+  // 从九月返回后发起连续回顾，第一章应从一月开始。逐章核对真实月份，而非只看画面。
+  await click('暂停回顾')
+  const tourAt=async i=>{
+    await at(topics[i].id,'2026-'+months[i])
+    assert.equal((await page.locator('.tour-controls > span').innerText()).replace(/\s/g,''), (i+1)+'/12')
+  }
+  await tourAt(0)
+  for(let i=1;i<=7;i++) {
+    await click('下一章')
+    await tourAt(i)
+  }
+  await click('继续回顾')
   await pick(10)
   await button('继续回顾').waitFor()
   await checkTour()
@@ -184,13 +197,21 @@ try {
   await click('继续回顾')
   await click('换台')
   await button('继续回顾').waitFor()
-  await click('下一章')
-  await at('autumn-rise','2026-09')
+  for(let i=8;i<12;i++) {
+    await click('下一章')
+    await tourAt(i)
+  }
+  assert.equal(await button('下一章').count(),0)
+  await click('继续回顾')
+  await page.locator('.end-note').waitFor({timeout:14000})
+  assert.match(await page.locator('.end-note').innerText(),annualTime)
+  await click('再看一次')
+  await tourAt(0)
   await click('结束连续回顾')
   assert.equal(await page.locator('.stage-caption').count(),0)
-  console.log('演示两套胶片、12 个主题逐字比对、键盘、跳过、暂停、跨月手选和仅重置本月通过')
+  console.log('演示两套胶片、12 个主题逐字比对、十二章连续回顾和结尾、键盘、跳过、暂停、跨月手选和仅重置本月通过')
   await launch('monthly')
-  await click('进入 08 月')
+  await openMonth(page,'08')
   await pick(9)
   await click('我的报告')
   await click('进入 08 月')
@@ -219,7 +240,7 @@ try {
   await shot('narrow')
   await click('跳过')
   await click('切回演示')
-  await click('进入 08 月')
+  await openMonth(page,'08')
   await at('five-towers')
   await page.setViewportSize({width:1280,height:720})
   await launch('topics')
@@ -256,9 +277,17 @@ try {
   console.log('个人同报告切换 12 个主题、无标签、跨年、稀疏月份、零与未知、演示隔离通过')
   await page.emulateMedia({reducedMotion:'no-preference'})
   await launch()
+  await page.locator('.frames button .topic-thumb[data-thumb="five-towers"] img').evaluate(el=>el.decode())
+  await openMonth(page,'08')
+  await expect('[data-passage=enter] [data-film=expand]')
+  await page.locator('[data-passage]').waitFor({state:'detached'})
+  await at('five-towers')
+  await click('年度总览')
+  await expect('[data-passage=return] [data-film=land]')
+  await page.locator('[data-passage]').waitFor({state:'detached'})
+  await checkSelection(page,'08')
   await click('进入 08 月')
   await expect('[data-passage=enter]')
-  await page.locator('[data-passage]').waitFor({state:'detached'})
   await key('ArrowRight')
   await expect('[data-passage=forward] img')
   await key('ArrowLeft')

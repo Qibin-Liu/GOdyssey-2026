@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { annualTime, checkOverview } from './check-annual.mjs'
 import { example, platform, sample } from '../tests/manual-data.ts'
 import {
   automaticNames, blocked, canPin, checkedArchive, orderedPoints, primaryNames, slotNames
@@ -172,7 +173,8 @@ async function allSamples() {
     if (blocked(state) || name==='uninitialized') {
       assert.equal(await button('管理记录').count(),0)
       assert.equal(await button('手动补录').count(),0)
-      assert.doesNotMatch(await body(), /纸月航行|127\s*小时|0 条/)
+      assert.doesNotMatch(await body(), /纸月航行|0 条/)
+      assert.doesNotMatch(await body(), annualTime)
     }
     if (name==='returned') await click('典藏')
     await panel()
@@ -249,7 +251,8 @@ async function refusal() {
       if(mode==='lateConfirmation') await click('仅留作备查')
     }
     await ui('.archive-rescue [role=alert]')
-    assert.doesNotMatch(await body(),/虚构备注|纸月航行|保存记录|重试同一操作|管理记录|仅留作备查|127\s*小时/)
+    assert.doesNotMatch(await body(),/虚构备注|纸月航行|保存记录|重试同一操作|管理记录|仅留作备查/)
+    assert.doesNotMatch(await body(),annualTime)
     assert.equal(await page.locator('dialog,form,textarea,.personal-strip,.highlights').count(),0)
     await panel()
     assert(await dialog.locator('.pin-row button').isDisabled())
@@ -371,7 +374,7 @@ async function lifecycle() {
     const before=await ledger()
     await click('切回演示')
     await button('我的报告').waitFor()
-    assert.match(await body(),/127\s*小时/)
+    await checkOverview(page)
     assert.deepEqual(await ledger(),before)
     await page.close()
   }
@@ -413,7 +416,7 @@ async function lifecycle() {
     await button('我的报告').waitFor()
     await page.waitForTimeout(680)
     assert.deepEqual((await ledger()).map(c=>c.method),['list'])
-    assert.match(await body(),/127\s*小时/)
+    await checkOverview(page)
     await page.close()
   }
   {

@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { mkdirSync, copyFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { annualTime, checkOverview, checkSelection, filmFrame, months, openMonth, visitFromIndex } from './check-annual.mjs'
 
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
@@ -39,18 +40,24 @@ try {
 
   await visit('preview')
   await page.locator('.horizon.overview').waitFor()
-  assert.match(await text(), /8 月、9 月小计/)
-  assert.match(await text(), /127\s*小时/)
-  assert.equal(await page.locator('.frames button').count(), 2)
+  await checkOverview(page)
+  await checkSelection(page, '01')
+  assert.ok(await button('上一个月').isDisabled())
   assert.equal(await button('我的报告').count(), 0)
   assert.equal(await button('备份与恢复').count(), 0)
   await shot('A1')
   await button('合成演示').click()
-  assert.match(await page.getByRole('dialog').innerText(), /账号连接尚未开放/)
+  assert.match(await page.getByRole('dialog').innerText(), /合成记录|虚构|合成数据/)
   await page.keyboard.press('Escape')
-  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowLeft')
+  await checkSelection(page, '01')
+  for (const code of months.slice(1, 9)) {
+    await page.keyboard.press('ArrowRight')
+    await checkSelection(page, code)
+  }
   await button('典藏').click()
-  await button('进入 09 月').waitFor()
+  await checkOverview(page)
+  await checkSelection(page, '09')
   await shot('A2')
   await button('进入 09 月').click()
   await page.locator('[data-topic=autumn-rise]').waitFor()
@@ -88,7 +95,7 @@ try {
   await button('关闭').click()
   await page.keyboard.press('Escape')
   await page.locator('.collector.overview').waitFor()
-  await button('进入 09 月').waitFor()
+  await checkSelection(page, '09')
   await page.keyboard.press('1')
   await button('减少动效').click()
   await page.locator('[data-motion="off"]').waitFor()
@@ -99,12 +106,51 @@ try {
   await page.locator('[data-topic=five-towers]').waitFor()
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
   await button('年度总览').click()
+  await checkSelection(page, '08')
+  // 逐张点击全年胶片，而非仅用主题选择器更换同一章的画面。
+  for (const code of months) {
+    const title = (await filmFrame(page, code).getAttribute('aria-label')).split(' · ')[1]
+    await openMonth(page, code)
+    assert.equal((await page.locator('.chapter-copy h1').textContent()).trim(), title)
+    assert.equal((await page.locator('.pager button[aria-current="true"]').innerText()).trim(), code + ' 月')
+    assert.equal(await button('上一个月').isDisabled(), code === '01')
+    assert.equal(await button('下一个月').isDisabled(), code === '12')
+    assert.equal(await page.locator('[data-passage]').count(), 0)
+    assert.ok((await page.locator('.chapter-copy .identity strong').textContent()).trim())
+    await assertNoOverflow()
+    await page.keyboard.press('Escape')
+    await checkSelection(page, code)
+    assert.ok(await filmFrame(page, code).evaluate(el => el === document.activeElement))
+  }
+  await page.keyboard.press('ArrowRight')
+  await checkSelection(page, '12')
+  await page.keyboard.press('ArrowLeft')
+  await checkSelection(page, '11')
+  await page.keyboard.press('ArrowRight')
+  await checkSelection(page, '12')
+  await visitFromIndex(page, '潮汐之外', '08', shot)
+  await button('年度总览').click()
+  await checkSelection(page, '08')
+  await openMonth(page, '12')
+  await page.keyboard.press('Escape')
+  await checkSelection(page, '12')
+  await button('进入 12 月').click()
+  await page.keyboard.press('ArrowRight')
+  await page.locator('.chapter[data-period="2026-12"]').waitFor()
+  await button('年度总览').click()
   for (const [width, height] of [[1280, 720], [960, 600], [390, 844]]) {
     await page.setViewportSize({ width, height })
+    await checkSelection(page, '12')
     await shot('A1-' + width)
-    await button('进入 08 月').click()
+    await openMonth(page, '08')
     await shot('08-' + width)
     await button('年度总览').click()
+    await checkSelection(page, '08')
+    if (width === 390) await visitFromIndex(page, '小镇团圆饭', '12', shot)
+    else await openMonth(page, '12')
+    await shot('12-' + width)
+    await button('年度总览').click()
+    await checkSelection(page, '12')
   }
   // 缺图、缺字体的离线副本只用来检验静态回退，不改正常构建目录。
   mkdirSync('.checks/no-art', { recursive: true })
@@ -112,7 +158,7 @@ try {
     copyFileSync('preview/' + file, '.checks/no-art/' + file)
   }
   await visit('.checks/no-art')
-  await button('进入 08 月').click()
+  await openMonth(page, '08')
   await page.locator('[data-topic=five-towers] .topic-art svg[data-vector=five-towers]').waitFor()
   await page.locator('.art img').waitFor({ state: 'detached' })
   assert.match(await text(), /16\s*项成就/)
@@ -121,10 +167,11 @@ try {
   await visit('dist')
   await page.getByRole('alert').waitFor()
   assert.match(await text(), /无法读取桌面演示/)
-  assert.doesNotMatch(await text(), /潮汐之外|127/)
+  assert.doesNotMatch(await text(), /潮汐之外|环星假日/)
+  assert.doesNotMatch(await text(), annualTime)
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
-  console.log('离线浏览器预览、主题与月份、完整列表、快捷键、动效、视口及无宿主错误页通过。未调用真实 IPC。')
+  console.log('全年 12 张胶片、年度足迹 29 款与 77 个月份入口、月份首尾、焦点、主题、列表、动效、视口与无宿主错误页通过。未调用真实 IPC。')
 } finally {
   await browser.close()
 }

@@ -43,12 +43,12 @@ function New-InvalidArchiveTestFile([string] $file) {
 
 function Assert-ArchiveDemo {
     Invoke-DemoButton '切回演示'
-    Assert-DemoText @('8月、9月小计','127小时','我的报告') @('纸月航行','自定义甲','恢复固定还原点','备份与恢复')
+    Assert-AnnualOverview -extra @('我的报告') -absent @('纸月航行','自定义甲','恢复固定还原点','备份与恢复')
 }
 
 function Test-ArchiveFlow {
     if (Test-Path -LiteralPath (Join-Path $run 'isolated-test-data')) { throw 'Demo accessed the personal namespace.' }
-    Invoke-DemoButton '进入 08 月'
+    Invoke-DemoButton '打开 08 月 · 重返深蓝'
     Invoke-DemoButton '查看全部'
     Invoke-DemoButton '手动补录'
     Set-TestRecord
@@ -207,13 +207,13 @@ function Test-ArchiveFlow {
     Invoke-DemoButton '恢复固定还原点'
     Invoke-DemoButton '确认整库恢复'
     [void](Find-DemoElement '管理记录 · 1 待核对' $true)
-    Assert-DemoText @('已恢复全部手填记录','1款游戏','3小时','1个来源') @('5小时15分钟','127小时')
+    Assert-DemoText @('已恢复全部手填记录','1款游戏','3小时','1个来源') @('5小时15分钟',$annualDuration)
     Invoke-DemoButton '管理记录 · 1 待核对'
     Assert-DemoText @('待核对','已知3小时','Steam','2小时15分钟')
     Save-DemoWindow 'archive-platform-review'
     Invoke-DemoButton '关闭'
     Assert-ArchiveDemo
-    Write-Output 'PASS: reloaded the isolated platform snapshot, overlap withheld, only 3 hours counted, 127 h remains demo-only.'
+    Write-Output 'PASS: reloaded the isolated platform snapshot, overlap withheld, only 3 hours counted, full-year total remains demo-only.'
 
     # 特别验证零值。空库仍有修订，能固定和恢复。保存固定副本不能消耗撤销历史。
     Invoke-DemoButton '我的报告'

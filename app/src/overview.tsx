@@ -1,7 +1,38 @@
 import type { ComponentChildren } from 'preact'
-import { Arrows, Icon, Stat, Summary, Time, monthLabel } from './common.tsx'
+import { Arrows, Icon, Modal, Stat, Summary, Time, monthLabel } from './common.tsx'
 import { MonthlyThumbnail } from './topics/stage.tsx'
-import { duration, platforms, type Report } from './report.ts'
+import { formatTime, unlockText } from './metric-text.ts'
+import { duration, hasPlatinum, platforms, two, type Report } from './report.ts'
+
+// 从同一份证据按游戏回看月份。只给当月确有记录的作品提供入口。
+function YearIndex({ report, open }: { report: Report, open: (index: number) => void }) {
+  return <Modal className="open-year" title="年度足迹" trigger={<>年度足迹<Icon name="next" /></>}>
+    <p class="year-note">按全年游玩时长排列。选一个月份，回到当时的章节。</p>
+    <ol class="year-list">
+      {report.rows.map((row, i) => <li key={row.key}>
+        <span class="rank">{two(i + 1)}</span>
+        <div>
+          <div class="year-heading">
+            <strong>{row.title}</strong><span>{formatTime(row.seconds)}</span>
+          </div>
+          <small>{[row.sources.map(s => s.device).join('、'), unlockText(row),
+            hasPlatinum(row) && '获得白金奖杯'].filter(Boolean).join(' · ')}</small>
+          <div class="visits">
+            {report.months.map((m, j) => {
+              const game = m.games.find(g => g.key === row.key)
+              if (!game) return null
+              return <button key={m.key} aria-label={`${row.title}，回看 ${monthLabel(m)}，${formatTime(game.seconds)}`}
+                title={formatTime(game.seconds)} onClick={event => {
+                  event.currentTarget.closest('dialog')?.close()
+                  open(j)
+                }}>{monthLabel(m)}</button>
+            })}
+          </div>
+        </div>
+      </li>)}
+    </ol>
+  </Modal>
+}
 
 function Breakdown({ report }: { report: Report }) {
   if (!report.breakdown.length) return null
@@ -27,7 +58,12 @@ export function Overview({ report, index, select, open, play, feature }: {
       <div class="year-copy">
         <h1 tabIndex={-1}><span>{year}</span><small>年度回顾</small></h1>
         <div class="numbers">
-          <p class="scope">{range}{seconds === undefined ? '已知记录' : report.duration.kind === 'subtotal' ? '已知时长小计' : '小计'}</p>
+          {report.annual ? <div class="year-scope">
+            <span>{report.duration.kind === 'complete' ? '全年' : '全年已知时长小计'}
+              {report.unlocks !== undefined && <> · {report.unlocks} 项已知解锁</>}
+            </span>
+            <YearIndex report={report} open={open} />
+          </div> : <p class="scope">{range}{seconds === undefined ? '已知记录' : report.duration.kind === 'subtotal' ? '已知时长小计' : '小计'}</p>}
           <div class="statistics">
             {report.footprintCount > 0 && <Stat n={report.footprintCount} label="款游戏" />}
             <Time seconds={seconds} />
@@ -42,7 +78,7 @@ export function Overview({ report, index, select, open, play, feature }: {
         </div>
       </div>
     </main>
-    <footer class="film">
+    <footer class={report.annual ? 'film year-film' : 'film'}>
       <div class="line">
         <div class="selected" aria-live="polite" aria-atomic="true">
           <b>{monthLabel(month)}</b>
@@ -55,11 +91,12 @@ export function Overview({ report, index, select, open, play, feature }: {
       <nav aria-label="有记录的月度章节" class="frames">
         {months.map((m, i) => <button key={m.key} aria-current={i === index ? 'true' : undefined}
           aria-label={`打开 ${monthLabel(m)} · ${m.story.title}`}
-          onMouseEnter={() => select(i)} onFocus={() => select(i)} onClick={() => open(i)}>
+          onPointerMove={e => { if (e.pointerType === 'mouse' && i !== index) select(i) }}
+          onFocus={() => select(i)} onClick={() => open(i)}>
           <MonthlyThumbnail period={m.key} />
           <span>{monthLabel(m)}</span><strong>{m.story.title}</strong>
         </button>)}
-        <span class="film-end" aria-hidden="true" />
+        {!report.annual && <span class="film-end" aria-hidden="true" />}
       </nav>
       {feature}
       </div>
