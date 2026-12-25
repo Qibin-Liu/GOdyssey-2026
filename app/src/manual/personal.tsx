@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Book, Edition, MotionButton } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
 import { TopicPicker, useTopics } from '../topics/picker.tsx'
+import { StageSoundButton, useStageSfx } from '../topics/stage-sfx.tsx'
 import { Ending, useReader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
@@ -57,6 +58,10 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     enabled: motion.enabled, blocked: !!panel || !!archive || platformOpen || busy,
     navigate: (i, next) => go({ key: months[i]?.key, chapter: next })
   })
+  const sound = useStageSfx(
+    !panel && !archive && !platformOpen && !busy && chapter && !reader.done && month && topics.resolved
+      ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined
+  )
   function visit(next: Cursor) {
     if (!next.chapter) { go(next); return }
     const i = months.findIndex(item => item.key === next.key)
@@ -283,7 +288,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
     topic={chapter && month && topics.resolved ? {
       period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause,
-      chooseTopic: id => reader.transition('fade', () => topics.choose(id))
+      chooseTopic: id => reader.transition('fade', () => topics.choose(id)),
+      cue: sound.cue, stopCue: sound.stop
     } : undefined}>
     <header>
       <Mark />
@@ -294,6 +300,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         {chapter && topics.resolved ? <TopicPicker current={topics.resolved} pause={reader.tour.pause}
           choose={id => reader.transition('fade', () => topics.choose(id))} />
           : <Edition annual={annual} setAnnual={setAnnual} />}
+        {chapter && topics.resolved && <StageSoundButton sound={sound} />}
         <MotionButton motion={motion} />
         {back}
       </div>

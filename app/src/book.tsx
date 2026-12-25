@@ -11,7 +11,14 @@ import type { Reading } from './experience/viewer.tsx'
 export function Book({ scene, chapter, motion, children, personal = false, view = 'full', idle = false, topic }: {
   scene: Annual, chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
   view?: Reading, idle?: boolean,
-  topic?: { period: string, stage: TopicStage, pause: () => void, chooseTopic?: (id: TopicId) => void }
+  topic?: {
+    period: string
+    stage: TopicStage
+    pause: () => void
+    chooseTopic?: (id: TopicId) => void
+    cue?: (id: TopicId, step: number) => void
+    stopCue?: () => void
+  }
 }) {
   const [missing, setMissing] = useState<Annual[]>([])
   return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : scene}${personal ? ' personal' : ''}`}
@@ -21,7 +28,8 @@ export function Book({ scene, chapter, motion, children, personal = false, view 
     data-align={topic ? (topic.stage.layout.align ?? 'center') : undefined}
     style={topic ? stageStyle(topic.stage) : undefined}>
     {topic ? <Stage key={topic.period + ':' + topic.stage.id + ':' + view} stage={topic.stage}
-      pause={topic.pause} mode={view} motion={motion.enabled} chooseTopic={topic.chooseTopic} /> : <div class="art" aria-hidden="true">
+      pause={topic.pause} mode={view} motion={motion.enabled} chooseTopic={topic.chooseTopic}
+      cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
     </div>}

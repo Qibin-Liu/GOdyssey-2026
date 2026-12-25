@@ -4,6 +4,7 @@ import { Chapter } from './chapter.tsx'
 import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
 import { Book, Edition, MotionButton } from './book.tsx'
 import { TopicPicker, useTopics } from './topics/picker.tsx'
+import { StageSoundButton, useStageSfx } from './topics/stage-sfx.tsx'
 import { Ending, useReader } from './experience/reader.tsx'
 import { ModePicker } from './experience/viewer.tsx'
 import type { Personal } from './manual/personal.tsx'
@@ -36,6 +37,9 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
     navigate: (i, next) => { select(i); setChapter(next) }
   })
   const { view, raw, idle, done, turn, open, close, tour, transition, choose } = reader
+  const stageKey = !show && chapter && !done && topics.resolved
+    ? `${month.key}:${topics.resolved.stage.id}:${view}` : undefined
+  const sound = useStageSfx(stageKey)
 
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return }
@@ -82,7 +86,8 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   return <Book scene={annual} chapter={chapter} motion={motion} view={view} idle={idle}
     topic={chapter && !done && topics.resolved ? {
       period: month.key, stage: topics.resolved.stage, pause: tour.pause,
-      chooseTopic: id => transition('fade', () => topics.choose(id))
+      chooseTopic: id => transition('fade', () => topics.choose(id)),
+      cue: sound.cue, stopCue: sound.stop
     } : undefined}>
     {done ? <Ending reader={reader} eyebrow={`${report.year} 年 · ${report.range}`}
       summary={report.footprintCount ? `这 ${count} 个月，共有 ${report.footprintCount} 款游戏的足迹。` +
@@ -104,11 +109,12 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
               <p>用 ← 和 → 选择月份，点击胶片进入章节。按 Esc 返回总览，按 1、2 切换沉浸和典藏。</p>
               <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
               <p>月景按自然月展示，右上角可换景或恢复本月默认。换景只影响当前年月的画面，胶片和游戏记录保持原样。</p>
-              <p>「日落调频」可用 Tab 聚焦换台按钮，按空格或回车操作。可跳过互动。当前月景为静音插画。</p>
+              <p>「日落调频」可用 Tab 聚焦换台按钮，按空格或回车操作。可跳过互动。月景默认静音，可按需开启触点音效。</p>
             </div>
           </Modal>
           {chapter && topics.resolved && <TopicPicker current={topics.resolved} pause={tour.pause}
             choose={id => transition('fade', () => topics.choose(id))} />}
+          {chapter && topics.resolved && <StageSoundButton sound={sound} />}
           <MotionButton motion={motion} />
           {openPersonal && <button class="action my-report" onClick={() => openPersonal(annual)}>我的报告</button>}
         </div>

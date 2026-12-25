@@ -54,9 +54,11 @@ type Props = {
   motion: boolean
   pause: () => void
   chooseTopic?: (id: TopicId) => void
+  cue?: (id: TopicId, step: number) => void
+  stopCue?: () => void
 }
 
-export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
+export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const control = useRef<HTMLDivElement>(null)
@@ -223,24 +225,38 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
   }, [playing, step, touch?.resetMs])
 
   const closeAndFocus = () => {
+    stopCue?.()
     setPlaying(false)
     button.current?.focus({ preventScroll: true })
+  }
+
+  const selectStep = (idx: number) => {
+    pause()
+    setStep(idx)
+    cue?.(stage.id, idx)
   }
 
   const trigger = () => {
     pause()
     if (channels?.length || lines?.length || dishes?.length) {
-      setStep(current => playing ? current + 1 : current)
+      const next = playing ? step + 1 : step
+      setStep(next)
       setPlaying(true)
+      cue?.(stage.id, next)
     } else {
-      setPlaying(active => !active)
+      const nextActive = !playing
+      setPlaying(nextActive)
+      if (nextActive) cue?.(stage.id, step)
+      else stopCue?.()
     }
   }
 
   const stepGroup = (total: number, key: string) => {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
     pause()
-    setStep(current => ((current % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total)
+    const next = ((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total
+    setStep(next)
+    cue?.(stage.id, next)
     return true
   }
 
@@ -270,7 +286,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
       {dishes.map((dish, idx) => <button type="button" key={dish.month} class="stage-dish"
         aria-label={`${dish.month} 月 · ${dish.snack}`}
         aria-pressed={(step % dishes.length) === idx}
-        onClick={() => { pause(); setStep(idx) }}>
+        onClick={() => selectStep(idx)}>
         <span>{dish.month}</span>
       </button>)}
     </div>}
@@ -311,7 +327,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
         }}>
         {channels.map((ch, idx) => <button type="button" key={ch.key}
           aria-pressed={(step % channels.length) === idx}
-          onClick={() => { pause(); setStep(idx) }}>{idx + 1} {ch.name}</button>)}
+          onClick={() => selectStep(idx)}>{idx + 1} {ch.name}</button>)}
       </div>}
       {cards && <div class="stage-channels" role="group" aria-label="五张底牌"
         onKeyDown={e => {
@@ -322,7 +338,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
         }}>
         {cards.map((card, idx) => <button type="button" key={card.name}
           aria-pressed={(step % cards.length) === idx}
-          onClick={() => { pause(); setStep(idx) }}>{card.name}</button>)}
+          onClick={() => selectStep(idx)}>{card.name}</button>)}
       </div>}
       {dishes && <div class="stage-channels" data-compact="true" role="group" aria-label="十二道小食"
         onKeyDown={e => {
@@ -333,7 +349,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic }: Props) {
         }}>
         {dishes.map((dish, idx) => <button type="button" key={dish.month}
           aria-pressed={(step % dishes.length) === idx}
-          onClick={() => { pause(); setStep(idx) }}>{dish.month}</button>)}
+          onClick={() => selectStep(idx)}>{dish.month}</button>)}
       </div>}
     </div>}
   </>

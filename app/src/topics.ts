@@ -147,7 +147,7 @@ const defaults = {
     caption: '缆绳一紧，白帆依次鼓满海风，桅顶那面小黑旗跟着浪线出发。',
     resetMs: 4400
   }),
-  '08': stage('five-towers', '五塔传声', ['#c7ecef', '#55bacb', '#b84414'], {
+  '08': stage('five-towers', '五塔传声', ['#c7ecef', '#55bacb', '#ae3d0f'], {
     mode: 'overlay', tone: 'light', align: 'center', inkOverride: '#0c2d38',
     safeArea: { x: .045, y: .15, width: .295, height: .54 }
   }, {
