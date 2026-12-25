@@ -104,6 +104,13 @@
 .platform-note { margin-top: .45rem; }
 .platform-game-list { max-height: 220px; overflow-y: auto; padding-right: .35rem; }
 .platform-preview-pane h3 { margin-top: 1rem; }
+.batch-paste-box {
+  margin-top: .85rem; border: 1px dashed var(--line); border-radius: 8px; padding: .55rem .8rem;
+}
+.batch-paste-box summary { cursor: pointer; color: var(--accent); font-size: .95em; font-weight: 500; }
+.batch-paste-body { display: grid; gap: .6rem; margin-top: .65rem; }
+.batch-paste-body textarea { min-height: 74px; height: auto; font-family: inherit; resize: vertical; }
+.batch-paste-body button { justify-self: end; }
 @media (max-width: 680px) {
   .platform-status-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

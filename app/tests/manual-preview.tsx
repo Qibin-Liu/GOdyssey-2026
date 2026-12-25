@@ -63,6 +63,7 @@ function makeHubClient(): PlatformClient {
       const token = String(++hubTokenSeq).padStart(64, '0')
       if (payload.kind === 'steamReplay') {
         const shares = payload.monthlyShares ?? []
+        const replayGames = payload.games ?? []
         const preview: PlatformPreview = {
           previewToken: token,
           platform: 'steam',
@@ -70,11 +71,21 @@ function makeHubClient(): PlatformClient {
           channelLabel: 'Steam Replay 年度回顾（免 Key）',
           commitMode: 'supplementPlay',
           summary: {
-            newGames: 0, updatedGames: 0, totalSourceGames: 0, lifetimeGames: 0,
-            periodPlayRows: 0, timeShares: shares.length, datedUnlocks: 0, undatedUnlocks: 0,
+            newGames: replayGames.length, updatedGames: 0, totalSourceGames: replayGames.length, lifetimeGames: 0,
+            periodPlayRows: replayGames.reduce((n, g) => n + g.months.length, 0),
+            timeShares: shares.length, datedUnlocks: 0, undatedUnlocks: 0,
             manualOverlaps: 0, unchanged: false
           },
-          games: [],
+          games: replayGames.map(g => ({
+            id: 'steam-' + g.appId,
+            title: g.title,
+            device: 'Steam',
+            periodRows: g.months.length,
+            activeDays: g.months.reduce((n, m) => n + (m.activeDates?.length ?? 0), 0),
+            datedUnlocks: 0,
+            undatedUnlocks: 0,
+            isNew: true
+          })),
           notes: [`Steam Replay ${payload.year} 年度回顾离线导入。`],
           warnings: []
         }
@@ -203,9 +214,51 @@ function makeHubClient(): PlatformClient {
         }
         return preview
       }
+      if (payload.kind === 'psnWrapUp') {
+        const versions = payload.versions ?? []
+        const lifetimeMap = new Map((payload.lifetime ?? []).map(l => [l.version, l]))
+        const preview: PlatformPreview = {
+          previewToken: token,
+          platform: 'psn',
+          sourceId: 'psn-local-1',
+          channelLabel: 'PSN 年度回顾与分版录入',
+          commitMode: 'accept',
+          summary: {
+            newGames: versions.length, updatedGames: 0, totalSourceGames: versions.length,
+            lifetimeGames: payload.lifetime?.length ?? 0, periodPlayRows: 0, timeShares: 0,
+            datedUnlocks: payload.trophies?.length ?? 0, undatedUnlocks: 0, manualOverlaps: 0, unchanged: false
+          },
+          games: versions.map(v => {
+            const lt = lifetimeMap.get(v.id)
+            const secs = lt ? Number(lt.duration.value) * (lt.duration.unit === 'hours' ? 3600 : 60) : undefined
+            return {
+              id: v.id, title: v.title, device: v.edition.toUpperCase(),
+              ...(secs !== undefined && Number.isFinite(secs) ? { lifetimeSeconds: secs } : {}),
+              periodRows: 0, activeDays: 0, datedUnlocks: 0, undatedUnlocks: 0, isNew: true
+            }
+          }),
+          notes: ['已按 PSN 分版记录核验。'],
+          warnings: []
+        }
+        hubStaged = {
+          preview,
+          apply: () => {
+            hubSources = [...hubSources.filter(s => s.sourceId !== 'psn-local-1'), {
+              sourceId: 'psn-local-1', platform: 'psn', state: 'ok',
+              gameCount: versions.length, lifetimeGames: payload.lifetime?.length ?? 0,
+              periodGames: 0, unlockEvents: payload.trophies?.length ?? 0, timeShares: 0
+            }]
+          }
+        }
+        return preview
+      }
       if (payload.kind === 'nintendoActivity') {
-        const t = payload.titles[0]!
-        const approx = !!t.displayPlaytimeText
+        const titles = payload.titles
+        const approxWarnings = titles
+          .filter(t => !!t.displayPlaytimeText)
+          .map(t => `《${t.title}》显示为约数/门槛（${t.displayPlaytimeText}），未折算为精确秒数。`)
+        const lifetimeGames = titles.filter(t => !t.displayPlaytimeText && t.cumulativeMinutes !== undefined).length
+        const periodRows = titles.reduce((n, t) => n + (t.activeDates?.length ?? 0) + (t.daily?.length ?? 0), 0)
         const preview: PlatformPreview = {
           previewToken: token,
           platform: 'nintendo',
@@ -213,40 +266,44 @@ function makeHubClient(): PlatformClient {
           channelLabel: 'Nintendo Switch / Switch 2 游玩记录',
           commitMode: 'accept',
           summary: {
-            newGames: 1, updatedGames: 0, totalSourceGames: 1, lifetimeGames: approx ? 0 : 1,
-            periodPlayRows: t.activeDates?.length ?? 0, timeShares: 0, datedUnlocks: 0, undatedUnlocks: 0,
+            newGames: titles.length, updatedGames: 0, totalSourceGames: titles.length, lifetimeGames,
+            periodPlayRows: periodRows, timeShares: 0, datedUnlocks: 0, undatedUnlocks: 0,
             manualOverlaps: 0, unchanged: false
           },
-          games: [{
-            id: 'nsw-1', title: t.title, device: t.device ?? 'Switch 2',
-            ...(!approx && t.cumulativeMinutes !== undefined ? { lifetimeSeconds: t.cumulativeMinutes * 60 } : {}),
-            periodRows: t.activeDates?.length ?? 0, activeDays: t.activeDates?.length ?? 0,
+          games: titles.map((t, idx) => ({
+            id: 'nsw-' + (idx + 1), title: t.title, device: t.device ?? 'Switch 2',
+            ...(!t.displayPlaytimeText && t.cumulativeMinutes !== undefined ? { lifetimeSeconds: t.cumulativeMinutes * 60 } : {}),
+            periodRows: (t.activeDates?.length ?? 0) + (t.daily?.length ?? 0),
+            activeDays: t.activeDates?.length ?? t.daily?.length ?? 0,
             datedUnlocks: 0, undatedUnlocks: 0, isNew: true
-          }],
+          })),
           notes: ['Nintendo 活动记录已核验（零系统成就字段）。'],
-          warnings: approx ? [`《${t.title}》显示为约数/门槛（${t.displayPlaytimeText}），未折算为精确秒数。`] : []
+          warnings: approxWarnings
         }
         hubStaged = {
           preview,
           apply: () => {
             const snap = structuredClone(ensureSnap())
-            const day = t.activeDates?.[0] ?? '2026-09-03'
-            const wid = 'nsw-day-' + day
-            snap.windows[wid] = {
-              origin: 'user-import', grain: 'day', coverage: 'partial',
-              zone: 'Asia/Shanghai', from: day, until: '2026-09-04'
-            }
+            const games = titles.map((t, idx) => {
+              const day = t.activeDates?.[0] ?? t.daily?.[0]?.date ?? '2026-09-03'
+              const wid = `nsw-day-${idx}-${day}`
+              snap.windows[wid] = {
+                origin: 'user-import', grain: 'day', coverage: 'partial',
+                zone: 'Asia/Shanghai', from: day, until: '2026-09-30'
+              }
+              return {
+                id: 'nsw-' + (idx + 1), title: t.title, device: t.device ?? 'Switch 2',
+                play: [{ window: wid, activeDates: t.activeDates ?? [day] }]
+              }
+            })
             snap.sources = [...snap.sources.filter(s => s.id !== 'nintendo-local-1'), {
               id: 'nintendo-local-1', platform: 'nintendo', state: 'ok',
-              games: [{
-                id: 'nsw-1', title: t.title, device: t.device ?? 'Switch 2',
-                play: [{ window: wid, activeDates: [day] }]
-              }]
+              games
             }]
             hubSnapshot = snap
             hubSources = [...hubSources.filter(s => s.sourceId !== 'nintendo-local-1'), {
               sourceId: 'nintendo-local-1', platform: 'nintendo', state: 'ok',
-              gameCount: 1, lifetimeGames: 0, periodGames: 1, unlockEvents: 0, timeShares: 0
+              gameCount: titles.length, lifetimeGames, periodGames: titles.length, unlockEvents: 0, timeShares: 0
             }]
           }
         }

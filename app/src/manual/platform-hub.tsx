@@ -6,6 +6,7 @@ import {
   type ConnectedSource, type PlatformApplyResponse, type PlatformClient,
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
+import { parseBatchPlatformText } from './offline-batch-parsers.ts'
 import { parseGameplayOnlineXlsx } from './xlsx-gameplay.ts'
 
 type Props = {
@@ -84,6 +85,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
   const [nswDates, setNswDates] = useState('')
   const [nswDailyDate, setNswDailyDate] = useState('')
   const [nswDailyMins, setNswDailyMins] = useState('')
+  const [batchText, setBatchText] = useState('')
 
   useLayoutEffect(() => {
     let alive = true
@@ -111,6 +113,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
   function switchTab(next: PlatformKind) {
     if (busy) return
     setTab(next)
+    setBatchText('')
     setError('')
     setNotice('')
   }
@@ -389,6 +392,18 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     })
   }
 
+  function submitBatchPaste() {
+    if (tab === 'steam') return
+    try {
+      const payload = parseBatchPlatformText(tab, batchText, {
+        viewedOn: psnWrapViewed.trim() || '2026-12-25'
+      })
+      void runPreview(payload)
+    } catch (err) {
+      setError(platformErrorMessage(err))
+    }
+  }
+
   return <Dialog title={preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
     busy={busy} close={() => { if (!busy) close() }}>
     {preview ? <div class="platform-preview-pane">
@@ -482,10 +497,10 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           </button>
         </div>
         {steamMode === 'replay' ? <>
-          <p class="subtle">导入本地保存的 Steam Replay JSON，或直接按官方回顾页录入各月游玩时间占比（不虚构小时数，12 月中旬截断自动标为部分覆盖）。</p>
+          <p class="subtle">导入本地保存的 Steam Replay 离线网页（`.html`）或 `.json`，或直接按官方回顾页录入各月游玩时间占比（不虚构小时数，12 月中旬截断自动标为部分覆盖）。</p>
           <div class="fields">
-            <label class="wide">从本机选择 Steam Replay JSON（选填，不上传路径）
-              <input type="file" accept=".json" disabled={busy} onChange={e => void handleFileSelect(e)} />
+            <label class="wide">从本机选择 Steam Replay 离线网页或 JSON（`.html` / `.json`，不上传路径）
+              <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={e => void handleFileSelect(e)} />
             </label>
             <label>回顾年份<input name="replayYear" value={replayYear} onInput={e => setReplayYear(e.currentTarget.value)} inputMode="numeric" /></label>
             <label>12 月统计截止日<input name="replayCutoff" type="date" value={replayCutoff} disabled={!replayDecPartial}
@@ -584,8 +599,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         </> : <>
           <p class="subtle">建议在 2027-01-08 活动下线前留存 2026 年度回顾。PS4 与 PS5 同名分版将独立保存，不会混加累计时长。</p>
           <div class="fields">
-            <label class="wide">或从本机导入 PSN Wrap-Up JSON（选填）
-              <input type="file" accept=".json" disabled={busy} onChange={e => void handleFileSelect(e)} />
+            <label class="wide">或从本机导入 PSN Wrap-Up 文件（`.json` / `.txt`，选填）
+              <input name="psnWrapFile" type="file" accept=".json,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
             </label>
             <label>年度回顾年份<input name="psnWrapYear" value={psnWrapYear} onInput={e => setPsnWrapYear(e.currentTarget.value)} /></label>
             <label>年度卡修订号<input name="psnWrapRev" value={psnWrapRev} onInput={e => setPsnWrapRev(e.currentTarget.value)} /></label>
@@ -623,6 +638,17 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
               <input name="psnTrophyDate" value={psnTrophyDate} onInput={e => setPsnTrophyDate(e.currentTarget.value)} placeholder="2026-08-04 或 2026-09-01T01:15:00+10:00" />
             </label>
           </div>
+          <details class="batch-paste-box">
+            <summary>多行卡片批量粘贴（一次录入多款 PSN 作品）</summary>
+            <div class="batch-paste-body">
+              <label class="wide">批量作品行（每行 `作品名 | ps5/ps4/combined | 时长如 38h 或 90m`）
+                <textarea name="batchPasteText" rows={3} value={batchText}
+                  onInput={e => setBatchText(e.currentTarget.value)}
+                  placeholder={'Glass Harbor | ps5 | 38h\nTidal Bell | ps4 | 135m'} />
+              </label>
+              <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
+            </div>
+          </details>
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
             <button type="button" class="action" onClick={submitPsnWrapUp} disabled={busy}>生成内存预览</button>
@@ -635,8 +661,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           微软 GDK / `XR-048` 不向个人自建应用开放跨发行商在线拉取；此处支持本机合规导出（JSON / CSV）或结构化录入。自动按 `SCID` 合并 Play Anywhere 跨端记录，拦截 `0001-01-01` / `1970-01-01` 哨兵值并剔除已撤销成就；Xbox 360 无时刻离线成就仅计入生涯。
         </p>
         <div class="fields">
-          <label class="wide">从本机选择 Xbox 导出文件（`.json` / `.csv`，选填）
-            <input name="xboxFile" type="file" accept=".json,.csv" disabled={busy} onChange={e => void handleFileSelect(e)} />
+          <label class="wide">从本机选择 Xbox 导出文件（`.json` / `.csv` / `.txt`，选填）
+            <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
           </label>
           <label>游戏名称<input name="xboxTitle" value={xboxTitle} onInput={e => setXboxTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
           <label>Play Anywhere SCID（选填）<input name="xboxScid" value={xboxScid} onInput={e => setXboxScid(e.currentTarget.value)} placeholder="同 SCID 自动防双计" /></label>
@@ -647,6 +673,17 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           <label>已解锁成就代号（选填）<input name="xboxAchId" value={xboxAchId} onInput={e => setXboxAchId(e.currentTarget.value)} placeholder="如 ach-01" /></label>
           <label>解锁时刻（360 离线无时刻留空）<input name="xboxAchTime" value={xboxAchTime} onInput={e => setXboxAchTime(e.currentTarget.value)} placeholder="2026-08-21T10:00:00Z" /></label>
         </div>
+        <details class="batch-paste-box">
+          <summary>多行卡片批量粘贴（一次录入多款 Xbox 作品）</summary>
+          <div class="batch-paste-body">
+            <label class="wide">批量作品行（每行 `作品名 | 设备 | 时长 | 选填 SCID | 选填会话如 2026-08-10=45m`）
+              <textarea name="batchPasteText" rows={3} value={batchText}
+                onInput={e => setBatchText(e.currentTarget.value)}
+                placeholder={'Velvet Lantern | Xbox Series X | 240m | | 2026-08-10=45m'} />
+            </label>
+            <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
+          </div>
+        </details>
         <div class="actions">
           <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
           <button type="button" class="action" onClick={submitXbox} disabled={busy}>生成内存预览</button>
@@ -658,8 +695,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           支持 Switch 与 Switch 2 游玩活动导入。同账号跨两代主机自动消重；若官方页面显示「至少 50 小时」「少于 1 小时」等约数门槛，只保留活跃日期足迹，绝不虚构精确秒数；全程无成就字段。
         </p>
         <div class="fields">
-          <label class="wide">从本机选择 Nintendo 活动文件（`.json` / `.csv`，选填）
-            <input name="nintendoFile" type="file" accept=".json,.csv" disabled={busy} onChange={e => void handleFileSelect(e)} />
+          <label class="wide">从本机选择 Nintendo 活动文件（`.json` / `.csv` / `.txt`，选填）
+            <input name="nintendoFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
           </label>
           <label>游戏名称<input name="nswTitle" value={nswTitle} onInput={e => setNswTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
           <label>TitleID（选填，用于双机消重）<input name="nswTitleId" value={nswTitleId} onInput={e => setNswTitleId(e.currentTarget.value)} placeholder="如 0100999000001000" /></label>
@@ -679,6 +716,17 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           <label>单日精确记录日期（选填）<input name="nswDailyDate" type="date" value={nswDailyDate} onInput={e => setNswDailyDate(e.currentTarget.value)} /></label>
           <label>该日游玩分钟（选填）<input name="nswDailyMins" value={nswDailyMins} onInput={e => setNswDailyMins(e.currentTarget.value)} inputMode="numeric" placeholder="如 45" /></label>
         </div>
+        <details class="batch-paste-box">
+          <summary>多行卡片批量粘贴（一次录入多款 Switch 作品）</summary>
+          <div class="batch-paste-body">
+            <label class="wide">批量作品行（每行 `作品名 | Switch 或 Switch 2 | 活跃日 | 选填约数或精确分钟`）
+              <textarea name="batchPasteText" rows={3} value={batchText}
+                onInput={e => setBatchText(e.currentTarget.value)}
+                placeholder={'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时'} />
+            </label>
+            <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
+          </div>
+        </details>
         <div class="actions">
           <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
           <button type="button" class="action" onClick={submitNintendo} disabled={busy}>生成内存预览</button>

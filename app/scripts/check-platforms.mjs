@@ -29,10 +29,18 @@ try {
   const modal = page.getByRole('dialog')
   assert.match(await modal.innerText(), /Steam[\s\S]*PSN[\s\S]*Xbox[\s\S]*Switch \/ Switch 2/)
 
-  // 1. Steam Replay 预览 -> 先放弃预览（验证零写入）-> 再重新预览确认入库
-  await modal.getByRole('button', { name: '生成内存预览', exact: true }).click()
+  // 1. Steam Replay 离线 .html 网页导入（含 HTML 实体转义与 PII 剥离）-> 先放弃预览（验证零写入）-> 再确认入库
+  const replayHtml = `<!doctype html><html><body><div id="application_config" data-replay_config="{&quot;year&quot;:2026,&quot;steamid&quot;:&quot;76561198000000001&quot;,&quot;persona_name&quot;:&quot;PrivateHandle&quot;,&quot;cutoff_date&quot;:&quot;2026-12-14&quot;,&quot;monthly_playtime&quot;:[{&quot;month&quot;:8,&quot;relative_playtime_percent&quot;:60},{&quot;month&quot;:12,&quot;relative_playtime_percent&quot;:40}],&quot;games&quot;:[{&quot;appid&quot;:4115450,&quot;name&quot;:&quot;Cobalt Spire&quot;,&quot;months&quot;:[{&quot;month&quot;:8,&quot;active_dates&quot;:[&quot;2026-08-12&quot;]}]}]}"></div></body></html>`
+  await modal.locator('input[name="steamReplayFile"]').setInputFiles({
+    name: 'steam-replay-2026.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(replayHtml, 'utf8')
+  })
+  await modal.getByRole('button', { name: '放弃预览', exact: true }).waitFor()
   assert.match(await modal.innerText(), /核对平台预览差异/)
   assert.match(await modal.innerText(), /占比 2 条/)
+  assert.match(await modal.innerText(), /Cobalt Spire/)
+  assert.doesNotMatch(await modal.innerText(), /PrivateHandle|76561198000000001/)
   await modal.getByRole('button', { name: '放弃预览', exact: true }).click()
   assert.match(await modal.innerText(), /未接入/)
 
@@ -70,15 +78,17 @@ try {
   assert.match(await modal.innerText(), /无时刻仅计生涯 1 项/)
   await modal.getByRole('button', { name: '确认写入本机档案', exact: true }).click()
 
-  // 4. Switch / Switch 2（含「至少 50 小时」约数不虚构秒数、零成就）
+  // 4. Switch / Switch 2 多行批量粘贴（含「至少 50 小时」约数不虚构秒数、精确分钟与零成就）
   await page.getByRole('button', { name: '平台与导入', exact: true }).click()
   await modal.getByRole('button', { name: 'Switch / Switch 2', exact: true }).click()
-  await modal.locator('input[name="nswTitle"]').fill('Clockwork Orchard')
-  await modal.locator('input[name="nswApproxText"]').fill('至少 50 小时')
-  await modal.locator('input[name="nswDates"]').fill('2026-09-03')
-  await modal.getByRole('button', { name: '生成内存预览', exact: true }).click()
+  await modal.locator('.batch-paste-box summary').click()
+  await modal.locator('textarea[name="batchPasteText"]').fill(
+    'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时\nInk Meadow | Switch | 2026-09-08 | 少于 1 小时'
+  )
+  await modal.getByRole('button', { name: '批量文本预览', exact: true }).click()
   assert.match(await modal.innerText(), /Nintendo 来源按契约隐藏且不写入系统成就/)
   assert.match(await modal.innerText(), /至少 50 小时[\s\S]*未折算为精确秒数/)
+  assert.match(await modal.innerText(), /新增 2 款/)
   await modal.getByRole('button', { name: '确认写入本机档案', exact: true }).click()
 
   // 5. 核对年度与生涯汇总：4 个来源全部点亮，无横向滚动溢出，切回演示仍为 127 小时

@@ -1,6 +1,7 @@
 // 四平台两阶段内存预览与事务入库协议模型，与 backend/desktop/src/platform.rs 一一对应。
 import type { ManualList } from './model.ts'
 import { commandError } from './archive.ts'
+import { parseBatchPlatformText, parseSteamReplayHtml } from './offline-batch-parsers.ts'
 import { parseDurationText, parseSimpleCsv, type GameplayOnlineRow } from './xlsx-gameplay.ts'
 
 export type PlatformKind = 'steam' | 'psn' | 'xbox' | 'nintendo'
@@ -210,7 +211,7 @@ export function platformErrorMessage(error: unknown): string {
   }
 }
 
-// 解析用户在各平台面板上传的离线 JSON 或 CSV 文件（仅在内存转换为标准载荷，不保留文件路径）
+// 解析用户在各平台面板上传的离线 JSON、HTML、TXT 或 CSV 文件（仅在内存转换为标准载荷，不保留文件路径）
 export function parseOfflineTextPayload(
   tab: PlatformKind,
   subMode: string,
@@ -218,6 +219,12 @@ export function parseOfflineTextPayload(
   rawText: string
 ): PlatformPreviewPayload {
   const lower = fileName.trim().toLowerCase()
+  if (tab === 'steam' && (lower.endsWith('.html') || lower.endsWith('.htm'))) {
+    return parseSteamReplayHtml(rawText)
+  }
+  if (lower.endsWith('.txt') && tab !== 'steam') {
+    return parseBatchPlatformText(tab, rawText)
+  }
   if (lower.endsWith('.csv')) {
     const rows = parseSimpleCsv(rawText)
     if (!rows.length) throw new Error('CSV 文件为空或缺少数据行。')
