@@ -63,6 +63,17 @@ git lfs status
 pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir ./app/.checks/Yearbook-Rebuild -PortableDataFolder
 ```
 
+**可选的发行版前端检查**　在同一份源码上完成 Release 构建后，可运行下面的命令。全程断网、静音，无原生窗口。自动回顾按真实时间播放，单是十二章就需要约 108 秒。
+
+```powershell
+./tools/check-quiet.ps1 -ReleaseUI
+Get-FileHash -Algorithm SHA256 -LiteralPath ./app/.checks/Yearbook-Rebuild/GOdyssey.exe
+```
+
+- [检查脚本](../app/scripts/check-release-ui.mjs)用临时目录重新构建桌面前端，核对 Cargo 输出 `app/src-tauri/target/release/godyssey-demo.exe` 内的 44 个资源键、文件内容与全年合成快照。需要把输出的 EXE 哈希与要交付的文件比对，尤其是手动指定 `-ExeSource` 或复用旧目录时。双月版、内容过期或缺件会在加载页面前被拒绝。
+- 脚本只把与白名单匹配的字节交给无头 Edge。沿用随包页面的来源与内容安全策略，在内存里模拟四条只读命令，核对 12 幅 2K 月景、快速翻月、返回位置、两种档案的相互隔离，以及最小窗口从一月到片尾的自动播放。
+- 这项检查依赖当前不压缩前端资源的构建配置及 Tauri 对 HTML 的序列化方式。打包方式变更后应复核比对规则。实机 WebView2 加载、本机 IPC 和跨机双击仍按下文单独验收。
+
 > **防污染提醒**：切勿在待发行的候选包目录内直接双击试跑并写入「我的报告」，以免在候选包内生成 `GOdyssey-Data/`、`profiles/` 或 `*.sqlite3*` 导致净机体检拦截。本机冒烟请将候选包复制到 `%TEMP%` 下的独立临时目录进行。
 
 ### 3. 执行 12 项净机白名单离线体检

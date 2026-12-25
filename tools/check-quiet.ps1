@@ -1,7 +1,7 @@
 ﻿#requires -Version 7.5
 # 在本机使用合成数据。无桌面宿主、无用户浏览器、无安装或联网回退。
 [CmdletBinding()]
-param([switch] $UI, [switch] $Backend)
+param([switch] $UI, [switch] $Backend, [switch] $ReleaseUI)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -15,7 +15,9 @@ function Invoke-QuietBrowserChecks {
     if ((Get-Item -LiteralPath $checks -Force).LinkType) { throw '测试目录不能是链接。' }
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
-    $suites = @('ui', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y')
+    $suites = @()
+    if ($UI) { $suites += 'ui', 'manual', 'monthly', 'backup', 'topics', 'platforms', 'a11y' }
+    if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
     try {
@@ -30,6 +32,10 @@ function Invoke-QuietBrowserChecks {
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
+        if ($ReleaseUI) {
+            # 只复制刚构建的主程序用于比对，不启动它，也不访问同目录下任何数据。
+            $files += 'app/src-tauri/target/release/godyssey-demo.exe', 'app/src-tauri/tauri.conf.json'
+        }
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
             $files += Get-ChildItem -LiteralPath (Join-Path $root $dir) -Recurse -File |
@@ -51,7 +57,8 @@ function Invoke-QuietBrowserChecks {
         }
         Push-Location -LiteralPath $scratch
         try {
-            foreach ($kind in 'preview','desktop','manual-test') { node scripts/build.mjs $kind }
+            node scripts/build.mjs desktop
+            if ($UI) { foreach ($kind in 'preview','manual-test') { node scripts/build.mjs $kind } }
             foreach ($suite in $suites) {
                 $script = "scripts/check-$suite.mjs"
                 $body = Get-Content -LiteralPath $script -Raw
@@ -84,6 +91,6 @@ try {
         node --test --test-concurrency=2 'tests/*.test.ts'
     } finally { Pop-Location }
     if ($Backend) { cargo test --workspace --frozen --quiet --jobs 2 -- --test-threads=2 }
-    if ($UI) { Invoke-QuietBrowserChecks }
-    Write-Output "后台检查通过。无头界面 $($UI.IsPresent)，Rust $($Backend.IsPresent)。未启动原生窗口。"
+    if ($UI -or $ReleaseUI) { Invoke-QuietBrowserChecks }
+    Write-Output "后台检查通过。无头界面 $($UI.IsPresent)，Rust $($Backend.IsPresent)，发行版前端 $($ReleaseUI.IsPresent)。未启动原生窗口。"
 } finally { Pop-Location }

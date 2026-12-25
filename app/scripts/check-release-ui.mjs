@@ -1,0 +1,216 @@
+// 只读比对本项目的未压缩 Tauri Release。绝不运行 EXE，不连接本机服务或玩家档案。
+// 在隔离目录内重新构建 dist 后再运行，见 tools/check-quiet.ps1 -ReleaseUI。
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { extname } from 'node:path'
+import { chromium } from 'playwright-core'
+import media from '../demo-art.json' with { type: 'json' }
+import { expectedReleaseTopicPaths } from './release-media.mjs'
+import { checkOverview, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
+import { example, sample } from '../tests/manual-data.ts'
+import { topics } from '../src/topics.ts'
+
+const exe = readFileSync('src-tauri/target/release/godyssey-demo.exe')
+const digest = createHash('sha256').update(exe).digest('hex')
+
+// 只从二进制里取与本次构建的白名单文件完全相同的字节，绝不执行未知脚本。
+function embedded(name, expected) {
+  const at = exe.indexOf(expected)
+  assert(at >= 0, 'Release 缺少本次构建内容或版本不匹配，请先重建桌面程序。文件 ' + name)
+  return exe.subarray(at, at + expected.length)
+}
+
+function renderedHTML(bytes) {
+  // Tauri 会按 HTML 规范序列化入口，统一 doctype、空属性和末尾换行。
+  const html = bytes.toString('utf8').replaceAll('\r\n', '\n')
+    .replace(/^<!doctype html>\n<html lang="zh-CN">\n  <head>/, '<!DOCTYPE html><html lang="zh-CN"><head>')
+    .replace(' defer></script>', ' defer=""></script>')
+    .replace(/<\/body>\n<\/html>\n$/, '\n\n</body></html>')
+  return Buffer.from(html)
+}
+
+const paths = ['index.html', 'app.js', 'app.css', ...Object.keys(media).map(k => 'media/' + k),
+  ...expectedReleaseTopicPaths()]
+const files = new Map()
+for (const path of paths) {
+  const bytes = readFileSync('dist/' + path)
+  assert(exe.includes('/' + path), '缺少本地资源键 ' + path)
+  files.set('/' + path, embedded(path, path === 'index.html' ? renderedHTML(bytes) : bytes))
+}
+assert.equal(files.size, 44)
+const annual = embedded('annual.synthetic.json', readFileSync('../docs/contracts/annual.synthetic.json'))
+assert(!exe.includes(readFileSync('../docs/contracts/example.synthetic.json')), '普通版误打入双月演示')
+const demo = JSON.parse(annual.toString('utf8'))
+assert.equal(demo.mode, 'synthetic')
+console.log('Release 44 个前端文件、全年快照与构建匹配。SHA-256 ' + digest)
+
+// 保留随包页面使用的来源和 CSP。请求由 Playwright 在内存响应，未命中一律拒绝。
+const origin = 'http://tauri.localhost'
+const csp = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.security.csp
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+  '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' }
+const list = sample([
+  example({ id: 'a', workId: 'w1', date: '2026-03', minutes: null, title: '三月信箱' }),
+  example({ id: 'b', workId: 'w2', date: '2026-08', minutes: 90 }),
+  example({ id: 'c', workId: 'w3', date: '2026-11', minutes: 0, title: '十一月夜航' })
+])
+const health = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8')).initialized
+const replies = new Map([
+  ['read_demo', demo], ['manual_list', list],
+  ['read_library', { status: { state: 'empty', failures: [] }, snapshot: null }],
+  ['manual_backup_status', { ...health, entries: list.entries.length, revision: '3' }]
+])
+const calls = []
+const errors = []
+const browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true,
+  args: ['--mute-audio', '--disable-background-networking', '--no-first-run'] })
+try {
+  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', reducedMotion: 'reduce',
+    viewport: { width: 1280, height: 720 } })
+  page.setDefaultTimeout(5000)
+  page.on('pageerror', e => errors.push(e.message))
+  await page.route('**/*', route => {
+    const { origin: source, pathname } = new URL(route.request().url())
+    if (source !== origin || !files.has(pathname) || route.request().method() !== 'GET') {
+      errors.push('拦截非白名单请求')
+      return route.abort()
+    }
+    return route.fulfill({ contentType: mime[extname(pathname)], body: files.get(pathname),
+      headers: pathname === '/index.html' ? { 'Content-Security-Policy': csp } : {} })
+  })
+  await page.exposeFunction('offlineRead', (cmd, args) => {
+    calls.push(cmd)
+    if (!replies.has(cmd) || !args || Object.keys(args).length) {
+      errors.push('拦截非预期宿主调用')
+      throw new Error('Unexpected call')
+    }
+    return replies.get(cmd)
+  })
+  await page.addInitScript(() => {
+    window.__TAURI_INTERNALS__ = { invoke: window.offlineRead }
+    window.cspErrors = []
+    document.addEventListener('securitypolicyviolation', e => window.cspErrors.push(e.effectiveDirective))
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const click = name => button(name).click()
+  const text = () => page.locator('body').innerText()
+  const waitStill = async index => {
+    const stage = topics[index]
+    const still = page.locator('.topic-image img[data-still="' + stage.assets.background + '"]')
+    await still.waitFor()
+    assert.deepEqual(await still.evaluate(async img => {
+      await img.decode()
+      return [img.naturalWidth, img.naturalHeight]
+    }), [2560, 1440], stage.title)
+  }
+  const stop = () => page.locator('[data-passage]').waitFor({ state: 'detached' })
+  await page.goto(origin + '/index.html')
+  await checkSelection(page, '01')
+  await checkOverview(page)
+  const thumbs = await page.locator('.frames .topic-thumb img').evaluateAll(imgs =>
+    Promise.all(imgs.map(async img => { await img.decode(); return [img.naturalWidth, img.naturalHeight] })))
+  assert.deepEqual(thumbs, months.map(() => [384, 216]))
+
+  for (const [i, code] of months.entries()) {
+    await filmFrame(page, code).hover()
+    await checkSelection(page, code)
+    const art = await page.locator('.year-window image').getAttribute('href')
+    assert.equal(art, './media/topic-' + topics[i].id + '.webp')
+    await openMonth(page, code)
+    await waitStill(i)
+    assert.equal(await page.locator('.topic-image img').first().getAttribute('src'), art)
+    assert.equal(await page.locator('[data-passage]').count(), 0)
+    await page.keyboard.press('Escape')
+    await checkSelection(page, code)
+    assert(await filmFrame(page, code).evaluate(el => el === document.activeElement))
+  }
+
+  // 开着动效跳月，光标留在原先的一月位置。返回不应重新选中一月。
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('.book[data-motion=on]').waitFor()
+  await openMonth(page, '01')
+  await page.locator('[data-film=expand]').waitFor()
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+  await waitStill(5)
+  await page.keyboard.press('Escape')
+  await checkSelection(page, '06')
+  await stop()
+  await checkSelection(page, '06')
+  await page.setViewportSize({ width: 960, height: 600 })
+  await openMonth(page, '11')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await waitStill(11)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await stop()
+  await checkSelection(page, '12')
+  assert.deepEqual(calls, ['read_demo'])
+  console.log('Release 页面通过全年 12 组石门、胶片与 2K 月景匹配，快速翻月、首尾边界与返回定位正确。')
+
+  // 合成个人页只有三个非连续的月份。验证未知、90 分钟与显式零不会被演示污染。
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openMonth(page, '03')
+  await click('月度主题')
+  await click('10 月 · ' + topics[9].title)
+  await waitStill(9)
+  await click('我的报告')
+  await page.locator('.personal .frames button').first().waitFor()
+  assert.equal(await page.locator('.personal .frames button').count(), 3)
+  assert.doesNotMatch(await text(), /594\s*小时|环星假日|纸牌高塔|年度足迹.*177/)
+  await page.locator('.personal .frames button').first().click()
+  await waitStill(2)
+  assert.match(await text(), /三月信箱/)
+  assert.doesNotMatch(await text(), /小时|分钟/)
+  await page.keyboard.press('ArrowRight')
+  await waitStill(7)
+  assert.match(await text(), /1\s*小时\s*30\s*分钟/)
+  await page.keyboard.press('ArrowRight')
+  await waitStill(10)
+  assert.match(await text(), /0\s*分钟/)
+  await click('切回演示')
+  await checkSelection(page, '01')
+  await checkOverview(page)
+  await openMonth(page, '03')
+  await waitStill(2)
+  assert.doesNotMatch(await text(), /三月信箱|纸月航行|十一月夜航/)
+  assert.deepEqual(calls, ['read_demo', 'manual_list', 'read_library', 'manual_backup_status', 'read_demo'])
+  assert.deepEqual(await page.evaluate(() => window.cspErrors), [])
+  assert.deepEqual(errors, [])
+  console.log('合成个人档案与演示往返隔离通过。无外部请求、无写入、无 CSP 违规。IPC 为内存模拟。')
+
+  // 真实时钟完整看一遍，不快进、不点下一章。与按键逐章测试互补。
+  await page.keyboard.press('Escape')
+  await checkSelection(page, '03')
+  await page.setViewportSize({ width: 960, height: 600 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('.book[data-motion=on]').waitFor()
+  const started = performance.now()
+  await click('连续回顾')
+  for (const [i, month] of months.entries()) {
+    await page.locator('.chapter[data-period="2026-' + month + '"]').waitFor({ timeout: 18000 })
+    await waitStill(i)
+    await stop()
+    const progress = await page.locator('.tour-controls > span').innerText()
+    assert.equal(progress.replace(/\s/g, ''), (i + 1) + '/12')
+    assert.equal(await button('开启触点音效').getAttribute('aria-pressed'), 'false')
+    assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 &&
+      document.documentElement.scrollWidth <= innerWidth + 1), month + ' 月连续回顾溢出窗口')
+    if (i % 3 === 2) console.log('连续回顾已自动进入 ' + month + ' 月')
+  }
+  const end = page.locator('.end-note')
+  await end.waitFor({ timeout: 18000 })
+  assert.match(await end.innerText(), /594\s*小时/)
+  const elapsed = (performance.now() - started) / 1000
+  assert(elapsed >= 107, '未按每章 9 秒完整播放')
+  await click('年度总览')
+  await stop()
+  await checkSelection(page, '12')
+  assert.equal(calls.length, 5, '播放期间不应请求宿主')
+  assert.deepEqual(await page.evaluate(() => window.cspErrors), [])
+  assert.deepEqual(errors, [])
+  console.log('Release 全年自动播放到终章，用时 ' + elapsed.toFixed(1) + ' 秒，返回保留十二月。')
+} finally {
+  await browser.close()
+}

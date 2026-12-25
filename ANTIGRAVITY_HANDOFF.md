@@ -7,6 +7,7 @@
 - `ea75297` 将普通宿主的 `read_demo` 切至[全年快照](docs/contracts/annual.synthetic.json)。`4848c89` 接入沉浸石门预览、全年胶片双向转场、十二篇合成手记及「年度足迹」。打开后应选中一月，共 29 款、594 小时、177 项已知解锁。独立声画试演和协议样例保留 8、9 月的 127 小时，个人报告仍按证据显示。
 - 交给玩家的[独立体验目录](app/.checks/Play-2026/GOdyssey-2026-Yearbook/GOdyssey.exe)来自[干净 ZIP](app/.checks/GOdyssey-2026-Yearbook.zip)。请保留已经交付的体验目录。若需重建，另选全新输出路径。分享用原 ZIP，勿复制用过的个人目录。[13 秒静音预览](app/.checks/annual-dev/passage.mp4)取自无头 Edge 的隔离合成页面。
 - 本轮 `./tools/check-quiet.ps1 -Backend -UI` 通过，平台样例 49 项，前端单测 142 项，Rust 工作区 219 项通过、4 项按原配置跳过，断网静音 Edge 7 套通过。另跑桌面宿主 8 项、独立试演 3 项、Windows 打包与校验 10 项。组装和解压后均通过 12 项白名单检查。普通 EXE 内逐字节匹配全年样本，未发现双月快照副本。
+- 12 月 25 日补验通过。运行 `./tools/check-quiet.ps1 -ReleaseUI` 后确认 Cargo 输出与交付版 EXE 哈希一致，内嵌的 44 个资源和全年快照与当前构建一致。无头 Edge 在 960×600 实时自动播完十二章，用时 108.9 秒，片尾返回选中十二月。快速翻月、切换主题、演示与三个月份的合成个人档案隔离均通过。此项使用内存模拟 IPC，未启动原生程序。
 - ZIP SHA-256 为 `9ecb5da7231d7782bd448f9928089a80ed9ca148d0ae74e9d29cc65eb59bd755`。EXE SHA-256 为 `67a6c878997a50ce0ae7242c4c9546ffc5d3854eb03bb642cd90272afc44dbe8`。
 - 下文原版 WebView2 7 套实测记录只对应 `7298699` 交接的旧候选。全年体验版未开启原生窗口，待在获准的隔离环境或异机复核。没有读取玩家档案或发起平台请求。OpenCode 使用隔离的 Neon High 和 Carbon High 提供合成手记草案及交互用例建议。
 
