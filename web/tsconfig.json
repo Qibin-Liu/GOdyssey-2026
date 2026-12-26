@@ -1,0 +1,21 @@
+{
+  "extends": "../app/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../app",
+    "paths": {
+      "preact": ["./node_modules/preact"],
+      "preact/*": ["./node_modules/preact/*"]
+    },
+    "typeRoots": ["../app/node_modules/@types"]
+  },
+  "include": [
+    "contracts/**/*.ts",
+    "projector/**/*.ts",
+    "worker/**/*.d.mts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "tests/**/*.ts",
+    "../app/src/**/*.ts",
+    "../app/src/**/*.tsx"
+  ]
+}
