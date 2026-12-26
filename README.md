@@ -4,6 +4,8 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
+**网页路线**　[Cloudflare 分享与朋友自助生成](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。只读合成版已通过本机 HTTPS 模拟，尚未上线。个人档案和凭据仍留在本机。
+
 **2026 全年体验版 · 跨年声画**　[Windows x64 程序](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Midnight.zip) · [29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4) · [全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a) · [浏览器只读预览](app/preview/index.html)。这些是本机构建产物。分享请用原始 ZIP，保留旧版体验目录。
 
 右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。 可查看[曲目、舞台与验收说明](docs/creative/2026-midnight.md)。

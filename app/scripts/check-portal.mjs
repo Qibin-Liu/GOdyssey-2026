@@ -139,7 +139,6 @@ async function checkFilmFallback(page) {
     for (const el of original.querySelectorAll('.portal-reveal,.near-mist')) {
       for (const track of el.getAnimations()) {
         if (track.transitionProperty !== 'opacity') continue
-        track.pause()
         track.currentTime = track.effect.getTiming().duration / 2
       }
     }

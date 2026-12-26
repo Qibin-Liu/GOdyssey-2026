@@ -23,6 +23,7 @@ for (const [mediaPath, data] of topics) {
 }
 const result = await build({
   entryPoints: [testing ? 'tests/manual-preview.tsx' : `src/${kind}.tsx`], format: 'iife', bundle: true, target: 'chrome105',
+  define: { __READ_ONLY_WEB__: JSON.stringify(kind === 'preview') },
   outfile: 'app.js', write: false, minify: true, metafile: true, charset: 'utf8'
 })
 const inputs = Object.keys(result.metafile.inputs)

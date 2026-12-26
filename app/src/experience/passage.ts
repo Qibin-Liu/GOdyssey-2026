@@ -1,5 +1,7 @@
 import { stills, topicMedia } from '../media.ts'
 
+declare const __READ_ONLY_WEB__: boolean
+
 export type PassageKind = 'enter' | 'return' | 'forward' | 'backward' | 'fade'
 type Box = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>
 const local = new Set([...Object.values(stills), ...[...topicMedia.values()].filter(src => /^\.\/media\/[a-z0-9-]+\.webp$/.test(src))])
@@ -10,6 +12,9 @@ function artwork(src: string | null) {
   let url: URL
   try { url = new URL(src, document.URL) } catch { return }
   if ((url.protocol === 'file:' && !url.host) || url.origin === 'http://tauri.localhost') return url.href
+  // 只读网页允许同源 HTTPS。桌面与个人档案构建在编译期移除此分支。
+  if (typeof __READ_ONLY_WEB__ !== 'undefined' && __READ_ONLY_WEB__ &&
+    url.protocol === 'https:' && url.origin === document.location.origin) return url.href
 }
 
 export function prewarm(urls: string[]) {
