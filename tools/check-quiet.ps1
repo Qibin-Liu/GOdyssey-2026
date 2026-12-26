@@ -105,6 +105,7 @@ try {
     & ./docs/contracts/check.ps1
     node ./tools/generate-annual.mjs
     node --test docs/platforms/check.synthetic.mjs
+    node --test tools/summarize-diagnostics.test.mjs
     Push-Location -LiteralPath $app
     try {
         node node_modules/typescript/bin/tsc --noEmit
