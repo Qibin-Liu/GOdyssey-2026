@@ -48,6 +48,51 @@ try {
   const replayFields = ['replayYear', 'replayCutoff', 'replayShares', 'replayAppId', 'replayTitle', 'replayDates']
   await blank(...replayFields)
   assert.match(await field('replayShares').getAttribute('placeholder'), /60%[\s\S]*40%/)
+
+  // 测量前不点击操作按钮，避免 Playwright 自动滚动掩盖首屏裁切。
+  const closeForm = modal.locator('.platform-section > .actions .secondary')
+  async function inView(control, message) {
+    assert.ok(await control.evaluate(el => {
+      const frame = el.closest('dialog').getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return box.top >= frame.top && box.bottom <= frame.bottom &&
+        box.left >= frame.left && box.right <= frame.right && el.contains(hit)
+    }), message)
+  }
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [[1280, 720], [960, 600], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    const viewport = width + '×' + height
+    const layout = await modal.evaluate(dialog => {
+      const shares = dialog.querySelector('[name=replayShares]')
+      const style = getComputedStyle(shares)
+      const textHeight = shares.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      return {
+        lines: textHeight / parseFloat(style.lineHeight),
+        overflow: dialog.scrollWidth - dialog.clientWidth,
+        scroll: dialog.scrollTop
+      }
+    })
+    assert.ok(layout.lines >= 2, viewport + ' 占比示例两行完整可读')
+    assert.ok(layout.overflow <= 1, viewport + ' 导入表单无横向溢出')
+    if (width === 1280) {
+      assert.equal(layout.scroll, 0)
+      await inView(field('replayShares'), viewport + ' 占比输入区完整可见')
+      await inView(closeForm, viewport + ' 首屏关闭按钮完整可见')
+      await inView(preview, viewport + ' 首屏预览按钮完整可见')
+    } else {
+      await field('replayShares').focus()
+      for (const target of [field('replayAppId'), field('replayTitle'), field('replayDates'), closeForm, preview]) {
+        await page.keyboard.press('Tab')
+        assert.ok(await target.evaluate(el => el === document.activeElement), viewport + ' 表单焦点顺序')
+        await inView(target, viewport + ' 键盘焦点可见且未被遮盖')
+      }
+      if (width === 320) assert.ok(await modal.evaluate(el => el.scrollTop > 0), '窄窗可在弹窗内滚动')
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await blank(...replayFields)
   await rejectManual(/年份/)
   await button('官方 Web API 直连（个人版）').click()
   await blank('steamId', 'steamAppId')
