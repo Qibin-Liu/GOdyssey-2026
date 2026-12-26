@@ -15,8 +15,11 @@ import { PeriodFigures, Ranking } from './chronicle.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
 import { ArchiveCenter, ArchiveLink } from './archive-view.tsx'
 import { PlatformHub } from './platform-hub.tsx'
+import type { LocalAnnualCard, LocalSwitchCard } from './platform.ts'
+import { AnnualCardDetail } from './psn-cards.tsx'
+import { coverageHint } from './psn-career.ts'
 
-type Data = { list: ManualList, report: PersonalReport, alert?: string }
+type Data = { list: ManualList, report: PersonalReport, alert?: string, psnCards?: LocalAnnualCard[], switchCards?: LocalSwitchCard[] }
 
 // 自动副本可能在一次成功提交后发布失败，必须独立核对。状态读取失败不能撤销手填成功。
 async function readHealth(client: Client) {
@@ -32,21 +35,26 @@ function panelTitle(panel: Panel, view: ReturnType<typeof current>) {
   return view.lifetime ? '生涯明细' : view.chapter ? view.month!.key + ' 月度足迹' : view.year.key + ' 年度明细'
 }
 
-function FirstReport({ add, fromPlatform, busy, temporary }: {
-  add: () => void, fromPlatform?: () => void, busy: boolean, temporary?: boolean
+function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
+  add: () => void, fromPlatform?: () => void, fromSteam?: () => void, busy: boolean, temporary?: boolean
 }) {
   return <main class="intro first-report">
     <div class="chapter-copy">
       <p class="eyebrow">暂无个人记录</p>
       <h1 tabIndex={-1}>从一款游戏开始</h1>
       <div class="first-choices">
-        <button type="button" class="action" onClick={add} disabled={busy}
+        {fromSteam && <>
+          <button type="button" class="action" onClick={fromSteam} disabled={busy}
+            aria-haspopup="dialog" aria-describedby="first-steam">Steam 官方直连<Icon name="next" /></button>
+          <p id="first-steam">官网登录核对身份，读库需本人已有的 Key。</p>
+        </>}
+        <button type="button" class={fromSteam ? 'secondary' : 'action'} onClick={add} disabled={busy}
           aria-haspopup="dialog" aria-describedby="first-manual">手动补录<Icon name="next" /></button>
         <p id="first-manual">无需登录，时长可以后补。</p>
         {fromPlatform && <>
           <button type="button" class="secondary" onClick={fromPlatform} disabled={busy}
             aria-haspopup="dialog" aria-describedby="first-import">平台与导入<Icon name="next" /></button>
-          <p id="first-import">预览平台资料，确认后导入。</p>
+          <p id="first-import">{temporary ? '预览平台资料，确认后导入。' : '免 Key 回顾、PSN 表格、Xbox 与 Switch 记录。'}</p>
         </>}
       </div>
       <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
@@ -69,13 +77,14 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const [health, setHealth] = useState<ArchiveStatus>()
   const [archive, showArchive] = useState<'report' | 'manage' | 'rescue'>()
   const [platformOpen, setPlatformOpen] = useState(false)
+  const [landing, setLanding] = useState<'steam' | 'psn' | 'nintendo'>()
   const sequence = useRef(0)
   const sending = useRef(false)
   const view = data && current(data.report, cursor)
   // 根据有无记录判断。生涯累计、零分钟、未知时长和纯平台占比都能独立生成报告。
   const hasStats = !!(view?.year || view?.stats.rows.length || view?.stats.sourceShares.length)
   const noRecords = !!data && !hasStats && !data.list.entries.length
-  const firstReport = noRecords && !data.alert && !data.list.works.length
+  const firstReport = noRecords && !data.alert && !data.list.works.length && !data.psnCards?.length && !data.switchCards?.length
   const month = view?.month
   const chapter = !!view?.chapter
   const months = view?.months ?? []
@@ -121,11 +130,15 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     changePanel()
     showArchive(from)
   }
-  function openPlatform() {
+  function openHub(target?: typeof landing) {
     if (!client.platform || busy || sending.current) return
     changePanel()
+    setLanding(target)
     setPlatformOpen(true)
   }
+  const openPlatform = () => openHub()
+  const openCards = () => openHub('psn')
+  const openSwitchCards = () => openHub('nintendo')
   function archiveStatus(next: ArchiveStatus | undefined, uncertain: boolean) {
     const changed = health && next && (health.revision !== next.revision || health.entries !== next.entries)
     if (uncertain || blocked(next) || changed || next?.primary === 'empty') discard()
@@ -361,16 +374,40 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
           平台与导入
         </button>}
+        {client.platform && !!data.psnCards?.length && !chapter && !noRecords &&
+          <button type="button" class="secondary" disabled={busy} onClick={openCards}>PSN 年度卡</button>}
+        {client.platform && !!data.switchCards?.length && !chapter && (!noRecords || !!data.psnCards?.length) &&
+          <button type="button" class="secondary" disabled={busy} onClick={openSwitchCards}>Switch 约数卡</button>}
       </>}
       {client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />}
       {list.canUndo && <UndoManual busy={busy} undo={undo} />}
       {!panel && respond}
     </nav>
     {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
+    {view.lifetime && report.coveredPsnTitles > 0 &&
+      <p class="alert-box">{coverageHint(report.coveredPsnTitles)}</p>}
     {health && ['outdated', 'unavailable'].includes(health.automatic) &&
       <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
     {firstReport ? <FirstReport add={add} fromPlatform={client.platform && openPlatform}
+      fromSteam={!client.temporary && client.platform?.steamLogin ? () => openHub('steam') : undefined}
       temporary={client.temporary} busy={busy} />
+      : noRecords && data.psnCards?.length ? <main class="intro"><div class="chapter-copy only-annual">
+        <p class="eyebrow">PlayStation · 年度回顾</p>
+        <h1 tabIndex={-1}>{data.psnCards[0].year} 年度卡</h1>
+        <AnnualCardDetail card={data.psnCards[0]} short />
+        <p class="story">年度总数单独留存。导入有日期的记录后，就能回看每月足迹。</p>
+        <button class="enter" onClick={openCards} disabled={busy}>查看 PSN 年度卡<Icon name="next" /></button>
+      </div></main>
+      : noRecords && data.switchCards?.length ? <main class="intro"><div class="chapter-copy only-annual">
+        <p class="eyebrow">{data.switchCards[0].device} · 游玩记录</p>
+        <h1 tabIndex={-1}>我的约数卡</h1>
+        <div class="annual-card-detail">
+          <div class="annual-card-facts"><strong>{data.switchCards[0].displayPlaytimeText}</strong></div>
+          <p class="card-titles">{data.switchCards[0].title}</p>
+        </div>
+        <p class="story">主机显示的约数按原文保留。补充真实游玩日期后，就能回看当月足迹。</p>
+        <button class="enter" onClick={openSwitchCards} disabled={busy}>查看 Switch 约数卡<Icon name="next" /></button>
+      </div></main>
       : noRecords ? <main class="intro"><div class="chapter-copy">
         <h1 tabIndex={-1}>暂无统计</h1>
         {data.alert ? <button class="enter" disabled={busy} onClick={() => void reload()}>重新读取</button>
@@ -380,6 +417,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         brief={reader.view==='short'} play={() => reader.open(0,true)} />}
     {reader.controls}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
+      cards={data.psnCards} switchCards={data.switchCards} startAt={landing}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}
       refresh={message => {
         setPlatformOpen(false)

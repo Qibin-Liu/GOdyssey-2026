@@ -133,7 +133,10 @@ try {
   assert.match(await modal.innerText(), /Cobalt Spire/)
   assert.doesNotMatch(await modal.innerText(), /PrivateHandle|76561198000000001/)
   await discard.click()
-  assert.match(await modal.innerText(), /未接入/)
+  await field('steamReplayFile').waitFor()
+  assert.equal(await modal.locator('.platform-pill.connected').count(), 0)
+  assert.deepEqual(await modal.locator('.platform-pill small').allTextContents(),
+    ['读库或回顾', '表格或回顾', '时长与成就', '足迹与约数'])
   await blank(...replayFields)
   await rejectManual(/年份/)
   await field('steamReplayFile').setInputFiles(replayFile)
@@ -158,7 +161,9 @@ try {
   await field('psnWrapRev').fill('1')
   await field('psnTitle').fill('零点湾')
   await field('psnDurationVal').fill('0')
-  await rejectManual(/版本代号/)
+  await preview.click()
+  assert.match(await modal.locator('.platform-game-list').innerText(), /零点湾[\s\S]*生涯 0 分钟/)
+  await discard.click()
   await field('psnVerId').fill('bay')
   await preview.click()
   assert.match(await modal.locator('.platform-game-list').innerText(), /生涯 0 分钟/)
@@ -233,7 +238,7 @@ try {
   await modal.locator('input[name="xboxMinutes"]').fill('240')
   await modal.locator('input[name="xboxAchId"]').fill('ach-360-offline')
   await modal.getByRole('button', { name: '生成内存预览', exact: true }).click()
-  assert.match(await modal.innerText(), /无时刻仅计生涯 1 项/)
+  assert.match(await modal.innerText(), /无日期解锁 1 项（仅计生涯）/)
   await modal.getByRole('button', { name: '确认写入本机档案', exact: true }).click()
 
   // 4. Switch / Switch 2 多行批量粘贴（含「至少 50 小时」约数不虚构秒数、精确分钟与零成就）
@@ -252,7 +257,8 @@ try {
     'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时\nInk Meadow | Switch | 2026-09-08 | 少于 1 小时'
   )
   await modal.getByRole('button', { name: '批量文本预览', exact: true }).click()
-  assert.match(await modal.innerText(), /Nintendo 来源按契约隐藏且不写入系统成就/)
+  assert.match(await modal.innerText(), /Switch 系列仅记录游玩活动/)
+  assert.doesNotMatch(await modal.locator('.platform-game-list').innerText(), /成就|奖杯|解锁/)
   assert.match(await modal.innerText(), /至少 50 小时[\s\S]*未折算为精确秒数/)
   assert.match(await modal.innerText(), /新增 2 款/)
   assert.doesNotMatch(await modal.innerText(), /零点岛/)

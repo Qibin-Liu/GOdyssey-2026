@@ -1,5 +1,6 @@
-import { parseBatchPlatformText, parseSteamReplayHtml } from './offline-batch-parsers.ts'
+import { parseBatchPlatformText, parseExactDuration, parseSteamReplayHtml } from './offline-batch-parsers.ts'
 import { monthDays } from './model.ts'
+import { psnVersionId } from './psn-identity.ts'
 import { parseOfflineTextPayload, replayShareLine, type PlatformKind, type PlatformPreviewPayload } from './platform.ts'
 
 type Replay = Extract<PlatformPreviewPayload, { kind: 'steamReplay' }>
@@ -10,7 +11,7 @@ type Grade = NonNullable<WrapUp['trophies']>[number]['grade']
 // 草稿只属于当前平台的当前录入方式。示例文字仅在表单的 placeholder 中出现。
 export const blankImport = {
   replayYear: '', replayCutoff: '', replayShares: '', replayAppId: '', replayTitle: '', replayDates: '',
-  psnWrapYear: '', psnWrapRev: '', psnWrapViewed: '', psnWrapHours: '',
+  psnWrapYear: '', psnWrapRev: '', psnWrapViewed: '', psnWrapHours: '', psnWrapTrophies: '', psnWrapTitles: '',
   psnVerId: '', psnTitle: '', psnEdition: 'unspecified' as Edition,
   psnDurationVal: '', psnDurationUnit: 'hours' as 'hours' | 'minutes',
   psnTrophyId: '', psnTrophyGrade: '' as Grade | '', psnTrophyDate: '',
@@ -34,8 +35,12 @@ export function positiveId(text: string) {
 
 function minutes(text: string) {
   if (!text.trim()) return undefined
-  if (!/^\d+$/.test(text.trim()) || !Number.isSafeInteger(Number(text))) throw new Error('分钟数请填写非负整数，未知时留空。')
-  return Number(text)
+  if (/^\d+$/.test(text.trim()) && Number.isSafeInteger(Number(text))) return Number(text)
+  try {
+    return parseExactDuration(text).totalMinutes
+  } catch {
+    throw new Error('请填非负整数分钟，或带单位的精确时长（如 1天2小时30分）。未知时留空。')
+  }
 }
 
 function calendarDay(value: string) {
@@ -107,29 +112,43 @@ function replayForm(d: Draft): Replay {
 function wrapForm(d: Draft): WrapUp {
   const viewedOn = d.psnWrapViewed.trim()
   const hours = d.psnWrapHours.trim()
+  const awards = d.psnWrapTrophies.trim()
+  const titles = d.psnWrapTitles.split(/\r?\n/).map(t => t.trim()).filter(Boolean)
   const amount = d.psnDurationVal.trim()
-  const version = d.psnVerId.trim().toLowerCase()
   const title = d.psnTitle.trim()
-  const id = d.psnTrophyId.trim().toLowerCase()
+  const trophy = d.psnTrophyId.trim()
+  const named = trophy && !/^[a-z][a-z0-9_-]{0,63}$/i.test(trophy)
+  const id = named ? psnVersionId(trophy, 'unspecified').replace('auto-unspecified-', 'name-') : trophy.toLowerCase()
   const date = d.psnTrophyDate.trim()
   const grade = d.psnTrophyGrade
   const data: WrapUp = { kind: 'psnWrapUp' }
-  if ((hours || amount) && !viewedOn) throw new Error('录入年度或单作时长需填写实际查看日。')
-  if (hours || d.psnWrapRev.trim()) {
+  const hasCard = Boolean(hours || awards || titles.length)
+  if ((hasCard || amount) && !viewedOn) throw new Error('录入年度或单作时长需填写实际查看日。')
+  if (hasCard || d.psnWrapRev.trim()) {
     const year = Number(d.psnWrapYear)
     const revision = positiveId(d.psnWrapRev)
-    if (!/^\d{4}$/.test(d.psnWrapYear.trim()) || year < 2018 || year > 2030 || !revision || !hours) {
-      throw new Error('年度卡需同时填写回顾年份（2018 至 2030）、正整数修订号和年度展示总小时。')
+    if (!/^\d{4}$/.test(d.psnWrapYear.trim()) || year < 2018 || year > 2030 || !revision || !hasCard) {
+      throw new Error('年度卡需填写回顾年份、正整数修订号，以及总小时、奖杯总数或常玩作品中的至少一项。')
     }
-    data.annual = [{ year, revision, viewedOn, duration: { value: hours, unit: 'hours' } }]
+    if (awards && (!/^\d+$/.test(awards) || !Number.isSafeInteger(Number(awards)))) throw new Error('年度奖杯请填写非负整数。')
+    if (titles.length > 20 || titles.some(t => [...t].length > 200)) throw new Error('最多记录 20 款常玩作品，每项最长 200 字。')
+    data.annual = [{
+      year, revision, viewedOn,
+      ...(hours && { duration: { value: hours, unit: 'hours' as const } }),
+      ...(awards && { trophyMilestones: [{ kind: 'all', count: Number(awards) }] }),
+      ...(titles.length && { frequentTitles: titles })
+    }]
   }
-  if (title || version || amount || id || date || grade) {
-    if (!version || !title) throw new Error('请填写作品名和该版本的本机版本代号。')
+  if (title || d.psnVerId.trim() || amount || id || date || grade) {
+    if (!title) throw new Error('请填写作品名称。')
+    if (!amount && !id && !date && !grade) throw new Error('请为这款作品填写累计时长或已获奖杯。')
+    const version = psnVersionId(title, d.psnEdition, d.psnVerId)
     data.versions = [{ id: version, title, edition: d.psnEdition }]
     if (amount) data.lifetime = [{ version, viewedOn, duration: { value: amount, unit: d.psnDurationUnit } }]
     if (id || date || grade) {
       if (!id || !date || !grade) throw new Error('本体奖杯需同时填写代号、等级和获得日期或时刻。')
-      data.trophies = [{ version, group: 'base', id, grade, ...(date.includes('T') ? { earnedAt: date } : { earnedOn: date }) }]
+      data.trophies = [{ version, group: 'base', id, grade, ...(named && { title: trophy }),
+        ...(date.includes('T') ? { earnedAt: date } : { earnedOn: date }) }]
     }
   }
   if (!data.annual && !data.versions) throw new Error('请录入年度卡、作品或奖杯信息。')
@@ -147,7 +166,11 @@ export function manualPayload(tab: PlatformKind, d: Draft): PlatformPreviewPaylo
     const date = d.xboxSessionDate.trim()
     const id = d.xboxAchId.trim()
     if (day !== undefined && !date) throw new Error('填写会话分钟时须提供会话日期。')
-    if (d.xboxAchTime.trim() && !id) throw new Error('请填写对应的已解锁成就代号。')
+    const when = d.xboxAchTime.trim()
+    if (when && !id) throw new Error('请填写对应的已解锁成就名称或代号。')
+    if (when && !calendarDay(when) && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(when)) {
+      throw new Error('请填写解锁日期（如 2026-08-21）或带时区的完整时刻。未知时留空。')
+    }
     if (total === undefined && !date && !id) throw new Error('请至少提供累计分钟、会话日期或已解锁成就。')
     return {
       kind: 'xboxStructured', titles: [{
@@ -156,7 +179,7 @@ export function manualPayload(tab: PlatformKind, d: Draft): PlatformPreviewPaylo
         ...(d.xboxDevice.trim() && { device: d.xboxDevice.trim() }),
         ...(total !== undefined && { minutesPlayed: total }),
         ...(date && { sessions: [{ date, ...(day !== undefined && { minutes: day }) }] }),
-        ...(id && { achievements: [{ id, timeUnlocked: d.xboxAchTime.trim() || null }] })
+        ...(id && { achievements: [{ id, title: id, ...(calendarDay(when) ? { unlockedOn: when } : { timeUnlocked: when || null }) }] })
       }]
     }
   }
@@ -168,7 +191,9 @@ export function manualPayload(tab: PlatformKind, d: Draft): PlatformPreviewPaylo
   const day = minutes(d.nswDailyMins)
   if (day !== undefined && !date) throw new Error('填写当日分钟时须提供游玩日期。')
   if (total !== undefined && d.nswApproxText.trim()) throw new Error('精确累计分钟和约数提示请选择一项填写。')
-  if (total === undefined && !date && !activeDates.length) throw new Error('请提供活跃日期或精确累计分钟，约数不能单独生成记录。')
+  if (total === undefined && !date && !activeDates.length && !d.nswApproxText.trim()) {
+    throw new Error('请提供活跃日期、精确累计时长或主机显示的约数。')
+  }
   return {
     kind: 'nintendoActivity', titles: [{
       title, device: d.nswDevice,
@@ -191,11 +216,7 @@ export function batchPayload(tab: Exclude<PlatformKind, 'steam'>, raw: string, v
   if (tab === 'psn') {
     const commonDate = viewedOn.trim()
     if (!commonDate && cells.some(row => !row[3])) throw new Error('请逐行填写第四列查看日，粘贴时也可先填上方的实际查看日。')
-    const data = parseBatchPlatformText(tab, raw, { viewedOn: commonDate || cells[0]![3] })
-    data.versions?.forEach((version, i) => {
-      if (cells[i]!.length === 2 || !cells[i]![1]) version.edition = 'unspecified'
-    })
-    return data
+    return parseBatchPlatformText(tab, raw, { viewedOn: commonDate || cells[0]![3] })
   }
   if (tab === 'nintendo') {
     if (cells.some(row => !row[1])) throw new Error('每行请注明实际游玩设备 Switch 或 Switch 2。')
@@ -213,6 +234,9 @@ export function filePayload(tab: PlatformKind, mode: string, name: string, raw: 
   const payload = tab === 'steam' && /\.html?$/.test(lower)
     ? parseSteamReplayHtml(raw, 1970)
     : parseOfflineTextPayload(tab, mode, name, raw)
+  if (tab === 'steam' && payload.kind !== 'steamReplay') {
+    throw new Error('回顾入口只接受 Steam Replay，不能导入带有另一个账号标识的 API 资料。请通过官方直连核对本人游戏库。')
+  }
   if (payload.kind === 'steamReplay') return checkReplay(payload)
   if (payload.kind === 'nintendoActivity') {
     if (!Array.isArray(payload.titles) || !payload.titles.length) throw new Error('请核对活动文件中的作品列表。')

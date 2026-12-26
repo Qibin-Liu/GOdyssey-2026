@@ -86,6 +86,8 @@
 
 /* 四平台预览与本机导入面板 */
 .records.platform-hub { width: min(760px, 94vw); scroll-padding-block: 1rem; scrollbar-width: auto; }
+.records.platform-hub h2 { margin-bottom: .32em; }
+.platform-hub .actions { flex-wrap: wrap; }
 .platform-status-row {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: .85rem 0 .4rem;
 }
@@ -94,7 +96,11 @@
   border: 1px solid var(--line); border-radius: 8px; padding: .55rem .75rem; min-width: 0;
 }
 .collector .platform-pill { border-radius: 0; }
-.platform-pill.connected { border-color: var(--accent); }
+.platform-pill { text-align: left; transition: background .18s, border-color .18s; }
+.platform-pill:hover { background: var(--hover); }
+.platform-pill[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--panel), var(--accent) 12%); }
+.platform-pill[aria-pressed=true] strong { color: var(--accent); }
+.platform-pill.connected small::before { content: ''; display: inline-block; width: .45em; height: .45em; border-radius: 50%; margin-right: .5em; background: var(--accent); vertical-align: .15em; }
 .platform-pill strong { display: block; font-size: .96em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .platform-pill small { display: block; font-size: .84em; opacity: .8; margin-top: .2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .platform-tabs { margin-top: .75rem; }
@@ -105,6 +111,57 @@
 /* 占比示例有两行，随字号保留行高和内边距，仍可向下拉伸。 */
 .platform-section textarea[name=replayShares] { min-height: calc(2lh + 1.5rem); }
 .platform-note { margin-top: .45rem; }
+.platform-hub .platform-intro { max-width: calc(100% - 30px); }
+.platform-hub .official-links {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .35rem 1rem; margin: .8rem 0 1rem; flex-wrap: wrap;
+}
+.official-links > div, .preview-find { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.official-links > div { max-width: 100%; }
+.official-links button {
+  display: inline-flex; gap: .45em; align-items: center; justify-content: center; min-height: 36px;
+  padding: .45rem .66rem; border-radius: var(--radius); background: var(--hover); font-size: .95em;
+  border: 1px solid var(--line);
+}
+.official-links button:hover, .official-links .official-login { color: var(--accent); border-color: var(--accent); }
+.official-links button span { color: var(--accent); font-size: 1.05em; }
+.official-links p { flex: 1 1 20rem; min-width: 0; font-size: .94em; }
+.platform-hub .result { padding: .7rem 0; line-height: 1.5; }
+.platform-section .fields .wide:not(label) { grid-column: 1 / -1; line-height: 1.55; }
+.platform-section .fields .achievement-page { max-width: 6em; height: 36px; }
+.connection-progress { display: grid; gap: 1rem; padding-block: 1.7rem .7rem; justify-items: start; }
+.connection-progress strong { font: 600 1.35rem/1.5 var(--serif); }
+.connection-progress progress { width: 100%; height: .55rem; accent-color: var(--accent); }
+.preview-find { padding-top: .55rem; }
+.preview-find input {
+  flex: 1 1 15rem; width: 100%; max-width: 100%; min-width: 0; min-height: 38px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--hover); color: var(--ink);
+  padding: .45rem .7rem; font: inherit;
+}
+.preview-find button { min-height: 36px; font-size: .9em; }
+.psn-units, .annual-card {
+  margin: .75rem 0; padding: .85rem 1.05rem; background: var(--hover);
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius);
+}
+.psn-units h3, .annual-card h3 { margin: 0; font: 600 1.18rem/1.5 var(--serif); }
+.psn-units .subtle { margin: .4em 0 .8em; }
+.psn-units .actions { margin-top: .8rem; }
+.annual-card-caption, .annual-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1em; }
+.annual-card-caption { justify-content: space-between; }
+.annual-card-caption button { min-height: 34px; padding: .4rem .9rem; font-size: .9em; }
+.annual-card-detail { display: grid; gap: .4rem; margin-block: .5rem; }
+.annual-card-detail .card-titles { overflow-wrap: anywhere; line-height: 1.55; }
+.annual-card-detail small { font-size: .9em; line-height: 1.5; opacity: .85; }
+.annual-card-facts { color: var(--accent); font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.annual-card summary { color: var(--accent); font-size: .95em; cursor: pointer; padding-block: .35em; }
+.annual-card details .annual-card-detail { border-top: 1px solid var(--line); padding-top: .6rem; }
+.only-annual .annual-card-facts { font-size: clamp(1.5rem, 2.4vw, 2.6rem); }
+.only-annual .card-titles { max-height: 3.1em; overflow: hidden; }
+.only-annual .story { max-width: 32em; }
+.switch-notes ul { max-height: min(32vh, 16rem); overflow: auto; list-style: none; padding: 0 .5rem 0 0; margin: 0; }
+.switch-notes li + li { border-top: 1px solid var(--line); }
+.switch-notes .annual-card-detail { min-width: 0; overflow-wrap: anywhere; gap: .15rem; }
+.switch-notes .annual-card-detail span { color: var(--accent); }
 .platform-game-list { max-height: 220px; overflow-y: auto; padding-right: .35rem; }
 .platform-preview-pane h3 { margin-top: 1rem; }
 .batch-paste-box {
@@ -120,6 +177,8 @@
   .platform-hub .sheet { padding-block: 1rem; }
   .platform-hub .subtle { line-height: 1.5; }
   .platform-hub .platform-status-row, .platform-hub .precision { margin-block: .5rem; }
+  .platform-hub .official-links { margin: .4rem 0 .55rem; }
+  .platform-hub .platform-intro { max-width: none; }
   .platform-hub .platform-pill {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: .2rem .6rem; padding-block: .45rem;

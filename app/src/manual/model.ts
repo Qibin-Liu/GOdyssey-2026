@@ -1,7 +1,7 @@
 // 与 docs/backend/manual-ipc.md 对齐。只在显式进入个人视图后持有这些内容。
 import type { Snapshot } from '../report.ts'
 import type { ArchiveClient } from './archive.ts'
-import type { PlatformClient } from './platform.ts'
+import type { LocalAnnualCard, LocalSwitchCard, PlatformClient } from './platform.ts'
 
 export type Precision = 'day' | 'month' | 'lifetime'
 export type Input = {
@@ -31,6 +31,10 @@ export type Work = {
 }
 export type ManualList = { version: string, canUndo: boolean, entries: Entry[], works: Work[] }
 export type Library = {
+  psnCards?: LocalAnnualCard[],
+  psnCardsUnavailable?: boolean,
+  switchCards?: LocalSwitchCard[],
+  switchCardsUnavailable?: boolean,
   status: {
     state: 'unbound' | 'empty' | 'ready' | 'stale' | 'recovery' | 'unavailable',
     failures: Array<{ sourceId?: string, reason: string }>

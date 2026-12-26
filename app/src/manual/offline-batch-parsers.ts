@@ -1,4 +1,6 @@
 // 离线 Steam Replay HTML 提取与多平台批量文本解析器（纯本机内存转换，零外部依赖、零路径/PII 保留）。
+import { psnTitleKey, psnVersionId, type PsnEdition } from './psn-identity.ts'
+
 export type PlatformKind = 'steam' | 'psn' | 'xbox' | 'nintendo'
 
 export type SteamReplayPayload = {
@@ -23,7 +25,7 @@ export type PsnWrapUpPayload = {
     duration?: { value: string, unit: 'hours' | 'minutes' },
     frequentTitles?: string[]
   }>,
-  versions?: Array<{ id: string, title: string, edition: 'ps4' | 'ps5' | 'combined' | 'unspecified' }>,
+  versions?: Array<{ id: string, title: string, edition: PsnEdition }>,
   lifetime?: Array<{ version: string, viewedOn: string, duration: { value: string, unit: 'hours' | 'minutes' } }>
 }
 
@@ -745,10 +747,18 @@ type ParsedDuration = {
   totalMinutes: number
 }
 
-function parseExactDuration(raw: string): ParsedDuration {
-  const trimmed = raw.trim()
+export function parseExactDuration(raw: string): ParsedDuration {
+  if (raw.length > 96) throw new OfflineParseError('INVALID_DURATION', '时长字段过长，请核对单位。')
+  const trimmed = raw.trim().replace(/小時/g, '小时').replace(/分鐘|分$/g, '分钟')
   if (!trimmed) {
     throw new OfflineParseError('INVALID_DURATION', '时长字段不能为空')
+  }
+
+  const days = /^(\d+)\s*(?:d|days?|天|日)(?:\s*(\d+)\s*(?:h|hrs?|hours?|小时))?(?:\s*(\d+)\s*(?:m|mins?|minutes?|分钟))?$/i.exec(trimmed)
+  if (days) {
+    const total = BigInt(days[1]!) * 1440n + BigInt(days[2] ?? 0) * 60n + BigInt(days[3] ?? 0)
+    if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new OfflineParseError('INVALID_DURATION', '时长超出安全整数范围。')
+    return { value: String(total), unit: 'minutes', totalMinutes: Number(total) }
   }
 
   const combinedMatch =
@@ -814,8 +824,8 @@ function parseExactDuration(raw: string): ParsedDuration {
 
 const VALID_PSN_EDITIONS = new Set(['ps4', 'ps5', 'combined', 'unspecified'] as const)
 
-function isPsnEdition(val: string): val is 'ps4' | 'ps5' | 'combined' | 'unspecified' {
-  return VALID_PSN_EDITIONS.has(val as 'ps4' | 'ps5' | 'combined' | 'unspecified')
+function isPsnEdition(val: string): val is PsnEdition {
+  return VALID_PSN_EDITIONS.has(val as PsnEdition)
 }
 
 function validateNonSentinelDate(rawDate: string, label: string): string {
@@ -829,10 +839,10 @@ function validateNonSentinelDate(rawDate: string, label: string): string {
   return trimmed
 }
 
-function parsePsnBatch(rows: string[][], defaultViewedOn: string): PsnWrapUpPayload {
-  const fallbackViewedOn = validateNonSentinelDate(defaultViewedOn, 'viewedOn')
+function parsePsnBatch(rows: string[][], defaultViewedOn = ''): PsnWrapUpPayload {
   const versions: NonNullable<PsnWrapUpPayload['versions']> = []
   const lifetime: NonNullable<PsnWrapUpPayload['lifetime']> = []
+  const seen = new Map<string, { row: number, index: number }>()
 
   for (let i = 0; i < rows.length; i++) {
     const cells = rows[i]!
@@ -840,11 +850,11 @@ function parsePsnBatch(rows: string[][], defaultViewedOn: string): PsnWrapUpPayl
     if (!title) {
       throw new OfflineParseError('INVALID_PSN_ROW', `第 ${i + 1} 行缺少 PSN 游戏标题`)
     }
-    if (cells.length > 4) {
+    if (cells.length > 5) {
       throw new OfflineParseError('INVALID_PSN_ROW', `第 ${i + 1} 行包含多余列`)
     }
 
-    let edition: 'ps4' | 'ps5' | 'combined' | 'unspecified' = 'ps5'
+    let edition: PsnEdition = 'unspecified'
     let durationRaw = ''
     let viewedOnRaw = ''
 
@@ -866,12 +876,28 @@ function parsePsnBatch(rows: string[][], defaultViewedOn: string): PsnWrapUpPayl
     }
 
     const parsedDuration = parseExactDuration(durationRaw)
-    const viewedOn =
-      viewedOnRaw.trim() !== ''
-        ? validateNonSentinelDate(viewedOnRaw, 'viewedOn')
-        : fallbackViewedOn
-
-    const id = `psn-batch-${i + 1}`
+    const viewedOn = validateNonSentinelDate(viewedOnRaw.trim() || defaultViewedOn, `第 ${i + 1} 行查看日`)
+    let id: string
+    try {
+      id = psnVersionId(title, edition, cells[4])
+    } catch (error) {
+      throw new OfflineParseError('INVALID_PSN_ROW', `第 ${i + 1} 行，${(error as Error).message}`)
+    }
+    const previous = seen.get(id)
+    if (previous) {
+      const game = versions[previous.index]!
+      const reading = lifetime[previous.index]!
+      const where = `第 ${previous.row} 行和第 ${i + 1} 行`
+      if (game.edition !== edition || psnTitleKey(game.title) !== psnTitleKey(title)) {
+        throw new OfflineParseError('PSN_VERSION_CONFLICT', `${where}共用了同一版本代号，请核对作品和版本。`)
+      }
+      if (reading.viewedOn !== viewedOn || reading.duration.value !== parsedDuration.value ||
+          reading.duration.unit !== parsedDuration.unit) {
+        throw new OfflineParseError('PSN_LIFETIME_CONFLICT', `${where}的查看日或累计时长不同，请核对后保留一行。`)
+      }
+      continue
+    }
+    seen.set(id, { row: i + 1, index: versions.length })
     versions.push({ id, title, edition })
     lifetime.push({
       version: id,
@@ -980,7 +1006,7 @@ function parseXboxBatch(rows: string[][]): XboxStructuredPayload {
 
 const NINTENDO_FORBIDDEN_UNLOCK_RE = /troph(?:y|ies)|achievements?|unlock(?:ed|s|ing)?|奖杯|成就/i
 const NINTENDO_APPROX_MARKER_RE =
-  /(?:至少|以上|约|超过|少于|不足|片刻|游玩了|or\s+more|less\s+than|little\s+while|\babout\b|\+|~)/i
+  /(?:至少|以上|约|約|超过|超過|少于|少於|不足|片刻|游玩了|遊玩了|or\s+more|less\s+than|little\s+while|\babout\b|\+|~)/i
 
 function normalizeNintendoDevice(rawDevice: string): string {
   const trimmed = rawDevice.trim()
@@ -1099,7 +1125,7 @@ export function parseBatchPlatformText(
 
   switch (platform) {
     case 'psn':
-      return parsePsnBatch(rows, options?.viewedOn ?? '2026-12-25')
+      return parsePsnBatch(rows, options?.viewedOn)
     case 'xbox':
       return parseXboxBatch(rows)
     case 'nintendo':

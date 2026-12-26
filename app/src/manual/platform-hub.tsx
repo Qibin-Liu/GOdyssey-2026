@@ -3,21 +3,43 @@ import { Dialog } from './editor.tsx'
 import { formatTime } from './model.ts'
 import {
   platformApplyErrorMessage, platformErrorMessage, platformLabels,
-  type ConnectedSource, type PlatformClient,
+  type ConnectedSource, type LocalAnnualCard, type LocalSwitchCard, type OfficialTarget, type PlatformClient,
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
 import { batchPayload, blankImport, editImport, filePayload, manualPayload, positiveId } from './platform-input.ts'
-import { parseGameplayOnlineXlsx, type ParseGameplayOnlineResult } from './xlsx-gameplay.ts'
+import { parseGameplayOnlineXlsx, XlsxDurationChoice, type ParseGameplayOnlineResult } from './xlsx-gameplay.ts'
+import { PsnFileUnits } from './psn-units.tsx'
+import { personalSteamId, steamApplication } from './connection.ts'
+import { ConnectionProgress, OfficialLinks, useConnection } from './connection-panel.tsx'
+import { PsnCards } from './psn-cards.tsx'
+import { SwitchCards } from './switch-cards.tsx'
+import { coverageHint, psnCoverage } from './psn-career.ts'
+import { gameplayIssue, type GameplayIssue, type PsnData } from './psn-review.ts'
+import { GameplayCheck } from './psn-review.tsx'
 
 type Props = {
   client: PlatformClient,
   manualVersion: string,
   temporary: boolean,
+  cards?: LocalAnnualCard[],
+  switchCards?: LocalSwitchCard[],
+  startAt?: 'steam' | 'psn' | 'nintendo',
   close: () => void,
   refresh: (message: string) => void
 }
 
 const ALL_PLATFORMS: PlatformKind[] = ['steam', 'psn', 'xbox', 'nintendo']
+const entryHint = { steam: '读库或回顾', psn: '表格或回顾', xbox: '时长与成就', nintendo: '足迹与约数' }
+
+function unlockLabels(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | 'undatedUnlocks' | 'dayOnlyUnlocks'>) {
+  const days = counts.dayOnlyUnlocks ?? 0
+  const unknown = counts.undatedUnlocks - days
+  return [
+    counts.datedUnlocks > 0 && `精确时刻解锁 ${counts.datedUnlocks} 项`,
+    days > 0 && `仅记日期解锁 ${days} 项（按日期归月）`,
+    unknown > 0 && `无日期解锁 ${unknown} 项（仅计生涯）`
+  ].filter(Boolean).join(' · ')
+}
 
 // 宿主按事件是否有 at 分组。PSN 的 earnedOn 只有日窗口，仍可按该日归月。
 function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | 'undatedUnlocks'>, showZero = false) {
@@ -27,28 +49,71 @@ function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | '
   ].filter(Boolean).join(' · ')
 }
 
-export function PlatformHub({ client, manualVersion, temporary, close, refresh }: Props) {
-  const [tab, setTab] = useState<PlatformKind>('steam')
+export function PlatformHub({ client, manualVersion, temporary, cards = [], switchCards = [], startAt, close: dismiss, refresh }: Props) {
+  const [tab, setTab] = useState<PlatformKind>(startAt ?? 'steam')
   const [sources, setSources] = useState<ConnectedSource[]>([])
-  const [keySaved, setKeySaved] = useState<boolean | null>(null)
+  const [keySaved, setKeySaved] = useState<boolean | null | undefined>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [preview, setPreview] = useState<PlatformPreview>()
+  const connection = useConnection(client)
+  const [previewPage, setPreviewPage] = useState(0)
+  const [previewFilter, setPreviewFilter] = useState('')
+  const ticket = useRef<string>()
+  const currentVersion = useRef(manualVersion)
+  const lastApplied = useRef('')
+  const mounted = useRef(true)
+  const feedback = useRef<HTMLParagraphElement>(null)
+  const switchText = useRef<HTMLInputElement>(null)
+  const firstAction = useRef<HTMLButtonElement>(null)
 
   const [draft, setDraft] = useState(blankImport)
-  const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>('xlsx')
+  const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>(startAt === 'psn' ? 'wrapup' : 'xlsx')
   const [psnSheet, setPsnSheet] = useState<ParseGameplayOnlineResult>()
+  const [psnChoice, setPsnChoice] = useState<XlsxDurationChoice>()
+  const [review, setReview] = useState<GameplayIssue>()
 
-  const [steamMode, setSteamMode] = useState<'replay' | 'api'>('replay')
+  const [steamMode, setSteamMode] = useState<'replay' | 'api'>(startAt === 'steam' ? 'api' : 'replay')
   const [steamId, setSteamId] = useState('')
+  const [verified, setVerified] = useState(false)
+  const [steamPage, setSteamPage] = useState('1')
   const [steamScope, setSteamScope] = useState<'single' | 'full'>('single')
   const [steamAppId, setSteamAppId] = useState('')
   const [steamIncludeAch, setSteamIncludeAch] = useState(false)
   const [steamUseSavedKey, setSteamUseSavedKey] = useState(false)
   const [steamApiKey, setSteamApiKey] = useState('')
   const [steamRememberKey, setSteamRememberKey] = useState(false)
+
+  function clearTicket() {
+    const token = ticket.current
+    ticket.current = undefined
+    if (token) return client.discard?.(token).catch(() => false)
+  }
+
+  function close() {
+    if (busyRef.current) return
+    if (lastApplied.current) refresh(lastApplied.current)
+    else dismiss()
+  }
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; clearTicket() }
+  }, [client])
+
+  useLayoutEffect(() => {
+    if (error || notice) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [error, notice, busy])
+
+  useLayoutEffect(() => {
+    if (preview) {
+      firstAction.current?.closest('dialog')?.scrollTo(0, 0)
+      firstAction.current?.focus({ preventScroll: true })
+    }
+  }, [preview])
 
   useLayoutEffect(() => {
     let alive = true
@@ -66,17 +131,16 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
 
   // 状态查询在 Windows 上也可能访问凭据库。离线导入和其他平台不触发该操作。
   useLayoutEffect(() => {
-    if (tab !== 'steam' || steamMode !== 'api' || keySaved !== null || !client.steamKey || steamApiKey) return
+    if (tab !== 'steam' || steamMode !== 'api' || keySaved !== null || !client.steamKey) return
     let active = true
     void client.steamKey({ action: 'status' }).then(result => {
       if (!active) return
       setKeySaved(result.steamKeySaved)
-      setSteamUseSavedKey(result.steamKeySaved)
     }, () => {
-      if (active) setKeySaved(false)
+      if (active) setKeySaved(undefined)
     })
     return () => { active = false }
-  }, [client, tab, steamMode, keySaved, steamApiKey])
+  }, [client, tab, steamMode, keySaved])
 
   function field(name: keyof typeof draft) {
     return {
@@ -93,74 +157,182 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
   function resetInput() {
     setDraft(blankImport)
     setPsnSheet(undefined)
+    setPsnChoice(undefined)
+    setReview(undefined)
     setPreview(undefined)
     setError('')
     setNotice('')
+    setPreviewPage(0)
+    setPreviewFilter('')
   }
 
-  function leaveSteamApi() {
-    setSteamMode('replay')
+  function clearSteamRequest() {
+    setConfirmClear(false)
+    setSteamUseSavedKey(false)
     setSteamApiKey('')
-    setSteamId('')
+    setSteamPage('1')
     setSteamScope('single')
     setSteamAppId('')
     setSteamIncludeAch(false)
     setSteamRememberKey(false)
   }
 
+  function leaveSteamApi(keepVerified = false) {
+    setSteamMode('replay')
+    clearSteamRequest()
+    if (!keepVerified || !verified) {
+      setSteamId('')
+      setVerified(false)
+    }
+  }
+
   function switchTab(next: PlatformKind) {
     if (busyRef.current || tab === next) return
     resetInput()
-    if (steamMode === 'api') leaveSteamApi()
+    if (tab === 'steam') leaveSteamApi()
     setTab(next)
   }
 
   function switchMode(next: typeof steamMode | typeof psnMode) {
     if (busyRef.current || steamMode === next || psnMode === next) return
     resetInput()
-    if (next === 'api') setSteamMode(next)
-    else if (next === 'replay') leaveSteamApi()
+    if (next === 'api') {
+      setSteamMode(next)
+      setKeySaved(current => current ?? null)
+      setSteamUseSavedKey(false)
+    }
+    else if (next === 'replay') leaveSteamApi(true)
     else setPsnMode(next)
   }
 
-  // 文件解析和宿主预览共用同一把锁，切页或第二份输入不能越过尚未完成的预览。
-  async function runPreview(read: () => PlatformPreviewPayload | Promise<PlatformPreviewPayload>) {
-    if (busyRef.current) return
+  async function official(target: OfficialTarget) {
+    if (busyRef.current || !client.open) return
     busyRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const payload = await read()
-      const res = await client.preview(payload)
-      if (payload.kind === 'steamOfficialLive' && payload.rememberKey) {
-        setKeySaved(true)
-        setSteamUseSavedKey(true)
-        setSteamApiKey('')
-      }
-      setPreview(res)
+      await client.open(target)
+      setNotice(target === 'steamKey' ? '请在 Steam 官网查看自己已有的 Key。没有 Key 可以用免 Key 回顾。'
+        : '已请求系统浏览器打开官网。请自行核对需要的资料，再回来选择文件或填写记录。')
     } catch (err) {
-      setPsnSheet(undefined)
       setError(platformErrorMessage(err))
     } finally {
       busyRef.current = false
       setBusy(false)
     }
   }
+  const open = client.open ? (target: OfficialTarget) => void official(target) : undefined
 
-  async function confirmApply() {
+  async function loginSteam() {
+    const login = client.steamLogin
+    if (!login || busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    resetInput()
+    clearSteamRequest()
+    setSteamId('')
+    setVerified(false)
+    try {
+      const result = await connection.run('login', login)
+      const id = personalSteamId(result.steamId)
+      if (!id) throw { code: 'loginFailed', reason: 'invalid_response' }
+      setSteamId(id)
+      setVerified(true)
+      if (steamMode === 'replay') {
+        setNotice('已有本人官方 Key？选上方「官方 Web API 直连」读取游戏库。没有 Key 也可以录入年度回顾。')
+      }
+    } catch (err) {
+      setError(platformErrorMessage(err))
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+  const login = client.steamLogin ? () => void loginSteam() : undefined
+
+  // 文件解析和宿主预览共用同一把锁，切页或第二份输入不能越过尚未完成的预览。
+  async function runPreview(read: () => PlatformPreviewPayload | Promise<PlatformPreviewPayload>, reviewNote?: string) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    let sheet: PsnData | undefined
+    try {
+      const payload = await read()
+      if (!mounted.current) return
+      if (payload.kind === 'psnGameplay') sheet = payload
+      const res = payload.kind === 'steamOfficialLive' && client.task
+        ? await connection.run('library', jobId => client.preview({ ...payload, jobId }))
+        : await client.preview(payload)
+      if (!mounted.current) {
+        void client.discard?.(res.previewToken).catch(() => false)
+        return
+      }
+      if (payload.kind === 'steamOfficialLive') setSteamApiKey('')
+      if (payload.kind === 'steamOfficialLive' && payload.rememberKey && res.rememberedKey) {
+        setKeySaved(true)
+        setSteamUseSavedKey(true)
+        setSteamApiKey('')
+      }
+      ticket.current = res.previewToken
+      setPreviewFilter('')
+      setPreviewPage(0)
+      const covered = res.platform === 'psn' ? psnCoverage(res.games) : []
+      const warnings = [...res.warnings]
+      if (reviewNote) warnings.push(reviewNote)
+      if (covered.length) warnings.push(coverageHint(covered.length))
+      setPreview({ ...res, warnings })
+      setReview(undefined)
+    } catch (err) {
+      const issue = sheet && gameplayIssue(err, sheet)
+      if (issue) {
+        setReview(issue)
+        setPsnMode('xlsx')
+      } else {
+        setReview(undefined)
+        setPsnSheet(undefined)
+        if (err instanceof XlsxDurationChoice) setPsnChoice(err)
+        else setError(platformErrorMessage(err))
+      }
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
+  const batch = preview?.achievementBatch
+  const canContinue = batch && batch.page < batch.pages && steamMode === 'api'
+  async function confirmApply(continueBatch = false) {
     if (!preview || busyRef.current) return
     busyRef.current = true
     setBusy(true)
     setError('')
     let message: string
     try {
-      await client.apply({
+      const saved = await client.apply({
         previewToken: preview.previewToken,
-        expectedManualVersion: manualVersion
+        expectedManualVersion: currentVersion.current
       })
-      message = `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
+      ticket.current = undefined
+      message = preview.summary.unchanged ? '核对完成，本次没有新增记录。'
+        : `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
+      if (continueBatch && canContinue) {
+        // 复用同一面板内的身份。此处只定位到下一批，不发下一轮读取请求。
+        currentVersion.current = saved.list.version
+        lastApplied.current = 'Steam 已确认至第 ' + batch.page + ' 批，请核对本机记录。'
+        setSources(saved.sources)
+        setPreview(undefined)
+        setSteamPage(String(batch.page + 1))
+        setNotice('已确认第 ' + batch.page + ' 批。下一批需再次点击「只读拉取并预览」。')
+        busyRef.current = false
+        setBusy(false)
+        return
+      }
     } catch (err) {
+      // 回执丢失也只撤销未消费的票据。已提交的事实不回滚，随后再读取确认版。
+      await clearTicket()
       message = platformApplyErrorMessage(err)
     }
     // 一次确认只提交一次。关闭面板前不解锁，下一次预览须使用重读后的手填版本。
@@ -168,25 +340,19 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
     refresh(message)
   }
 
-  async function manageSteamKey(action: 'save' | 'clear') {
-    if (!client.steamKey || busyRef.current) return
+  async function clearSteamKey() {
+    if (!client.steamKey || busyRef.current || !confirmClear) return
+    setConfirmClear(false)
     busyRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const res = await client.steamKey({
-        action,
-        ...(action === 'save' ? { apiKey: steamApiKey } : {})
-      })
+      const res = await client.steamKey({ action: 'clear' })
       setKeySaved(res.steamKeySaved)
-      setSteamUseSavedKey(res.steamKeySaved)
-      if (action === 'save') {
-        setSteamApiKey('')
-        setNotice('已存入本机 Windows 凭据管理器（不写入档案数据库与快照）。')
-      } else {
-        setNotice('已从本机 Windows 凭据管理器移除保存的 Steam Key。')
-      }
+      setSteamUseSavedKey(false)
+      setSteamRememberKey(false)
+      setNotice('已移除当前 Windows 用户在本机为新版 GOdyssey 保存的 Key。旧版保存在凭据柜中的条目需单独管理。')
     } catch (err) {
       setError(platformErrorMessage(err))
     } finally {
@@ -203,6 +369,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
     // 取消选择不动草稿。真正换文件时先作废旧工作表，即使新文件解析失败也不能复用。
     resetInput()
     void runPreview(async () => {
+      if (file.size > 64 * 1024 * 1024) throw new Error('文件超过 64 MiB，请核对是否选错文件，或按年份分批导入。')
       if (tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')) {
         const sheet = await parseGameplayOnlineXlsx(await file.arrayBuffer())
         setPsnSheet(sheet)
@@ -222,22 +389,34 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
   }
 
   function submitSteamLive() {
-    if (!/^\d{17,}$/.test(steamId.trim())) {
-      setError('请填写 64 位十进制 SteamID（如 76561198...）。')
+    if (confirmClear || (steamRememberKey && keySaved == null)) return
+    if (!personalSteamId(steamId)) {
+      setError('请用 Steam 登录，或填写本人 17 位数字的个人 SteamID。')
       return
     }
     let scope: Extract<PlatformPreviewPayload, { kind: 'steamOfficialLive' }>['scope']
     if (steamScope === 'single') {
-      const appId = positiveId(steamAppId)
+      const appId = steamApplication(steamAppId)
       if (!appId) {
-        setError('单作验证需提供有效的正整数 AppID。')
+        setError('请填写作品的数字 AppID 或粘贴 Steam 商店的 https://store.steampowered.com/app/ 链接。')
         return
       }
       scope = steamIncludeAch
         ? { mode: 'singleWithAchievements', appId }
         : { mode: 'singleOwned', appId }
+    } else if (steamIncludeAch) {
+      const page = positiveId(steamPage)
+      if (!page || page > 65535) {
+        setError('请填写从 1 开始的成就批次序号。')
+        return
+      }
+      scope = page === 1 ? { mode: 'fullLibrary', includeAchievements: true } : { mode: 'achievementPage', page }
     } else {
       scope = { mode: 'fullLibrary', includeAchievements: steamIncludeAch }
+    }
+    if (!steamUseSavedKey && !/^[0-9a-f]{32}$/i.test(steamApiKey.trim())) {
+      setError('请填写本人已有的 32 位官方 Web API Key。没有 Key 也可以从免 Key 年度回顾开始。')
+      return
     }
     void runPreview(() => ({
       kind: 'steamOfficialLive',
@@ -247,20 +426,31 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
     }))
   }
 
+  const term = previewFilter.trim().toLowerCase()
+  const matches = preview?.games.filter(g => !term || g.title.toLowerCase().includes(term) ||
+    g.id.toLowerCase().includes(term) || g.device?.toLowerCase().includes(term)) ?? []
+  const pageSize = 25
+  const pageCount = Math.ceil(matches.length / pageSize)
+  const range = matches.slice(previewPage * pageSize, (previewPage + 1) * pageSize)
   return <Dialog title={preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
     busy={busy} close={() => { if (!busy) close() }}>
-    {preview ? <div class="platform-preview-pane">
+    {connection.pending ? <ConnectionProgress {...connection} /> : preview ? <div class="platform-preview-pane">
       <p class="subtle">
-        目标来源：<strong>{platformLabels[preview.platform]}</strong>（<code>{preview.sourceId}</code> · {preview.channelLabel}）。
-        确认前不会改动本机 SQLite 档案或演示数据。
+        <strong>{preview.channelLabel}</strong>{!preview.sourceId.endsWith('-local-1') && ' · ' + preview.sourceId}。
+        {preview.platform === 'steam' && steamMode === 'api' && '账号尾号 ' + steamId.slice(-4) + '。'}
+        确认前不会改动游戏记录。{preview.rememberedKey && '已按选择单独保存 Key，放弃预览不移除它。'}
       </p>
       <div class="archive-health platform-metrics">
         <section>
           <small>作品与时长变化</small>
           <strong>新增 {preview.summary.newGames} 款 · 更新 {preview.summary.updatedGames} 款</strong>
           <p>
-            来源总计 {preview.summary.totalSourceGames} 款 · 生涯时长 {preview.summary.lifetimeGames} 款 ·
-            分期行 {preview.summary.periodPlayRows} 条 · 占比 {preview.summary.timeShares} 条
+            {[
+              preview.summary.totalSourceGames > 0 && '合并后共 ' + preview.summary.totalSourceGames + ' 款',
+              preview.summary.lifetimeGames > 0 && '有生涯时长 ' + preview.summary.lifetimeGames + ' 款',
+              preview.summary.periodPlayRows > 0 && '分期记录 ' + preview.summary.periodPlayRows + ' 条',
+              preview.summary.timeShares > 0 && '占比 ' + preview.summary.timeShares + ' 条'
+            ].filter(Boolean).join(' · ') || '补充记录单独保留，不增加作品数量'}
           </p>
         </section>
         <section>
@@ -272,67 +462,75 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
           </strong>
           <p>
             {preview.platform === 'nintendo'
-              ? 'Nintendo 来源按契约隐藏且不写入系统成就'
+              ? 'Switch 系列仅记录游玩活动'
               : preview.platform === 'psn' ? psnTrophies(preview.summary, true)
-                : `有日期解锁 ${preview.summary.datedUnlocks} 项 · 无时刻仅计生涯 ${preview.summary.undatedUnlocks} 项`}
+                : unlockLabels(preview.summary)}
           </p>
         </section>
       </div>
       {preview.notes.map((n, i) => <p key={i} class="subtle platform-note">{n}</p>)}
       {preview.warnings.map((w, i) => <p key={i} class="warning" role="status">{w}</p>)}
       {preview.games.length > 0 && <>
-        <h3>本次预览作品明细</h3>
-        <ol class="entry-list platform-game-list">
-          {preview.games.slice(0, 25).map(g => <li key={g.id}>
+        <h3>合并后的作品明细</h3>
+        {preview.games.length > pageSize && <div class="preview-find">
+          <input type="search" aria-label="查找预览作品" placeholder="搜索作品、设备或代号" autoComplete="off"
+            value={previewFilter} onInput={e => { setPreviewFilter(e.currentTarget.value); setPreviewPage(0) }} />
+          <span role="status">{matches.length} 款{pageCount > 1 && ' · ' + (previewPage + 1) + ' / ' + pageCount}</span>
+          <button type="button" class="secondary" disabled={previewPage <= 0} onClick={() => setPreviewPage(previewPage - 1)}>上一页</button>
+          <button type="button" class="secondary" disabled={previewPage + 1 >= pageCount} onClick={() => setPreviewPage(previewPage + 1)}>下一页</button>
+        </div>}
+        <ol key={previewPage + '-' + term} start={previewPage * pageSize + 1} class="entry-list platform-game-list">
+          {range.map(g => <li key={g.id}>
             <div class="entry-summary">
-              <strong>{g.title}{g.isNew ? ' · 新增' : ''}</strong>
+              <strong>{g.title}{g.isNew ? ' · 新增' : g.isUpdated ? ' · 更新' : ''}</strong>
               <span>
                 {[
                   g.device,
+                  preview.platform === 'psn' && /^psn-ver-(?!auto-)/.test(g.id) ? '版本代号 ' + g.id.slice(8) : undefined,
+                  preview.platform === 'steam' && /^\d+$/.test(g.id) ? 'AppID ' + g.id : undefined,
                   g.lifetimeSeconds !== undefined ? `生涯 ${formatTime(g.lifetimeSeconds)}` : undefined,
+                  g.daySeconds !== undefined ? '逐日已知 ' + formatTime(g.daySeconds) : undefined,
                   g.activeDays > 0 ? `活跃 ${g.activeDays} 天` : undefined,
-                  ...(preview.platform === 'psn' ? [psnTrophies(g)] : [
-                    g.datedUnlocks > 0 ? `归月解锁 ${g.datedUnlocks} 项` : undefined,
-                    g.undatedUnlocks > 0 ? `生涯无日期解锁 ${g.undatedUnlocks} 项` : undefined
-                  ])
+                  g.firstDay ? g.firstDay + (g.lastDay && g.lastDay !== g.firstDay ? ' 至 ' + g.lastDay : '') : undefined,
+                  preview.platform === 'psn' ? psnTrophies(g) : unlockLabels(g)
                 ].filter(Boolean).join(' · ') || '已记录来源元数据'}
               </span>
             </div>
           </li>)}
         </ol>
       </>}
-      {error && <p class="warning" role="alert">{error}</p>}
+      {error && <p ref={feedback} class="warning" role="alert">{error}</p>}
       <div class="actions">
-        <button type="button" class="secondary" disabled={busy} onClick={() => { setPreview(undefined); setError('') }}>
+        <button ref={firstAction} type="button" class="secondary" disabled={busy} onClick={() => { clearTicket(); setPreview(undefined); setError('') }}>
           放弃预览
         </button>
+        {canContinue && <button type="button" class="secondary" disabled={busy} onClick={() => void confirmApply(true)}>
+          确认并准备第 {batch.page + 1} 批
+        </button>}
         <button type="button" class="action" disabled={busy} onClick={() => void confirmApply()}>
           {busy ? '正在写入…' : preview.summary.unchanged ? '确认（无新增变更）' : '确认写入本机档案'}
         </button>
       </div>
     </div> : <>
-      <p class="subtle">
+      <p class="subtle platform-intro">
         {temporary
-          ? '隔离预览环境 · 支持在内存演练四平台两阶段核对与入库，刷新后清空。'
-          : '所有原始导出与凭据仅留在本机处理，先生成内存预览核对差异与手填重叠，确认后才写入本机个人库。'}
-        选文件、切换平台或方式会清空本页手填内容。取消选文件会保留输入。
+          ? '临时预览 · 刷新后清空。'
+          : '官网在系统浏览器打开。先预览，确认后才写入个人报告。'}
+        选新文件、切换方式或平台、重新登录会清空草稿。
       </p>
-      <div class="platform-status-row" aria-label="已接入平台概览">
+      <div class="platform-status-row platform-tabs" role="group" aria-label="选择平台">
         {ALL_PLATFORMS.map(p => {
           const matched = sources.filter(s => s.platform === p)
           const count = matched.reduce((n, s) => n + s.gameCount, 0)
           const shares = matched.reduce((n, s) => n + s.timeShares, 0)
-          return <div key={p} class={'platform-pill' + (matched.length ? ' connected' : '')}>
+          return <button type="button" key={p} disabled={busy} aria-pressed={tab === p} aria-label={platformLabels[p]}
+            onClick={() => switchTab(p)} class={'platform-pill' + (matched.length ? ' connected' : '')}>
             <strong>{platformLabels[p]}</strong>
-            <small>{matched.length ? `${count} 款${shares ? ` · ${shares} 项占比` : ''}` : '未接入'}</small>
-          </div>
+            <small>{matched.length ? count || shares ? [count && count + ' 款', shares && shares + ' 项占比'].filter(Boolean).join(' · ') : '已存记录' : entryHint[p]}</small>
+          </button>
         })}
       </div>
 
-      <div class="precision platform-tabs" role="group" aria-label="选择平台">
-        {ALL_PLATFORMS.map(p => <button type="button" key={p} disabled={busy} aria-pressed={tab === p}
-          onClick={() => switchTab(p)}>{platformLabels[p]}</button>)}
-      </div>
 
       {tab === 'steam' && <div class="platform-section" inert={busy}>
         <div class="precision" role="group" aria-label="Steam 接入方式">
@@ -344,9 +542,11 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
           </button>
         </div>
         {steamMode === 'replay' ? <>
-          <p class="subtle">可选本机 Steam Replay 网页或 JSON，也可手填。请核对年份和截止日，早于 12 月 31 日按部分覆盖处理。只有切到个人版直连时才会检查已存的 Windows 凭据。</p>
+          <OfficialLinks open={open} targets={['steamReplay']} login={login} verified={verified}
+            hint={(verified ? 'Steam 身份已核对 · 尾号 ' + steamId.slice(-4) + '。'
+              : '按回顾填写或选兼容的离线网页。') + '登录无法核验文件，请确认回顾和本档案属于同一账号。'} />
           <div class="fields">
-            <label class="wide">从本机选择 Steam Replay 离线网页或 JSON（`.html` / `.json`，不上传路径）
+            <label class="wide">选择 Steam Replay 离线网页或兼容 JSON
               <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={handleFileSelect} />
             </label>
             <label>回顾年份（改年会清空本页手填）<input {...field('replayYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
@@ -365,49 +565,82 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
             <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
           </div>
         </> : <>
-          <p class="subtle">仅走 Valve 官方接口与 `x-webapi-key` 请求头。建议先用单个自有 AppID 做只读最小验证；无时刻成就仅归入生涯，不造幽灵月。</p>
+          <OfficialLinks open={open} targets={['steamIdHelp', 'steamKey']} login={login} verified={verified}
+            hint={verified ? '已通过 Valve 核对身份。请选择读取范围，点击「只读拉取并预览」后才会使用 Key。'
+              : '在官网完成 Steam Guard，或填写 SteamID。登录仅核对身份，读库另需本人已有的 Key。'} />
           <div class="fields">
-            <label>64 位 SteamID<input name="steamId" value={steamId} onInput={e => setSteamId(e.currentTarget.value)}
-              placeholder="76561198..." data-start /></label>
+            <label>{verified ? '已核对的 SteamID' : '本人 SteamID（17 位数字）'}
+              <input name="steamId" value={steamId} autoComplete="off" inputMode="numeric" maxLength={17}
+                onInput={e => {
+                  if (verified || personalSteamId(steamId)) {
+                    clearSteamRequest()
+                    setNotice('')
+                    setError('')
+                  }
+                  setSteamId(e.currentTarget.value)
+                  setVerified(false)
+                }}
+                placeholder="登录后自动填入，也可手填" data-start /></label>
             <label>同步范围
               <select name="steamScope" value={steamScope} onChange={e => {
                 setSteamScope(e.currentTarget.value as 'single' | 'full')
                 setSteamAppId('')
                 setSteamIncludeAch(false)
+                setSteamPage('1')
               }}>
-                <option value="single">单作最小核验（指定 AppID）</option>
-                <option value="full">全库可见作品同步</option>
+                <option value="single">仅这款游戏（建议首次选择）</option>
+                <option value="full">本人可见的整个游戏库</option>
               </select>
             </label>
-            {steamScope === 'single' && <label>目标作品 AppID
-              <input name="steamAppId" placeholder="如 4115450" value={steamAppId} onInput={e => setSteamAppId(e.currentTarget.value)} inputMode="numeric" />
+            {steamScope === 'single' && <label class="wide">作品 AppID 或 Steam 商店链接
+              <input name="steamAppId" placeholder="数字 AppID 或 https://store.steampowered.com/app/…" autoComplete="off" value={steamAppId} onInput={e => setSteamAppId(e.currentTarget.value)} />
             </label>}
             <div class="time-option">
               <label><input type="checkbox" checked={steamIncludeAch}
-                onChange={e => setSteamIncludeAch(e.currentTarget.checked)} />同读已解锁成就与解锁时刻</label>
+                onChange={e => { setSteamIncludeAch(e.currentTarget.checked); setSteamPage('1') }} />同读已解锁成就与解锁时刻</label>
+              {steamIncludeAch && steamScope === 'full' && <label>成就批次
+                <input class="achievement-page" name="steamPage" type="number" min="1" max="65535" value={steamPage}
+                  onInput={e => setSteamPage(e.currentTarget.value)} /></label>}
             </div>
+            {steamIncludeAch && steamScope === 'full' && <p class="subtle wide">
+              每次读取全库，按累计时长从高到低核对最多 40 款玩过的作品。确认后可继续下一批。排序变化时请复查相邻批次。
+            </p>}
             {keySaved && <div class="time-option">
               <label><input type="checkbox" checked={steamUseSavedKey}
-                onChange={e => setSteamUseSavedKey(e.currentTarget.checked)} />复用本机 Windows 凭据管理器中已保存的官方 Key</label>
-              {client.steamKey && <button type="button" class="secondary" disabled={busy}
-                onClick={() => void manageSteamKey('clear')}>清除已存 Key</button>}
+                onChange={e => {
+                  setSteamUseSavedKey(e.currentTarget.checked)
+                  setSteamApiKey('')
+                  setSteamRememberKey(false)
+                }} />复用本机 Windows 凭据管理器中已保存的官方 Key</label>
+              {client.steamKey && !confirmClear && <button type="button" class="secondary" disabled={busy}
+                onClick={() => setConfirmClear(true)}>清除已存 Key</button>}
+            </div>}
+            {confirmClear && <div class="wide psn-units" role="group" aria-label="确认清除 Steam Key">
+              <p>本机当前 Windows 用户的所有新版副本共用这个 Key。清除后需要重新输入，已导入记录保持不变。</p>
+              <div class="actions">
+                <button type="button" class="secondary" onClick={() => setConfirmClear(false)}>保留 Key</button>
+                <button type="button" class="secondary" onClick={() => void clearSteamKey()}>确认清除 Key</button>
+              </div>
             </div>}
             {!steamUseSavedKey && <>
               <label class="wide">官方 Steam Web API Key（32 位十六进制，不写入快照与日志）
-                <input name="steamApiKey" type="password" value={steamApiKey}
+                <input name="steamApiKey" type="password" autoComplete="off" spellcheck={false} value={steamApiKey}
                   onInput={e => setSteamApiKey(e.currentTarget.value)} placeholder="粘贴本人已有的 32 位官方 Key" />
               </label>
               {client.steamKey && <div class="time-option">
-                <label><input type="checkbox" checked={steamRememberKey}
-                  onChange={e => setSteamRememberKey(e.currentTarget.checked)} />验证通过后存入本机 Windows 凭据管理器</label>
-                {steamApiKey.trim().length === 32 && <button type="button" class="secondary" disabled={busy}
-                  onClick={() => void manageSteamKey('save')}>仅保存凭据</button>}
+                <label><input type="checkbox" checked={steamRememberKey} disabled={keySaved == null}
+                  onChange={e => setSteamRememberKey(e.currentTarget.checked)} />预览成功后记住 Key（替换本机当前 Windows 用户各新版副本共用的 Key）</label>
+                {keySaved === null && <span role="status">正在核对本机凭据状态…</span>}
+                {keySaved === undefined && <>
+                  <span role="status">凭据状态未知，本次可临时使用 Key。</span>
+                  <button type="button" class="secondary" onClick={() => setKeySaved(null)}>重试检查</button>
+                </>}
               </div>}
             </>}
           </div>
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-            <button type="button" class="action" onClick={submitSteamLive} disabled={busy}>只读拉取并预览</button>
+            <button type="button" class="action" onClick={submitSteamLive} disabled={busy || confirmClear}>只读拉取并预览</button>
           </div>
         </>}
       </div>}
@@ -422,9 +655,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
           </button>
         </div>
         {psnMode === 'xlsx' ? <>
-          <p class="subtle">
-            不提取 `npsso` Cookie、不借用移动端 `CLIENT_ID`。在本机浏览器内存直接解压官方导出 `.xlsx`，仅读取 `Gameplay Online` 会话表，自动跳过 `Transaction Detail` 交易表与 `Stars` 表。
-          </p>
+          <OfficialLinks open={open} targets={['psnAccount', 'psnExport', 'psnWrap']}
+            hint="已有港服 Excel 可直接选择。新副本需在索尼账号申请，可能等待 7 天。仅读取 Gameplay Online，跳过交易和 Stars。" />
           <div class="fields">
             <label class="wide">选择 PSN 官方导出文件（`.xlsx` / `.csv` / `.json`）
               <input name="psnXlsxFile" type="file" accept=".xlsx,.csv,.json" disabled={busy}
@@ -432,17 +664,32 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
             </label>
           </div>
           {psnSheet && <p class="subtle">已解析 {psnSheet.rows.length} 条 Gameplay Online 会话
-            {psnSheet.ignoredSheets.length > 0 && '（已跳过：' + psnSheet.ignoredSheets.join('、') + '）'}
+            {psnSheet.ignoredSheets.length > 0 && '，已跳过 ' + psnSheet.ignoredSheets.length + ' 张无关工作表'}
           </p>}
+          {review && <GameplayCheck issue={review} clear={resetInput}
+            resolve={(adjusted, note) => void runPreview(() => adjusted, note)} />}
+          {psnChoice && <PsnFileUnits choice={psnChoice} clear={resetInput}
+            resolve={units => void runPreview(() => {
+              const sheet = psnChoice.resolve(units)
+              setPsnSheet(sheet)
+              return { kind: 'psnGameplay', ...sheet }
+            })} />}
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-            {psnSheet && <button type="button" class="action" disabled={busy}
+            {psnSheet && !psnChoice && !review && <button type="button" class="action" disabled={busy}
               onClick={() => void runPreview(() => ({ kind: 'psnGameplay', ...psnSheet }))}>
               重新预览已选工作表
             </button>}
           </div>
         </> : <>
-          <p class="subtle">建议在 2027-01-08 活动下线前留存 2026 年度回顾。年度卡需填写年份、修订号、查看日和总小时。可单独录入作品和奖杯，同名作品按主机版本分开。</p>
+          <OfficialLinks open={open} targets={['psnWrap', 'psnAccount']}
+            hint="请在 2027-01-08 活动结束前核对 2026 回顾。年度卡独立保存，不拆为单作或月份。也可单独填作品和奖杯。" />
+          <PsnCards cards={cards} revise={card => {
+            setDraft({ ...blankImport, psnWrapYear: String(card.year), psnWrapRev: String(card.revision + 1) })
+            setError('')
+            setNotice('')
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.platform-hub [name=psnWrapViewed]')?.focus())
+          }} />
           <div class="fields">
             <label class="wide">或从本机导入 PSN Wrap-Up 文件（`.json` / `.txt`，选填）
               <input name="psnWrapFile" type="file" accept=".json,.txt" disabled={busy} onChange={handleFileSelect} />
@@ -451,8 +698,10 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
             <label>年度卡修订号<input {...field('psnWrapRev')} inputMode="numeric" placeholder="如 1" /></label>
             <label>官方页面查看日<input {...field('psnWrapViewed')} type="date" /></label>
             <label>年度展示总小时（选填）<input {...field('psnWrapHours')} placeholder="如 71" /></label>
-            <label>作品本机版本代号<input {...field('psnVerId')} placeholder="如 harbor-ps5" /></label>
+            <label>年度奖杯总数（选填）<input {...field('psnWrapTrophies')} inputMode="numeric" placeholder="如 28" /></label>
+            <label>常玩作品（选填，分行输入）<textarea {...field('psnWrapTitles')} rows={2} placeholder="按回顾页面原样记录" /></label>
             <label>作品名称<input {...field('psnTitle')} placeholder="输入作品名" /></label>
+            <label>本机版本代号（可留空）<input {...field('psnVerId')} placeholder="按作品与主机自动识别" /></label>
             <label>主机版本
               <select {...field('psnEdition')}>
                 <option value="unspecified">未注明版本</option>
@@ -470,7 +719,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
                 <option value="minutes">分钟</option>
               </select>
             </label>
-            <label>已获本体奖杯代号（选填）<input {...field('psnTrophyId')} placeholder="如 tr-clear" /></label>
+            <label>本体奖杯名或固定代号（选填）<input {...field('psnTrophyId')} placeholder="如 初次启航 或 tr-clear" /></label>
             <label>奖杯等级
               <select {...field('psnTrophyGrade')}>
                 <option value="">请选择等级</option>
@@ -487,7 +736,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
           <details class="batch-paste-box">
             <summary>多行卡片批量粘贴（一次录入多款 PSN 作品）</summary>
             <div class="batch-paste-body">
-              <label class="wide">每行按「作品名 | 版本 | 时长 | 查看日」填写。粘贴可共用上方查看日，文件须逐行注明。
+              <label class="wide">每行按「作品名 | 版本 | 时长 | 查看日 | 可选代号」填写。粘贴可共用上方查看日，文件须逐行注明。
                 <textarea {...field('batchPasteText')} rows={3}
                   placeholder={'Glass Harbor | ps5 | 38h | 2026-12-20\nTidal Bell | ps4 | 0m | 2026-12-20'} />
               </label>
@@ -502,21 +751,20 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
       </div>}
 
       {tab === 'xbox' && <div class="platform-section" inert={busy}>
-        <p class="subtle">
-          微软 GDK / `XR-048` 不向个人自建应用开放跨发行商在线拉取；此处支持本机合规导出（JSON / CSV）或结构化录入。自动按 `SCID` 合并 Play Anywhere 跨端记录，拦截 `0001-01-01` / `1970-01-01` 哨兵值并剔除已撤销成就；Xbox 360 无时刻离线成就仅计入生涯。
-        </p>
+        <OfficialLinks open={open} targets={['xboxAccount', 'xboxStats', 'xboxPrivacy']}
+          hint="登录官网不会授权自动读库。在 Xbox 应用的成就页核对单作统计。隐私面板可能显示接收日期，请勿当成游玩日。" />
         <div class="fields">
-          <label class="wide">从本机选择 Xbox 导出文件（`.json` / `.csv` / `.txt`，选填）
+          <label class="wide">选兼容的 Xbox 记录（JSON / CSV / TXT，选填，勿选隐私整包）
             <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
           </label>
           <label>游戏名称<input {...field('xboxTitle')} placeholder="输入作品名" /></label>
           <label>Play Anywhere SCID（选填）<input {...field('xboxScid')} placeholder="同 SCID 自动防双计" /></label>
           <label>设备名称（选填）<input {...field('xboxDevice')} placeholder="如 Xbox Series X" /></label>
-          <label>累计游玩分钟（选填）<input {...field('xboxMinutes')} inputMode="numeric" placeholder="如 960" /></label>
+          <label>累计时长（选填，纯数字为分钟）<input {...field('xboxMinutes')} placeholder="如 1天2小时30分 或 960" /></label>
           <label>已知会话日期（选填）<input {...field('xboxSessionDate')} type="date" /></label>
-          <label>当日会话分钟（选填）<input {...field('xboxSessionMins')} inputMode="numeric" /></label>
-          <label>已解锁成就代号（选填）<input {...field('xboxAchId')} placeholder="如 ach-01" /></label>
-          <label>解锁时刻（360 离线无时刻留空）<input {...field('xboxAchTime')} placeholder="2026-08-21T10:00:00Z" /></label>
+          <label>当日时长（选填，纯数字为分钟）<input {...field('xboxSessionMins')} placeholder="如 1h30m" /></label>
+          <label>已解锁成就名或固定代号（选填）<input {...field('xboxAchId')} placeholder="如 初次启航 或 ach-01" /></label>
+          <label>解锁日期或时刻（未知留空）<input {...field('xboxAchTime')} placeholder="2026-08-21 或 2026-08-21T10:00:00Z" /></label>
         </div>
         <details class="batch-paste-box">
           <summary>多行卡片批量粘贴（一次录入多款 Xbox 作品）</summary>
@@ -535,9 +783,14 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
       </div>}
 
       {tab === 'nintendo' && <div class="platform-section" inert={busy}>
-        <p class="subtle">
-          支持 Switch 与 Switch 2 游玩活动导入。同账号跨两代主机自动消重；若官方页面显示「至少 50 小时」「少于 1 小时」等约数门槛，只保留活跃日期足迹，绝不虚构精确秒数；全程无成就字段。
-        </p>
+        <OfficialLinks open={open} targets={['nintendoAccount', 'nintendoActivity']}
+          hint="登录官网不会授权自动读库。在 Switch 或 Switch 2 的 HOME → 头像 → 个人档案核对游玩记录。约数不计入精确时长。" />
+        <SwitchCards cards={switchCards} revise={card => {
+          resetInput()
+          setDraft({ ...blankImport, nswTitle: card.title, nswDevice: card.device, nswTitleId: card.titleId ?? '',
+            nswApproxText: card.displayPlaytimeText })
+          switchText.current?.focus()
+        }} />
         <div class="fields">
           <label class="wide">从本机选择 Nintendo 活动文件（`.json` / `.csv` / `.txt`，选填）
             <input name="nintendoFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
@@ -551,15 +804,15 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
               <option value="Switch">Switch</option>
             </select>
           </label>
-          <label>精确累计分钟（仅精确可见时填）<input {...field('nswMinutes')} inputMode="numeric" placeholder="若仅显示“至少”请留空" /></label>
-          <label class="wide">官方约数/门槛提示（选填，如「至少 50 小时」，不会折算为秒数）
-            <input {...field('nswApproxText')} placeholder="如 至少 50 小时" />
+          <label>精确累计时长（纯数字为分钟）<input {...field('nswMinutes')} placeholder="如 2小时30分，约数请留空" /></label>
+          <label class="wide">主机显示的约数（可单独保存为本机卡片，不计入总时长）
+            <input ref={switchText} {...field('nswApproxText')} maxLength={120} placeholder="如 至少 50 小时" />
           </label>
           <label class="wide">活跃打卡日期（逗号分隔 YYYY-MM-DD）
             <input {...field('nswDates')} placeholder="2026-09-03, 2026-09-05" />
           </label>
           <label>单日精确记录日期（选填）<input {...field('nswDailyDate')} type="date" /></label>
-          <label>该日游玩分钟（选填）<input {...field('nswDailyMins')} inputMode="numeric" placeholder="如 45" /></label>
+          <label>该日时长（选填，纯数字为分钟）<input {...field('nswDailyMins')} placeholder="如 45 或 1h30m" /></label>
         </div>
         <details class="batch-paste-box">
           <summary>多行卡片批量粘贴（一次录入多款 Switch 作品）</summary>
@@ -577,8 +830,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, refresh }
         </div>
       </div>}
 
-      {notice && <p class="result" role="status">{notice}</p>}
-      {error && <p class="warning" role="alert">{error}</p>}
+      {notice && <p ref={feedback} class="result" role="status">{notice}</p>}
+      {error && <p ref={feedback} class="warning" role="alert">{error}</p>}
     </>}
   </Dialog>
 }

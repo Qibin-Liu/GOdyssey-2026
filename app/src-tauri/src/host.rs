@@ -10,10 +10,11 @@ fn bundled_page(url: &Url) -> bool {
 }
 
 pub fn run(root: Option<&Path>) {
-    launch(
-        DesktopHost::new().expect("invalid annual demo"),
-        root, tauri::generate_context!(), "GOdyssey",
-    );
+    let mut host = DesktopHost::new().expect("invalid annual demo");
+    if root.is_some() {
+        host.enable_official_actions();
+    }
+    launch(host, root, tauri::generate_context!(), "GOdyssey");
 }
 
 pub fn launch(
@@ -104,6 +105,7 @@ mod tests {
             "manual_list", "manual_apply", "read_library",
             "manual_backup_status", "manual_backup", "manual_restore",
             "platform_status", "platform_steam_key", "platform_preview", "platform_apply",
+            "platform_open", "platform_steam_login", "platform_task", "platform_discard",
         ] {
             assert!(invoke(&other, local, cmd, json!({})).is_err());
             assert!(invoke(&main, "http://localhost:5173/", cmd, json!({})).is_err());

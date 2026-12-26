@@ -32,7 +32,7 @@ describe('PSN 官方导出 .xlsx 零依赖内存解析器', () => {
         ]
       }
     ])
-    const parsed = await parseGameplayOnlineXlsx(xlsxBytes)
+    const parsed = await parseGameplayOnlineXlsx(xlsxBytes, { numericUnit: 'seconds', clockUnit: 'minutesSeconds' })
     assert.deepEqual(parsed.ignoredSheets, ['Transaction Detail', 'Stars'])
     assert.equal(parsed.rows.length, 3)
     assert.deepEqual(parsed.rows[0], {
@@ -63,7 +63,7 @@ describe('PSN 官方导出 .xlsx 零依赖内存解析器', () => {
       (err: unknown) => err instanceof XlsxError && err.code === 'MISSING_GAMEPLAY_ONLINE_SHEET'
     )
     assert.throws(() => parseDurationText('-120'), (err: unknown) => err instanceof XlsxError)
-    assert.equal(parseDurationText('0.0625'), 5400)
+    assert.equal(parseDurationText('0.0625', true), 5400)
   })
 })
 

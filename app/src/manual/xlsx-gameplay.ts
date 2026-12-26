@@ -4,13 +4,24 @@
 export type GameplayOnlineRow = {
   title: string,
   playedAt: string,
-  durationSeconds: number,
+  durationSeconds: number | null,
   totalSessions?: number
+}
+
+// 原表行号只用于本机定位，不能成为 IPC 记录或随工作表数据序列化。
+const worksheetRows = new WeakMap<GameplayOnlineRow, number>()
+export function gameplaySheetRow(row: GameplayOnlineRow) {
+  return worksheetRows.get(row)
 }
 
 export type ParseGameplayOnlineResult = {
   rows: GameplayOnlineRow[],
   ignoredSheets: string[]
+}
+
+export type GameplayDurationOptions = {
+  numericUnit?: 'seconds' | 'minutes' | 'hours' | 'excelDays' | 'unknown',
+  clockUnit?: 'minutesSeconds' | 'hoursMinutes' | 'unknown'
 }
 
 export class XlsxError extends Error {
@@ -24,6 +35,8 @@ export class XlsxError extends Error {
 
 const MAX_ZIP_ENTRIES = 256
 const MAX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
+const MAX_GAMEPLAY_ROWS = 200_000
+const SMALLER_COPY = '请保留原件，在本机副本中只保留 Gameplay Online 表，必要时按年份分批导入。'
 const ZIP_EOCD_SIG = 0x06054b50
 const ZIP_CD_SIG = 0x02014b50
 const ZIP_LFH_SIG = 0x04034b50
@@ -87,10 +100,10 @@ function parseCentralDirectory(bytes: Uint8Array, view: DataView): Map<string, Z
   const cdSize = view.getUint32(eocd + 12, true)
   const cdOffset = view.getUint32(eocd + 16, true)
   if (totalEntries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
-    throw new XlsxError('UNSUPPORTED_ZIP64', '不支持超大 ZIP64 工作簿')
+    throw new XlsxError('UNSUPPORTED_ZIP64', '不支持 ZIP64 工作簿。' + SMALLER_COPY)
   }
   if (totalEntries > MAX_ZIP_ENTRIES) {
-    throw new XlsxError('ZIP_MAX_ENTRIES_EXCEEDED', '工作簿内条目过多，已中止解析')
+    throw new XlsxError('ZIP_MAX_ENTRIES_EXCEEDED', '工作簿内部文件超过 256 项。' + SMALLER_COPY)
   }
   if (cdOffset + cdSize > eocd) throw new XlsxError('INVALID_ZIP', '工作簿目录越界')
 
@@ -117,7 +130,7 @@ function parseCentralDirectory(bytes: Uint8Array, view: DataView): Map<string, Z
     if (end > cdEnd) throw new XlsxError('INVALID_ZIP', '工作簿条目越界')
     totalBytes += uncompressedSize
     if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
-      throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '工作簿解压体积超出 32 MiB 安全上限')
+      throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '整个工作簿解压后超过 32 MiB，包含跳过的工作表。' + SMALLER_COPY)
     }
     const rawName = DECODER.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen))
     const cleanName = normalizeZipPath(rawName)
@@ -133,7 +146,7 @@ function parseCentralDirectory(bytes: Uint8Array, view: DataView): Map<string, Z
 
 async function inflateRaw(compressed: Uint8Array, expectedSize: number): Promise<Uint8Array> {
   if (expectedSize > MAX_UNCOMPRESSED_BYTES) {
-    throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '单表体积超出 32 MiB 安全上限')
+    throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '单张工作表解压后超过 32 MiB。' + SMALLER_COPY)
   }
   const ds = new DecompressionStream('deflate-raw')
   const writer = ds.writable.getWriter()
@@ -153,7 +166,7 @@ async function inflateRaw(compressed: Uint8Array, expectedSize: number): Promise
       received += value.byteLength
       if (received > MAX_UNCOMPRESSED_BYTES) {
         await reader.cancel().catch(() => {})
-        throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '解压流超出 32 MiB 安全上限')
+        throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '工作簿解压后超过 32 MiB。' + SMALLER_COPY)
       }
       chunks.push(value)
     }
@@ -189,7 +202,7 @@ class ZipReader {
   async extractText(path: string): Promise<string> {
     const normalized = normalizeZipPath(path)
     const entry = this.entries.get(normalized)
-    if (!entry) throw new XlsxError('MISSING_ZIP_ENTRY', `缺少工作簿组件 ${normalized}`)
+    if (!entry) throw new XlsxError('MISSING_ZIP_ENTRY', '工作簿组件缺失，请核对原件或在本机重新另存为 .xlsx。')
     const lfh = entry.localHeaderOffset
     if (lfh + 30 > this.bytes.byteLength || this.view.getUint32(lfh, true) !== ZIP_LFH_SIG) {
       throw new XlsxError('INVALID_ZIP', '本地文件头无效')
@@ -211,7 +224,7 @@ class ZipReader {
     }
     this.extractedTotal += raw.byteLength
     if (this.extractedTotal > MAX_UNCOMPRESSED_BYTES) {
-      throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '累计解压超出安全上限')
+      throw new XlsxError('ZIP_MAX_SIZE_EXCEEDED', '累计解压体积超过 32 MiB。' + SMALLER_COPY)
     }
     if (computeCrc32(raw) !== entry.crc32) throw new XlsxError('ZIP_CRC_MISMATCH', 'CRC32 校验未通过')
     const text = DECODER.decode(raw)
@@ -410,28 +423,19 @@ export function formatExcelDateSerial(serial: number, date1904 = false): string 
     baseDaysSince1899Dec30 = origWholeDays < 60 ? origWholeDays + 1 : origWholeDays
   }
 
-  const frac = serial - origWholeDays
-  let roundedSeconds = Math.round(frac * 86400)
-  const hasTime = roundedSeconds > 0
-  let totalDays = baseDaysSince1899Dec30
-  if (roundedSeconds >= 86400) {
-    totalDays += Math.floor(roundedSeconds / 86400)
-    roundedSeconds %= 86400
-  }
-  if (totalDays > 2_958_465) {
-    throw new XlsxError('INVALID_DATE', 'Excel 日期进位后超出 9999-12-31 上限')
-  }
-
-  const utcMs = Date.UTC(1899, 11, 30) + totalDays * 86_400_000 + roundedSeconds * 1000
+  // 序列号只记录表内日历和钟面，不带时区。UTC 方法仅用于与本机时区无关的日历运算。
+  // 保留原日期，避免把午夜前最后一秒四舍五入到另一天或另一个月。
+  const roundedSeconds = Math.min(86399, Math.round((serial - origWholeDays) * 86400))
+  const utcMs = Date.UTC(1899, 11, 30) + baseDaysSince1899Dec30 * 86_400_000 + roundedSeconds * 1000
   const dt = new Date(utcMs)
   const yyyy = String(dt.getUTCFullYear()).padStart(4, '0')
   const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
   const dd = String(dt.getUTCDate()).padStart(2, '0')
-  if (!hasTime) return `${yyyy}-${mm}-${dd}`
+  if (roundedSeconds === 0) return `${yyyy}-${mm}-${dd}`
   const hh = String(dt.getUTCHours()).padStart(2, '0')
   const mi = String(dt.getUTCMinutes()).padStart(2, '0')
   const ss = String(dt.getUTCSeconds()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}Z`
+  return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`
 }
 
 const SIGNED_NUMERIC_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
@@ -443,11 +447,11 @@ function resolvePlayedAtCell(cell: Cell | undefined, date1904: boolean): string 
   if (!raw) return ''
   if (cell.type !== 'n' || cell.numFmt === 'text') return raw
   if (!SIGNED_NUMERIC_RE.test(raw)) {
-    throw new XlsxError('INVALID_DATE', `无法识别的数值型日期: ${raw}`)
+    throw new XlsxError('INVALID_DATE', '无法识别数值型日期，请核对日期格式。')
   }
   const serial = Number(raw)
   if (!Number.isFinite(serial)) {
-    throw new XlsxError('INVALID_DATE', `日期数值越界: ${raw}`)
+    throw new XlsxError('INVALID_DATE', '日期数值越界，请核对日期格式。')
   }
   if (cell.numFmt === 'date') {
     return formatExcelDateSerial(serial, date1904)
@@ -455,7 +459,7 @@ function resolvePlayedAtCell(cell: Cell | undefined, date1904: boolean): string 
   if (serial >= 20_000 && serial <= 150_000) {
     return formatExcelDateSerial(serial, date1904)
   }
-  throw new XlsxError('INVALID_DATE', `日期序列号超出合理范围: ${raw}`)
+  throw new XlsxError('INVALID_DATE', '日期序列号超出合理范围，请核对日期格式。')
 }
 
 function parseSheetCells(
@@ -477,7 +481,8 @@ function parseSheetCells(
     seqRow = rowNum
     const body = rm[2]
     if (!body) continue
-    const map = rows.get(rowNum) ?? new Map<string, Cell>()
+    if (rows.has(rowNum)) throw new XlsxError('DUPLICATE_ROW', `Gameplay Online 第 ${rowNum} 行重复，请核对原表。`)
+    const map = new Map<string, Cell>()
     cellRe.lastIndex = 0
     let nextCol = 0
     let cm: RegExpExecArray | null
@@ -523,6 +528,7 @@ function parseSheetCells(
           if (vm && vm[2] !== undefined) text = unescapeXml(vm[2])
         }
       }
+      if (map.has(col)) throw new XlsxError('DUPLICATE_CELL', `Gameplay Online 第 ${rowNum} 行有重复单元格，请核对原表。`)
       map.set(col, { text, type, numFmt })
     }
     rows.set(rowNum, map)
@@ -530,61 +536,178 @@ function parseSheetCells(
   return rows
 }
 
-export function parseDurationText(rawInput: string, isExcelTimeFormat = false): number {
-  const raw = rawInput.trim()
-  if (!raw || raw.startsWith('-')) throw new XlsxError('INVALID_DURATION', '会话时长不能为空或负数')
-  const hms = /^(\d+):([0-5]\d):([0-5]\d)(?:\.(\d+))?$/.exec(raw)
-  if (hms) {
-    const h = Number.parseInt(hms[1]!, 10)
-    const m = Number.parseInt(hms[2]!, 10)
-    const s = Number.parseInt(hms[3]!, 10)
-    const frac = hms[4] ? Number(`0.${hms[4]}`) : 0
-    const total = Math.round(h * 3600 + m * 60 + s + frac)
-    if (!Number.isSafeInteger(total) || total < 0) {
-      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
-    }
-    return total
+type NumericUnit = Exclude<GameplayDurationOptions['numericUnit'], undefined | 'unknown'>
+const UNIT_SECONDS = { seconds: 1, minutes: 60, hours: 3600, excelDays: 86400 }
+type DurationReading = number | { kind: 'numeric' | 'clock', value: number, example?: string }
+type PendingGameplayRow = Omit<GameplayOnlineRow, 'durationSeconds'> & { reading: DurationReading, row: number }
+
+// 暂存已筛选的游戏行。仅向界面提示条数和已校验的时长示例，不回显游戏名、日期或其他表内容。
+export class XlsxDurationChoice extends XlsxError {
+  readonly numericCount: number
+  readonly clockCount: number
+  readonly numericExample?: string
+  readonly clockExample?: string
+  readonly #resolve: (options: GameplayDurationOptions) => ParseGameplayOnlineResult
+
+  constructor(
+    numericCount: number, clockCount: number,
+    numericExample: string | undefined, clockExample: string | undefined,
+    resolve: (options: GameplayDurationOptions) => ParseGameplayOnlineResult
+  ) {
+    super('DURATION_UNIT_REQUIRED', '部分时长没有明确单位。请核对单位，暂不确定时可只导入这些记录的日期。')
+    this.name = 'XlsxDurationChoice'
+    this.numericCount = numericCount
+    this.clockCount = clockCount
+    this.numericExample = numericExample
+    this.clockExample = clockExample
+    this.#resolve = resolve
   }
-  const ms = /^(\d+):([0-5]\d)(?:\.(\d+))?$/.exec(raw)
-  if (ms) {
-    const m = Number.parseInt(ms[1]!, 10)
-    const s = Number.parseInt(ms[2]!, 10)
-    const frac = ms[3] ? Number(`0.${ms[3]}`) : 0
-    const total = Math.round(m * 60 + s + frac)
-    if (!Number.isSafeInteger(total) || total < 0) {
-      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
-    }
-    return total
+
+  resolve(options: GameplayDurationOptions): ParseGameplayOnlineResult {
+    return this.#resolve(options)
   }
-  if (isExcelTimeFormat) {
-    if (!UNSIGNED_NUMERIC_RE.test(raw)) {
-      throw new XlsxError('INVALID_DURATION', `无法识别的会话时长格式: ${raw}`)
-    }
-    const days = Number(raw)
-    if (!Number.isFinite(days) || days < 0) {
-      throw new XlsxError('INVALID_DURATION', '会话时长数值无效')
-    }
-    const sec = Math.round(days * 86400)
-    if (!Number.isSafeInteger(sec) || sec < 0) {
-      throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
-    }
-    return sec
-  }
-  if (/^\d+$/.test(raw)) {
-    const sec = Number(raw)
-    if (!Number.isSafeInteger(sec) || sec < 0) throw new XlsxError('INVALID_DURATION', '时长超出安全范围')
-    return sec
-  }
-  if (UNSIGNED_NUMERIC_RE.test(raw)) {
-    const days = Number(raw)
-    if (Number.isFinite(days) && days >= 0 && days < 1) {
-      return Math.round(days * 86400)
-    }
-  }
-  throw new XlsxError('INVALID_DURATION', `无法识别的会话时长格式: ${raw}`)
 }
 
-export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array): Promise<ParseGameplayOnlineResult> {
+function checkedSeconds(value: number): number {
+  if (!Number.isFinite(value) || value < 0 || value > 86400) {
+    throw new XlsxError('INVALID_DURATION', '单行时长须在 0 至 24 小时内，请核对单位和原表数值。')
+  }
+  const rounded = Math.round(value)
+  if (value > 0 && rounded === 0) {
+    throw new XlsxError('INVALID_DURATION', '按当前单位换算后不足半秒，请核对时长单位，避免误记为零。')
+  }
+  return rounded
+}
+
+function readDuration(raw: string, explicitUnit?: NumericUnit): DurationReading {
+  const hms = /^(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(raw)
+  if (hms) return checkedSeconds(Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]))
+  const clock = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(raw)
+  const example = raw.length <= 32 ? raw : undefined
+  if (clock) {
+    const value = Number(clock[1]) * 60 + Number(clock[2])
+    if (value === 0 && !/[1-9]/.test(raw)) return 0
+    if (Number.isFinite(value) && value > 0) return { kind: 'clock', value, example }
+  }
+  if (UNSIGNED_NUMERIC_RE.test(raw)) {
+    const value = Number(raw)
+    if (value === 0 && !/[1-9]/.test(raw.split(/[eE]/, 1)[0]!)) return 0
+    if (Number.isFinite(value) && value > 0) {
+      if (explicitUnit) return checkedSeconds(value * UNIT_SECONDS[explicitUnit])
+      return { kind: 'numeric', value, example }
+    }
+  }
+  throw new XlsxError('INVALID_DURATION', '会话时长无效，请核对原表中的非负数值或时分秒格式。')
+}
+
+// 只有用户选定单位才转换，明确的零、带时分秒或带时间样式的 Excel 数值不受选项影响。
+function resolveDuration(reading: DurationReading, options: GameplayDurationOptions): number | null | undefined {
+  if (typeof reading === 'number') return reading
+  if (reading.kind === 'clock') {
+    if (options.clockUnit === 'unknown') return null
+    if (options.clockUnit === 'minutesSeconds') return checkedSeconds(reading.value)
+    if (options.clockUnit === 'hoursMinutes') return checkedSeconds(reading.value * 60)
+  } else {
+    const unit = options.numericUnit
+    if (unit === 'unknown') return null
+    if (unit && Object.hasOwn(UNIT_SECONDS, unit)) return checkedSeconds(reading.value * UNIT_SECONDS[unit])
+  }
+  return undefined
+}
+
+export function parseDurationText(
+  rawInput: string, isExcelTimeFormat = false, options: GameplayDurationOptions = {}
+): number | null {
+  const seconds = resolveDuration(readDuration(rawInput.trim(), isExcelTimeFormat ? 'excelDays' : undefined), options)
+  if (seconds === undefined) throw new XlsxError('DURATION_UNIT_REQUIRED', '请先确认这项时长的单位。')
+  return seconds
+}
+
+function onGameplayRow<T>(row: number, read: () => T): T {
+  try {
+    return read()
+  } catch (error) {
+    if (error instanceof XlsxError) throw new XlsxError(error.code, `Gameplay Online 第 ${row} 行，${error.message}`)
+    throw error
+  }
+}
+
+function addGameplayRow(
+  rows: PendingGameplayRow[], row: number, title: string, playedAt: string,
+  duration: string, total: string, unit?: NumericUnit
+) {
+  if (rows.length >= MAX_GAMEPLAY_ROWS) {
+    throw new XlsxError('GAMEPLAY_MAX_ROWS_EXCEEDED', '单次导入不能超过 20 万条游戏记录。' + SMALLER_COPY)
+  }
+  if (!title || !playedAt || !duration) {
+    throw new XlsxError('INCOMPLETE_ROW', `Gameplay Online 第 ${row} 行缺少游戏名、日期或时长，请核对原表。`)
+  }
+  const reading = onGameplayRow(row, () => readDuration(duration, unit))
+  const item: PendingGameplayRow = { row, title, playedAt, reading }
+  if (total) {
+    const count = Number(total)
+    if (!UNSIGNED_NUMERIC_RE.test(total) || !Number.isInteger(count) || count < 0 || count > 0xffffffff) {
+      throw new XlsxError('INVALID_TOTAL_SESSION', `Gameplay Online 第 ${row} 行的 Total Session 只支持非负整数。若含义不明，可在本机副本移除此选填列。`)
+    }
+    item.totalSessions = count
+  }
+  rows.push(item)
+}
+
+function finishGameplay(
+  pending: PendingGameplayRow[], ignoredSheets: string[], options: GameplayDurationOptions, excel = false
+): ParseGameplayOnlineResult {
+  if (!pending.length) throw new XlsxError('EMPTY_GAMEPLAY', 'Gameplay Online 表头下没有可导入的游戏记录。')
+  let numericCount = 0, clockCount = 0
+  let numericExample: string | undefined, clockExample: string | undefined
+  for (const { reading } of pending) {
+    if (typeof reading === 'number') continue
+    if (reading.kind === 'numeric' && !options.numericUnit) {
+      numericCount++
+      numericExample ??= reading.example
+    }
+    if (reading.kind === 'clock' && !options.clockUnit) {
+      clockCount++
+      clockExample ??= reading.example
+    }
+  }
+  if (numericCount || clockCount) {
+    const selected = { ...options }
+    throw new XlsxDurationChoice(numericCount, clockCount, numericExample, clockExample,
+      choices => finishGameplay(pending, ignoredSheets, { ...selected, ...choices }, excel))
+  }
+
+  const rows = pending.map(({ row, reading, ...fields }) => {
+    const durationSeconds = onGameplayRow(row, () => resolveDuration(reading, options))
+    if (durationSeconds === undefined) throw new XlsxError('DURATION_UNIT_REQUIRED', '请重新选择时长单位。')
+    const result = { ...fields, durationSeconds }
+    if (excel) worksheetRows.set(result, row)
+    return result
+  })
+  return { rows, ignoredSheets: [...ignoredSheets] }
+}
+
+export function parseGameplayOnlineCsv(
+  records: Record<string, string>[], options: GameplayDurationOptions = {}
+): ParseGameplayOnlineResult {
+  const rows: PendingGameplayRow[] = []
+  for (const [index, record] of records.entries()) {
+    const duration = record['session duration']?.trim()
+    const seconds = record.durationseconds?.trim() || record.seconds?.trim() || ''
+    if ((duration && seconds) || (record.durationseconds?.trim() && record.seconds?.trim())) {
+      throw new XlsxError('DUPLICATE_DURATION', `CSV 第 ${index + 2} 行有多个时长字段，请核对后在本机副本中仅保留一列。`)
+    }
+    const title = (record.name || record.title || '').trim()
+    const playedAt = (record['date of play'] || record.playedat || record.date || '').trim()
+    const total = (record['total session'] || record['total sessions'] || record.totalsessions || '').trim()
+    addGameplayRow(rows, index + 2, title, playedAt, duration || seconds, total, duration ? undefined : 'seconds')
+  }
+  return finishGameplay(rows, [], options)
+}
+
+export async function parseGameplayOnlineXlsx(
+  buffer: ArrayBuffer | Uint8Array, options: GameplayDurationOptions = {}
+): Promise<ParseGameplayOnlineResult> {
   const zip = new ZipReader(buffer)
   const [workbookXml, relsXml] = await Promise.all([
     zip.extractText('xl/workbook.xml'),
@@ -625,8 +748,10 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
   let target: { name: string, relId: string } | undefined
   const ignoredSheets: string[] = []
   for (const s of sheets) {
-    if (!target && s.name.trim().toLowerCase() === 'gameplay online') target = s
-    else ignoredSheets.push(s.name)
+    if (s.name.trim().replace(/\s+/g, ' ').toLowerCase() === 'gameplay online') {
+      if (target) throw new XlsxError('DUPLICATE_GAMEPLAY_SHEET', '发现多张 Gameplay Online 表，请在本机副本中只保留需要导入的一张。')
+      target = s
+    } else ignoredSheets.push(s.name)
   }
   if (!target) {
     throw new XlsxError('MISSING_GAMEPLAY_ONLINE_SHEET', '未在工作簿中找到 Gameplay Online 工作表')
@@ -649,16 +774,18 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
     const rowMap = cellsByRow.get(r)
     if (!rowMap) continue
     let cName: string | undefined, cDate: string | undefined, cDur: string | undefined, cTotal: string | undefined
+    let duplicate = false
     for (const [col, cell] of rowMap.entries()) {
       const key = cell.text.trim().replace(/\s+/g, ' ').toLowerCase()
       if (!key) continue
       sawCandidateHeaderContent = true
-      if (key === 'name' && !cName) cName = col
-      else if (key === 'date of play' && !cDate) cDate = col
-      else if (key === 'session duration' && !cDur) cDur = col
-      else if ((key === 'total session' || key === 'total sessions') && !cTotal) cTotal = col
+      if (key === 'name') { duplicate ||= !!cName; cName = col }
+      else if (key === 'date of play') { duplicate ||= !!cDate; cDate = col }
+      else if (key === 'session duration') { duplicate ||= !!cDur; cDur = col }
+      else if (key === 'total session' || key === 'total sessions') { duplicate ||= !!cTotal; cTotal = col }
     }
     if (cName && cDate && cDur) {
+      if (duplicate) throw new XlsxError('DUPLICATE_COLUMN', `Gameplay Online 第 ${r} 行存在重复表头，请在本机副本中核对并保留每项一列。`)
       headerRowNum = r
       nameCol = cName
       dateCol = cDate
@@ -670,13 +797,13 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
 
   if (!headerRowNum || !nameCol || !dateCol || !durCol) {
     if (!sawCandidateHeaderContent) {
-      throw new XlsxError('MISSING_HEADER_ROW', 'Gameplay Online 缺少表头行')
+      throw new XlsxError('MISSING_HEADER_ROW', '请在本机副本中将 Gameplay Online 表头移到前 10 行。')
     }
-    throw new XlsxError('MISSING_REQUIRED_COLUMNS', 'Gameplay Online 需包含 Name、Date Of Play、Session Duration 列')
+    throw new XlsxError('MISSING_REQUIRED_COLUMNS', '请检查 Gameplay Online 前 10 行的表头，应含 Name、Date Of Play、Session Duration 列。')
   }
 
   const rowNums = [...cellsByRow.keys()].filter(n => n > headerRowNum).sort((a, b) => a - b)
-  const rows: GameplayOnlineRow[] = []
+  const rows: PendingGameplayRow[] = []
   for (const r of rowNums) {
     const map = cellsByRow.get(r)!
     const nameCell = map.get(nameCol)
@@ -685,26 +812,14 @@ export async function parseGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array):
     const totalCell = totalCol ? map.get(totalCol) : undefined
 
     const title = nameCell?.text.trim() ?? ''
-    const dateRaw = dateCell?.text.trim() ?? ''
     const durRaw = durCell?.text.trim() ?? ''
     const totalRaw = totalCell?.text.trim() ?? ''
-    if (!title && !dateRaw && !durRaw && !totalRaw) continue
-    if (!title || !dateRaw || !durRaw) {
-      throw new XlsxError('INCOMPLETE_ROW', `Gameplay Online 第 ${r} 行缺少必填字段`)
-    }
-    const playedAt = resolvePlayedAtCell(dateCell, date1904)
-    const durationSeconds = parseDurationText(
-      durRaw,
-      durCell?.type === 'n' && durCell.numFmt === 'time'
-    )
-    const item: GameplayOnlineRow = { title, playedAt, durationSeconds }
-    if (totalRaw) {
-      if (!/^\d+$/.test(totalRaw)) throw new XlsxError('INVALID_TOTAL_SESSION', `第 ${r} 行会话次数无效`)
-      item.totalSessions = Number.parseInt(totalRaw, 10)
-    }
-    rows.push(item)
+    if (!title && !durRaw && !totalRaw && !Array.from(map.values()).some(cell => cell.text.trim())) continue
+    const playedAt = onGameplayRow(r, () => resolvePlayedAtCell(dateCell, date1904))
+    const unit = durCell?.type === 'n' && durCell.numFmt === 'time' ? 'excelDays' : undefined
+    addGameplayRow(rows, r, title, playedAt, durRaw, totalRaw, unit)
   }
-  return { rows, ignoredSheets }
+  return finishGameplay(rows, ignoredSheets, options, true)
 }
 
 // 供离线单测与无头浏览器回归在内存中构造合成 .xlsx 二进制，不依赖任何外部库

@@ -154,7 +154,9 @@ function makeHubClient(): PlatformClient {
               id: 'psn-local-1', platform: 'psn', state: 'ok',
               games: [{
                 id: 'psn-harbor', title: payload.rows[0]!.title, device: 'PlayStation',
-                play: [{ window: wid, seconds: payload.rows[0]!.durationSeconds, activeDates: [day] }]
+                play: [{ window: wid,
+                  ...(payload.rows[0]!.durationSeconds !== null && { seconds: payload.rows[0]!.durationSeconds }),
+                  ...(payload.rows[0]!.durationSeconds !== 0 && { activeDates: [day] }) }]
               }]
             }]
             hubSnapshot = snap

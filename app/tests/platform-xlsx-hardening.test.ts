@@ -4,6 +4,7 @@ import {
   formatExcelDateSerial,
   parseDurationText,
   parseGameplayOnlineXlsx,
+  XlsxDurationChoice,
   XlsxError
 } from '../src/manual/xlsx-gameplay.ts'
 
@@ -136,7 +137,7 @@ async function packDeflateZip(entries: RawZipEntry[]): Promise<Uint8Array> {
 }
 
 describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', () => {
-  it('解析 55+ 条目 Deflate 工作簿、styles.xml、前导说明行、富文本、inlineStr、实体转义、>24h 与科学计数法时长，并彻底忽略 Transaction Detail 与 Stars', async () => {
+  it('解析多表工作簿、样式、富文本与科学计数法，区分明确时长与待选单位，并跳过 Transaction Detail 与 Stars', async () => {
     // 构造带 <cellStyleXfs>（干扰项，确保 s 索引只读 <cellXfs>）与自定义/内置格式的 styles.xml：
     // s=0: General (0)
     // s=1: 内置日期 numFmtId=14 (mm-dd-yy)
@@ -191,9 +192,9 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
     // 第 1 行：空行
     // 第 2-3 行：导出说明标题行（必须跳过）
     // 第 4 行：真实表头（B..E 列，带非 A 列起始偏移）
-    // 第 5 行：富文本标题 + Excel 1900 序列日 46249 (2026-08-15, s=1) + >24h 浮点时长 1.0625 (91800s, s=3) + 会话数 3
-    // 第 6 行：inlineStr 富文本实体标题 + 序列日期时间 46249.854166666664 (2026-08-15T20:30:00Z, s=2) + 科学计数法时长 6.9444444444444448E-4 (60s, s=5)
-    // 第 7 行：inlineStr 标题 + 跨日四舍五入进位 46249.999999 (2026-08-16T00:00:00Z, s=4) + 无样式科学计数法小正数 6.9444444444444448E-4 (60s, s=0)
+    // 第 5 行含 Excel 时间样式的 0.0625 天和显式会话次数。
+    // 第 6 行为月末晚间的无时区序列，含自定义时间样式的科学计数法时长。
+    // 第 7 行为月末午夜前的无时区序列，时长与上一行相同，但缺少时间样式。
     // 第 8 行：空行（自动忽略）
     // 第 9 行：inlineStr 标题 + 纯文本样式 s=6 字符串日期 (2026-09-10) + 时间样式列中的字符串时长 "02:15:00" (8100s, t="s", s=7)
     const gameplaySheetXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -211,17 +212,17 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
     <row r="5">
       <c r="B5" t="s"><v>6</v></c>
       <c r="C5" s="1"><v>46249</v></c>
-      <c r="D5" s="3"><v>1.0625</v></c>
-      <c r="E5" s="0"><v>3</v></c>
+      <c r="D5" s="3"><v>0.0625</v></c>
+      <c r="E5" s="0"><v>3.0</v></c>
     </row>
     <row r="6">
       <c r="B6" t="inlineStr"><is><r><t xml:space="preserve">Paper </t></r><r><t>Station &#38; Co.</t></r></is></c>
-      <c r="C6" t="n" s="2"><v>46249.854166666664</v></c>
+      <c r="C6" t="n" s="2"><v>46265.854166666664</v></c>
       <c r="D6" t="n" s="5"><v>6.9444444444444448E-4</v></c>
     </row>
     <row r="7">
       <c r="B7" t="inlineStr"><is><t>Midnight Carry</t></is></c>
-      <c r="C7" s="4"><v>46249.999999</v></c>
+      <c r="C7" s="4"><v>46265.999999</v></c>
       <c r="D7" s="0"><v>6.9444444444444448E-4</v></c>
       <c r="E7"><v>1</v></c>
     </row>
@@ -315,7 +316,13 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
 
     assert.ok(entries.length >= 55, `合成工作簿条目数应 >= 55，实际为 ${entries.length}`)
     const zipBytes = await packDeflateZip(entries)
-    const parsed = await parseGameplayOnlineXlsx(zipBytes)
+    const choice = await parseGameplayOnlineXlsx(zipBytes).catch(error => error)
+    assert.ok(choice instanceof XlsxDurationChoice)
+    assert.equal(choice.numericCount, 1)
+    assert.equal(choice.numericExample, '6.9444444444444448E-4')
+    assert.equal(choice.clockCount, 0)
+    assert.deepEqual(choice.resolve({ numericUnit: 'unknown' }).rows.map(r => r.durationSeconds), [5400, 60, null, 8100])
+    const parsed = choice.resolve({ numericUnit: 'excelDays' })
 
     // 验证其余 23 张表（含 Transaction Detail 与 Stars）全部被忽略且零混入
     assert.equal(parsed.ignoredSheets.length, extraSheetNames.length)
@@ -328,17 +335,17 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
       {
         title: `Astro & Friends <Director's "Cut"> ™`,
         playedAt: '2026-08-15',
-        durationSeconds: 91800,
+        durationSeconds: 5400,
         totalSessions: 3
       },
       {
         title: 'Paper Station & Co.',
-        playedAt: '2026-08-15T20:30:00Z',
+        playedAt: '2026-08-31T20:30:00',
         durationSeconds: 60
       },
       {
         title: 'Midnight Carry',
-        playedAt: '2026-08-16T00:00:00Z',
+        playedAt: '2026-08-31T23:59:59',
         durationSeconds: 60,
         totalSessions: 1
       },
@@ -348,19 +355,26 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
         durationSeconds: 8100
       }
     ])
+
+    const overDay = await packDeflateZip(entries.map(entry => entry.text === gameplaySheetXml
+      ? { ...entry, text: gameplaySheetXml.replace('<v>0.0625</v>', '<v>1.0625</v>') }
+      : entry))
+    await assert.rejects(
+      () => parseGameplayOnlineXlsx(overDay, { numericUnit: 'unknown' }),
+      (err: unknown) => err instanceof XlsxError && err.code === 'INVALID_DURATION' && /第 5 行.*24 小时/.test(err.message)
+    )
   })
 
-  it('兼容 workbookPr date1904="1"|"true"、1900 虚构闰日边界与跨分/跨时/跨日整秒进位', async () => {
+  it('兼容 workbookPr date1904="1"|"true"、1900 虚构闰日与整秒进位，午夜前保留原表日期', async () => {
     // 1900 系统边界直接核对
     assert.equal(formatExcelDateSerial(1, false), '1900-01-01')
     assert.equal(formatExcelDateSerial(59, false), '1900-02-28')
     assert.equal(formatExcelDateSerial(61, false), '1900-03-01')
-    // 1900-02-28 23:59:59.9 进位后直接跨入真实日历 1900-03-01T00:00:00Z
-    assert.equal(formatExcelDateSerial(59 + 86399.9 / 86400, false), '1900-03-01T00:00:00Z')
+    assert.equal(formatExcelDateSerial(59 + 86399.9 / 86400, false), '1900-02-28T23:59:59')
     // 跨分 + 跨时进位：10:59:59.6 -> 11:00:00
     assert.equal(
       formatExcelDateSerial(46249 + (10 * 3600 + 59 * 60 + 59.6) / 86400, false),
-      '2026-08-15T11:00:00Z'
+      '2026-08-15T11:00:00'
     )
     // 1900 虚构闰日 serial=60 (1900-02-29) 必须报错
     assert.throws(
@@ -405,10 +419,10 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
       }
     ])
 
-    // 先验证第 12 行 C12 把大数放到无样式时长列会被 INVALID_DURATION 阻断
+    // 第 12 行的无样式数字选择分钟后超出单行 24 小时上限。
     await assert.rejects(
-      () => parseGameplayOnlineXlsx(macWorkbook),
-      (err: unknown) => err instanceof XlsxError && err.code === 'INVALID_DURATION'
+      () => parseGameplayOnlineXlsx(macWorkbook, { numericUnit: 'minutes' }),
+      (err: unknown) => err instanceof XlsxError && err.code === 'INVALID_DURATION' && /第 12 行.*24 小时/.test(err.message)
     )
 
     // 修正第 12 行时长后再验证第 10 行表头边界与 date1904 偏移 1462 天转换
@@ -437,7 +451,7 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
   <row r="11">
     <c r="A11" t="inlineStr"><is><t>Mac Re-saved Quest</t></is></c>
     <c r="B11" s="1"><v>44787.5</v></c>
-    <c r="C11" s="2"><v>1.5</v></c>
+    <c r="C11" s="2"><v>0.5</v></c>
   </row>
   <row r="12">
     <c r="A12" t="inlineStr"><is><t>General Serial Without Date Style</t></is></c>
@@ -448,12 +462,12 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
       }
     ])
 
-    const parsed = await parseGameplayOnlineXlsx(validMacWorkbook)
+    const parsed = await parseGameplayOnlineXlsx(validMacWorkbook, { numericUnit: 'seconds' })
     assert.deepEqual(parsed.rows, [
       {
         title: 'Mac Re-saved Quest',
-        playedAt: '2026-08-15T12:00:00Z',
-        durationSeconds: 129600
+        playedAt: '2026-08-15T12:00:00',
+        durationSeconds: 43200
       },
       {
         title: 'General Serial Without Date Style',
@@ -486,7 +500,7 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
     const overEntryZip = await packDeflateZip(tooManyEntries)
     await assert.rejects(
       () => parseGameplayOnlineXlsx(overEntryZip),
-      (err: unknown) => err instanceof XlsxError && err.code === 'ZIP_MAX_ENTRIES_EXCEEDED'
+      (err: unknown) => err instanceof XlsxError && err.code === 'ZIP_MAX_ENTRIES_EXCEEDED' && /256.*保留原件.*分批/.test(err.message)
     )
 
     // 3. 声明解压体积超出 32 MiB 炸弹上限 -> ZIP_MAX_SIZE_EXCEEDED
@@ -495,7 +509,7 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
     ])
     await assert.rejects(
       () => parseGameplayOnlineXlsx(bombZip),
-      (err: unknown) => err instanceof XlsxError && err.code === 'ZIP_MAX_SIZE_EXCEEDED'
+      (err: unknown) => err instanceof XlsxError && err.code === 'ZIP_MAX_SIZE_EXCEEDED' && /32 MiB.*跳过.*分批/.test(err.message)
     )
 
     // 4. ZIP 越界路径穿越 -> INVALID_ZIP_PATH

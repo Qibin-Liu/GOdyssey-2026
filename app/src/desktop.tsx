@@ -16,6 +16,10 @@ const client: Client = {
   },
   platform: {
     status: () => invoke('platform_status', {}),
+    open: target => invoke('platform_open', { target }),
+    steamLogin: jobId => invoke('platform_steam_login', { jobId }),
+    task: (jobId, action) => invoke('platform_task', { jobId, action }),
+    discard: previewToken => invoke('platform_discard', { previewToken }),
     steamKey: input => invoke('platform_steam_key', input),
     preview: payload => invoke('platform_preview', payload),
     apply: input => invoke('platform_apply', input)

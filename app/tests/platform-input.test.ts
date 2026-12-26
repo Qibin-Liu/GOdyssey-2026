@@ -44,7 +44,7 @@ describe('个人导入只预览本次明确提供的事实', () => {
 
   it('PSN 缺年度卡、版本、奖杯必要项时不补值，次年查看和明确的零时长可以保留', () => {
     const annual = { ...psn, psnWrapYear: '2024', psnWrapHours: '0', psnWrapRev: '2', psnDurationVal: '0' }
-    for (const name of ['psnWrapYear', 'psnWrapRev', 'psnWrapViewed', 'psnVerId', 'psnTitle']) {
+    for (const name of ['psnWrapYear', 'psnWrapRev', 'psnWrapViewed', 'psnTitle']) {
       assert.throws(() => manualPayload('psn', { ...annual, [name]: '' }))
     }
     assert.deepEqual(manualPayload('psn', annual), {
@@ -91,6 +91,7 @@ describe('个人导入只预览本次明确提供的事实', () => {
     const json = (obj: unknown) => filePayload('steam', 'replay', 'x.json', JSON.stringify(obj))
     assert.throws(() => json({ year: 2024, monthlyShares: [{ month: '2024-08', fraction: 0 }] }), /截止日/)
     for (const kind of ['steamOfficialLive', 'psnGameplay', 'other']) assert.throws(() => json({ kind }), /离线数据/)
+    assert.throws(() => json({ kind: 'steamOfficial', subject: '76561199000000002', ownedJson: '{}' }), /回顾入口只接受/)
   })
 
   it('批量文件和粘贴路径都不补示例查看日、版本或设备', () => {
@@ -101,9 +102,11 @@ describe('个人导入只预览本次明确提供的事实', () => {
     const first = batchPayload('psn', '试验湾 | 0m', '2024-11-30')
     assert.deepEqual(first, filePayload('psn', 'wrapup', 'x.txt', '# 备注\n' + dated))
     assert.deepEqual(first, {
-      kind: 'psnWrapUp', versions: [{ id: 'psn-batch-1', title: '试验湾', edition: 'unspecified' }],
-      lifetime: [{ version: 'psn-batch-1', viewedOn: '2024-11-30', duration: { value: '0', unit: 'minutes' } }]
+      kind: 'psnWrapUp', versions: [{ id: 'auto-unspecified-6a6737a28adfcfe9', title: '试验湾', edition: 'unspecified' }],
+      lifetime: [{ version: 'auto-unspecified-6a6737a28adfcfe9', viewedOn: '2024-11-30', duration: { value: '0', unit: 'minutes' } }]
     })
+    assert.deepEqual(manualPayload('psn', { ...blankImport, psnTitle: '试验湾', psnDurationVal: '0',
+      psnDurationUnit: 'minutes', psnWrapViewed: '2024-11-30' }), first)
     assert.deepEqual(filePayload('xbox', 'default', 'x.txt', '试验湾\t\t0m'), {
       kind: 'xboxStructured', titles: [{ title: '试验湾', minutesPlayed: 0 }]
     })

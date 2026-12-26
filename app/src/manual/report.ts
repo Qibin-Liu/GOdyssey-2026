@@ -1,5 +1,6 @@
 import { group, pair, platformLedger, type Duration } from '../evidence.ts'
 import { careerEvidence, monthEvidence, yearEvidence } from '../monthly.ts'
+import { guardCareer } from './psn-career.ts'
 import type { Client, Conflict, Entry, Input, Library, ManualList, Work } from './model.ts'
 
 export type { Origin, Ranked, Totals, MonthEvidence as Period } from '../monthly.ts'
@@ -18,7 +19,9 @@ export function personalReport(list: ManualList, library?: Library) {
     for (const p of work.platformGames) links.set(pair(p.sourceId, p.gameId), work)
   }
   const available = library && ['ready', 'stale', 'recovery'].includes(library.status.state)
-  const ledger = platformLedger(available && library.snapshot ? library.snapshot : undefined, 'personal', links)
+  const snapshot = available && library.snapshot ? library.snapshot : undefined
+  const ledger = platformLedger(snapshot, 'personal', links)
+  const coveredPsnTitles = guardCareer(ledger, snapshot)
   for (const e of list.entries) {
     if (e.counting !== 'include') continue
     const confirmed = e.minutes === null || e.minutes > 0 || !!e.days
@@ -36,7 +39,7 @@ export function personalReport(list: ManualList, library?: Library) {
   const years = [...group(months, m => m.key.slice(0, 4))].reverse().map(([key, items]) => ({
     key, months: items, ...yearEvidence(ledger, items)
   }))
-  return { years, career: careerEvidence(ledger) }
+  return { years, career: careerEvidence(ledger), coveredPsnTitles }
 }
 export type PersonalReport = ReturnType<typeof personalReport>
 
@@ -57,7 +60,11 @@ export async function derivePersonal(client: Pick<Client, 'library'>, list: Manu
     alert = '未能读取平台快照，当前仅展示手填记录。'
   }
   try {
-    return { list, report: personalReport(list, library), alert }
+    // 本机年度卡独立展示，不能进入时长、奖杯总数、作品列表或月份排名。
+    const local = library && ['ready', 'recovery'].includes(library.status.state) ? library : undefined
+    if (library?.psnCardsUnavailable) alert += '部分 PSN 年度卡暂时无法读取，游戏记录仍可查看。'
+    if (library?.switchCardsUnavailable) alert += '部分 Switch 约数卡暂时无法读取，游戏记录仍可查看。'
+    return { list, report: personalReport(list, library), alert, psnCards: local?.psnCards, switchCards: local?.switchCards }
   } catch {
     // 统计超出安全整数范围等情况不能伪装成写入失败，也不能锁死记录管理。
     const report = personalReport({ ...list, entries: [], works: [] })

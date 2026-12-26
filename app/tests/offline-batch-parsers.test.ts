@@ -317,18 +317,18 @@ describe('parseBatchPlatformText - PSN', () => {
 
     assert.equal(payload.kind, 'psnWrapUp')
     assert.deepEqual(payload.versions, [
-      { id: 'psn-batch-1', title: 'Glass Harbor', edition: 'ps5' },
-      { id: 'psn-batch-2', title: 'Tidal Bell', edition: 'ps4' },
-      { id: 'psn-batch-3', title: 'Cobalt Spire', edition: 'ps5' },
-      { id: 'psn-batch-4', title: 'Paper Horizon', edition: 'combined' },
-      { id: 'psn-batch-5', title: 'Frost Observatory', edition: 'unspecified' }
+      { id: 'auto-ps5-385b651dc536985f', title: 'Glass Harbor', edition: 'ps5' },
+      { id: 'auto-ps4-e59bc38a76a1ebc4', title: 'Tidal Bell', edition: 'ps4' },
+      { id: 'auto-unspecified-e64e992030ad0aad', title: 'Cobalt Spire', edition: 'unspecified' },
+      { id: 'auto-combined-ffb539f3b576a35e', title: 'Paper Horizon', edition: 'combined' },
+      { id: 'auto-unspecified-9600b46f72b3b9b9', title: 'Frost Observatory', edition: 'unspecified' }
     ])
     assert.deepEqual(payload.lifetime, [
-      { version: 'psn-batch-1', viewedOn: '2026-12-20', duration: { value: '38', unit: 'hours' } },
-      { version: 'psn-batch-2', viewedOn: '2026-12-24', duration: { value: '135', unit: 'minutes' } },
-      { version: 'psn-batch-3', viewedOn: '2026-12-24', duration: { value: '90', unit: 'minutes' } },
-      { version: 'psn-batch-4', viewedOn: '2026-11-15', duration: { value: '25', unit: 'hours' } },
-      { version: 'psn-batch-5', viewedOn: '2026-12-24', duration: { value: '90', unit: 'minutes' } }
+      { version: 'auto-ps5-385b651dc536985f', viewedOn: '2026-12-20', duration: { value: '38', unit: 'hours' } },
+      { version: 'auto-ps4-e59bc38a76a1ebc4', viewedOn: '2026-12-24', duration: { value: '135', unit: 'minutes' } },
+      { version: 'auto-unspecified-e64e992030ad0aad', viewedOn: '2026-12-24', duration: { value: '90', unit: 'minutes' } },
+      { version: 'auto-combined-ffb539f3b576a35e', viewedOn: '2026-11-15', duration: { value: '25', unit: 'hours' } },
+      { version: 'auto-unspecified-9600b46f72b3b9b9', viewedOn: '2026-12-24', duration: { value: '90', unit: 'minutes' } }
     ])
   })
 
