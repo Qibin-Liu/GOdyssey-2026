@@ -1,5 +1,7 @@
 # PSN 首轮手工核对草案
 
+> 本文保留首轮字段草案。当前桌面版的工作表、时长单位、日期与重叠处理、分版记录及年度卡见[平台 IPC 的 PSN 协议](PLATFORM_HUB_IPC.md#psn)及[私有卡片与验证范围](PLATFORM_HUB_IPC.md#私有卡片与验证范围)。
+
 2026-12-24 · [首轮接入范围](../PLATFORM_ACCESS_PLAN.md#psn) · [公开资料与地区差别](../platforms/PSN.md) · [独立 Schema](psn-entry.draft.schema.json) · [虚构样例](psn-entry.synthetic.json) · [可复跑的核对规则](../../backend/tests/psn_contract.rs)
 
 这份草案用来讨论玩家看见哪些信息、怎样保留精度。它描述本机拟用的手工字段，未假设 Sony 有同名字段或可调用的全库接口。仅测试程序解释该草案。没有真实数据、账号请求、Excel 申请、网页抓取、个人库改动或桌面导入入口。
