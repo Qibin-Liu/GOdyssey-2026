@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { topics, type TopicStage } from '../src/topics.ts'
+import { stageBeats } from '../src/topics/stage-beats.ts'
 import type * as StageFxModule from '../src/topics/stage-fx.tsx'
 
 type RenderedNode = {
@@ -119,6 +120,34 @@ async function loadStageFxHarness() {
     export function createPairElement(propsA, propsB) {
       return h(Fragment, null, h(fx.StageFx, propsA), h(fx.StageFx, propsB))
     }
+    // 在同一棵树上更新属性。每次独立序列化会漏掉整幅画被重挂、动画没有重播两类问题。
+    export function playSequence(sequence) {
+      const prevDoc = globalThis.document
+      globalThis.document = miniDoc
+      const container = new MiniElement('div')
+      container.ownerDocument = miniDoc
+      try {
+        return sequence.map(props => {
+          render(createFxElement(props), container)
+          const all = []
+          function walk(n) {
+            if (n.attributes) all.push(n)
+            n.childNodes.forEach(walk)
+          }
+          walk(container)
+          return {
+            root: container.firstChild,
+            action: all.find(n => n.attributes.has('data-action')),
+            stable: all.filter(n => n.localName === 'image' || n.localName === 'defs' ||
+              n.attributes.has('data-slot'))
+          }
+        })
+      } finally {
+        render(null, container)
+        if (prevDoc === undefined) delete globalThis.document
+        else globalThis.document = prevDoc
+      }
+    }
   `
   const bundled = await build({
     stdin: {
@@ -139,6 +168,9 @@ async function loadStageFxHarness() {
     renderTree: (vnode: unknown, seed?: number) => Array<RenderedNode | string>
     createFxElement: (props: StageFxModule.StageFxProps) => unknown
     createPairElement: (a: StageFxModule.StageFxProps, b: StageFxModule.StageFxProps) => unknown
+    playSequence: (sequence: StageFxModule.StageFxProps[]) => Array<{
+      root: unknown, action: unknown, stable: unknown[]
+    }>
   }>
 }
 
@@ -162,8 +194,9 @@ function collectText(nodes: Array<RenderedNode | string>): string {
 }
 
 const fxPromise = loadStageFxHarness()
+const sceneStages = topics.filter(stage => stage.id !== 'ink-rain' && stage.id !== 'twelve-chimes')
 
-test('全部 12 个自然月均提供独立画内视觉反馈层，根节点具备 aria-hidden 且严禁包含 HTML <img>', async () => {
+test('十个常规月各提供一个 aria-hidden 画内视觉反馈层，十月和十二月专属场景不叠加第二层', async () => {
   const fx = await fxPromise
   assert.equal(topics.length, 12)
 
@@ -172,6 +205,11 @@ test('全部 12 个自然月均提供独立画内视觉反馈层，根节点具�
       const activeTree = fx.renderTree(
         fx.createFxElement({ stage, stillSrc, playing: true, step: 2 })
       )
+      if (stage.id === 'ink-rain' || stage.id === 'twelve-chimes') {
+        assert.deepEqual(activeTree, [], stage.id + ' 使用专属组件，不能叠加旧的圈光')
+        assert.deepEqual(fx.renderTree(fx.createFxElement({ stage, stillSrc, playing: false, step: 0 })), [])
+        continue
+      }
       assert.equal(activeTree.length, 1, `${stage.id} playing=true 应渲染单根 SVG`)
       const root = activeTree[0] as RenderedNode
       assert.equal(root.type, 'svg', `${stage.id} 根节点必须为 svg`)
@@ -211,7 +249,7 @@ test('01 气球升空、02 斜向存档墨迹（雨窗零遮罩）、03 精确 2
   const fx = await fxPromise
   const [m01, m02, m03] = [topics[0], topics[1], topics[2]]
 
-  // 01: clipPath + SVG <image> + 原位天空遮罩 + 虚线轨迹 + 躺椅计费标签
+  // 01: clipPath + SVG <image> + 原位天空遮罩 + 裂隙走光 + 躺椅票据
   const tree01 = fx.renderTree(
     fx.createFxElement({ stage: m01, stillSrc: './media/m01.webp', playing: true, step: 0 })
   )
@@ -226,6 +264,7 @@ test('01 气球升空、02 斜向存档墨迹（雨窗零遮罩）、03 精确 2
   // 02: +7.2° 斜向时间戳墨迹按 step 切换，且与雨窗侧影禁区 0 像素交集、0 遮罩
   const stamps = [0, 1, 2].map(step => fx.resolveAutoSaveInk(m02, step))
   assert.deepEqual(stamps.map(s => s.stamp), ['02:14', '02:15', '02:16'])
+  assert.deepEqual(stamps.map(s => s.note), ['门闩已扣紧', '窗外雨声未停', '上一份进度已妥善归档'])
   assert.equal(stamps[0].angleDeg, 7.2)
 
   const rain = fx.AUTO_SAVE_RAIN_WINDOW_KEEP_OUT
@@ -256,7 +295,7 @@ test('01 气球升空、02 斜向存档墨迹（雨窗零遮罩）、03 精确 2
   assert.equal(Number(images03[2].props.y), 0)
 })
 
-test('04-12 各月几何坐标、09 出血同比例缩放、10 倒月涟漪、11 调频指针与 12 盘沿星晕精度核验', async () => {
+test('04–09 舞台几何坐标、09 出血同比例缩放与 11 调频指针精度核验', async () => {
   const fx = await fxPromise
 
   // 04: 相纸柔暖微光框 + 扫光带 + 蓝腕环微光椭圆
@@ -267,14 +306,14 @@ test('04-12 各月几何坐标、09 出血同比例缩放、10 倒月涟漪、11
   assert.ok(nodes04.some(n => n.type === 'rect' && String(n.props.class ?? '').includes('stage-fx-m04-scan')))
   assert.ok(nodes04.some(n => n.type === 'ellipse' && String(n.props.class ?? '').includes('stage-fx-m04-wrist')))
 
-  // 05: 山道弯心青绿双弧线 + 富士山雪峰柔白微光
+  // 05: 弯道两条胎迹与雪峰日光
   const nodes05 = collectElements(
     fx.renderTree(fx.createFxElement({ stage: topics[4], stillSrc: './media/m05.webp', playing: true, step: 0 }))
   )
   assert.equal(nodes05.filter(n => n.type === 'path').length, 2)
   assert.ok(nodes05.some(n => n.type === 'ellipse' && String(n.props.class ?? '').includes('stage-fx-m05-peak')))
 
-  // 06: 金色膛线双环准星 + 红窗双筒镜两点冷白反光
+  // 06: 光圈叶片与红窗双筒镜反光
   const nodes06 = collectElements(
     fx.renderTree(fx.createFxElement({ stage: topics[5], stillSrc: './media/m06.webp', playing: true, step: 0 }))
   )
@@ -285,7 +324,7 @@ test('04-12 各月几何坐标、09 出血同比例缩放、10 倒月涟漪、11
     '06 应包含红窗双筒镜两点冷白反光'
   )
 
-  // 07: 三道白帆受风亮弧 + 海浪虚线
+  // 07: 三面白帆和船尾浪迹
   const nodes07 = collectElements(
     fx.renderTree(fx.createFxElement({ stage: topics[6], stillSrc: './media/m07.webp', playing: true, step: 0 }))
   )
@@ -317,17 +356,6 @@ test('04-12 各月几何坐标、09 出血同比例缩放、10 倒月涟漪、11
   assert.match(String(root09.props.class), /\bstage-fx-bleed\b/)
   assert.equal(collectElements(tree09).filter(n => n.type === 'rect').length, 7)
 
-  // 10: 水面倒月 [0.717, 0.854] 双圈涟漪与一点红穗微光
-  const ripple10 = fx.resolveInkRainRipple(topics[9])
-  assert.deepEqual(ripple10.uv, [0.717, 0.854])
-  assert.ok(Math.abs(ripple10.cx - 0.717 * 1600) < 1e-9)
-  assert.ok(Math.abs(ripple10.cy - 0.854 * 900) < 1e-9)
-  const nodes10 = collectElements(
-    fx.renderTree(fx.createFxElement({ stage: topics[9], stillSrc: './media/m10.webp', playing: true, step: 0 }))
-  )
-  assert.equal(nodes10.filter(n => n.type === 'ellipse').length, 2)
-  assert.ok(nodes10.some(n => String(n.props.class ?? '').includes('stage-fx-m10-tassel')))
-
   // 11: 1600x900 刻度窗底色遮罩 + (step % 3) - 1 偏移驱动 -14.5° 调频指针
   const m11 = topics[10]
   const t0 = fx.resolveRadioTuning(m11, 0)
@@ -345,33 +373,11 @@ test('04-12 各月几何坐标、09 出血同比例缩放、10 倒月涟漪、11
   const needle11 = nodes11.find(n => String(n.props.class ?? '').includes('stage-fx-m11-needle'))
   assert.ok(needle11)
   assert.equal(needle11.props['data-slot'], '1')
-
-  // 12: dishes[step % 12].uv 精确投影到 1600x900 坐标 [u * 1600, v * 900]
-  const m12 = topics[11]
-  const dishes = m12.touch!.dishes!
-  assert.equal(dishes.length, 12)
-  for (let step = 0; step < 15; step++) {
-    const expectedDish = dishes[step % 12]
-    const halo = fx.resolveChimeHalo(m12, step)
-    assert.equal(halo.month, expectedDish.month)
-    assert.equal(halo.cx, expectedDish.uv[0] * 1600)
-    assert.equal(halo.cy, expectedDish.uv[1] * 900)
-
-    const tree12 = fx.renderTree(
-      fx.createFxElement({ stage: m12, stillSrc: './media/m12.webp', playing: true, step })
-    )
-    const circles = collectElements(tree12).filter(n => n.type === 'circle')
-    assert.equal(circles.length, 2)
-    for (const c of circles) {
-      assert.equal(Number(c.props.cx), expectedDish.uv[0] * 1600)
-      assert.equal(Number(c.props.cy), expectedDish.uv[1] * 900)
-    }
-  }
 })
 
-test('useId 前缀隔离：同屏多实例渲染 SVG <defs> ID 零冲突，且 url(#id) 引用 100% 闭合', async () => {
+test('useId 前缀隔离：十章双实例均只引用本层定义和许可底图', async () => {
   const fx = await fxPromise
-  for (const stage of [topics[0], topics[2], topics[3]] as TopicStage[]) {
+  for (const stage of sceneStages) {
     const pairTree = fx.renderTree(
       fx.createPairElement(
         { stage, stillSrc: './media/a.webp', playing: true, step: 0 },
@@ -391,8 +397,73 @@ test('useId 前缀隔离：同屏多实例渲染 SVG <defs> ID 零冲突，且 u
           assert.ok(idSet.has(refId), `未闭合的 SVG url 引用: ${val}`)
         }
       }
+      if (el.type === 'use') assert.ok(idSet.has(String(el.props.href).slice(1)))
+      if (el.type === 'image') assert.match(String(el.props.href), /^\.\/media\/[ab]\.webp$/)
     }
   }
+})
+
+test('十章连点、换支和普通重渲染只在新操作时重播，保留画框、遮片、原图与指针', async () => {
+  const fx = await fxPromise
+  for (const stage of sceneStages) {
+    const first = { stage, playing: true, stillSrc: './media/base.webp', strike: 1, step: 0 }
+    const next = { ...first, strike: 2 }
+    const [initial, layout, repeat, branch, closed] = fx.playSequence([
+      first, first, next, { ...next, step: 1 }, { ...next, playing: false }
+    ])
+    assert.ok(initial.action && initial.root && initial.stable.length, stage.id)
+    assert.equal(initial.action, layout.action, stage.id)
+    assert.notEqual(initial.action, repeat.action, stage.id)
+    assert.notEqual(repeat.action, branch.action, stage.id)
+    for (const frame of [layout, repeat, branch]) {
+      assert.equal(frame.root, initial.root, stage.id)
+      assert.equal(frame.stable.length, initial.stable.length, stage.id)
+      frame.stable.forEach((ref, i) => assert.equal(ref, initial.stable[i], stage.id))
+    }
+    assert.equal(closed.action, undefined, stage.id)
+    if (stage.id !== 'one-more-floor') assert.equal(closed.root, null, stage.id)
+  }
+})
+
+test('五张牌、三台和三行存档各自循环，负数与越界序号不产生空动画', async () => {
+  const fx = await fxPromise
+  const view = (stage: TopicStage, step: number) => collectElements(fx.renderTree(
+    fx.createFxElement({ stage, step, stillSrc: './media/base.webp', playing: true })
+  ))
+  const cards = ['card-flame', 'card-dagger', 'card-arc', 'card-cross', 'card-slash']
+  const panels = ['radio-rotor', 'radio-night', 'radio-wink']
+  for (let step = -1; step < 11; step++) {
+    const card = (step+5)%5, panel = (step+3)%3
+    const hand = view(topics[2], step)
+    assert.ok(hand.some(n => n.props['data-card'] === String(card)))
+    assert.ok(hand.some(n => n.props.class === cards[card]))
+    const radio = view(topics[10], step)
+    assert.ok(radio.some(n => n.props['data-panel'] === String(panel)))
+    assert.deepEqual(panels.filter(cls => radio.some(n => n.props.class === cls)), [panels[panel]])
+    assert.equal(fx.resolveAutoSaveInk(topics[1], step).index, panel)
+  }
+})
+
+test('声画共用时刻落实到落锤、走纸、显影、三帆船首、五座塔与四层窗的 SVG', async () => {
+  const fx = await fxPromise
+  const onset = (month: number, cls: string) => collectElements(fx.renderTree(
+    fx.createFxElement({ stage: topics[month-1], step: 0, playing: true, stillSrc: './media/base.webp' })
+  )).filter(node => node.props.class === cls).map(node =>
+    Number.parseFloat((node.props.style as { animationDelay: string }).animationDelay))
+  const b = stageBeats
+  assert.deepEqual(onset(1, 'stage-fx-m01-balloon'), [b.arcadia.knot])
+  assert.equal(onset(1, 'stage-fx-m01-trail')[0], b.arcadia.rift)
+  assert.deepEqual(onset(2, 'typing-print'), b.typing.keys)
+  assert.deepEqual(onset(2, 'typing-feed'), [b.typing.return])
+  assert.deepEqual(onset(4, 'lunar-wash'), [b.lunar.photo])
+  assert.deepEqual(onset(5, 'road-sun'), [b.road.snow])
+  assert.deepEqual(onset(6, 'stage-fx-m06-ring'), [b.lens.clicks[0]])
+  assert.deepEqual(onset(7, 'ship-billow'), b.sail.sails)
+  assert.equal(onset(7, 'ship-break')[0], b.sail.bow)
+  assert.deepEqual(onset(8, 'tower-light'), b.towers.lights)
+  assert.deepEqual(onset(8, 'tower-reply'), [b.towers.reply])
+  assert.deepEqual([...new Set(onset(9, 'autumn-light'))], b.autumn.floors)
+  assert.deepEqual(onset(11, 'radio-preset'), [b.radio.lock])
 })
 
 test('减少动效零动画铁律与净机白名单铁律校验', () => {
@@ -401,6 +472,10 @@ test('减少动效零动画铁律与净机白名单铁律校验', () => {
   const testPath = resolve('tests/stage-fx.test.ts')
   const css = readFileSync(cssPath, 'utf8')
   const tsx = readFileSync(tsxPath, 'utf8')
+  const scenes = ['scene-details.tsx', 'scene-expedition.tsx'].map(path =>
+    readFileSync(resolve('src/topics', path), 'utf8')).join('\n')
+  assert.doesNotMatch(scenes, /requestAnimationFrame|setTimeout|setInterval|Math\.random|https?:\/\//)
+  assert.doesNotMatch(css, /\binfinite\b/)
   const self = readFileSync(testPath, 'utf8')
 
   // 1) 根节点 pointer-events: none 与 09 bleed scale(1.045)
@@ -445,7 +520,7 @@ test('减少动效零动画铁律与净机白名单铁律校验', () => {
     ['B-plate', '.webp'].join(''),
     ['rain-loop', '.mp4'].join('')
   ]
-  for (const [label, content] of [['stage-fx.tsx', tsx], ['stage-fx.css', css], ['stage-fx.test.ts', self]] as const) {
+  for (const [label, content] of [['stage-fx.tsx', tsx], ['分月绘制', scenes], ['stage-fx.css', css], ['stage-fx.test.ts', self]] as const) {
     for (const marker of forbidden) {
       assert.equal(
         content.toLowerCase().includes(marker.toLowerCase()),

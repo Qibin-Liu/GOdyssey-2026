@@ -10,6 +10,7 @@ import { StageFx } from './stage-fx.tsx'
 import { ArcadiaTart } from './arcadia-tart.tsx'
 import { AmbientLayer } from './ambient.tsx'
 import { Midnight } from './midnight.tsx'
+import { Duel } from './duel.tsx'
 
 function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = []) {
   const available = new Set(files.keys())
@@ -241,35 +242,22 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
 
   const selectStep = (idx: number) => {
     pause()
-    // 重复敲同一钟点也要重新计时、重放光迹，烛光和村庄灯火保持连续。
-    if (dishes) setStrike(n => n + 1)
+    // 同一次手势同时重启动作与声音。常驻环境不重建。
+    setStrike(n => n + 1)
     setPlaying(true)
     setStep(idx)
     cue?.(stage.id, idx)
   }
 
   const trigger = () => {
-    pause()
-    if (channels?.length || lines?.length || dishes?.length) {
-      const next = playing ? step + 1 : step
-      setStep(next)
-      setPlaying(true)
-      cue?.(stage.id, next)
-    } else {
-      const nextActive = !playing
-      setPlaying(nextActive)
-      if (nextActive) cue?.(stage.id, step)
-      else stopCue?.()
-    }
+    if (cards && playing) return closeAndFocus()
+    const total = channels?.length || lines?.length || dishes?.length
+    selectStep(playing && total ? (step + 1) % total : step)
   }
 
   const stepGroup = (total: number, key: string) => {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
-    pause()
-    setPlaying(true)
-    const next = ((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total
-    setStep(next)
-    cue?.(stage.id, next)
+    selectStep(((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total)
     return true
   }
 
@@ -283,10 +271,14 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
         {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline disablePictureInPicture
           onPlaying={e => { e.currentTarget.dataset.ready = 'true' }}
           onError={() => fail(ids => [...ids, loop])} />}
-        {stillSrc && (dishes
+        {dishes
           ? <Midnight motion={motion} active={playing ? activeDish : undefined} strike={strike} />
-          : <AmbientLayer stage={stage} motion={motion} playing={playing} />)}
-        <StageFx stage={stage} stillSrc={still && stillSrc ? stillSrc : undefined} playing={playing} step={step} />
+          : <>
+            {stillSrc && <AmbientLayer stage={stage} motion={motion} playing={playing} />}
+            {stage.id === 'ink-rain'
+              ? <Duel motion={motion} active={playing} strike={strike} />
+              : <StageFx stage={stage} stillSrc={stillSrc} playing={playing} step={step} strike={strike} />}
+          </>}
       </div>
     </div>
     {touch && dishes && <div ref={dishesRef} class="stage-dishes" role="group" aria-label="盘沿十二道小食"
@@ -317,7 +309,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       }}>
       <button type="button" ref={button} aria-label={touch.label} aria-pressed={playing} onClick={trigger}>
         <span class="touch-core" aria-hidden="true" />
-        <span class="touch-label">{touch.label}</span>
+        <span class="touch-label">{playing && touch.activeLabel ? touch.activeLabel : touch.label}</span>
       </button>
     </div>}
     {touch && playing && <div ref={dock} class="stage-caption"

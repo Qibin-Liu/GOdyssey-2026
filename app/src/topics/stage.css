@@ -140,7 +140,28 @@
   width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
   box-shadow: 0 0 8px var(--accent); pointer-events: none;
 }
-.stage-touch[data-position=anchor] .touch-label { display: none; }
+.stage-touch[data-position=anchor] .touch-label {
+  position: absolute; left: 50%; bottom: calc(100% + .75rem); transform: translateX(-50%);
+  white-space: nowrap; font-size: .82rem; letter-spacing: .08em; color: #fff8e8;
+  background: #0c1018eb; border: 1px solid #fff3da55; box-shadow: 0 .2em 1em #0004;
+  padding: .36em .8em; border-radius: 2em; pointer-events: none; opacity: 0;
+}
+.stage-touch[data-position=anchor] > button:is(:hover,:focus-visible) .touch-label,
+[data-topic=ink-rain] .stage-touch[data-position=anchor]:not([data-active]) .touch-label { opacity: 1; }
+.stage-touch[data-position=anchor][data-active] button:not(:focus-visible) { opacity: 0; }
+.stage-touch[data-position=anchor][data-active] .touch-core,
+.stage-touch[data-position=anchor][data-active] > button .touch-label { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .stage-touch[data-position=anchor] > button { transition: opacity .16s ease-out; }
+  [data-motion=on] .stage-touch[data-position=anchor]:not([data-active]) .touch-core {
+    animation: stage-invite 2.6s ease-in-out infinite;
+  }
+  [data-motion=on] .stage-touch[data-position=anchor]:not([data-active]) button:not(:hover,:focus-visible) .touch-label {
+    animation: stage-hint 3.5s both;
+  }
+}
+@keyframes stage-invite { 50% { transform: scale(1.35); box-shadow: 0 0 0 6px #ffefbd38, 0 0 13px var(--accent); } }
+@keyframes stage-hint { 0% { opacity: 0; } 16%, 80% { opacity: 1; } }
 .stage-touch[data-position=separate] > button {
   color: var(--paper); background: var(--accent); letter-spacing: .05em;
   min-width: 54px; min-height: 44px; padding: 0 .95em; font-size: .95em; font-weight: 600;
@@ -162,6 +183,9 @@
   box-shadow: 0 6px 22px #1c181418;
 }
 .stage-caption[data-dock=raw] { right: var(--pad); max-width: min(32rem, calc(100vw - 2 * var(--pad))); }
+@media (min-width:901px) {
+  .stage-caption[data-dock=raw] { left: var(--pad); right: auto; max-width: min(29rem, 36vw); }
+}
 .stage-caption[data-dock=overlay] {
   left: max(var(--pad), var(--safe-x));
   max-width: min(28rem, calc(100vw - 2 * var(--pad)));
@@ -186,6 +210,7 @@
 .book.monthly-stage[data-tone=light]:not([data-view=raw]) .stage-channels button {
   background: #1c18140b; color: #1c1814;
 }
+.stage-caption .stage-channels button { transition: none; }
 .stage-channels button[aria-pressed=true] {
   background: var(--accent); color: var(--paper); border-color: var(--accent); font-weight: 600;
 }

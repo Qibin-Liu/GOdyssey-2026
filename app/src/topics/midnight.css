@@ -1,11 +1,29 @@
 .midnight { overflow: hidden; }
+.chime-motion { display: none; }
 @media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .chime-motion { display: inline; }
   [data-motion=on] .candle-wick { animation: wick 2.1s ease-in-out infinite alternate; transform-origin: 0 11px; }
   [data-motion=on] .plate-glint { animation: glint 6.3s ease-in-out infinite; }
   [data-motion=on] .village-light { animation: window-light 5.8s ease-in-out infinite both; }
-  [data-motion=on] .chime-trail { stroke-dasharray: 1; animation: fill-sector 1.25s ease both; }
-  [data-motion=on] .chime-star { transform-box: fill-box; transform-origin: center; animation: gild .95s .3s both; }
-  [data-motion=on] .chime-fire { animation: midnight-burst 1.55s ease-out both; }
+  .chime-icing, .chime-trail, .chime-petal { stroke-dasharray: 1; }
+  .chime-ripple { animation: plate-ring 470ms var(--plate-tap) ease-out both; }
+  .chime-ripple.echo { animation-delay: var(--plate-light); }
+  .chime-icing { animation: plate-etch 560ms ease-out both; }
+  .chime-star { animation: plate-spark 486ms ease-out both; }
+  .chime-paper { animation: plate-paper 798ms var(--plate-tap) ease-out both; }
+  .chime-shutter { animation: plate-iris 412ms var(--plate-tap) ease-out both; }
+  .chime-wheel { animation: plate-wheel 600ms var(--plate-tap) ease-out both; }
+  .chime-leaf { animation: plate-leaf 687ms var(--plate-light) ease-out both; }
+  .chime-coin { animation: plate-coin 581ms ease-in both; }
+  /* 金线从小食出发，端点抵达盘心时敲响同音泛音。 */
+  .chime-trail { animation: plate-inward calc(var(--plate-travel) * 2) var(--plate-light) linear both; }
+  .chime-trail.gilded { animation-delay: calc(var(--plate-light) + 30ms); }
+  .chime-hub { animation: plate-ring 409ms var(--plate-center) ease-out both; }
+  .chime-fire { animation: plate-fan 751ms ease-out both; }
+  .chime-petal { animation: plate-petal 595ms ease-out both; }
+  .chime-bloom { animation: plate-ring 375ms ease-out both; }
+  .chime-ember { animation: plate-fall 380ms ease-in both; }
+  .chime-seed { animation: plate-scatter 454ms ease-out both; }
   @keyframes wick {
     0%, 74% { transform: scale(.91,1.07) rotate(4deg); opacity: .74; }
     31%, 100% { transform: scale(1.1,.95) rotate(-8deg); opacity: 1; }
@@ -16,14 +34,78 @@
     10% { opacity: 1; transform: scale(1.15) rotate(4deg); }
   }
   @keyframes window-light { 0%, 92%, 100% { opacity: .06; } 26%, 62% { opacity: 1; } }
-  @keyframes fill-sector {
-    0% { stroke-dashoffset: 1; } 44% { stroke-dashoffset: 0; opacity: .9; }
+  @keyframes plate-ring {
+    0% { opacity: 0; transform: scale(.82); }
+    6% { opacity: 1; transform: scale(.91); }
+    100% { opacity: 0; transform: scale(1.48); }
+  }
+  @keyframes plate-etch {
+    0% { stroke-dashoffset: 1; opacity: 0; }
+    11% { opacity: 1; }
+    52%, 72% { stroke-dashoffset: 0; opacity: 1; }
+    100% { stroke-dashoffset: -.72; opacity: 0; }
+  }
+  @keyframes plate-spark {
+    0% { opacity: 0; transform: scale(.23) rotate(-15deg); }
+    17% { opacity: 1; transform: scale(1.14); }
+    55% { opacity: .84; }
+    100% { opacity: 0; transform: scale(.15) rotate(21deg); }
+  }
+  @keyframes plate-paper {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    8% { opacity: 1; }
+    27%, 70% { opacity: 1; transform: translateY(-12px); }
+  }
+  @keyframes plate-iris {
+    0% { opacity: 0; transform: rotate(0) scale(.15); }
+    22% { opacity: 1; transform: rotate(25deg) scale(.98); }
+    38% { opacity: .9; transform: rotate(32deg) scale(.58); }
+    100% { opacity: 0; transform: rotate(66deg) scale(1.14); }
+  }
+  @keyframes plate-wheel {
+    0% { opacity: 0; transform: rotate(0); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(-290deg); }
+  }
+  @keyframes plate-leaf {
+    0% { opacity: 0; transform: translate(0,0); }
+    22% { opacity: 1; transform: translate(-6px,-9px) rotate(-13deg); }
+    69% { opacity: .87; transform: translate(11px,-24px) rotate(27deg); }
+    100% { opacity: 0; transform: translate(14px,-38px) rotate(41deg); }
+  }
+  @keyframes plate-coin {
+    0% { opacity: 0; transform: translateY(0) scaleX(.3); }
+    35% { opacity: 1; transform: translateY(-31px) scaleX(1); }
+    63% { opacity: .95; transform: translateY(-21px) scaleX(.25); }
+    100% { opacity: 0; transform: translateY(13px) scaleX(1); }
+  }
+  @keyframes plate-inward {
+    0% { stroke-dashoffset: 1; opacity: 0; }
+    20% { opacity: .92; }
+    50% { stroke-dashoffset: 0; opacity: .86; }
     100% { stroke-dashoffset: -1; opacity: 0; }
   }
-  @keyframes gild { 0%,100% { opacity: 0; } 28% { opacity: 1; } }
-  @keyframes midnight-burst {
-    0% { transform: scale(.09); opacity: 0; }
-    30% { transform: scale(.87); opacity: .92; }
-    100% { transform: scale(1.25); opacity: 0; }
+  @keyframes plate-fan {
+    0% { transform: scale(.23); opacity: 0; }
+    31% { transform: scale(.92); opacity: .83; }
+    100% { transform: scale(1.16); opacity: 0; }
+  }
+  @keyframes plate-petal {
+    0% { stroke-dashoffset: 1; opacity: 0; }
+    10% { opacity: 1; }
+    42% { stroke-dashoffset: -.08; opacity: 1; }
+    100% { stroke-dashoffset: -1; opacity: 0; }
+  }
+  @keyframes plate-scatter {
+    0% { transform: scale(.28); opacity: 0; }
+    27% { opacity: 1; }
+    59% { transform: scale(1); opacity: .94; }
+    100% { transform: scale(1.2); opacity: 0; }
+  }
+  @keyframes plate-fall {
+    0% { opacity: 0; transform: translate(0,0) scale(.55); }
+    15% { opacity: 1; transform: translate(1px,2px) scale(1.25); }
+    60% { opacity: .79; transform: translate(2px,12px) scale(.9); }
+    100% { opacity: 0; transform: translate(-3px,38px) scale(.36); }
   }
 }

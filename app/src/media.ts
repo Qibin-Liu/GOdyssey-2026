@@ -18,6 +18,7 @@ export const topicMedia: ReadonlyMap<string, string> = new Map<string, string>([
     [`theme.${id}.background`, `./media/topic-${id}.webp`],
     [`theme.${id}.thumbnail`, `./media/topic-${id}-thumb.webp`]
   ] as const),
+  ['theme.ink-rain.plate', './media/topic-ink-rain-plate.webp'],
   ['theme.ink-rain.loop', './media/topic-ink-rain-motion.mp4'],
   ['theme.ink-rain.bgm', './media/topic-ink-rain-bgm.ogg'],
   ...['clash', 'draw', 'drop', 'rain'].map(key =>

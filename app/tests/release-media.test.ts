@@ -8,14 +8,14 @@ import { topicMedia } from '../src/media.ts'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const { selectReleaseTopicMedia, loadReleaseTopicMedia, verifyReleaseTopicBytes, assertNoReviewMedia } =
   await import(new URL('../scripts/release-media.mjs', import.meta.url).href)
-const tracks = ['loop.mp4', 'bgm.ogg', 'sfx-clash.ogg', 'sfx-draw.ogg', 'sfx-drop.ogg', 'sfx-rain.ogg']
+const tracks = ['plate.webp', 'loop.mp4', 'bgm.ogg', 'sfx-clash.ogg', 'sfx-draw.ogg', 'sfx-drop.ogg', 'sfx-rain.ogg']
 
-test('普通构建共 50 个文件，正式月景逐项对应前端键，底板不入包', () => {
+test('普通构建共 51 个文件，正式月景与十月拼刀底板逐项对应前端键', () => {
   const files: Map<string, Buffer> = loadReleaseTopicMedia(root)
-  assert.equal(files.size + Object.keys(demo).length + 3, 50)
-  assert.equal(topicMedia.size, 30)
+  assert.equal(files.size + Object.keys(demo).length + 3, 51)
+  assert.equal(topicMedia.size, 31)
   assert.deepEqual(new Set([...topicMedia.values()].map(url => url.slice(2))), new Set(files.keys()))
-  assert.equal([...files.keys()].filter(path => path.endsWith('.webp')).length, 24)
+  assert.equal([...files.keys()].filter(path => path.endsWith('.webp')).length, 25)
   for (const name of tracks) {
     const key = name.split('.')[0]
     const path = 'media/topic-ink-rain-' + (key === 'loop' ? 'motion.mp4' : name)
@@ -23,8 +23,17 @@ test('普通构建共 50 个文件，正式月景逐项对应前端键，底板�
     assert(files.has(path))
     assertNoReviewMedia(files.get(path), path)
   }
-  assert(!topicMedia.has('theme.ink-rain.plate'))
-  assert(![...files.keys()].some(path => /plate|review|assets_raw/.test(path)))
+  assert.equal(topicMedia.get('theme.ink-rain.plate'), './media/topic-ink-rain-plate.webp')
+  assert(![...files.keys()].some(path => /B-plate|review|assets_raw/.test(path)))
+})
+
+test('仅接受与正式背景同一画幅的拼刀底板', () => {
+  const plate = manifest.assets.find(a => a.id === 'theme.ink-rain.plate')!
+  const rest = manifest.assets.filter(a => a !== plate)
+  assert.throws(() => selectReleaseTopicMedia({ ...manifest, assets: rest }))
+  for (const change of [{ month: 2 }, { role: 'loop' }, { width: 800 }, { src: 'assets_review/plate.webp' }]) {
+    assert.throws(() => selectReleaseTopicMedia({ ...manifest, assets: [...rest, { ...plate, ...change }] }))
+  }
 })
 
 test('白名单按稳定 ID 取音视频，拒绝缺失、重复、错位或非正式来源', () => {

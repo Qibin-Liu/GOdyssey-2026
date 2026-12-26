@@ -71,7 +71,7 @@ const defaults = {
   }, {
     anchor: [.880, .585],
     label: '松开气球',
-    activeLabel: '拉回气球',
+    activeLabel: '再放一次',
     caption: '绳结松开，气球飘向紫色裂隙——沙滩上的躺椅仍在按分钟计费。',
     resetMs: 4600
   }),
@@ -113,7 +113,7 @@ const defaults = {
   }, {
     anchor: [.605, .445],
     label: '轻擦显影',
-    activeLabel: '恢复相纸',
+    activeLabel: '再次显影',
     caption: '蓝腕环微亮，洁白月面舱里的相纸缓缓显出一座梨花小院。',
     resetMs: 4600
   }),
@@ -123,7 +123,7 @@ const defaults = {
   }, {
     anchor: [.518, .725],
     label: '出弯见雪',
-    activeLabel: '收油回稳',
+    activeLabel: '再次出弯',
     caption: '贴着山道弯心掠过，青枫飞起的一刻，整座雪山在出口展开。',
     resetMs: 4400
   }),
@@ -133,7 +133,7 @@ const defaults = {
   }, {
     anchor: [.635, .448],
     label: '转动调焦',
-    activeLabel: '收起镜筒',
+    activeLabel: '再次调焦',
     caption: '金环刚刚拧清，对面红窗里也亮起两点镜片反光——她也在看着你。',
     resetMs: 4600
   }),
@@ -143,7 +143,7 @@ const defaults = {
   }, {
     anchor: [.562, .618],
     label: '拉紧缆绳',
-    activeLabel: '松缆回稳',
+    activeLabel: '再次扬帆',
     caption: '缆绳一紧，白帆依次鼓满海风，桅顶那面小黑旗跟着浪线出发。',
     resetMs: 4400
   }),
@@ -153,7 +153,7 @@ const defaults = {
   }, {
     anchor: [.545, .615],
     label: '点塔传声',
-    activeLabel: '重置灯号',
+    activeLabel: '再次点灯',
     caption: '红、黄、黑、绿、蓝五座信号塔依次接力亮灯，峡谷对岸的同伴挥手回应。',
     resetMs: 4800
   }),
@@ -163,7 +163,7 @@ const defaults = {
   }, {
     anchor: [.815, .495],
     label: '窗光上行',
-    activeLabel: '平息街景',
+    activeLabel: '再看一次',
     caption: '银杏逆着重力往上落，老楼重复窗格里的红光逐层传递到天际。',
     resetMs: 4600
   }),
@@ -172,8 +172,8 @@ const defaults = {
     safeArea: { x: .045, y: .16, width: .33, height: .54 }
   }, {
     anchor: [.717, .854],
-    label: '试看倒月',
-    activeLabel: '收起涟漪',
+    label: '水下拼刀',
+    activeLabel: '再拼一刀',
     caption: '桥上的人依然并肩而行。水下双刃一碰，半截红穗落进了月亮。',
     resetMs: 4600
   }),

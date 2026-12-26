@@ -40,7 +40,11 @@ try {
     window.tracks = []
     const base = window.Audio
     window.Audio = class extends base {
-      constructor() { super(); window.tracks.push(this) }
+      constructor() {
+        super()
+        this.addEventListener('playing', () => { this.started = this.src }, {once:true})
+        window.tracks.push(this)
+      }
     }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (...args) {
@@ -107,23 +111,22 @@ try {
   assert.equal(await page.evaluate(() => window.tracks.length),0)
   await press('开启背景音乐')
   await page.waitForFunction(() => window.tracks.filter(n => n.loop && !n.paused && n.currentTime > .15 && n.volume > 0).length === 2)
-  await press('试看倒月')
-  const arrival = await page.locator('.stage-fx-m10-group').evaluate(el => {
-    const fade = el.getAnimations().find(a => a.animationName === 'stageFxFadeIn')
-    const fall = document.querySelector('.water-thread').getAnimations().find(a => a.animationName === 'thread-fall')
-    const timing = fall.effect.getTiming()
-    return [fade.effect.getTiming().delay, timing.delay + timing.duration * .85]
-  })
-  assert(Math.abs(arrival[0] - arrival[1]) < 25 && Math.abs(arrival[1] - 1460) < 25, '红穗、涟漪与落水声不同步')
-  await page.waitForFunction(() => window.tracks.filter(n => !n.loop && n.currentTime > 0).length === 3)
+  await press('水下拼刀')
+  const reflection = page.locator('.duel-canvas[data-plate=ready]')
+  await reflection.waitFor()
+  await page.locator('.duel-canvas[data-phase=locked]').waitFor()
+  await page.waitForFunction(() => window.tracks.some(n => n.src.endsWith('sfx-clash.ogg') && n.currentTime > 0))
+  await page.locator('.duel-canvas[data-phase=splash]').waitFor()
+  await page.waitForFunction(() => ['draw','clash','drop'].every(name =>
+    window.tracks.some(n => !n.loop && n.started?.endsWith('sfx-' + name + '.ogg'))))
   assert.equal(await page.locator('.water-cut').count(),1)
   await press('跳过')
   await press('关闭触点音效')
   assert.equal(await btn('关闭背景音乐').getAttribute('aria-pressed'),'true')
   await press('减少动效')
   assert.equal(await page.locator('video').count(),0)
-  await press('试看倒月')
-  assert.deepEqual(await page.locator('.stage-fx-m10-group').evaluate(el =>
+  await press('水下拼刀')
+  assert.deepEqual(await page.locator('.duel-canvas[data-phase=still]').evaluate(el =>
     [getComputedStyle(el).opacity,el.getAnimations({subtree:true}).length]),['1',0])
   await press('跳过')
   await page.keyboard.press('ArrowRight')

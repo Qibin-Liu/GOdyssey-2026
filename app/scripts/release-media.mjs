@@ -36,7 +36,12 @@ export function selectReleaseTopicMedia(manifest) {
     assert.equal(entry.id, `theme.${topicId}.${role}`, '月景 ID 与角色不符')
     return approved(entry, role + '.webp', topicId + (role === 'background' ? '.webp' : '-thumb.webp'))
   })
-  // 按稳定 ID 逐个取值，不能依靠文件扩展名或目录扫描顺带带入底板、试演或未来新增素材。
+  // 拼刀用无倒影的正式底板。不能用目录扫描带入试演或未批准的修订。
+  const plate = byId.get('theme.ink-rain.plate')
+  assert(plate && plate.role === 'plate' && plate.topicId === 'ink-rain' && plate.month === 10 &&
+    plate.key === undefined && plate.codec === 'webp' && plate.width === 2560 && plate.height === 1440,
+    '十月拼刀底板不符')
+  items.push(approved(plate, 'plate.webp', 'ink-rain-plate.webp'))
   for (const [role, key, filename] of inkRainTracks) {
     const id = 'theme.ink-rain.' + (role === 'sfx' ? 'sfx.' + key : role)
     const entry = byId.get(id)

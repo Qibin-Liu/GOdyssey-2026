@@ -41,7 +41,7 @@ for (const path of paths) {
   assert(exe.includes('/' + path), '缺少本地资源键 ' + path)
   files.set('/' + path, embedded(path, path === 'index.html' ? renderedHTML(bytes) : bytes))
 }
-assert.equal(files.size, 50)
+assert.equal(files.size, 51)
 const annual = embedded('annual.synthetic.json', readFileSync('../docs/contracts/annual.synthetic.json'))
 assert(!exe.includes(readFileSync('../docs/contracts/example.synthetic.json')), '普通版误打入双月演示')
 const demo = JSON.parse(annual.toString('utf8'))
@@ -98,7 +98,11 @@ try {
     window.__TAURI_INTERNALS__ = { invoke: window.offlineRead }
     window.musicTracks = []
     window.Audio = class extends Audio {
-      constructor() { super(); window.musicTracks.push(this) }
+      constructor() {
+        super()
+        this.addEventListener('playing', () => { this.started = this.src }, {once:true})
+        window.musicTracks.push(this)
+      }
     }
     window.cspErrors = []
     document.addEventListener('securitypolicyviolation', e => window.cspErrors.push(e.effectiveDirective))
@@ -200,8 +204,10 @@ try {
   await click('开启背景音乐')
   await page.waitForFunction(() => window.musicTracks.filter(t => t.currentTime > 0 && t.loop).length === 2)
   await click('开启触点音效')
-  await click('试看倒月')
-  await page.waitForFunction(() => window.musicTracks.filter(t => t.currentTime > 0 && !t.loop).length === 3)
+  await click('水下拼刀')
+  await page.locator('.duel-canvas[data-phase=locked][data-plate=ready]').waitFor()
+  await page.waitForFunction(() => ['draw','clash','drop'].every(name =>
+    window.musicTracks.some(n => !n.loop && n.started?.endsWith('sfx-' + name + '.ogg'))))
   await click('我的报告')
   await page.waitForFunction(() => window.musicTracks.every(t => t.paused))
   await page.emulateMedia({ reducedMotion: 'reduce' })

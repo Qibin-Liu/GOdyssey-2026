@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'platforms', 'connect', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'sound-response', 'platforms', 'connect', 'a11y' }
     if ($Journey) { $suites += 'journey' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
@@ -59,7 +59,7 @@ function Invoke-QuietBrowserChecks {
                 Where-Object { $_.Extension -in '.ts','.tsx','.html','.css','.woff2','.webp' -or $_.Name -eq 'OFL.txt' } |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
-        # 复用构建白名单。只复制 24 幅月景和 6 项十月音视频，不遍历其他媒体或审阅目录。
+        # 复用白名单。只复制 24 幅月景、十月拼刀底板和 6 项音视频。
         $files += node --input-type=module --eval '
             import { readReleaseTopicManifest } from "./app/scripts/release-media.mjs"
             for (const entry of readReleaseTopicManifest(process.cwd())) console.log(entry.src)

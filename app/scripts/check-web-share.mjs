@@ -54,7 +54,7 @@ function snapshot() {
     entries.set('media/' + name, item)
   }
   for (const item of topics) entries.set(item.mediaPath, item)
-  assert.equal(entries.size, 50, '普通版应有 3 个入口、17 项演示文件、30 项获批月景及音视频')
+  assert.equal(entries.size, 51, '普通版应有 3 个入口、17 项演示文件、31 项获批月景及音视频')
   const names = [...entries.keys()]
   assert.deepEqual(readdirSync(preview).sort(), ['app.css', 'app.js', 'index.html', 'media'])
   assert.deepEqual(readdirSync(join(preview, 'media')).sort(), names.filter(n => n.startsWith('media/')).map(n => n.slice(6)).sort())
