@@ -207,7 +207,10 @@ try {
   await page.locator('.duel-canvas[data-phase=splash]').waitFor()
   assert.deepEqual(await page.evaluate(() => window.duelMeter.inspect().map(x=>x[0])), ['draw','clash','drop'])
   await click('我的报告')
-  await page.waitForFunction(() => window.musicTracks.every(t => t.paused) && window.duelMeter.clips.every(c=>c.stopped))
+  // 到落水帧时，拔刀和刀击已自然结束。切页时仍在播放的水声必须被主动停止。
+  await page.waitForFunction(() => window.musicTracks.every(t => t.paused) &&
+    window.duelMeter.clips.every(c => c.ended || c.stopped))
+  assert(await page.evaluate(() => window.duelMeter.clips.some(c => c.name === 'drop' && c.stopped)))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   console.log('Release 十月五轨、静音视频与十二月海湾阳伞挞通过，离开演示已释放声音。')
   await page.locator('.personal .frames button').first().waitFor()

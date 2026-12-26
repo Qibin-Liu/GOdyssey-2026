@@ -16,7 +16,9 @@ export function installDuelMeter() {
     if (name) {
       const [when, offset, duration] = args
       const take = meter.takes.at(-1)
-      const clip = { name, when, offset, duration, stopped: false, buffer: this.buffer, ctx:this.context }
+      const clip = { name, when, offset, duration, stopped: false, ended: false, buffer: this.buffer, ctx:this.context }
+      // 录音可以在下一次操作前播完，不能把自然结束误判为仍在发声。
+      this.addEventListener('ended', () => { clip.ended = true }, { once:true })
       take?.clips.push(clip)
       meter.clips.push(clip)
       active.set(this,clip)
@@ -34,7 +36,7 @@ export function installDuelMeter() {
   meter.inspect = () => {
     const take = meter.takes.at(-1)
     if (!take) throw Error('未收到本次十月动作')
-    if (meter.takes.slice(0,-1).some(old => old.clips.some(c => !c.stopped))) throw Error('旧刀声未回收')
+    if (meter.takes.slice(0,-1).some(old => old.clips.some(c => !c.stopped && !c.ended))) throw Error('旧刀声未回收')
     return take.clips.map(clip => {
       const { buffer, name, when, ctx, offset, duration } = clip
       if (ctx !== take.ctx || clip.stopped) throw Error('音频时钟错误或当前声音已被取消')
