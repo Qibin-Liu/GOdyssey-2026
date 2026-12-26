@@ -7,7 +7,7 @@ import { Ending, useReader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
 import type { Annual } from '../theme.ts'
-import { Deletion, Dialog, Editor, Entries, Review, type Issue, type Panel } from './editor.tsx'
+import { Deletion, Dialog, Editor, Entries, Review, UndoManual, type Issue, type Panel } from './editor.tsx'
 import { stamp, type Action, type Client, type ManualList, type Request } from './model.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
 import { current, moveMonth, Timeline, type Cursor } from './timeline.tsx'
@@ -215,7 +215,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         setNotice(reference ? '已保存为备查记录。' : client.temporary ? '已更新临时预览。' : '已保存到本机个人档案。')
       } else {
         if (panel) setPanel({ kind: 'manage' })
-        setNotice(request.action === 'undo' ? '已撤销上一步。' : '记录已删除。')
+        setNotice(request.action === 'undo' ? '已撤销上次手填操作。' : '记录已删除。')
       }
     } catch (error) {
       if (sequence.current !== id) return
@@ -363,7 +363,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         </button>}
       </>}
       {client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />}
-      {list.canUndo && <button class="secondary" onClick={undo} disabled={busy}>撤销上一步</button>}
+      {list.canUndo && <UndoManual busy={busy} undo={undo} />}
       {!panel && respond}
     </nav>
     {data.alert && <p role="status" class="alert-box">{data.alert}</p>}

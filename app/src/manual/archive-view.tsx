@@ -200,7 +200,12 @@ export function ArchiveCenter({ client, temporary, close, update, restored }: Pr
       const result = await commitArchive(client, status, selection)
       if (generation.current !== id) return
       if (selection.kind === 'restore') {
-        restored(selection.slot === 'beforeRestore' ? '已回到恢复前的手填记录。' : '已恢复全部手填记录。')
+        // 损坏或缺失的主库可能只留下更早的副本，不能将其描述成本次恢复的回退点。
+        const prior = pointFor(result, 'beforeRestore')
+        const reversible = (status.primary === 'ready' || status.primary === 'behind') &&
+          prior && prior.revision === status.revision && prior.entries === status.entries
+        restored(selection.slot === 'beforeRestore' ? '已回到恢复前的手填记录。'
+          : '已恢复全部手填记录。' + (reversible ? '撤回请用「备份与恢复 → 回到恢复前」。' : ''))
         return
       }
       update(result, false)

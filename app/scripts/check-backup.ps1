@@ -128,7 +128,7 @@ function Test-ArchiveFlow {
     Assert-DemoText @('已回到恢复前的手填记录','1小时30分钟') @('2小时15分钟')
     Restart-TestHost
     Invoke-DemoButton '我的报告'
-    Assert-DemoText @('1小时30分钟','撤销上一步')
+    Assert-DemoText @('1小时30分钟','撤销上次手填')
     Invoke-DemoButton '备份与恢复'
     Assert-DemoText @('修订4','回退前副本','恢复前副本','修订3','固定还原点')
     Save-DemoWindow 'archive-returned'
@@ -228,7 +228,7 @@ function Test-ArchiveFlow {
     Assert-DemoText @('固定还原点已保存','0条')
     if ($pin -eq (Get-DemoFileDigest $saved)) { throw 'Fixed point was not replaced.' }
     Invoke-DemoButton '关闭'
-    Invoke-DemoButton '撤销上一步'
+    Invoke-DemoButton '撤销上次手填'
     Assert-DemoText @('1条记录','2小时15分钟','待核对')
     Invoke-DemoButton '备份与恢复'
     Invoke-DemoButton '恢复固定还原点'

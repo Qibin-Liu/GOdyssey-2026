@@ -223,7 +223,7 @@ function Test-ManualFlow {
     Invoke-DemoButton '删除'
     Invoke-DemoButton '确认删除'
     Assert-DemoText @('0条记录') @('纸月航行')
-    Invoke-DemoButton '撤销上一步'
+    Invoke-DemoButton '撤销上次手填'
     Assert-DemoText @('1条记录','1小时30分钟','纸月航行')
     Save-DemoWindow 'native-restored'
     Write-Output 'PASS: restart, edit to 90 minutes, delete, undo'

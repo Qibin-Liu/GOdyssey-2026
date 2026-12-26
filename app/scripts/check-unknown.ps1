@@ -82,9 +82,9 @@ function Test-MigrationFlow {
     Assert-DemoText @('已回到恢复前的手填记录','1小时30分钟') @('2小时15分钟')
     Restart-TestHost
     Invoke-DemoButton '我的报告'
-    Assert-DemoText @('1小时30分钟','撤销上一步') @('2小时15分钟')
-    Invoke-DemoButton '撤销上一步'
-    Assert-DemoText @('已撤销上一步','本月足迹') @('小时','分钟')
+    Assert-DemoText @('1小时30分钟','撤销上次手填') @('2小时15分钟')
+    Invoke-DemoButton '撤销上次手填'
+    Assert-DemoText @('已撤销上次手填操作','本月足迹') @('小时','分钟')
     Restart-TestHost
     Invoke-DemoButton '我的报告'
     Invoke-DemoButton '管理记录'
@@ -154,8 +154,8 @@ function Test-UnknownFlow {
     Restart-TestHost
     Invoke-DemoButton '我的报告'
     Assert-DemoText @('1小时30分钟','纸月航行','已知时长小计')
-    Invoke-DemoButton '撤销上一步'
-    Assert-DemoText @('已撤销上一步','本月足迹','已证实游玩1款') $absent
+    Invoke-DemoButton '撤销上次手填'
+    Assert-DemoText @('已撤销上次手填操作','本月足迹','已证实游玩1款') $absent
     Restart-TestHost
     Invoke-DemoButton '我的报告'
     Invoke-DemoButton '管理记录'

@@ -214,6 +214,11 @@ export function Deletion({ entry, cancel, confirm, busy }: {
   </>
 }
 
+export function UndoManual({ busy, undo }: { busy: boolean, undo: () => void }) {
+  return <button type="button" class="secondary" onClick={undo} disabled={busy}
+    title="撤销当前档案最近一次手填操作，可能涉及其他年份。平台导入保持不变。">撤销上次手填</button>
+}
+
 export function Entries({ list, report, edit, remove, undo, busy, archive }: {
   list: ManualList, report: PersonalReport, edit: (e?: Entry) => void, remove: (e: Entry) => void,
   undo: () => void, busy: boolean, archive?: ComponentChildren
@@ -221,7 +226,7 @@ export function Entries({ list, report, edit, remove, undo, busy, archive }: {
   return <>
     <div class="save-hint">
       <span>手填 · {list.entries.length} 条记录</span>
-      {list.canUndo && <button disabled={busy} class="secondary" onClick={undo}>撤销上一步</button>}
+      {list.canUndo && <UndoManual busy={busy} undo={undo} />}
       <button class="action" disabled={busy} onClick={() => edit()}>手动补录</button>
     </div>
     {archive}
