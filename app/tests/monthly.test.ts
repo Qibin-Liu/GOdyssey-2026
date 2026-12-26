@@ -191,6 +191,69 @@ test('手填与平台相同日期取并集，多个不可去重的手填天数�
   assert.deepEqual(monthly.rows[0].sources.map(s => s.days), [8,9])
 })
 
+test('同作月天数与平台实际日期无法去重时逐源保留，天数不单边选主角', () => {
+  const { game, lib, source } = library()
+  game.play = [{ window: 'full', activeDates: ['2026-08-04', '2026-08-06'] }]
+  const list = sample([example({ workId: linked.id, minutes: null, days: 8 })], true)
+  const month = () => personalReport(list, lib).years[0].months[0]
+  const mixed = month()
+  assert.deepEqual(mixed.rows[0].dates, ['2026-08-04', '2026-08-06'])
+  assert.deepEqual(mixed.rows[0].sources.map(s => s.days), [2, 8])
+  assert.deepEqual([mixed.rows[0].days, mixed.hero, mixed.seconds, mixed.played], [undefined, undefined, undefined, 1])
+
+  const rival: typeof game = { id: 'rival', title: '游灯',
+    play: [{ window: 'full', activeDates: ['2026-08-01', '2026-08-02', '2026-08-03'] }] }
+  source.games.push(rival)
+  assert.equal(month().hero, undefined)
+  game.unlocks = [{ window: 'full', events: [{ id: 'one' }] }]
+  const unlocked = month()
+  assert.deepEqual([unlocked.heroBasis, unlocked.hero?.title], ['unlocks', game.title])
+
+  source.timeShares = [share(.4, game.id), share(.6, rival.id)]
+  const shared = month()
+  assert.deepEqual([shared.heroBasis, shared.hero?.title], ['share', rival.title])
+  rival.play = [{ window: 'full', seconds: 60 }]
+  source.timeShares = [share(.8, game.id), share(.2, rival.id)]
+  const timed = month()
+  assert.deepEqual([timed.heroBasis, timed.hero?.title], ['seconds', rival.title])
+})
+
+test('手填按月与按日或另一份月天数冲突，保留逐源证据且不受输入顺序影响', () => {
+  const monthly = example({ minutes: null, days: 8 })
+  const daily = example({ id: 'day', precision: 'day', date: '2026-08-03', minutes: null, source: '乙' })
+  const other = example({ id: 'month', minutes: null, days: 7, source: '乙' })
+  const rival = example({ id: 'rival', workId: 'rival', title: '游灯', minutes: null, days: 3 })
+  for (const second of [daily, other]) {
+    for (const entries of [[monthly, second, rival], [rival, second, monthly]]) {
+      const month = personalReport(sample(entries)).years[0].months[0]
+      const row = month.rows.find(r => r.title === monthly.title)!
+      assert.equal(row.days, undefined)
+      assert.equal(row.sources.find(s => s.source === monthly.source)?.days, 8)
+      assert.equal(row.sources.find(s => s.source === second.source)?.days, second.days ?? 1)
+      assert.equal(month.hero, undefined)
+    }
+  }
+  const sameSource = personalReport(sample([monthly, { ...daily, source: monthly.source }, rival])).years[0].months[0]
+  const combined = sameSource.rows.find(r => r.title === monthly.title)!.sources[0]
+  assert.deepEqual([combined.days, sameSource.hero], [undefined, undefined])
+  assert.deepEqual(combined.evidence.map(f => [f.days, f.manualDate]), [[8, '2026-08'], [undefined, '2026-08-03']])
+})
+
+test('零天与缺少天数的作品不妨碍按日历去重或单独采用月天数', () => {
+  const zero = example({ minutes: 0, days: 0 })
+  const empty = example({ id: 'unknown', workId: 'unknown', title: '游灯', minutes: null })
+  const daily = example({ id: 'day', precision: 'day', date: '2026-08-03', minutes: null, source: '乙' })
+  const dates = personalReport(sample([zero, empty, daily, { ...daily, id: 'again', source: '丙' }])).years[0].months[0]
+  assert.deepEqual([dates.heroBasis, dates.hero?.days, dates.seconds], ['days', 1, 0])
+  assert.deepEqual(dates.hero?.sources.map(s => s.days), [0, 1, 1])
+  const monthly = example({ id: 'month', minutes: null, days: 8, source: '乙' })
+  const counted = personalReport(sample([zero, empty, monthly])).years[0].months[0]
+  assert.deepEqual([counted.heroBasis, counted.hero?.days], ['days', 8])
+  const zeros = personalReport(sample([zero, { ...zero, id: 'second', source: '乙' }])).years[0].months[0]
+  assert.deepEqual([zeros.rows[0].days, zeros.hero, zeros.played], [0, undefined, 0])
+  assert.deepEqual(personalReport(sample([])).years, [])
+})
+
 test('演示只选审定两个月。相同合成内容进入个人模式时保留五月日期', () => {
   const demo = derive(fixture as Snapshot)
   assert.deepEqual(demo.months.map(m => m.key), ['2026-08', '2026-09'])

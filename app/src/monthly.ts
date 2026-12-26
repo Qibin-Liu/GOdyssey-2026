@@ -22,15 +22,20 @@ export type Story = { title: string, text: string }
 export type MonthEvidence = Totals & { key: string, period: string, story: Story }
 
 type Scope = 'month' | 'year' | 'career'
+
+function activeDays(facts: Fact[], datedDays: number, confirmed: boolean) {
+  // 月天数没有日期，无法与其他游玩记录去重。零天不干扰已有日期或正天数。
+  const count = facts.find(f => (f.days ?? 0) > 0)
+  if (count) return facts.every(f => !f.confirmed || f === count) ? count.days : undefined
+  if (datedDays) return datedDays
+  if (!confirmed && facts.some(f => f.days === 0 || f.dateCoverage)) return 0
+}
+
 function metrics(facts: Fact[], scope: Scope, covered = true): Metrics {
   const monthly = scope === 'month'
   const dates = [...new Set(facts.flatMap(f => f.dates))].sort()
-  const counts = facts.filter(f => f.days !== undefined)
   const confirmed = facts.some(f => f.confirmed)
-  // 无日期的月天数只可单独采用。多个来源不能相加，明细中仍分别列出。
-  const days = !monthly ? undefined : dates.length ? dates.length :
-    counts.length === 1 && facts.every(f => !f.confirmed || f === counts[0]) ? counts[0].days :
-    facts.some(f => f.dateCoverage) && !confirmed ? 0 : undefined
+  const days = monthly ? activeDays(facts, dates.length, confirmed) : undefined
   const eventSets = (scope === 'career' ? facts.map(f => f.careerEvents) : facts.map(f => f.events))
     .filter((items): items is Unlock[] => items !== undefined)
   const unlocks = eventSets.length ? eventSets.reduce((n, items) => n + items.length, 0) : undefined
@@ -85,7 +90,12 @@ function selectHero(rows: Ranked[], scope: Scope) {
   const timed = best('seconds', row => scope !== 'month' || row.duration.kind === 'complete' ? row.seconds : undefined)
   if (timed || scope !== 'month') return timed
   const shares = comparableShares(rows)
-  return best('share', row => shares?.get(row.key)) ?? best('days', row => row.days) ?? best('unlocks', row => row.unlocks)
+  const shared = best('share', row => shares?.get(row.key))
+  if (shared) return shared
+  // 某作有正天数却无法合并时，不能让其他作品仅因天数可见而胜出。
+  const incomparable = rows.some(row => row.days === undefined &&
+    row.sources.some(source => source.evidence.some(f => (f.days ?? 0) > 0)))
+  return (incomparable ? undefined : best('days', row => row.days)) ?? best('unlocks', row => row.unlocks)
 }
 
 function assemble(ledger: Ledger, facts: Fact[], shares: ShareEvidence[], scope: Scope, period?: string): Totals {
