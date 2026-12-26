@@ -77,7 +77,7 @@ function filmStrip(book: Element, frameIndex?: number) {
     const src = artwork(thumb?.getAttribute('src') ?? null)
     if (!src || !thumb?.naturalWidth) return []
     const box = button.getBoundingClientRect()
-    return [{ src, box, active: button === active }]
+    return [{ src, box, plate: plateStill(thumb), active: button === active }]
   })
   return { viewport, frame: active.getBoundingClientRect(), frames }
 }
@@ -111,7 +111,37 @@ function copyVector(svg: SVGSVGElement) {
     // 悬停后立即点击时，门中的月景可能只淡入了一半。留在当下亮度，避免瞬间跳亮。
     image.style.opacity = getComputedStyle(originals[i]).opacity
   }
+  // 胶片回退时快照已脱离 .book，不能再靠原本的 :hover 和 :focus-visible 控制虚实。
+  for (const selector of ['.portal-reveal', '.near-mist', '.far-glimpse']) {
+    const original = svg.querySelector(selector)
+    const frozen = copy.querySelector<SVGElement>(selector)
+    if (original && frozen) frozen.style.opacity = getComputedStyle(original).opacity
+  }
   return copy
+}
+
+// 十二月静态修订与底图组成同一帧。仅克隆标记过的美术层，不复制烛光、烟花或触点。
+function plateStill(img: HTMLImageElement) {
+  const svg = img.parentElement?.querySelector<SVGSVGElement>(':scope > svg.plate-art')
+  const still = svg?.querySelector(':scope > g[data-plate-still]')
+  if (!svg || !still) return
+  const shell = svg.cloneNode(false) as SVGSVGElement
+  shell.append(still.cloneNode(true))
+  const plate = copyVector(shell)
+  Object.assign(plate.style, { width: '100%', height: '100%' })
+  return plate
+}
+
+function filmImage({ src, plate }: { src: string, plate?: SVGSVGElement }) {
+  const image = new Image()
+  image.alt = ''
+  image.src = src
+  Object.assign(image.style, { width: '100%', height: '100%', objectFit: 'cover' })
+  if (!plate) return image
+  const wrap = document.createElement('div')
+  wrap.style.overflow = 'hidden'
+  wrap.append(image, plate)
+  return wrap
 }
 
 function readArt(book: Element, frameIndex?: number) {
@@ -133,6 +163,7 @@ function readArt(book: Element, frameIndex?: number) {
   const windowArt = portal?.getClientRects().length && { svg: copyVector(portal),
     box: portal.getBoundingClientRect(), opacity: getComputedStyle(portal).opacity }
   return { src, vector: vector && copyVector(vector), id: vector?.dataset.vector ?? src,
+    plate: img && clipParent && plateStill(img),
     box, clipBox, strip, windowArt, objectFit, objectPosition, maskImage, maskComposite, shade,
     radius: clipParent ? getComputedStyle(clipParent).borderRadius : '0px',
     artOpacity: getComputedStyle(art).opacity,
@@ -148,12 +179,10 @@ function position({ x, y, width, height }: Box) {
 function neighbouringFrames({ viewport, frames }: NonNullable<Art['strip']>) {
   const rail = document.createElement('div')
   Object.assign(rail.style, position(viewport), { overflow: 'hidden' })
-  for (const { src, box, active } of frames) {
+  for (const { src, box, active, plate } of frames) {
     if (active || box.right <= viewport.x || box.left >= viewport.x + viewport.width ||
         box.bottom <= viewport.y || box.top >= viewport.y + viewport.height) continue
-    const still = new Image()
-    still.alt = ''
-    still.src = src
+    const still = filmImage({ src, plate })
     Object.assign(still.style, position({ x: box.x - viewport.x, y: box.y - viewport.y,
       width: box.width, height: box.height }), { objectFit: 'cover', opacity: '.42', borderRadius: '4px' })
     rail.append(still)
@@ -185,6 +214,7 @@ function photograph(layer: HTMLElement, art: Art) {
     const clip = document.createElement('div')
     Object.assign(clip.style, position(art.clipBox), { overflow: 'hidden', borderRadius: art.radius })
     clip.append(image)
+    if (art.plate) clip.append(art.plate)
     mounted = clip
   }
   mounted.style.opacity = art.artOpacity
@@ -260,9 +290,7 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
     const selected = strip.frames.find(f => f.active)
     if (selected && page.src) {
       // 2K 图还在解码时由已解码的本机胶片垫底。手选不同主题时把缩略图平滑交给实景。
-      const face = new Image()
-      face.alt = ''
-      face.src = selected.src
+      const face = filmImage(selected)
       Object.assign(face.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' })
       card.append(face)
       const real = card.querySelector('img')

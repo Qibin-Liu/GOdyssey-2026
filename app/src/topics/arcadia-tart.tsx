@@ -3,7 +3,7 @@ import { useId } from 'preact/hooks'
 /** 十二月 B2 的一点钟方向。与底图共用 1600 × 900 坐标系，触点仍由月景处理。 */
 export function ArcadiaTart() {
   const id = 'tart-' + useId()
-  return <g transform="translate(1238 194)" aria-hidden="true" pointer-events="none"
+  return <g data-plate-still="" transform="translate(1238 194)" aria-hidden="true" pointer-events="none"
     stroke="none" stroke-linecap="round" stroke-linejoin="round">
     <defs>
       <linearGradient id={`${id}-crust`} x2="100%" y2="15%">

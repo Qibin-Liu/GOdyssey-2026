@@ -124,7 +124,47 @@ async function checkDesktop(page, width, height, code) {
   console.log(width + '×' + height, code + ' 月', '门心偏差', drift.toFixed(2), 'px，渐清和复雾', clear, fog, 'ms')
 }
 
+async function checkFilmFallback(page) {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(new URL('index.html', preview).href)
+  await filmFrame(page, '12').hover()
+  await selected(page, '12')
+  // 强制走无 View Transitions 的路径。在门内显影到一半时点击，同一渲染帧采集快照。
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'startViewTransition', { value: undefined, configurable: true })
+  })
+  await page.locator(entry).hover()
+  const result = await page.evaluate(async () => {
+    const original = document.querySelector('.sun-dial')
+    for (const el of original.querySelectorAll('.portal-reveal,.near-mist')) {
+      for (const track of el.getAnimations()) {
+        if (track.transitionProperty !== 'opacity') continue
+        track.pause()
+        track.currentTime = track.effect.getTiming().duration / 2
+      }
+    }
+    const levels = node => ['.portal-reveal', '.near-mist'].map(s => Number(getComputedStyle(node.querySelector(s)).opacity))
+    const before = levels(original)
+    document.querySelector('.portal-entry').click()
+    await new Promise(requestAnimationFrame)
+    const layer = document.querySelector('[data-passage=enter]')
+    const card = layer.querySelector('[data-film=expand]')
+    return { before, after: levels(layer.querySelector('.sun-dial')), plates: card.querySelectorAll('[data-plate-still]').length,
+      live: layer.querySelectorAll('button,video,.candle-wick,.chime-fire').length,
+      duplicate: [...layer.querySelectorAll('[id]')].some(el => document.querySelectorAll('#' + CSS.escape(el.id)).length !== 1) }
+  })
+  assert.ok(result.before[0] > .05 && result.before[0] < .95)
+  assert.deepEqual(result.after, result.before, '转场必须保留当前显影和雾的透明度')
+  assert.deepEqual([result.plates, result.live, result.duplicate], [2, 0, false], '胶片与舞台都要保留静态阳伞挞')
+  await page.locator(crossing).waitFor({ state: 'detached' })
+  await page.keyboard.press('ArrowLeft')
+  await page.locator('[data-passage=backward] [data-plate-still]').waitFor({ state: 'attached' })
+  await page.locator(crossing).waitFor({ state: 'detached' })
+  console.log('胶片转场通过，保留十二月静态修订、门心半显影与 SVG 标识隔离')
+}
+
 async function checkReduced(page) {
+  await page.goto(new URL('index.html', preview).href)
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('.horizon.overview[data-motion=off]').waitFor()
@@ -173,6 +213,7 @@ try {
   await checkDesktop(page, 1280, 720, '03')
   await checkDesktop(page, 960, 600, '09')
   await checkDesktop(page, 2560, 1080, '12')
+  await checkFilmFallback(page)
   await checkReduced(page)
   await checkHidden(page)
   assert.deepEqual(errors, [])

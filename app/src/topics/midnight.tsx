@@ -8,7 +8,7 @@ const glints = [[968,35],[579,271],[667,583],[1447,380],[1456,641],[1357,155],[5
 const windows = [[962,573],[1039,619],[1107,608],[1195,601]]
 const point = 'M0 -14 Q1 -1 11 0 Q1 1 0 14 Q-1 1 -11 0 Q-1 -1 0 -14'
 
-export function Midnight({ motion, active }: { motion: boolean, active?: StageDish }) {
+export function Midnight({ motion, active, strike }: { motion: boolean, active?: StageDish, strike: number }) {
   const glow = 'candle-' + useId().replace(/[^\w-]/g, '')
   // 金叉和金勺是原画里的指针。沿着它们下方的烟花纹样走光，保留原画阴影。
   const sector = active && Math.atan2(1600 * active.uv[0] - 1086, 453 - 900 * active.uv[1]) * 180 / Math.PI
@@ -33,7 +33,7 @@ export function Midnight({ motion, active }: { motion: boolean, active?: StageDi
       </g>)}
       {windows.map(([x,y],i) => <circle key={i} cx={x} cy={y} r="14" fill={'url(#' + glow + ')'}
         class="village-light" style={{ animationDelay: -i * 1.36 + 's' }}/>)}
-      {active && <g key={active.month} transform="translate(1086 453)" data-chime={active.month}>
+      {active && <g key={active.month + '-' + strike} transform="translate(1086 453)" data-chime={active.month}>
         <g transform={`rotate(${sector})`}>
           <path class="chime-trail" d="M0 -14 Q-20 -81 0 -218" fill="none" stroke="#be7526" stroke-width="3"
             stroke-linecap="round" pathLength="1" />

@@ -72,6 +72,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
   const button = useRef<HTMLButtonElement>(null)
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
+  const [strike, setStrike] = useState(0)
   const [step, setStep] = useState(() =>
     stage.touch?.dishes ? stage.touch.dishes.length - 1 : stage.touch?.cards ? 3 : 0
   )
@@ -230,7 +231,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       if (timer !== undefined) clearTimeout(timer)
       document.removeEventListener('visibilitychange', finish)
     }
-  }, [playing, step, touch?.resetMs])
+  }, [playing, step, strike, touch?.resetMs])
 
   const closeAndFocus = () => {
     stopCue?.()
@@ -240,6 +241,8 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
 
   const selectStep = (idx: number) => {
     pause()
+    // 重复敲同一钟点也要重新计时、重放光迹，烛光和村庄灯火保持连续。
+    if (dishes) setStrike(n => n + 1)
     setPlaying(true)
     setStep(idx)
     cue?.(stage.id, idx)
@@ -281,7 +284,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           onPlaying={e => { e.currentTarget.dataset.ready = 'true' }}
           onError={() => fail(ids => [...ids, loop])} />}
         {stillSrc && (dishes
-          ? <Midnight motion={motion} active={playing ? activeDish : undefined} />
+          ? <Midnight motion={motion} active={playing ? activeDish : undefined} strike={strike} />
           : <AmbientLayer stage={stage} motion={motion} playing={playing} />)}
         <StageFx stage={stage} stillSrc={still && stillSrc ? stillSrc : undefined} playing={playing} step={step} />
       </div>

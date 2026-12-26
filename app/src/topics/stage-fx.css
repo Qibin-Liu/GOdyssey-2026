@@ -173,6 +173,8 @@
   [data-motion=on] .water-cut .edge-east { animation-delay: .32s; }
   [data-motion=on] .water-spark { animation: blades-meet .49s .515s ease-out both; }
   [data-motion=on] .water-thread { animation: thread-fall .98s .62s ease-in both; }
+  /* 飞穗在 620 + 980 × .85 毫秒触水，对齐 1460 毫秒的落水声。 */
+  [data-motion=on] .stage-fx-m10-group { animation: stageFxFadeIn 145ms 1450ms ease both; }
   @keyframes blade-through {
     0% { stroke-dashoffset: .58; opacity: 0; }
     42% { stroke-dashoffset: -.15; opacity: 1; }
@@ -189,9 +191,6 @@
     85% { opacity: 1; transform: translate(18px,54px) rotate(123deg); }
     100% { opacity: 0; transform: translate(19px,55px) rotate(126deg); }
   }
-}
-[data-motion=on] .stage-fx-m10-group {
-  animation: stageFxFadeIn 340ms ease both;
 }
 [data-motion=on] .stage-fx-m10-outer {
   animation: stageFxRippleBreath 2.8s ease-in-out infinite;
