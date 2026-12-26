@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
-import { instrument, JournalLink } from '../diagnostics.tsx'
+import { instrument, JournalLink, recordJournal } from '../diagnostics.tsx'
 import { formatTime } from './model.ts'
 import {
   platformApplyErrorMessage, platformErrorMessage, platformLabels,
@@ -409,6 +409,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         })
       }
       if (excel) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0))
         const sheet = await instrument('xlsx', async () => parseGameplayOnlineXlsx(await file.arrayBuffer()))
         setPsnSheet(sheet)
         return { kind: 'psnGameplay', ...sheet }
@@ -712,6 +713,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
             resolve={(adjusted, note) => void runPreview(() => adjusted, note)} />}
           {psnChoice && <PsnFileUnits choice={psnChoice} clear={resetInput}
             resolve={units => void runPreview(async () => {
+              recordJournal({ event: 'xlsx', result: 'units' })
               const sheet = await instrument('xlsx', () => psnChoice.resolve(units))
               setPsnSheet(sheet)
               return { kind: 'psnGameplay', ...sheet }

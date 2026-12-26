@@ -77,6 +77,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const [issue, setIssue] = useState<Issue>()
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(true)
+  const [unboundRoot, setUnboundRoot] = useState(false)
   const [health, setHealth] = useState<ArchiveStatus>()
   const [archive, showArchive] = useState<'report' | 'manage' | 'rescue'>()
   const [platformOpen, setPlatformOpen] = useState(false)
@@ -145,7 +146,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const openSwitchCards = () => openHub('nintendo')
   function archiveStatus(next: ArchiveStatus | undefined, uncertain: boolean) {
     const changed = health && next && (health.revision !== next.revision || health.entries !== next.entries)
-    if (uncertain || blocked(next) || changed || next?.primary === 'empty') discard()
+    const emptied = next?.primary === 'empty' && (health ? health.primary !== 'empty' : !!data?.list.entries.length)
+    if (uncertain || blocked(next) || changed || emptied) discard()
     setHealth(next)
   }
   function closeArchive() {
@@ -171,6 +173,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   async function reload(stale = false, message = '') {
     const id = ++sequence.current
     setBusy(true)
+    setUnboundRoot(false)
     setIssue(undefined)
     setData(undefined)
     setHealth(undefined)
@@ -193,8 +196,13 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
       setData(value)
       if (message) setNotice(message)
       else if (stale) setNotice('记录已发生变化。已重新读取，请核对后再操作。')
-    } catch {
-      await unavailable(id, message + '未能读取本机个人档案。请保留原件，稍后重新读取。')
+    } catch (error) {
+      const isUnbound = commandError(error) === 'unbound'
+      if (sequence.current === id) setUnboundRoot(isUnbound)
+      const hint = isUnbound
+        ? '当前数据目录不可用（可能包含符号链接、目录联接点或同名文件冲突），已出于安全原因停用个人档案读写。请将程序文件夹移至普通本机磁盘目录后重新打开。'
+        : '未能读取本机个人档案。请保留原件，稍后重新读取。'
+      await unavailable(id, message + hint)
     } finally {
       if (sequence.current === id) setBusy(false)
     }
@@ -302,11 +310,11 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     <main class="intro"><div class="archive-rescue">
       {busy ? <p role="status">正在读取本机个人档案…</p> : <>
         <p class="eyebrow">我的报告　·　本机手填记录</p>
-        <h1>{health && blocked(health) ? primaryNames[health.primary] : '个人档案暂不可用'}</h1>
+        <h1>{unboundRoot ? '数据目录受安全保护停用' : health && blocked(health) ? primaryNames[health.primary] : '个人档案暂不可用'}</h1>
         <p role="alert">{issue && 'message' in issue ? issue.message : '已暂停提交，暂不展示原有记录。'}</p>
         {health && <p>{primaryHint(health)}{automaticNames[health.automatic]}。</p>}
         <div class="actions">
-          {client.archive && <button class="action" onClick={() => openArchive('rescue')}>备份与恢复</button>}
+          {client.archive && !unboundRoot && <button class="action" onClick={() => openArchive('rescue')}>备份与恢复</button>}
           <JournalLink />
           <button class="secondary" onClick={() => void reload()}>重新读取</button>
         </div>

@@ -9,8 +9,11 @@ test('诊断只发送固定字段。拒绝任意文本、错误路径、伪造�
     {event:'file',result:'SECRET'}, {event:'private',result:'ok'},
     {event:'touch',result:'play',cue:'2021-11'}, {event:'track',result:'draw',cue:'other'},
     {event:'sfx',result:'error',cue:'arbitrary'}, {event:'xlsx',result:'\nMISSING_HEADER_ROW'},
-    {event:'manual_list',result:'MISSING_HEADER_ROW'}
+    {event:'manual_list',result:'MISSING_HEADER_ROW'}, {event:'xlsx',result:'versionConflict'},
+    {event:'xlsx',result:'invalidInput'}, {event:'file',result:'units'}
   ]) assert.equal(cleanEntry(value as LogEntry), undefined)
+  assert.deepEqual(cleanEntry({event:'xlsx',result:'units'}), {event:'xlsx',result:'units'})
+  assert.deepEqual(cleanEntry({event:'xlsx',result:'too_large'}), {event:'xlsx',result:'too_large'})
   const actual = cleanEntry({event:'xlsx', result:'MISSING_GAMEPLAY_ONLINE_SHEET', ms:11.9,
     filename: 'private.xlsx', raw: 'secret', key: 'sample' } as LogEntry)
   assert.deepEqual(actual, {event:'xlsx',result:'MISSING_GAMEPLAY_ONLINE_SHEET',ms:12})

@@ -236,3 +236,24 @@ fn psn_same_trophy_number_on_ps4_and_ps5_stays_distinct_after_one_version_change
     assert_eq!(ps5.kind, "silver");
     assert_eq!(ps5.at.as_deref(), Some("2026-08-31T16:30:00Z"));
 }
+
+#[test]
+fn psn_combined_and_split_editions_with_same_title_cannot_double_count_lifetime() {
+    let temp = tempdir().unwrap();
+    let mut profile = ProfileStore::open(&temp.path().join("test"), "local").unwrap();
+    let (old, _) = apply(&mut profile, row(A4, "游戏甲", "ps4", 60), 0);
+    let combined = row("auto-combined-9a9a9a9a9a9a9a9a", "游戏甲", "combined", 180);
+    assert_eq!(
+        preview(&combined, Some(&old), 1).err(),
+        Some(PlatformError::invalid("psnLifetimeScopeConflict"))
+    );
+    let mut same_batch = row(A4, "游戏甲", "ps4", 60);
+    let c_item = row("explicit-combined", "游戏甲", "combined", 180);
+    for array in ["versions", "lifetime"] {
+        same_batch[array].as_array_mut().unwrap().push(c_item[array][0].clone());
+    }
+    assert_eq!(
+        preview(&same_batch, None, 1).err(),
+        Some(PlatformError::invalid("psnLifetimeScopeConflict"))
+    );
+}

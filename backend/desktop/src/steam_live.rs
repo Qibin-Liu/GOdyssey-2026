@@ -318,7 +318,7 @@ fn curl_command() -> Result<Command, Failure> {
         "--max-redirs", "0",
         "--proto", "=https",
         "--proto-redir", "=https",
-        "--noproxy", "*",
+        "--noproxy", "127.0.0.1,localhost,::1",
         "--http1.1",
         "--tlsv1.2",
         "--connect-timeout", "7",

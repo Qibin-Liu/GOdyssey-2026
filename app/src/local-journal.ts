@@ -36,6 +36,12 @@ export type LogEntry = SceneEvent | {
   event: 'app' | Task, result: string, ms?: number, cue?: never
 }
 
+function acceptsResult(event: Task, result: string): boolean {
+  if (result === 'start' || result === 'ok' || result === 'error') return true
+  if (event === 'xlsx') return result === 'too_large' || result === 'units' || xlsxCodes.has(result)
+  return errors.has(result)
+}
+
 export function cleanEntry({ event, result, ms, cue }: LogEntry): LogEntry | undefined {
   const timing = ms != null && Number.isFinite(ms) ? { ms: Math.max(0, Math.min(3_600_000, Math.round(ms))) } : {}
   if (event === 'sfx' || event === 'touch' || event === 'frame' || event === 'track') {
@@ -45,8 +51,7 @@ export function cleanEntry({ event, result, ms, cue }: LogEntry): LogEntry | und
   }
   if (event === 'app') {
     if (!['start','error','resource','unhandled','overflow'].includes(result)) return
-  } else if (!operations.has(event) || !['start','ok','error'].includes(result) &&
-      !errors.has(result) && !(event === 'xlsx' && (result === 'units' || xlsxCodes.has(result)))) return
+  } else if (!operations.has(event) || !acceptsResult(event as Task, result)) return
   return { event, result, ...timing }
 }
 
@@ -54,7 +59,7 @@ function reason(event: Task, error: unknown) {
   try {
     const code = error && typeof error === 'object'
       ? ('code' in error ? error.code : 'kind' in error ? error.kind : undefined) : error
-    if (typeof code === 'string' && (errors.has(code) || event === 'xlsx' && xlsxCodes.has(code))) return code
+    if (typeof code === 'string' && acceptsResult(event, code)) return code
   } catch { /* 任意对象可能带有会抛错的访问器。 */ }
   return 'error'
 }
@@ -88,9 +93,11 @@ export class LocalJournal {
           this.recent.unshift({ time, entry: request.entry })
           if (this.recent.length > 60) this.recent.length = 60
         }
-      } catch {
-        // 不递归记录写日志的错误。下一次打开面板时可重试。
-        this.failed = true
+      } catch (err) {
+        // 单条请求格式不匹配不锁死整场会话；仅当宿主日志服务不可用时挂起，下次打开面板可重试。
+        const code = err && typeof err === 'object'
+          ? ('code' in err ? err.code : 'kind' in err ? err.kind : undefined) : err
+        if (code !== 'invalidRequest') this.failed = true
       } finally {
         this.pending--
         if (this.overflow && !this.pending) {

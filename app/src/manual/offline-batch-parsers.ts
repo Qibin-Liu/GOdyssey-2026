@@ -340,6 +340,12 @@ function formatMonthKey(rawMonth: unknown, targetYear: number, requireTargetYear
   return null
 }
 
+const FRACTION_KEYS = new Set([
+  'fraction',
+  'shareFraction',
+  'share_fraction'
+])
+
 const PERCENT_KEYS = new Set([
   'percent',
   'percentage',
@@ -375,7 +381,7 @@ function extractMonthlyShares(
 ): Array<{ month: string, fraction: number }> {
   if (source === undefined || source === null) return []
 
-  type RawMonthEntry = { month: string, rawValue: number, isExplicitPercent: boolean }
+  type RawMonthEntry = { month: string, rawValue: number, scale: 'fraction' | 'percent' | 'auto' }
   const rawEntries: RawMonthEntry[] = []
 
   if (Array.isArray(source)) {
@@ -384,7 +390,7 @@ function extractMonthlyShares(
         const val = source[idx] as number
         const month = formatMonthKey(idx + 1, targetYear, false)
         if (month) {
-          rawEntries.push({ month, rawValue: val, isExplicitPercent: false })
+          rawEntries.push({ month, rawValue: val, scale: 'auto' })
         }
       }
     } else {
@@ -398,10 +404,11 @@ function extractMonthlyShares(
           if (!(key in item) || item[key] === undefined || item[key] === null) continue
           const num = parseNumericValue(item[key])
           if (num === null) continue
+          const scale = FRACTION_KEYS.has(key) ? 'fraction' : PERCENT_KEYS.has(key) ? 'percent' : 'auto'
           rawEntries.push({
             month,
             rawValue: num,
-            isExplicitPercent: PERCENT_KEYS.has(key)
+            scale
           })
           break
         }
@@ -413,23 +420,24 @@ function extractMonthlyShares(
       if (!month) continue
       const num = parseNumericValue(v)
       if (num === null) continue
-      rawEntries.push({ month, rawValue: num, isExplicitPercent: false })
+      rawEntries.push({ month, rawValue: num, scale: 'auto' })
     }
   }
 
   if (rawEntries.length === 0) return []
 
   for (const entry of rawEntries) {
-    if (!Number.isFinite(entry.rawValue) || entry.rawValue < 0) {
+    if (!Number.isFinite(entry.rawValue) || entry.rawValue < 0 ||
+        (entry.scale === 'fraction' && entry.rawValue > 1)) {
       throw new OfflineParseError(
         'INVALID_SHARE_SUM',
-        `月度占比包含非法或负数数值: ${String(entry.rawValue)}`
+        `月度占比包含非法或越界数值: ${String(entry.rawValue)}`
       )
     }
   }
 
-  const treatNonExplicitAsPercent = rawEntries.some(
-    entry => !entry.isExplicitPercent && entry.rawValue >= 2
+  const treatAutoAsPercent = rawEntries.some(
+    entry => entry.scale === 'auto' && entry.rawValue > 1
   )
 
   let rawSum = 0
@@ -438,7 +446,7 @@ function extractMonthlyShares(
 
   for (const entry of rawEntries) {
     const normalized =
-      entry.isExplicitPercent || treatNonExplicitAsPercent
+      entry.scale === 'percent' || (entry.scale === 'auto' && treatAutoAsPercent)
         ? entry.rawValue / 100
         : entry.rawValue
     const fraction = round6(normalized)
@@ -474,12 +482,15 @@ function parseGameMonthShare(monthObj: Record<string, unknown>): number | undefi
     if (!(key in monthObj) || monthObj[key] === undefined || monthObj[key] === null) continue
     const num = parseNumericValue(monthObj[key])
     if (num === null || !Number.isFinite(num) || num < 0) return undefined
+    if (FRACTION_KEYS.has(key)) {
+      return num <= 1 ? round6(num) : undefined
+    }
     if (PERCENT_KEYS.has(key)) {
       if (num > 100) return undefined
       return round6(num / 100)
     }
     if (num <= 1) return round6(num)
-    if (num >= 2 && num <= 100) return round6(num / 100)
+    if (num > 1 && num <= 100) return round6(num / 100)
     return undefined
   }
   return undefined
@@ -556,7 +567,7 @@ function extractReplayGames(
             ? mEntry.seconds
             : undefined
 
-        if (shareFraction === undefined && activeDates.length === 0) continue
+        if (shareFraction === undefined && activeDates.length === 0 && explicitSeconds === undefined) continue
 
         const monthRecord: {
           month: string,
@@ -593,7 +604,7 @@ function extractReplayGames(
               ? mVal.seconds
               : undefined
 
-          if (shareFraction === undefined && activeDates.length === 0) continue
+          if (shareFraction === undefined && activeDates.length === 0 && explicitSeconds === undefined) continue
 
           const monthRecord: {
             month: string,

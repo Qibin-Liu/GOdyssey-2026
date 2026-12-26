@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { useLayoutEffect, useState } from 'preact/hooks'
 import { Dialog } from './manual/editor.tsx'
-import { LocalJournal, type Task } from './local-journal.ts'
+import { LocalJournal, type LogEntry, type Task } from './local-journal.ts'
 import { sceneEvents } from './scene-events.ts'
 
 let local: LocalJournal | undefined
@@ -10,6 +10,10 @@ let panel: HTMLDivElement | undefined
 export function instrument<T>(task: Task, run: () => Promise<T> | T): Promise<T> {
   if (local) return local.watch(task, run)
   return Promise.resolve().then(run)
+}
+
+export function recordJournal(entry: LogEntry) {
+  local?.record(entry)
 }
 
 function close() {

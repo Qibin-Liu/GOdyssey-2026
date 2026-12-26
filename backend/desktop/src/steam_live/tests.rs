@@ -102,7 +102,10 @@ fn curl_ignores_defaults_never_redirects_and_rejects_truncated_success() {
     assert_eq!(args[0],"--disable");
     assert!(args.contains(&"--globoff") && args.contains(&"--no-location"));
     assert!(!args.contains(&"--location") && !args.contains(&"--insecure"));
-    for pair in [["--max-redirs","0"], ["--proto","=https"], ["--config","-"], ["--max-time","15"]] {
+    for pair in [
+        ["--max-redirs","0"], ["--proto","=https"], ["--noproxy","127.0.0.1,localhost,::1"],
+        ["--config","-"], ["--max-time","15"],
+    ] {
         assert!(args.windows(2).any(|w| w==pair));
     }
     assert!(!args.iter().any(|a| a.contains(SUBJECT) || a.contains(&test_key())));

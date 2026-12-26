@@ -49,6 +49,7 @@ function Reel({ months, selected, go, chapter }: {
         onPointerMove={e => {
           if (!chapter && e.pointerType === 'mouse' && selected.key !== m.key) go({ key: m.key })
         }}
+        onFocus={() => { if (!chapter && selected.key !== m.key) go({ key: m.key }) }}
         onClick={() => go({ key: m.key, chapter: true })}>
         {!chapter && <MonthlyThumbnail period={m.key} />}
         <span>{monthText(m.key)}</span>

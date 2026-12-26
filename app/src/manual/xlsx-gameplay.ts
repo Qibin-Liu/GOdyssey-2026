@@ -135,6 +135,9 @@ function parseCentralDirectory(bytes: Uint8Array, view: DataView): Map<string, Z
     const rawName = DECODER.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen))
     const cleanName = normalizeZipPath(rawName)
     if (cleanName && !rawName.endsWith('/')) {
+      if (entries.has(cleanName)) {
+        throw new XlsxError('INVALID_ZIP_PATH', '工作簿包含重复或冲突的内部路径')
+      }
       entries.set(cleanName, {
         name: cleanName, method, crc32, compressedSize, uncompressedSize, localHeaderOffset
       })
@@ -211,7 +214,13 @@ class ZipReader {
     const extraLen = this.view.getUint16(lfh + 28, true)
     const start = lfh + 30 + nameLen + extraLen
     const end = start + entry.compressedSize
-    if (start < 0 || end > this.bytes.byteLength) throw new XlsxError('INVALID_ZIP', '数据块越界')
+    if (start < 0 || lfh + 30 + nameLen > this.bytes.byteLength || end > this.bytes.byteLength) {
+      throw new XlsxError('INVALID_ZIP', '数据块越界')
+    }
+    const localName = DECODER.decode(this.bytes.subarray(lfh + 30, lfh + 30 + nameLen))
+    if (normalizeZipPath(localName) !== normalized) {
+      throw new XlsxError('INVALID_ZIP_PATH', '工作簿本地文件头路径与目录不一致')
+    }
     const payload = this.bytes.subarray(start, end)
     let raw: Uint8Array
     if (entry.method === 0) {
@@ -702,6 +711,11 @@ export function parseGameplayOnlineCsv(
 ): ParseGameplayOnlineResult {
   const rows: PendingGameplayRow[] = []
   for (const [index, record] of records.entries()) {
+    if ([record.name?.trim(), record.title?.trim()].filter(Boolean).length > 1 ||
+        [record['date of play']?.trim(), record.playedat?.trim(), record.date?.trim()].filter(Boolean).length > 1 ||
+        [record['total session']?.trim(), record['total sessions']?.trim(), record.totalsessions?.trim()].filter(Boolean).length > 1) {
+      throw new XlsxError('DUPLICATE_COLUMN', `CSV 第 ${index + 2} 行包含重复的同名义列，请核对后仅保留一列。`)
+    }
     const duration = record['session duration']?.trim()
     const seconds = record.durationseconds?.trim() || record.seconds?.trim() || ''
     if ((duration && seconds) || (record.durationseconds?.trim() && record.seconds?.trim())) {
@@ -994,9 +1008,20 @@ export function parseSimpleCsv(text: string): Record<string, string>[] {
     return out
   }
   const headers = splitRow(lines[0]!).map(h => h.toLowerCase().replace(/\s+/g, ' ').trim())
+  const seenHeaders = new Set<string>()
+  for (const h of headers) {
+    if (!h) continue
+    if (seenHeaders.has(h)) {
+      throw new XlsxError('DUPLICATE_COLUMN', 'CSV 表头存在重复列名，请在本机副本中核对并保留每项一列。')
+    }
+    seenHeaders.add(h)
+  }
   const records: Record<string, string>[] = []
   for (let i = 1; i < lines.length; i++) {
     const vals = splitRow(lines[i]!)
+    if (vals.slice(headers.length).some(v => v.length > 0)) {
+      throw new XlsxError('DUPLICATE_COLUMN', `CSV 第 ${i + 1} 行列数超出表头，请核对分隔符与多余列。`)
+    }
     const obj: Record<string, string> = {}
     headers.forEach((h, idx) => { if (h) obj[h] = vals[idx] ?? '' })
     records.push(obj)

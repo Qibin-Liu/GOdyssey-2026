@@ -97,6 +97,32 @@ pub(super) fn reconcile(
             check_trophies(old, game, &snapshot.view().windows, windows, zone)?;
         }
     }
+
+    // 拦截同名作品在同源内混用“合并版 / 未分版”与“PS4 / PS5 分版”生涯累计时长，防止生涯总时长翻倍。
+    let mut lifetime_editions = BTreeMap::<String, BTreeSet<String>>::new();
+    let mut incoming_ids = BTreeSet::new();
+    for game in games.iter() {
+        incoming_ids.insert(game.id.as_str());
+        if game.lifetime_seconds.is_some() {
+            let (t_key, dev) = identity(game);
+            lifetime_editions.entry(t_key).or_default().insert(dev);
+        }
+    }
+    for old in prior.into_iter().flat_map(|s| &s.games) {
+        if old.id.starts_with("psn-ver-") && old.lifetime_seconds.is_some() && !incoming_ids.contains(old.id.as_str()) {
+            let (t_key, dev) = identity(old);
+            lifetime_editions.entry(t_key).or_default().insert(dev);
+        }
+    }
+    for editions in lifetime_editions.values() {
+        let has_split = editions.contains("PS4") || editions.contains("PS5");
+        let has_combined = editions.contains("PS4 / PS5");
+        let has_unspecified = editions.contains("PlayStation");
+        if (has_split && (has_combined || has_unspecified)) || (has_combined && has_unspecified) {
+            return Err(PlatformError::invalid("psnLifetimeScopeConflict"));
+        }
+    }
+
     let used: BTreeSet<_> = games.iter().flat_map(|g| g.unlocks.iter().flatten())
         .map(|batch| &batch.window).collect();
     windows.retain(|key, _| used.contains(key));

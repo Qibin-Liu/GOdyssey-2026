@@ -35,5 +35,7 @@ fn main() {
         store.commit(update).unwrap();
         return;
     }
-    host::run(Some(&root));
+    let mut host = godyssey_desktop::DesktopHost::new().expect("invalid annual demo");
+    host.enable_diagnostics(&root);
+    host::launch(host, Some(&root), tauri::generate_context!(), "GOdyssey");
 }

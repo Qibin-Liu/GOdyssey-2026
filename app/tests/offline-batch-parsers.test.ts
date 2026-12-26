@@ -495,4 +495,36 @@ describe('parseBatchPlatformText - Nintendo', () => {
       )
     }
   })
+
+  it('17. preserves seconds-only game months and separates explicit fraction from auto-scaled share in Steam Replay HTML', () => {
+    const html = `<script type="application/json" id="application_config">${JSON.stringify({
+      replay_config: {
+        year: 2026,
+        cutoffDate: '2026-12-31',
+        monthlyShares: [
+          { month: 1, fraction: 0.5 },
+          { month: 2, share: 50 }
+        ],
+        games: [
+          {
+            appId: 400,
+            title: 'Portal Harbor',
+            months: [
+              { month: '2026-01', seconds: 1800 },
+              { month: '2026-02', seconds: 0 }
+            ]
+          }
+        ]
+      }
+    })}</script>`
+    const parsed = parseSteamReplayHtml(html)
+    assert.deepEqual(parsed.monthlyShares, [
+      { month: '2026-01', fraction: 0.5 },
+      { month: '2026-02', fraction: 0.5 }
+    ])
+    assert.deepEqual(parsed.games?.[0]?.months, [
+      { month: '2026-01', seconds: 1800 },
+      { month: '2026-02', seconds: 0 }
+    ])
+  })
 })

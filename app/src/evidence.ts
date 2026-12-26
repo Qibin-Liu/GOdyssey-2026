@@ -292,9 +292,12 @@ export function platformLedger(snapshot: Snapshot | undefined, mode: 'personal' 
       const months = gameMonths(game, shares.get(game.id) ?? [], unlocks, window, zone)
       const proofs = returns(game, months, window, zone)
       let careerEventsPending = unlocks.careerEvents
+      const hasMonthlyPlay = [...months.values()].some(b =>
+        b.dates.size > 0 || b.shares.some(s => s.fraction > 0) || b.times.some(t => t.seconds > 0))
       if (lifetime) {
         ledger.facts.push({
-          ...base, lifetime: true, confirmed: game.lifetimeSeconds! > 0, dates: [], shares: [], windows: [], timed: [],
+          ...base, lifetime: true, confirmed: game.lifetimeSeconds! > 0 || hasMonthlyPlay,
+          dates: [], shares: [], windows: [], timed: [],
           duration: { kind: 'complete', seconds: game.lifetimeSeconds! }, careerEvents: careerEventsPending
         })
         careerEventsPending = undefined

@@ -909,7 +909,7 @@ pub(super) fn normalize_replay(
 }
 
 fn parse_year_month(text: &str, expected_year: i32) -> Result<(NaiveDate, NaiveDate), PlatformError> {
-    if text.len() != 7 || &text[4..5] != "-" {
+    if text.len() != 7 || !text.is_ascii() || text.as_bytes()[4] != b'-' {
         return Err(PlatformError::invalid("month"));
     }
     let y: i32 = text[0..4]

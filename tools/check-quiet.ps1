@@ -49,8 +49,14 @@ function Invoke-QuietBrowserChecks {
         }
         if ($Journey -or $ReleaseUI -or $UI) { $files += 'app/src-tauri/tauri.conf.json' }
         if ($ReleaseUI) {
-            # 只复制刚构建的主程序用于比对，不启动它，也不访问同目录下任何数据。
-            $files += 'app/src-tauri/target/release/godyssey-demo.exe', 'app/scripts/check-outputs.mjs',
+            # 只复制刚构建的主程序用于比对，不启动它，也不访问同目录下任何数据。Cargo 发行产物同样为 deps/ 硬链接，仅禁止重解析点。
+            $relExe = 'app/src-tauri/target/release/godyssey-demo.exe'
+            $exeItem = Get-Item -LiteralPath (Join-Path $root $relExe) -Force
+            if ($exeItem.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw '发行可执行文件不能是重解析点。' }
+            $exeDest = Join-Path $work $relExe
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $exeDest))
+            [IO.File]::Copy($exeItem.FullName, $exeDest)
+            $files += 'app/scripts/check-outputs.mjs',
                 'app/src-tauri/gen/schemas/acl-manifests.json', 'app/src-tauri/review/tauri.conf.json'
         }
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }

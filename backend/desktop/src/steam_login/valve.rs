@@ -1,4 +1,4 @@
-//! 只读系统 curl，关闭用户配置、代理、重定向与环境继承。声明只经标准输入传递。
+//! 只读系统 curl，关闭用户配置、回环代理与重定向。声明只经标准输入传递。
 
 use super::{LoginError, Session};
 
@@ -16,7 +16,7 @@ fn command() -> Option<std::process::Command> {
     command
         .args([
             "-q", "--silent", "--proto", "=https", "--tlsv1.2",
-            "--noproxy", "*", "--no-location", "--max-redirs", "0",
+            "--noproxy", "127.0.0.1,localhost,::1", "--no-location", "--max-redirs", "0",
             "--connect-timeout", "5", "--max-time", "12", "--max-filesize", "1024",
             "--header", "Content-Type: application/x-www-form-urlencoded",
             "--data-binary", "@-", "--write-out", "#%{http_code}",
@@ -80,7 +80,7 @@ fn windows_transport_uses_only_fixed_arguments_and_stdin() {
     assert_eq!(args[0], "-q");
     assert!(args.ends_with(&["--url", super::ENDPOINT]));
     for pair in [
-        ["--noproxy", "*"], ["--data-binary", "@-"], ["--proto", "=https"],
+        ["--noproxy", "127.0.0.1,localhost,::1"], ["--data-binary", "@-"], ["--proto", "=https"],
         ["--max-redirs", "0"], ["--max-time", "12"], ["--write-out", "#%{http_code}"],
     ] {
         assert!(args.windows(2).any(|p| p == pair));

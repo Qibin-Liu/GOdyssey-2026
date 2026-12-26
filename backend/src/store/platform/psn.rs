@@ -728,15 +728,18 @@ fn parse_display_seconds(dur: &PsnDisplayDuration) -> Result<u64, PlatformError>
     let extra = if frac_str.is_empty() {
         0
     } else {
-        let digits = frac_str.len().min(6);
-        let scale = 10u64.pow(digits as u32);
-        let num: u64 = frac_str[..digits]
+        let scale = 10u128
+            .checked_pow(frac_str.len() as u32)
+            .ok_or(PlatformError::invalid("durationValue"))?;
+        let num: u128 = frac_str
             .parse()
             .map_err(|_| PlatformError::invalid("durationValue"))?;
-        (num.checked_mul(mult)
+        let rounded = num
+            .checked_mul(u128::from(mult))
+            .and_then(|v| v.checked_add(scale / 2))
             .ok_or(PlatformError::invalid("durationValue"))?
-            + scale / 2)
-            / scale
+            / scale;
+        u64::try_from(rounded).map_err(|_| PlatformError::invalid("durationValue"))?
     };
     let total = base
         .checked_add(extra)

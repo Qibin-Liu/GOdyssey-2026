@@ -267,6 +267,7 @@ export function platformErrorMessage(error: unknown): string {
       if (obj.field === 'psnVersionConflict') return '版本代号与已录作品或主机版本不符，请核对原代号或留空。'
       if (obj.field === 'psnVersionAmbiguous') return '同标题同版别有多条本机记录，请按原记录指定版本代号。'
       if (obj.field === 'psnLifetimeConflict') return '同一版本有不同的查看日或累计读数，或本次读数低于已有值。请核对后保留一条。'
+      if (obj.field === 'psnLifetimeScopeConflict') return '同一作品不能同时计入合并版（PS4 / PS5 或未分版）与分版（PS4、PS5）的生涯累计时长，请只保留一种统计口径。'
       if (obj.field === 'psnTrophyConflict') return '同一奖杯的名称、等级或获得时间存在冲突，请核对。'
       if (obj.field === 'sessionMinutes' || obj.field === 'dailyMinutes') return '同日时长需要在 0 至 1440 分钟之间，请核对重复记录。'
       if (obj.field === 'durationSeconds') return '同一游戏的单日时长应在 0 到 24 小时之间。请核对单位和重复行，或改选只记日期。'

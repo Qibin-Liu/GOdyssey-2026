@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{DateTime, Datelike, NaiveDate, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 
@@ -477,7 +477,7 @@ pub(super) fn normalize_xbox(
                 let parsed = DateTime::parse_from_rfc3339(trimmed)
                     .map_err(|_| PlatformError::invalid("timeUnlocked"))?;
                 let at = parsed.with_timezone(&Utc);
-                if at.year() <= 1970 || at > now {
+                if at.date_naive() < XBOX_360_LAUNCH_DATE || at > now {
                     return Err(PlatformError::invalid("timeUnlocked"));
                 }
                 XboxWhen::At(at)
@@ -835,12 +835,25 @@ pub(super) fn normalize_nintendo(
         if let Some(device) = &row.device {
             entry.devices.insert(normalize_nintendo_device(device)?);
         }
-        if let Some(first_raw) = &row.first_played_on {
-            let d = parse_date(first_raw, "firstPlayedOn", 2017, today_report)?;
+        let row_first = row
+            .first_played_on
+            .as_deref()
+            .map(|first_raw| parse_date(first_raw, "firstPlayedOn", 2017, today_report))
+            .transpose()?;
+        let row_last = row
+            .last_played_on
+            .as_deref()
+            .map(|last_raw| parse_date(last_raw, "lastPlayedOn", 2017, today_report))
+            .transpose()?;
+        if let (Some(rf), Some(rl)) = (row_first, row_last)
+            && rf > rl
+        {
+            return Err(PlatformError::invalid("lastPlayedOn"));
+        }
+        if let Some(d) = row_first {
             entry.first_played_on = Some(entry.first_played_on.map_or(d, |old| old.min(d)));
         }
-        if let Some(last_raw) = &row.last_played_on {
-            let d = parse_date(last_raw, "lastPlayedOn", 2017, today_report)?;
+        if let Some(d) = row_last {
             entry.last_played_on = Some(entry.last_played_on.map_or(d, |old| old.max(d)));
         }
         if let (Some(f), Some(l)) = (entry.first_played_on, entry.last_played_on)

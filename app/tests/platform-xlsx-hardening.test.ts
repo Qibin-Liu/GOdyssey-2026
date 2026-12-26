@@ -5,7 +5,9 @@ import {
   formatExcelDateSerial,
   gameplaySheetRow,
   parseDurationText,
+  parseGameplayOnlineCsv,
   parseGameplayOnlineXlsx,
+  parseSimpleCsv,
   XlsxDurationChoice,
   XlsxError
 } from '../src/manual/xlsx-gameplay.ts'
@@ -766,6 +768,34 @@ describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', 
     await assert.rejects(
       () => parseGameplayOnlineXlsx(negativeDateZip),
       (err: unknown) => err instanceof XlsxError && err.code === 'INVALID_DATE'
+    )
+
+    // 9. ZIP 同路径重复条目覆盖攻击 -> INVALID_ZIP_PATH
+    const dupZip = await packDeflateZip([
+      {
+        path: 'xl/workbook.xml',
+        text: `<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Gameplay Online" sheetId="1" r:id="rId1"/></sheets></workbook>`
+      },
+      {
+        path: 'xl/_rels/workbook.xml.rels',
+        text: `<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`
+      },
+      { path: 'xl/worksheets/sheet1.xml', text: '<worksheet><sheetData/></worksheet>' },
+      { path: 'xl/worksheets/./sheet1.xml', text: '<worksheet><sheetData/></worksheet>' }
+    ])
+    await assert.rejects(
+      () => parseGameplayOnlineXlsx(dupZip),
+      (err: unknown) => err instanceof XlsxError && err.code === 'INVALID_ZIP_PATH'
+    )
+
+    // 10. CSV 同名列静默覆盖拦截 -> DUPLICATE_COLUMN
+    assert.throws(
+      () => parseSimpleCsv('Name,Date Of Play,Seconds,Seconds\nAstro,2026-06-01,40,99'),
+      (err: unknown) => err instanceof XlsxError && err.code === 'DUPLICATE_COLUMN'
+    )
+    assert.throws(
+      () => parseGameplayOnlineCsv(parseSimpleCsv('Name,Title,Date Of Play,Seconds\nAstro,Other,2026-06-01,40')),
+      (err: unknown) => err instanceof XlsxError && err.code === 'DUPLICATE_COLUMN'
     )
   })
 })
