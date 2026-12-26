@@ -6,9 +6,11 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **网页路线**　[Cloudflare 分享与朋友自助生成](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。只读合成版已通过本机 HTTPS 模拟，尚未上线。个人档案和凭据仍留在本机。
 
-**2026 全年体验版 · Encore R2**　[Windows x64 程序](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Encore-R2.zip) · [浏览器只读预览](app/preview/index.html)。分享请用原始 ZIP，完整解压到新的可写目录，保留空的 `GOdyssey-Data`。这是本机的候选包，异机原生双击仍待验收。
+**2026 个人报告版 · Connect**　[Windows x64 程序](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Connect.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html)。原始 ZIP 直接分享，解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移。请勿用旧版打开已由新版写入的目录。实际账号和异机双击待本人验证。
 
-**和前两版对照**　[Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。R2 在 1280×720 可直接看到导入表单的占比示例和操作按钮。平台提交后重新读取本机档案。若确认回包丢失，会提示先核对结果。「撤销上次手填」只影响手填操作。各版体验目录互相独立，请勿覆盖。
+**首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，完成 Steam Guard 后再独立选择读取范围。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 使用官方记录与本机导入，网站登录后需回到程序操作。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
+
+**历史版本**　[Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
 
 对比时可以在十月看红穗落水、在十二月连续敲两次十二点。个人报告的空档案可直接手填或导入。平台表单里的示例不会变成个人记录，无法去重的活跃天数按来源分列。详见[本轮交付记录](docs/WINDOWS_DELIVERY.md)。也可回看[29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4)和[全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
 
@@ -22,12 +24,15 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **2026-12-25 联调与正式定稿进展**
 
-- **全年 12 个月 2K 定稿画卷与十月 `v07` 清锋正式入库**　12 幅 `2560×1440` 无元数据 WebP 背景静帧、12 幅 `384×216` WebP 胶片缩略图及十月《比雨快一刀》`v07` 清锋扩展资产共 **31 项正式媒体**已获批晋升入库（[正式资产清单](manifests/assets.json)，`releaseId: 2026-9ae071efa3f4`，总计 **`16.80 MiB / 150 MiB`**）。桌面前端与[离线只读演示](app/preview/index.html)（各 **44 个白名单文件**）已绑定真实 2K 月景、三母版（暗夜叠字 / 浅色画卷 / 分栏）及 12 章画内轻触点（含一月《乐园照常营业》、三月《再贪一层》五张底牌无残边分层收牌、十一月《日落调频》三台调频、十二月《十二声开饭》盘沿十二道小食回看）。详见[月景验收记录](docs/frontend/topics.md)与[增量实施计划](docs/MONTHLY_UPGRADE_PLAN.md)。
-- **四平台两阶段预览与事务入库打通**　打开「我的报告 → 平台与导入」可对四平台执行两阶段核对入库（`platform_preview` 生成内存预览并核对手填重叠 → 签发一次性 `previewToken` → 点击「放弃预览」零磁盘写入，或点击「确认写入本机档案」经 `platform_apply` 原子落盘）：
-  - **Steam**：个人版通过 WinRT `PasswordVault`（Windows 凭据管理器）本机隔离保管官方 Web API Key（不入库、不入快照）；便携通用版支持免 Key 导入浏览器保存的官方 Steam Replay `.html` 离线网页或 `.json`（自动剥离账号标识与路径，提取月度占比与代表作活跃日）。
-  - **PSN**：纯本机零依赖解压解析官方导出 `.xlsx` 的 `Gameplay Online` 会话表（自动跳过 `Transaction Detail` 交易表与 `Stars` 表），并支持 2026 Wrap-Up 年度回顾、PS4/PS5 分版奖杯与多行卡片批量粘贴。
-  - **Xbox**：支持本机合规结构化导入与多行批量粘贴，按 `(profile, scid)` 自动合并 Play Anywhere 跨端记录防止双计，拦截 `0001-01-01` / `1970-01-01` 哨兵时刻与已撤销成就，Xbox 360 无时刻离线成就仅归入生涯。
-  - **Switch / Switch 2**：支持活动文件与多行批量粘贴，跨两代主机按活动日期自动消重，对「至少 50 小时」「少于 1 小时」等官方约数门槛拒绝折算秒数、仅保留打卡足迹，并在协议层严格隐藏与拦截系统成就（`unlocks`）。详见[四平台总枢纽 IPC 协议](docs/backend/PLATFORM_HUB_IPC.md)。
+- **全年 12 个月 2K 定稿画卷与十月 `v07` 清锋正式入库**　12 幅 `2560×1440` 无元数据 WebP 背景静帧、12 幅 `384×216` WebP 胶片缩略图及十月《比雨快一刀》`v07` 清锋扩展资产共 **31 项正式媒体**已获批晋升入库（[正式资产清单](manifests/assets.json)，`releaseId: 2026-9ae071efa3f4`，总计 **`16.80 MiB / 150 MiB`**）。桌面前端与[离线只读演示](app/preview/index.html)（当时各 44 个白名单文件，Connect 各 **50 个**）已绑定真实 2K 月景、三母版（暗夜叠字 / 浅色画卷 / 分栏）及 12 章画内轻触点（含一月《乐园照常营业》、三月《再贪一层》五张底牌无残边分层收牌、十一月《日落调频》三台调频、十二月《十二声开饭》盘沿十二道小食回看）。详见[月景验收记录](docs/frontend/topics.md)与[增量实施计划](docs/MONTHLY_UPGRADE_PLAN.md)。
+**2026-12-26 个人档案与官网入口 · Connect**
+
+- **我的报告**　新档可以直达 Steam 官方登录，也可以手动补录或选择其他平台。「平台与导入」先在内存核对来源、单位、手填重叠与预览差异，再由本人决定是否提交。放弃预览不会写入这批游戏记录。若本人已选择保存 Key，凭据独立保留。操作见[玩家速览](docs/PLAYER_QUICKSTART.md)与[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
+  - **Steam**　系统浏览器完成 Valve OpenID 与 Steam Guard，成功后回到程序核对身份。读取游戏库需要本人已有的官方 Web API Key。可选单作或全库，成就每批最多核对 40 款。新版可选保存在本机 Windows 用户的通用凭据中，各新版副本共用，旧版凭据不迁移。免 Key 路线支持本人核对 Replay 或选择带可识别数据的本机 HTML 和兼容 JSON。
+  - **PSN**　本人登录官网查阅或选择已有官方导出。只提取 Excel 的 `Gameplay Online` 游玩表，跳过交易和 Stars。单位未明确可只留日期，同日冲突按原表行号核对。年度卡可单独保存和修订。PS4、PS5 版本及奖杯支持逐作和多行录入。
+  - **Xbox**　对照官方显示逐作记录、批量粘贴或导入兼容 CSV 和 JSON。按可核对的 SCID 合并跨设备的同一作。解锁按绝对时刻、仅知日期和无日期分开，缺少时刻时不推断午夜。
+  - **Switch / Switch 2**　支持按设备录入、批量文本与兼容 CSV 和 JSON。仅有「至少 50 小时」之类的约数时可独立保存为原文卡片。有日期可生成足迹，约数不计入精确时长。无系统成就。
+- **授权范围**　PSN、Xbox 与 Nintendo 的按钮会在玩家点击后打开[对应官网](docs/platforms/OFFICIAL_GATES.md)，当前均需回到桌面程序选择文件或提供读数。未取得自动读取这三家跨游戏历史的权限。详见[四平台桌面协议](docs/backend/PLATFORM_HUB_IPC.md)。
 - **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；本机普通版默认静音，可按需开启背景音乐与操作音。十月有正式音视频，其余为原创实时配乐小样。**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
 ## P0 · 本机手动补录
@@ -96,7 +101,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 发行前最终验收与操作边界
 
-1. **四平台本机核验**　在「我的报告 → 平台与导入」通过「生成内存预览」（或 Steam 官方 API 页「只读拉取并预览」）先核对差异与手填重叠，确认无误再点「确认写入本机档案」，或点「放弃预览」无痕退出。真实账号请求与个人导出文件读取仅在玩家本人于本机主动操作并按[首轮核验卡](docs/platforms/FIRST_CHECK.md)确认范围后执行。
+1. **四平台本机核验**　在「我的报告 → 平台与导入」生成预览。Steam 个人版的「只读拉取并预览」会使用 Key。确认范围与重叠后再点击「确认写入本机档案」。真实账号请求和个人文件读取仅由玩家本人在本机主动执行，见[首轮核验卡](docs/platforms/FIRST_CHECK.md)。
 2. **月报、2K 舞台与声画分工**　桌面与只读预览已内嵌 24 项正式 2K 月景与缩略图，固定同一份月报切换 12 个 Topic 并恢复本月默认，故事、主角和数据保持一致，必要时可点右上角「切回演示」。跨年前普通版月页维持静音，十月 `v07` 清锋完整多轨拼刀声画在独立 `GOdyssey-Experience.exe` 验收。
 3. **版本管理与净机白名单**　本地 Git 和 LFS 已初始化，候选包移交前须通过 [`./tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) 的 12 项净机白名单离线体检（拦截 `.sqlite3*`、`profiles/`、凭据密钥、LFS 指针、原片与审阅试演残留，核验 `150 MiB` 媒体预算）。每个里程碑核对工作区、暂存内容与 LFS 状态后再按模块提交。
 4. **异机物理双击终验（待签收）**　按 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) 在另一台无 Node / Rust / Python / Key 的纯净 Windows 10/11 设备上实跑 10 分钟双击清单（首次演示 594 小时、全年胶片与窄窗、手填未知时长与备份回退、四平台预览放弃与确认入库、断网离线回放）。未完成真机实跑签收前，保持待终验状态。
