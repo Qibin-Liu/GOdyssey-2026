@@ -441,9 +441,6 @@ pub(super) fn normalize_wrap_up(
         return Err(PlatformError::invalid("psnWrapUp"));
     }
     let today_report = now.with_timezone(&zone).date_naive();
-    let max_viewed = today_report
-        .checked_add_days(chrono::Days::new(30))
-        .unwrap_or(today_report);
 
     let mut annual_history: BTreeMap<(u16, u64), &PsnAnnualCard> = BTreeMap::new();
     for card in &input.annual {
@@ -454,7 +451,7 @@ pub(super) fn normalize_wrap_up(
         {
             return Err(PlatformError::invalid("annual"));
         }
-        let _ = parse_date(&card.viewed_on, "viewedOn", 2018, max_viewed)?;
+        let _ = parse_date(&card.viewed_on, "viewedOn", 2018, today_report)?;
         let has_dur = card.duration.is_some();
         let has_freq = card.frequent_titles.as_ref().is_some_and(|v| !v.is_empty());
         let has_mile = card.trophy_milestones.as_ref().is_some_and(|v| !v.is_empty());
@@ -509,7 +506,7 @@ pub(super) fn normalize_wrap_up(
         if item.source != "game-details" || !version_map.contains_key(item.version.as_str()) {
             return Err(PlatformError::invalid("lifetime"));
         }
-        let _ = parse_date(&item.viewed_on, "viewedOn", 2013, max_viewed)?;
+        let _ = parse_date(&item.viewed_on, "viewedOn", 2013, today_report)?;
         let secs = parse_display_seconds(&item.duration)?;
         if let Some((prev, _)) = lifetime_map.insert(item.version.as_str(), (item, secs))
             && prev != item

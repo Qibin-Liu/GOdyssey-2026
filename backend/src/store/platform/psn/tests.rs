@@ -53,6 +53,21 @@ fn apply(profile: &mut ProfileStore, input: Value, step: i64) -> (CheckedV2, Pla
     (result, staged.preview)
 }
 
+#[test]
+fn viewed_date_may_follow_the_recap_year_but_not_the_players_today() {
+    let mut title = row(A4, "游戏甲", "ps4", 20);
+    title["lifetime"][0]["viewedOn"] = json!("2026-12-26");
+    let card = json!({"kind":"psnWrapUp","annual":[{
+        "year":2025,"revision":1,"viewedOn":"2026-12-26",
+        "duration":{"value":"10","unit":"hours"}
+    }]});
+    for data in [title, card] {
+        // 上海区 25 日 23:59 与 26 日 00:00。前者不能提前记录第二天的查阅。
+        assert_eq!(preview(&data, None, 239).err(), Some(PlatformError::invalid("viewedOn")));
+        assert!(preview(&data, None, 240).is_ok());
+    }
+}
+
 fn find<'a>(snapshot: &'a CheckedV2, id: &str) -> &'a Game {
     let full = format!("psn-ver-{id}");
     snapshot.view().sources[0].games.iter().find(|game| game.id == full).unwrap()
