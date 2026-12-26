@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
 import { formatTime } from './model.ts'
 import {
-  platformErrorMessage, platformLabels,
-  type ConnectedSource, type PlatformApplyResponse, type PlatformClient,
+  platformApplyErrorMessage, platformErrorMessage, platformLabels,
+  type ConnectedSource, type PlatformClient,
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
 import { batchPayload, blankImport, editImport, filePayload, manualPayload, positiveId } from './platform-input.ts'
@@ -14,7 +14,7 @@ type Props = {
   manualVersion: string,
   temporary: boolean,
   close: () => void,
-  applied: (result: PlatformApplyResponse, summaryText: string) => void
+  refresh: (message: string) => void
 }
 
 const ALL_PLATFORMS: PlatformKind[] = ['steam', 'psn', 'xbox', 'nintendo']
@@ -27,7 +27,7 @@ function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | '
   ].filter(Boolean).join(' · ')
 }
 
-export function PlatformHub({ client, manualVersion, temporary, close, applied }: Props) {
+export function PlatformHub({ client, manualVersion, temporary, close, refresh }: Props) {
   const [tab, setTab] = useState<PlatformKind>('steam')
   const [sources, setSources] = useState<ConnectedSource[]>([])
   const [keySaved, setKeySaved] = useState<boolean | null>(null)
@@ -153,20 +153,19 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     busyRef.current = true
     setBusy(true)
     setError('')
+    let message: string
     try {
-      const res = await client.apply({
+      await client.apply({
         previewToken: preview.previewToken,
         expectedManualVersion: manualVersion
       })
-      busyRef.current = false
-      const label = `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
-      applied(res, label)
+      message = `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
     } catch (err) {
-      setPreview(undefined)
-      setError(platformErrorMessage(err))
-      busyRef.current = false
-      setBusy(false)
+      message = platformApplyErrorMessage(err)
     }
+    // 一次确认只提交一次。关闭面板前不解锁，下一次预览须使用重读后的手填版本。
+    setPreview(undefined)
+    refresh(message)
   }
 
   async function manageSteamKey(action: 'save' | 'clear') {

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { checkOverview } from './check-annual.mjs'
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
+import { example, platform, sample } from '../tests/manual-data.ts'
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'msedge',
@@ -268,6 +269,83 @@ try {
   const demoText = await page.locator('body').innerText()
   await checkOverview(page)
   assert.doesNotMatch(demoText, /Glass Harbor|Clockwork Orchard|Velvet Lantern/)
+
+  // 6. 复用隔离页的内存宿主。首笔已经写入但回包失败，后续模拟版本冲突、旧票据和成功。
+  await page.goto('about:blank')
+  await page.addInitScript(({ prior, latest, library }) => {
+    const calls = []
+    const probe = window.platformProbe = { calls }
+    const failures = ['unavailable', 'versionConflict', 'stalePreview']
+    let revision = 1, issued = 0
+    function list() { return { ...(revision === 1 ? prior : latest), version: 'v' + revision } }
+    window.__archiveHarness = {
+      async list() {
+        calls.push('manual_list')
+        if (revision === 2) await new Promise(resolve => { probe.release = resolve })
+        return list()
+      },
+      async library() {
+        calls.push('read_library')
+        return revision === 1 ? { status: { state: 'empty', failures: [] }, snapshot: null } : library
+      },
+      platform: {
+        async status() { return { sources: [] } },
+        async preview() {
+          const previewToken = 'p' + (++issued)
+          if (issued === 1) throw { code: 'invalidInput', field: 'monthlySharesSum' }
+          return {
+            previewToken, platform: 'steam', sourceId: 'stub', channelLabel: '合成回顾',
+            games: [], notes: [], warnings: [],
+            summary: { newGames: 1, updatedGames: 0, totalSourceGames: 1, lifetimeGames: 0,
+              periodPlayRows: 1, timeShares: 0, datedUnlocks: 0, undatedUnlocks: 0, manualOverlaps: 0, unchanged: false }
+          }
+        },
+        async apply({ previewToken, expectedManualVersion }) {
+          calls.push([previewToken, expectedManualVersion])
+          const code = failures[revision - 1]
+          revision++
+          if (code) throw { code }
+          return { list: list(), sources: [] }
+        }
+      }
+    }
+  }, {
+    prior: sample([example({ title: '旧年岛', date: '2025-12', minutes: 0 })]),
+    latest: sample([example({ title: '新年岛', minutes: null })], true),
+    library: platform
+  })
+  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
+  await page.getByRole('button', { name: '我的报告', exact: true }).click()
+  const openHub = page.getByRole('button', { name: '平台与导入', exact: true })
+  const calls = () => page.evaluate(() => window.platformProbe.calls)
+  const reads = ['manual_list', 'read_library']
+  const expected = [...reads]
+  await openHub.click()
+  await field('steamReplayFile').setInputFiles(replayFile)
+  assert.match(await error.innerText(), /占比合计超过/)
+  await field('steamReplayFile').setInputFiles(replayFile)
+  await discard.click()
+  assert.deepEqual(await calls(), expected, '预览失败和放弃均留在表单，不提交或重读')
+  const messages = [/未能确认平台写入结果.*核对/, /版本已变化.*核对/, /预览已失效.*核对/, /已写入本机档案/]
+  for (const [i, message] of messages.entries()) {
+    if (i) await openHub.click()
+    await field('steamReplayFile').setInputFiles(replayFile)
+    await confirm.evaluate(el => { el.click(); el.click() })
+    if (!i) {
+      await page.getByText('正在读取本机个人档案…', { exact: true }).waitFor()
+      assert.equal(await modal.count(), 0)
+      assert.equal(await page.getByLabel('报告范围').count(), 0)
+      assert.deepEqual(await calls(), [...expected, ['p3', 'v1'], 'manual_list'])
+      await page.evaluate(() => window.platformProbe.release())
+    }
+    const notice = await page.locator('.record-tools .result').innerText()
+    assert.match(notice, message)
+    assert.doesNotMatch(notice, /保持不变|未作修改/)
+    expected.push(['p' + (i + 3), 'v' + (i + 1)], ...reads)
+    assert.deepEqual(await calls(), expected, '仅一次提交，顺序重读，并使用新票据和最新手填版本')
+    assert.equal(await page.getByLabel('报告范围').inputValue(), '2026')
+    assert.match(await page.locator('.personal .numbers').innerText(), /3\s*小时/)
+  }
   assert.deepEqual(errors, [])
   console.log('PASS: headless offline 4-platform hub preview, cancel, xlsx filter, apply, career & demo isolation.')
 } finally {

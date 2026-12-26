@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import { buildSyntheticXlsx, parseDurationText, parseGameplayOnlineXlsx, XlsxError } from '../src/manual/xlsx-gameplay.ts'
-import { parseOfflineTextPayload, platformErrorMessage, replayShareLine } from '../src/manual/platform.ts'
+import { parseOfflineTextPayload, platformApplyErrorMessage, platformErrorMessage, replayShareLine } from '../src/manual/platform.ts'
 import { personalReport } from '../src/manual/report.ts'
 import type { Library, ManualList } from '../src/manual/model.ts'
 
@@ -68,6 +68,19 @@ describe('PSN 官方导出 .xlsx 零依赖内存解析器', () => {
 })
 
 describe('四平台离线文本转换与错误脱敏提示', () => {
+  it('提交结果不明不保证未写入，冲突和过期要求重新核对，不回显内部错误', () => {
+    for (const failure of [{ code: 'unavailable' }, new Error('internal-test-only'), null, 'internal-test-only']) {
+      const message = platformApplyErrorMessage(failure)
+      assert.match(message, /未能确认平台写入结果.*先核对.*避免重复提交/)
+      assert.doesNotMatch(message, /保持不变|未作修改|internal-test-only/)
+    }
+    assert.match(platformApplyErrorMessage({ code: 'versionConflict' }), /版本已变化.*核对.*重新生成预览/)
+    assert.match(platformApplyErrorMessage({ code: 'stalePreview' }), /预览已失效.*核对.*重新生成预览/)
+    assert.match(platformApplyErrorMessage({ code: 'conflictingHistory' }), /同期记录冲突.*核对/)
+    assert.match(platformApplyErrorMessage({ code: 'forbidden' }), /无权修改/)
+    assert.match(platformErrorMessage(new Error('预览字段缺少年份')), /缺少年份/)
+  })
+
   it('手录 Replay 时尊重百分号，并支持旧版的小数比例', () => {
     for (const [text, fraction] of [['1%', .01], ['1 ％', .01], ['0.5%', .005], ['0.01', .01],
       ['1', 1], ['0%', 0], ['60', .6], ['100%', 1]] as const) {

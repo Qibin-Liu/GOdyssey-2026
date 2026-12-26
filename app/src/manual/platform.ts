@@ -175,6 +175,23 @@ export const platformLabels: Record<PlatformKind, string> = {
   nintendo: 'Switch / Switch 2'
 }
 
+// 提交后可能已经落盘，不能用预览阶段的失败文案推断写入结果。
+export function platformApplyErrorMessage(error: unknown) {
+  switch (commandError(error)) {
+    case 'versionConflict':
+      return '手填记录版本已变化。请核对当前记录，再重新生成预览。'
+    case 'stalePreview':
+      return '平台预览已失效。请核对当前记录，再重新生成预览。'
+    case 'conflictingHistory':
+      return '导入内容与同期记录冲突。请核对当前记录和导入范围。'
+    case 'forbidden':
+    case 'unbound':
+      return platformErrorMessage(error)
+    default:
+      return '未能确认平台写入结果。请先核对当前记录，避免重复提交。'
+  }
+}
+
 export function platformErrorMessage(error: unknown): string {
   const code = commandError(error)
   const obj = error && typeof error === 'object' ? (error as Record<string, unknown>) : {}
@@ -207,7 +224,7 @@ export function platformErrorMessage(error: unknown): string {
     case 'unbound':
       return '当前窗口无权修改此档案，请重新打开「我的报告」。'
     default:
-      return error instanceof Error && error.message ? error.message : '未能完成平台预览或写入，原档案保持不变。'
+      return error instanceof Error && error.message ? error.message : '未能完成本次操作，请核对输入和平台状态。'
   }
 }
 

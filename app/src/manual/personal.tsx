@@ -166,7 +166,12 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
       if (sequence.current !== id) return
       const next = await readHealth(client)
       if (sequence.current !== id) return
-      if (blocked(next)) { discard(); setHealth(next); return }
+      if (blocked(next)) {
+        discard()
+        setHealth(next)
+        if (message) setIssue({ message: message + '已暂停提交，暂不展示原有记录。' })
+        return
+      }
       setHealth(next)
       setData(value)
       if (message) setNotice(message)
@@ -376,9 +381,9 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     {reader.controls}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}
-      applied={(_result, summaryMsg) => {
+      refresh={message => {
         setPlatformOpen(false)
-        void reload(false, summaryMsg)
+        void reload(false, message)
       }} />}
     {panel && <Dialog key={panel.kind} title={review ? '核对重叠记录' : panelTitle(panel, view)} busy={busy} close={close}>
       {panel.kind !== 'edit' && respond}
