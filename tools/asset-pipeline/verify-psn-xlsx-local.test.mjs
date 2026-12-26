@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSyntheticXlsx } from '../../app/src/manual/xlsx-gameplay.ts';
+import { sanitizeVerifyError } from '../verify-psn-xlsx-local.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const cliPath = resolve(here, '..', 'verify-psn-xlsx-local.mjs');
@@ -57,6 +58,40 @@ function assertStrictlyRedacted(res, forbiddenMarkers) {
     );
   }
 }
+
+test('uses only approved status codes and static hints for the PSN preflight', () => {
+  const unsafe = { name: 'XlsxError', code: 'PRIVATE_CELL_VALUE', message: 'SECRET_TITLE_ALPHA' };
+  assert.deepEqual(sanitizeVerifyError(unsafe), { status: 'error', code: 'UNKNOWN_XLSX_ERROR', message: '工作簿结构校验未通过。' });
+  for (const code of ['AMBIGUOUS_WORKSHEET', 'INVALID_GAMEPLAY_CELL', 'FORBIDDEN_SECTION', 'DURATION_UNIT_REQUIRED',
+    'DUPLICATE_GAMEPLAY_SHEET', 'DUPLICATE_COLUMN', 'DUPLICATE_CELL', 'DUPLICATE_ROW', 'EMPTY_GAMEPLAY']) {
+    const result = sanitizeVerifyError({ ...unsafe, code });
+    assert.equal(result.code, code);
+    assert.doesNotMatch(result.message, /结构校验未通过|SECRET_TITLE_ALPHA/);
+  }
+});
+
+test('mixed columns and ambiguous playtime stop before reporting any user facts', async t => {
+  const dir = makeScratchDir(t);
+  for (const [code, name, extra, units, hint] of [
+    ['FORBIDDEN_SECTION', 'sheet', ['Order ID'], '00:05:00', /交易/],
+    ['DURATION_UNIT_REQUIRED', 'units', [], '53871', /单位/],
+  ]) {
+    const input = join(dir, name + '.xlsx');
+    const bytes = await buildSyntheticXlsx([{ name: 'Gameplay Online', rows: [
+      ['Name', 'Date Of Play', 'Session Duration', ...extra],
+      ['SECRET_TITLE_ALPHA', '2026-01-03', units, ...(extra.length ? ['ORD_999888'] : [])]
+    ] }]);
+    writeFileSync(input, bytes);
+    const result = runVerifier(['--file', input, '--json']);
+    assert.equal(result.status, 1);
+    assertStrictlyRedacted(result, ['SECRET_TITLE_ALPHA', 'ORD_999888', '2026-01-03', units, input]);
+    const data = JSON.parse(result.stdout);
+    assert.deepEqual(Object.keys(data).sort(), ['code', 'message', 'status']);
+    assert.equal(data.code, code);
+    assert.match(data.message, hint);
+    assert.deepEqual(readFileSync(input), Buffer.from(bytes));
+  }
+});
 
 test('verifies multi-sheet PSN .xlsx with exact stats while redacting SECRET_TITLE_ALPHA, ORD_999888, timestamps, and paths', async t => {
   const dir = makeScratchDir(t);

@@ -36,6 +36,17 @@ const STATIC_ERROR_MESSAGES = Object.freeze({
   INVALID_DURATION: 'Gameplay Online 包含无法识别或超出安全范围的会话时长字段。',
   MISSING_GAMEPLAY_ONLINE_SHEET: '未在工作簿中找到 Gameplay Online 工作表。',
   MISSING_WORKSHEET_REL: 'Gameplay Online 工作表关系映射缺失。',
+  AMBIGUOUS_WORKSHEET: 'Gameplay Online 工作表映射有冲突，请核对官方原表。',
+  DUPLICATE_GAMEPLAY_SHEET: '发现多张 Gameplay Online 表，请只保留要核对的一张。',
+  DUPLICATE_COLUMN: '游玩表有重复表头，请先核对列的含义。',
+  DUPLICATE_DURATION: '同一行有多个时长读数，请先核对单位。',
+  DUPLICATE_ROW: '游玩表行号重复，请核对原表。',
+  DUPLICATE_CELL: '游玩表有重复单元格，请核对原表。',
+  DURATION_UNIT_REQUIRED: '部分时长的单位不明确。请在桌面版核对单位，或只保留日期。',
+  EMPTY_GAMEPLAY: '没有可核对的游玩记录。',
+  GAMEPLAY_MAX_ROWS_EXCEEDED: '游玩记录超过本机核对上限。',
+  FORBIDDEN_SECTION: '游玩表混有交易或 Stars 栏目，请只使用独立的游玩表。',
+  INVALID_GAMEPLAY_CELL: '游玩字段包含公式、错误或不支持的单元格类型，请核对原表。',
   MISSING_HEADER_ROW: 'Gameplay Online 前 10 行未找到有效表头。',
   MISSING_REQUIRED_COLUMNS: 'Gameplay Online 缺少必需列（Name、Date Of Play、Session Duration）。',
   INCOMPLETE_ROW: 'Gameplay Online 存在缺少必填字段的不完整数据行。',
@@ -199,9 +210,10 @@ export function sanitizeVerifyError(err) {
   } else if (err && typeof err === 'object' && err.name === 'XlsxError' && typeof err.code === 'string') {
     rawCode = err.code;
   }
-  const code =
-    typeof rawCode === 'string' && /^[A-Z0-9_]{2,64}$/.test(rawCode) ? rawCode : 'UNKNOWN_XLSX_ERROR';
-  const message = STATIC_ERROR_MESSAGES[code] ?? STATIC_ERROR_MESSAGES.UNKNOWN_XLSX_ERROR;
+  // 错误码也必须来自固定表，不能因大写字符串看起来像状态码就输出原值。
+  const code = typeof rawCode === 'string' && Object.hasOwn(STATIC_ERROR_MESSAGES, rawCode)
+    ? rawCode : 'UNKNOWN_XLSX_ERROR';
+  const message = STATIC_ERROR_MESSAGES[code];
   return {
     status: 'error',
     code,
