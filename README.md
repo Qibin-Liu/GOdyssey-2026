@@ -6,9 +6,11 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **网页路线**　[Cloudflare 分享与朋友自助生成](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。只读合成版已通过本机 HTTPS 模拟，尚未上线。个人档案和凭据仍留在本机。
 
-**2026 全年体验版 · Encore**　[Windows x64 程序](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Encore.zip) · [浏览器只读预览](app/preview/index.html) · [上一版 Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。这些是本机构建产物。分享请用原始 ZIP，保留旧版体验目录。
+**2026 全年体验版 · Encore R2**　[Windows x64 程序](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Encore-R2.zip) · [浏览器只读预览](app/preview/index.html)。分享请用原始 ZIP，完整解压到新的可写目录，保留空的 `GOdyssey-Data`。这是本机的候选包，异机原生双击仍待验收。
 
-对比时可以在十月看红穗落水、在十二月连续敲两次十二点。个人报告的空档案可直接手填或导入。平台表单里的示例不会变成个人记录，无法去重的活跃天数按来源分列。详见[本轮交付记录](docs/WINDOWS_DELIVERY.md)。上一版的[29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4)和[全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)仍可回看。
+**和前两版对照**　[Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。R2 在 1280×720 可直接看到导入表单的占比示例和操作按钮。平台提交后重新读取本机档案。若确认回包丢失，会提示先核对结果。「撤销上次手填」只影响手填操作。各版体验目录互相独立，请勿覆盖。
+
+对比时可以在十月看红穗落水、在十二月连续敲两次十二点。个人报告的空档案可直接手填或导入。平台表单里的示例不会变成个人记录，无法去重的活跃天数按来源分列。详见[本轮交付记录](docs/WINDOWS_DELIVERY.md)。也可回看[29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4)和[全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
 
 右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。 可查看[曲目、舞台与验收说明](docs/creative/2026-midnight.md)。
 
