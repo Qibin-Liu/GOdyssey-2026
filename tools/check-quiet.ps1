@@ -1,7 +1,7 @@
 ﻿#requires -Version 7.5
-# 在本机使用合成数据。无桌面宿主、无用户浏览器、无安装或联网回退。
+# 在本机使用合成数据。无原生窗口、无用户浏览器、无安装或联网回退。
 [CmdletBinding()]
-param([switch] $UI, [switch] $Backend, [switch] $ReleaseUI)
+param([switch] $UI, [switch] $Backend, [switch] $ReleaseUI, [switch] $Journey)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -17,6 +17,7 @@ function Invoke-QuietBrowserChecks {
     $scratch = Join-Path $work 'app'
     $suites = @()
     if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'platforms', 'a11y' }
+    if ($Journey) { $suites += 'journey' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
     $null = New-Item -ItemType Directory -Path $work
@@ -32,9 +33,24 @@ function Invoke-QuietBrowserChecks {
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
+        if ($Journey) {
+            # 独立的开发测试例程，自建和销毁临时档案，只允许合成 IPC。不要复制应用或个人档案。
+            $driver = 'target/debug/examples/synthetic_journey.exe'
+            $built = @(cargo build --frozen --quiet --jobs 2 -p godyssey-desktop --example synthetic_journey --message-format=json-render-diagnostics |
+                ConvertFrom-Json | Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'synthetic_journey' -and $_.executable })
+            # Cargo 通常把带散列名的产物硬链接为 .exe。只复制该次构建明确返回的可执行文件。
+            if ($built.Count -ne 1) { throw '合成驱动构建结果不唯一。' }
+            $artifact = Get-Item -LiteralPath $built[0].executable
+            if ($artifact.FullName -ne [IO.Path]::GetFullPath((Join-Path $root $driver)) -or
+                ($artifact.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '合成驱动输出路径异常。' }
+            $copy = Join-Path $work $driver
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $copy))
+            [IO.File]::Copy($artifact.FullName, $copy)
+        }
+        if ($Journey -or $ReleaseUI) { $files += 'app/src-tauri/tauri.conf.json' }
         if ($ReleaseUI) {
             # 只复制刚构建的主程序用于比对，不启动它，也不访问同目录下任何数据。
-            $files += 'app/src-tauri/target/release/godyssey-demo.exe', 'app/src-tauri/tauri.conf.json'
+            $files += 'app/src-tauri/target/release/godyssey-demo.exe'
         }
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
@@ -90,6 +106,6 @@ try {
         node --test --test-concurrency=2 'tests/*.test.ts'
     } finally { Pop-Location }
     if ($Backend) { cargo test --workspace --frozen --quiet --jobs 2 -- --test-threads=2 }
-    if ($UI -or $ReleaseUI) { Invoke-QuietBrowserChecks }
-    Write-Output "后台检查通过。无头界面 $($UI.IsPresent)，Rust $($Backend.IsPresent)，发行版前端 $($ReleaseUI.IsPresent)。未启动原生窗口。"
+    if ($UI -or $ReleaseUI -or $Journey) { Invoke-QuietBrowserChecks }
+    Write-Output "后台检查通过。无头界面 $($UI.IsPresent)，Rust $($Backend.IsPresent)，合成档案联调 $($Journey.IsPresent)，发行版前端 $($ReleaseUI.IsPresent)。未启动原生窗口。"
 } finally { Pop-Location }

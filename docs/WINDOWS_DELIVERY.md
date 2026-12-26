@@ -75,7 +75,7 @@ try {
 ```powershell
 git status --short --branch
 git lfs status
-./tools/check-quiet.ps1 -Backend -UI
+./tools/check-quiet.ps1 -Backend -UI -Journey
 if (-not $?) { throw '静默回归失败' }
 $stage = Join-Path (Resolve-Path ./app) ('.checks/Stage-' + [guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $stage) { throw '输出位置已占用' }
@@ -85,6 +85,10 @@ if ($LASTEXITCODE -ne 0) { throw '组装失败' }
 if (-not $?) { throw '发行版前端检查失败' }
 Get-FileHash -LiteralPath (Join-Path $stage 'GOdyssey.exe') -Algorithm SHA256
 ```
+
+[合成档案联调](../app/scripts/check-journey.mjs)也可单独运行 `./tools/check-quiet.ps1 -Journey`。无头 Edge 使用桌面前端和随包 CSP，通过标准输入输出调用[开发测试驱动](../backend/desktop/examples/synthetic_journey.rs)。Tauri 使用模拟运行时，命令、SQLite 写入、预览与恢复都走实际实现。测试驱动仅在新建的临时目录内操作，禁用平台网络和凭据接口，关停时清理。不得向该驱动提供真实输入，也不要把驱动放入发行目录。
+
+该联调从空白个人档案开始，录入未知时长与零分钟，固定手填副本，再新增跨年手填。PSN 合成表使用同一 UTC 日的两行数据，在上海时区分属两年。依次核对放弃预览、重叠提示、四个来源、提交成功却丢失应答、整库恢复、回退、单步撤销及两次关闭重开。每次改变手填库都比较既有平台快照，返回演示后检查全年数据隔离。
 
 [发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、50 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
 
