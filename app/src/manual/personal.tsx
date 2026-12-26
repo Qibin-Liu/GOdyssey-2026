@@ -55,7 +55,7 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
         {fromPlatform && <>
           <button type="button" class="secondary" onClick={fromPlatform} disabled={busy}
             aria-haspopup="dialog" aria-describedby="first-import">平台与导入<Icon name="next" /></button>
-          <p id="first-import">{temporary ? '预览平台资料，确认后导入。' : '免 Key 回顾、PSN 表格、Xbox 与 Switch 记录。'}</p>
+          <p id="first-import">{temporary ? '预览平台资料，确认后导入。' : '免 Key 回顾、PSN 表格，或粘贴主机记录。'}</p>
         </>}
       </div>
       <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'

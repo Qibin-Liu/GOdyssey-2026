@@ -13,13 +13,14 @@ const links: Record<OfficialTarget, string> = {
 
 type PanelProps = {
   targets: OfficialTarget[], open?: (target: OfficialTarget) => void, hint: string,
-  login?: () => void, verified?: boolean
+  login?: () => void, verified?: boolean, assist?: () => void
 }
 
-export function OfficialLinks({ targets, open, hint, login, verified }: PanelProps) {
-  if (!open && !login) return <p class="subtle">{hint}</p>
+export function OfficialLinks({ targets, open, hint, login, verified, assist }: PanelProps) {
+  if (!open && !login && !assist) return <p class="subtle">{hint}</p>
   return <div class="official-links">
-    <div role="group" aria-label="在系统浏览器打开官网">
+    <div role="group" aria-label={assist ? '本机识别与官网入口' : '在系统浏览器打开官网'}>
+      {assist && <button type="button" class="official-login" data-assist onClick={assist}>粘贴官方记录</button>}
       {login && <button type="button" class="official-login" onClick={login}>
         {verified ? '换个 Steam 账号' : '用 Steam 登录'}<span aria-hidden="true">↗</span>
       </button>}

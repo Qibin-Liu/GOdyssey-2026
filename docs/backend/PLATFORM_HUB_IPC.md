@@ -1,5 +1,7 @@
 # 四平台导入与本机报告的桌面 IPC
 
+**Assist 文字候选**　[字段筛选](../../app/src/manual/readout-fields.ts)、[表单映射](../../app/src/manual/readout.ts)与[界面核对](../../app/src/manual/readout-panel.tsx)只在前端内存运行。三平台各保留原有确认与提交协议，未新增 IPC、网络权限或通用文件入口。识别与替换草稿不请求宿主，用户主动预览后才发送标准化的表单字段。示例见[文字录入](../platforms/ASSIST.md)。
+
 2026-12-26 · Windows 个人桌面版源码索引。主窗口把 JSON 对象直接交给命令，字段用 camelCase。以[前端调用](../../app/src/desktop.tsx)、[请求和回包类型](../../app/src/manual/platform.ts)、[桌面宿主](../../backend/desktop/src/platform.rs)及[归一化和提交逻辑](../../backend/src/store/platform/mod.rs)为准。[platform_import.v1.schema.json](../contracts/platform_import.v1.schema.json) 是设计阶段的归一化契约，不能用来校验本轮 IPC 请求。本文描述源码能力，不代表旧安装包已经更新或真人联机验收通过。
 
 ## 主窗口的 15 条命令

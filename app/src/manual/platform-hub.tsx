@@ -17,6 +17,8 @@ import { combinedLabel, combinedSwitch } from './switch-reading.ts'
 import { coverageHint, psnCoverage } from './psn-career.ts'
 import { gameplayIssue, type GameplayIssue, type PsnData } from './psn-review.ts'
 import { GameplayCheck } from './psn-review.tsx'
+import { ReadoutPanel } from './readout-panel.tsx'
+import type { Suggestion } from './readout.ts'
 
 type Props = {
   client: PlatformClient,
@@ -72,6 +74,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   const firstAction = useRef<HTMLButtonElement>(null)
 
   const [draft, setDraft] = useState(blankImport)
+  const [assisting, setAssisting] = useState(false)
   const combined = draft.nswDevice === combinedSwitch
   const hasDeviceFacts = [draft.nswMinutes, draft.nswDates, draft.nswDailyDate, draft.nswDailyMins].some(s => s.trim())
   const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>(startAt === 'psn' ? 'wrapup' : 'xlsx')
@@ -158,6 +161,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   }
 
   function resetInput() {
+    setAssisting(false)
     setDraft(blankImport)
     setPsnSheet(undefined)
     setPsnChoice(undefined)
@@ -167,6 +171,31 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
     setNotice('')
     setPreviewPage(0)
     setPreviewFilter('')
+  }
+
+  function assist() {
+    if (busyRef.current) return
+    setError('')
+    setNotice('')
+    setAssisting(true)
+  }
+
+  function exitAssistant(suggestion?: Suggestion) {
+    if (busyRef.current) return
+    if (suggestion) {
+      resetInput()
+      setDraft(suggestion.draft)
+      if (tab === 'psn') setPsnMode('wrapup')
+    } else setAssisting(false)
+    requestAnimationFrame(() => {
+      if (!mounted.current) return
+      const selector = suggestion ? '[name="' + suggestion.focus + '"]' : '[data-assist]'
+      const el = document.querySelector<HTMLElement>('.platform-hub ' + selector)
+      const details = el?.closest('details')
+      if (details) details.open = true
+      el?.focus()
+      el?.scrollIntoView({ block: 'nearest' })
+    })
   }
 
   function clearSteamRequest() {
@@ -436,7 +465,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   const pageCount = Math.ceil(matches.length / pageSize)
   const range = matches.slice(previewPage * pageSize, (previewPage + 1) * pageSize)
   return <Dialog title={preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
-    busy={busy} close={() => { if (!busy) close() }}>
+    busy={busy} close={() => { if (!busy) assisting ? exitAssistant() : close() }}>
     {connection.pending ? <ConnectionProgress {...connection} /> : preview ? <div class="platform-preview-pane">
       <p class="subtle">
         <strong>{preview.channelLabel}</strong>{!preview.sourceId.endsWith('-local-1') && ' · ' + preview.sourceId}。
@@ -648,7 +677,10 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         </>}
       </div>}
 
-      {tab === 'psn' && <div class="platform-section" inert={busy}>
+      {assisting && tab !== 'steam' && <ReadoutPanel key={tab} tab={tab} cards={cards}
+        dirty={Boolean(psnSheet || psnChoice || review || (Object.keys(draft) as Array<keyof typeof draft>).some(k => draft[k] !== blankImport[k]))}
+        back={() => exitAssistant()} fill={exitAssistant} />}
+      {!assisting && tab === 'psn' && <div class="platform-section" inert={busy}>
         <div class="precision" role="group" aria-label="PSN 接入方式">
           <button type="button" aria-pressed={psnMode === 'xlsx'} disabled={busy} onClick={() => switchMode('xlsx')}>
             官方个人导出 Excel（Gameplay Online）
@@ -658,7 +690,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           </button>
         </div>
         {psnMode === 'xlsx' ? <>
-          <OfficialLinks open={open} targets={['psnAccount', 'psnExport', 'psnWrap']}
+          <OfficialLinks open={open} assist={assist} targets={['psnAccount', 'psnExport', 'psnWrap']}
             hint="已有港服 Excel 可直接选择。新副本需在索尼账号申请，可能等待 7 天。仅读取 Gameplay Online，跳过交易和 Stars。" />
           <div class="fields">
             <label class="wide">选择 PSN 官方导出文件（`.xlsx` / `.csv` / `.json`）
@@ -685,7 +717,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
             </button>}
           </div>
         </> : <>
-          <OfficialLinks open={open} targets={['psnWrap', 'psnAccount']}
+          <OfficialLinks open={open} assist={assist} targets={['psnWrap', 'psnAccount']}
             hint="请在 2027-01-08 活动结束前核对 2026 回顾。年度卡独立保存，不拆为单作或月份。也可单独填作品和奖杯。" />
           <PsnCards cards={cards} revise={card => {
             setDraft({ ...blankImport, psnWrapYear: String(card.year), psnWrapRev: String(card.revision + 1) })
@@ -753,8 +785,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         </>}
       </div>}
 
-      {tab === 'xbox' && <div class="platform-section" inert={busy}>
-        <OfficialLinks open={open} targets={['xboxAccount', 'xboxStats', 'xboxPlayHistory', 'xboxPrivacy']}
+      {!assisting && tab === 'xbox' && <div class="platform-section" inert={busy}>
+        <OfficialLinks open={open} assist={assist} targets={['xboxAccount', 'xboxStats', 'xboxPlayHistory', 'xboxPrivacy']}
           hint="在 Xbox 电脑应用的「我的库 → 游玩历史」找作品，进入成就页核对统计。官网登录不会回传记录。隐私面板的接收日期不能当成游玩日。" />
         <div class="fields">
           <label class="wide">选兼容的 Xbox 记录（JSON / CSV / TXT，选填，勿选隐私整包）
@@ -785,8 +817,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         </div>
       </div>}
 
-      {tab === 'nintendo' && <div class="platform-section" inert={busy}>
-        <OfficialLinks open={open} targets={['nintendoAccount', 'nintendoActivity', 'nintendoActivityJp']}
+      {!assisting && tab === 'nintendo' && <div class="platform-section" inert={busy}>
+        <OfficialLinks open={open} assist={assist} targets={['nintendoAccount', 'nintendoActivity', 'nintendoActivityJp']}
           hint="在支持的地区，用 Nintendo Store 手机应用查看游玩记录和最近一周的明细。也可在主机 HOME → 头像 → 个人档案核对约数。官网登录不会回传记录。" />
         <SwitchCards cards={switchCards} revise={card => {
           resetInput()
