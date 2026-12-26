@@ -6,15 +6,17 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **网页路线**　[Cloudflare 分享与朋友自助生成](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。只读合成版已通过本机 HTTPS 模拟，尚未上线。个人档案和凭据仍留在本机。
 
-**2026 个人报告版 · Assist**　[Windows x64 程序](app/.checks/Play-Assist/GOdyssey-2026-Assist/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Assist.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html)。分享原始 ZIP，解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移。请勿用旧版打开已由新版写入的目录。实际账号和异机双击待本人验证。
+**2026 声画联调版 · Resonance**　[Windows x64 程序](app/.checks/Play-Resonance/GOdyssey-2026-Resonance/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Resonance.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html)。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
 **首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，在官网完成 Steam Guard 后再独立选择读取范围。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 可在「平台与导入」主动选择资料或「粘贴官方记录」，先核对候选与预览，再确认保存。官网登录不会自动回传这三家的游戏记录。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)和[授权复核与识别示例](docs/platforms/ASSIST.md)。
 
-**历史版本**　[Connect](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [Connect 便携包](app/.checks/GOdyssey-2026-Connect.zip) · [Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
+**历史版本**　[Assist](app/.checks/Play-Assist/GOdyssey-2026-Assist/GOdyssey.exe) · [Assist 便携包](app/.checks/GOdyssey-2026-Assist.zip) · [Connect](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [Connect 便携包](app/.checks/GOdyssey-2026-Connect.zip) · [Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
 
-对比时可以在十月看红穗落水、在十二月连续敲两次十二点。个人报告的空档案可直接手填或导入。平台表单里的示例不会变成个人记录，无法去重的活跃天数按来源分列。详见[本轮交付记录](docs/WINDOWS_DELIVERY.md)。也可回看[29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4)和[全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
+**看十二个月的动作**　[全年声画回放](app/.checks/resonance-film/year/film01/GOdyssey-12-months.mp4) · [29 秒拼刀与钟琴试听](app/.checks/resonance-film/film02/GOdyssey-resonance.mp4) · [逐月操作和节奏](docs/creative/2026-resonance.md)。回放使用应用画面和离线混音，演示数据均为合成。配乐可听[全年串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
 
-右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。 可查看[曲目、舞台与验收说明](docs/creative/2026-midnight.md)。
+右上角音符控制配乐，扬声器控制穿门、翻页和画内触点。默认静音。开启动效，进入十月点「水下拼刀」，看双刃交锋、红穗落水。十二月按顺序点盘沿小食，钟琴按 F 大调上行，十二点看烟花。换画境时玩家记录保持不变。
+
+**导入与排查**　PSN 官方 Excel 的 `Gameplay Online` 表名带一对英文双引号也可识别。时长单位未注明时可选「不确定的行只记日期」。桌面版按 **F8** 打开[本地诊断](docs/LOCAL_DIAGNOSTICS.md)，查看最近事件、暂停或清空。默认仅在本机保留最多四份日志，合计不超过 512 KiB。详见[交付记录和校验值](docs/WINDOWS_DELIVERY.md)。
 
 沉浸版从一月开场。悬停胶片或按左右键选月，对应的石刻会亮起。把鼠标移入石门，雾散开后能看清月景。移开会复雾，单击门心即可进入，无需等雾散完。按 Esc 回到刚才选中的月份。也可以直接点胶片，典藏版沿用胶片转场。「年度足迹」可按作品跳转，「连续回顾」可从头看完十二章。个人报告只显示有记录的月份。
 
@@ -93,15 +95,15 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认验证合成契约、平台样例、前端类型和单测（含 32 组对抗证据与时区边界向量）。加 `-UI` 在独立临时目录串行验证 **7 套**无头、断网、静音的 Edge 界面，覆盖演示、手填、月报、备份、四平台预览导入（含离线 `.html`/`.xlsx`/批量粘贴）、十二个月景切换与 72 组触点布局，以及全站 WCAG 2.2 AA 对比度与 ARIA 无障碍巡检。加 `-Backend` 跑本机 Rust 测试，限制为两个构建任务和两个测试线程。可组合使用。无需切换桌面、关闭浏览器或停止工作。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认检查合成契约、平台样例、前端类型和单测。加 `-UI` 串行验证 **11 套**无头、断网、静音的 Edge 界面，覆盖演示、穿门、手填、月报、备份、全年触点、音乐、音效响应、四平台导入、连接和无障碍。加 `-Backend` 跑本机 Rust 测试，限两个构建任务和两个测试线程。加 `-Journey` 用合成档案串起页面、宿主、SQLite、重开与 F8 日志。可组合使用。
 
-构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 50 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)。
+构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 51 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)。
 
 此入口不启动桌面程序，不连接个人账号。真正的 WebView2 与系统窗口交互另在隔离系统会话、独立机器或用户同意的空档验证。[原生脚本](docs/frontend/README.md)默认拒绝直接启动，未运行的项目保持待验。
 
 ## 发行前最终验收与操作边界
 
 1. **四平台本机核验**　在「我的报告 → 平台与导入」生成预览。Steam 个人版的「只读拉取并预览」会使用 Key。确认范围与重叠后再点击「确认写入本机档案」。真实账号请求和个人文件读取仅由玩家本人在本机主动执行，见[首轮核验卡](docs/platforms/FIRST_CHECK.md)。
-2. **月报、2K 舞台与声画分工**　桌面与只读预览已内嵌 24 项正式 2K 月景与缩略图，固定同一份月报切换 12 个 Topic 并恢复本月默认，故事、主角和数据保持一致，必要时可点右上角「切回演示」。跨年前普通版月页维持静音，十月 `v07` 清锋完整多轨拼刀声画在独立 `GOdyssey-Experience.exe` 验收。
+2. **月报、2K 舞台与声画分工**　桌面与只读预览使用同一份 31 项正式媒体清单。固定一份月报，切换 12 个 Topic 并恢复本月默认，核对玩家故事、主角和统计保持一致。普通版已包含十月清锋底板、雨景、配乐、雨声与三段触点声。动效可跳过，配乐和触点音效分别开启。
 3. **版本管理与净机白名单**　本地 Git 和 LFS 已初始化，候选包移交前须通过 [`./tools/check-release-bundle.ps1`](tools/check-release-bundle.ps1) 的 12 项净机白名单离线体检（拦截 `.sqlite3*`、`profiles/`、凭据密钥、LFS 指针、原片与审阅试演残留，核验 `150 MiB` 媒体预算）。每个里程碑核对工作区、暂存内容与 LFS 状态后再按模块提交。
 4. **异机物理双击终验（待签收）**　按 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md) 在另一台无 Node / Rust / Python / Key 的纯净 Windows 10/11 设备上实跑 10 分钟双击清单（首次演示 594 小时、全年胶片与窄窗、手填未知时长与备份回退、四平台预览放弃与确认入库、断网离线回放）。未完成真机实跑签收前，保持待终验状态。
