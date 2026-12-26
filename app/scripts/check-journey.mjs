@@ -683,6 +683,91 @@ try {
   assert.doesNotMatch(await text(), /合成灯塔/)
   assert.deepEqual(errors, [])
   console.log('Steam 合成身份与固定传输 → 正式直连 IPC → SQLite。单作放弃、150 分钟生涯、重复、单作成就、全库 42 款、40+1 成就、跨月与三次重开通过。')
+
+  // 首次从 PSN 文件开始，随后在同一档案读 Steam 单作。没有前置手填或演示记录。
+  await page.goto('about:blank')
+  await host.close()
+  host = syntheticHost()
+  const start = calls.length
+  const fourth = await buildSyntheticXlsx([
+    { name: 'Summary', rows: [['忽略封面']] },
+    { name: 'Transaction Detail', rows: [['Name', 'Amount'], ['忽略交易', '199']] },
+    { name: 'Stars', rows: [['Name', 'Points'], ['忽略积分', '300']] },
+    { name: 'Gameplay Online', rows: [['Name', 'Date Of Play', 'Session Duration'],
+      ['合成月台', '2025-12-09', '00:30:00'], ['合成车票', '2026-01-13', '90']] }
+  ])
+  const shownTime = async () => (await page.locator('.period-time .duration').innerText()).replace(/\s/g, '')
+  async function discardAndClose() {
+    await click('放弃预览', dialog)
+    await dialog.getByText('关闭', { exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal((await host.read('platform_status')).hasStagedPreview, false)
+  }
+  async function previewFourth(unit) {
+    await click('平台与导入')
+    await click('PSN', dialog)
+    await field('psnXlsxFile').setInputFiles({ name: 'fourth.synthetic.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(fourth) })
+    await field('numericUnit').waitFor()
+    assert.equal(await field('numericUnit').inputValue(), '')
+    if (unit) {
+      await field('numericUnit').selectOption(unit)
+      await click('按所选单位预览', dialog)
+    } else await click('不确定的行只记日期', dialog)
+    await button('放弃预览', dialog).waitFor()
+    assert.doesNotMatch(await dialog.innerText(), /忽略封面|忽略交易|忽略积分/)
+  }
+  await enter()
+  await previewFourth()
+  await discardAndClose()
+  await enter(true)
+  assert.equal(await snapshot(), null)
+  assert.equal((await host.read('platform_status')).hasStagedPreview, false)
+  await previewFourth()
+  await commit()
+  await enter(true)
+  const firstPsn = await snapshot()
+  assert.doesNotMatch(JSON.stringify(firstPsn), /忽略封面|忽略交易|忽略积分|fourth\.synthetic/)
+  assert.equal(firstPsn.sources[0].games.length, 2)
+  assert.equal(await range.inputValue(), '2026')
+  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.equal(await button('Steam 官方直连').count(), 0)
+  assert.equal(calls.slice(start).some(cmd => cmd.startsWith('platform_steam')), false)
+  await connectSteam(false)
+  await readSteam()
+  await discardAndClose()
+  assert.deepEqual(await snapshot(), firstPsn)
+  await connectSteam(false)
+  await readSteam()
+  await commit()
+  await enter(true)
+  const paired = await snapshot()
+  assert.deepEqual(paired.sources.find(s => s.platform === 'psn'), firstPsn.sources[0])
+  const steamOnly = paired.sources.find(s => s.platform === 'steam')
+  assert.equal(steamOnly.games[0].lifetimeSeconds, 9000)
+  assert.equal(await page.locator('.period-time').count(), 0)
+  await range.selectOption('all')
+  assert.equal(await shownTime(), '3小时')
+  // 事后确认模拟表中的 90 是分钟。重选相同工作簿只补未知值，不能翻倍或挤掉 Steam。
+  await previewFourth('minutes')
+  await commit()
+  await enter(true)
+  const finalPair = await snapshot()
+  assert.equal(finalPair.sources.length, 2)
+  assert.deepEqual(finalPair.sources.find(s => s.platform === 'steam'), steamOnly)
+  assert.doesNotMatch(JSON.stringify(finalPair), new RegExp(sampleId + '|' + sampleKey, 'i'))
+  for (const [period, expected] of [['2025', '30分钟'], ['2026', '1小时30分钟'], ['all', '4小时30分钟']]) {
+    await range.selectOption(period)
+    assert.equal(await shownTime(), expected)
+  }
+  await previewFourth('minutes')
+  await button('确认（无新增变更）', dialog).waitFor()
+  await discardAndClose()
+  await enter(true)
+  assert.deepEqual(await snapshot(), finalPair)
+  assert.deepEqual(calls.slice(start).filter(cmd => cmd === 'platform_apply'), Array(3).fill('platform_apply'))
+  assert.deepEqual(errors, [])
+  console.log('空档案先 PSN 第四表、再 Steam 单作。放弃无写入，补单位后分年 30 和 90 分钟，生涯 270 分钟，重导无新增。')
 } finally {
   try { await browser?.close() } finally { await host.close() }
 }
