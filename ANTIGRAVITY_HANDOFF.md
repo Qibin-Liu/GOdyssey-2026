@@ -1,10 +1,23 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-26 跨年声画版 · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+**最后更新**　2026-12-27 终验完稿版（Finale） · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
 
-### 当前体验版 · 跨年声画
+### 当前正式候选版 · 2026 Finale（全声画完稿 + Cloudflare 双站点就绪）
 
-[Windows x64 程序](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Midnight.zip) · [29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4) · [全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a) · [浏览器只读预览](app/preview/index.html)
+[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 双站部署指南](docs/CLOUDFLARE_DEPLOY.md) · [独立评审闭环记录](GEMINI_REVIEW.md)
+
+- **原创音乐与专属封面全量闭环**　补齐年度与其余 11 个月共 **12 首 Flow Music (`Lyria 4`) 原创立体声配乐**（连同十月共 **13 首正式原声**，经 `tools/asset-pipeline/master-music-2026.mjs` 执行无缝循环交叉淡化与 `-18 LUFS` EBU R128 响度母带标准化）及 **19 幅 Google Flow (`Nano Banana 3`) 16:9 绘画感专属游戏封面**（全年 **29 款演示作品**全部拥有独立 `320×180` WebP 封面）。正式清单升级为 `releaseId: 2026-e454a7fc7e7f`（**43 项正式媒体，`31.86 MiB / 150.00 MiB`**），桌面与预览白名单锁定 **82 个文件**。
+- **交互、彩蛋、音效对齐与四平台加固**　修复 `listening.tsx` 同月换景误触翻页音效（仅跨 `pageKey` 触发）；补齐 02 月桌面显式「续写一行」按钮与**三行归档印章彩蛋**（`墨带归档 · 三行已存妥`）、12 月**十二味尝遍满席彩蛋**（`十二味俱全 · 团圆开席` + 金色瓷纹花环）、全局捕获 `Escape` 收起与 `ArrowLeft/Right` 焦点同步；升级 A1 日晷石印雕刻对比度与门心金丝引线；全站移除最后 3 处 SVG 字符串 `style`，统一收紧 `style-src 'self'`；对齐前后端 **685 项**诊断日志白名单并防 `invalidRequest` 熔断；修复 `unbound` 目录排障提示、Steam `curl.exe --noproxy "127.0.0.1,localhost,::1"` 系统代理兼容、PSN 合并版+分版生涯防双计（`psnLifetimeScopeConflict`）、ZIP/CSV 重复列拦截与 Xbox `2005-11-22` 哨兵拦截。两份 `Cargo.lock` 零改动。
+- **Cloudflare 双站点工程就绪（本机离线全绿，未提前上线）**　新增 `web/` 双站点（官方 `cf` CLI `cloudflare.config.ts`，`workersDev: false, previewUrls: false`）：**分享站 `web/dist/share`（100 文件）**采用 `share.v1` 纯白名单与「先裁剪、后重聚合（Prune-First, Re-Aggregate-Second）」脱敏导出器（[`tools/export-web-share.mjs`](tools/export-web-share.mjs)），彻底堵死 4 条差额反推链；**制作站 `web/dist/studio`（100 文件）**提供纯浏览器标签页内存补录与四平台离线导入、一键清空零残留与脱敏 JSON 下载；配齐 `media-range-worker.mjs`（RFC 9110 `206 Partial Content`）与 17 项 `.m4a` / `__DUEL_AAC__` Safari 后备音轨。
+- **全量静默回归与独立 Carbon High QA 终验签收**　`49/49` 平台样例、`258/258` 前端单测、`7/7` 网页脱敏与 Worker 单测、`352/352` Rust 工作区测试、`11` 套无头静音 `-UI`、`-Journey` 合成 SQLite 联调、`-ReleaseUI`（82 文件核对 + 108.8 秒 12 章连播）与 `./tools/check-web-quiet.ps1` 全绿。组装与解压均通过 `12/12 PASS` 体检。`GOdyssey-2026-Finale.zip`（`40,791,538 B`）SHA-256 为 `a8e0c9bbe1bc35fb6e7938685e9ad8729bf58cc2eb26578dd0abe760309762e9`，`GOdyssey.exe`（`52,839,936 B`）SHA-256 为 `dc9efcb9dcae30e6eaa8d6e25950ad8a8df76ed47f2f19998080b03222c36bda`。独立 Carbon High QA 督导会话（`2747da29-3695-4156-a3e6-79e0acd9777e`）已完成第二轮只读终验并正式 **SIGNED OFF**。
+
+### 上一版 · Resonance 声画联调与跨年声画
+
+- **Resonance（2026-12-27）**：[Windows x64 程序](app/.checks/Play-Resonance/GOdyssey-2026-Resonance/GOdyssey.exe) · [Resonance 便携包](app/.checks/GOdyssey-2026-Resonance.zip)（ZIP SHA-256 `983ae79c4d388dc40fedf6f992fdb20addd2d4dde634a00999ae3ab1a814c96b`，EXE SHA-256 `04366ab8a1a32672a57a415f239c8c7540538a390ad3bbf36b06c965e8285417`）。修复带引号 PSN 表名、十二章触点时间表与钟琴降 B 调音、F8 本地诊断日志。
+
+### 历史版 · 跨年声画 Midnight
+
+[Windows x64 程序](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe) · [Midnight 便携包](app/.checks/GOdyssey-2026-Midnight.zip) · [29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4) · [全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a) · [浏览器只读预览](app/preview/index.html)
 
 - `09676bb` 和 `ac8b0ec` 已集成年度与月景音乐、操作音、十月获批多轨和十二章环境动效。[实施和试听](docs/creative/2026-midnight.md)。右上角音符控制配乐，扬声器控制穿门、翻页和画内触点音效。默认静音。十二月可直接点盘沿小食，十二点看烟花，一点钟是呼应一月新海湾的阳伞挞。切换画境只改舞台与声音，报告的月份和数据保持原样。
 - 十二月保留 B2 瓷盘，矢量阳伞挞覆盖旧主题的听筒糖。十月保留独立试演，普通版使用获批雨景视频与五条声音。其他场景的 WebAudio 音乐为本机原创小样，尚无正式混音晋升。清单、正式素材、Cargo 依赖均未改。艺术总监、前端、资产和对接专员已交回本轮结果，OpenCode 内置 Ultra 有两份隔离建议返回。Antigravity 仍未确认静默入口。

@@ -10,16 +10,17 @@
 
 ### 1. 正式资产与普通程序的范围
 
-2026-12-27 复核 Resonance 的内嵌媒体。资产版本仍为 [`2026-9ae071efa3f4`](../manifests/assets.json)。已按 31 个稳定 ID 核对长度、SHA-256 和 EXE 内字节，6 个 LFS 音视频均为实际内容。
+2026-12-27 复核 **Finale 终验完稿版** 的内嵌媒体。资产版本升级为 [`2026-e454a7fc7e7f`](../manifests/assets.json)。已按 **43 个稳定 ID** 核对长度、SHA-256 和 EXE 内字节，18 个 LFS 音视频均为实际内容。
 
 | 范围 | 数量与原始字节 | 普通 Windows 包内的结果 |
 | --- | ---: | --- |
 | 全年月景背景 | 12 幅，8,297,788 B | 2560 × 1440 WebP，按 `media/topic-<题材>.webp` 内嵌 |
 | 胶片缩略图 | 12 幅，187,020 B | 384 × 216 WebP，按 `media/topic-<题材>-thumb.webp` 内嵌 |
-| 十月 v07 扩展 | 7 项，9,126,138 B | 内嵌 8 秒无声 H.264、配乐、雨声、三段触点音效及 1,125,050 B 的水下拼刀底板 |
-| 清单总计 | 31 项，17,610,946 B | 16.80 MiB，低于 150 MiB 预算。全部为已批准的正式媒体 |
+| 年度与 11 个月正式配乐 | 12 首，15,795,682 B | 48 kHz 立体声 `-18 LUFS` Opus，按 `media/topic-<场景>-bgm.ogg` 内嵌 |
+| 十月 v07 扩展 | 7 项，9,126,138 B | 内嵌 8 秒无声 H.264、十月配乐、雨声、三段触点音效及 1,125,050 B 的水下拼刀底板 |
+| 清单总计 | 43 项，33,406,628 B | 31.86 MiB，远低于 150 MiB 预算。全部为已批准的正式媒体 |
 
-[构建器](../app/scripts/build.mjs)从[正式映射](../app/scripts/release-media.mjs)取 31 项媒体，加上 [17 项演示画作、字体与许可](../app/demo-art.json)及 `index.html`、`app.js`、`app.css`，共 **51 个前端文件**。全年合成快照另行内嵌。三段刀声与落水录音的原始 Opus 共 70,353 B，另外按 Base64 嵌入 `app.js`，便于在离线页面用同一音频时钟调度。普通版默认静音，参阅[声画与操作说明](creative/2026-resonance.md)。不得附带 `GOdyssey-Experience.exe`、`manual_backup.exe`、原片、审阅包或开发工具。
+[构建器](../app/scripts/build.mjs)从[正式映射](../app/scripts/release-media.mjs)取 43 项媒体，加上 [36 项演示画作（含全年 29 幅独立游戏封面）、字体与许可](../app/demo-art.json)及 `index.html`、`app.js`、`app.css`，共 **82 个前端文件**。全年合成快照另行内嵌。三段刀声与落水录音的原始 Opus 共 70,353 B，另外按 Base64 嵌入 `app.js`，便于在离线页面用同一音频时钟调度。普通版默认静音，参阅[声画与操作说明](creative/2026-resonance.md)。不得附带 `GOdyssey-Experience.exe`、`manual_backup.exe`、原片、审阅包或开发工具。
 
 ### 2. 净 ZIP、验收副本、个人目录分别管理
 
@@ -60,7 +61,18 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**Resonance 候选版 · 2026-12-27**　Windows x64，程序源码基线 `083edb5`。本轮未改动正式资产清单或 Cargo 锁文件。与旧版独立，未迁移个人档案。
+**Finale 终验完稿版 · 2026-12-27**　Windows x64，正式资产清单 `2026-e454a7fc7e7f`（43 项正式媒体 + 36 项演示美术字体，共 82 个内嵌前端文件）。两份 Cargo 锁文件未改动。与旧版独立，未迁移个人档案。
+
+| 交付件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [GOdyssey-2026-Finale.zip](../app/.checks/GOdyssey-2026-Finale.zip) | 40,791,538 | `a8e0c9bbe1bc35fb6e7938685e9ad8729bf58cc2eb26578dd0abe760309762e9` |
+| `GOdyssey-2026-Finale/GOdyssey.exe` | 52,839,936 | `dc9efcb9dcae30e6eaa8d6e25950ad8a8df76ed47f2f19998080b03222c36bda` |
+
+- 组装目录及全新解压目录各过 `12/12 PASS` 净包检查。ZIP 为唯一顶层目录，含四个常规文件和空的 `GOdyssey-Data/`。编译、组装、归档与解压版 EXE 的 SHA-256 逐字节一致。
+- 安静回归通过 49 项平台样例、3 项日志汇总、258 项前端单测、7 项 Cloudflare 网页脱敏与 Worker 单测、352 项 Rust 工作区测试（4 项按原配置跳过）。无头静音 Edge 对照 82 个内嵌文件和全年快照，通过全部 11 套 `-UI`、`-Journey` 合成 SQLite 联调、`-ReleaseUI`（108.8 秒 12 章连续回顾）以及 `check-web-quiet.ps1` 双站点离线验收。独立 Carbon High QA 终验会话已完成两轮闭环核查并签收（`SIGNED OFF`）。
+- 补齐全部 13 首 `-18 LUFS` 立体声原创 BGM、全部 29 款演示游戏专属封面、02 月「续写一行」与三行归档印章彩蛋、12 月十二味满席瓷纹花环彩蛋、前后端 685 组诊断码完全对齐、非安全目录 `unbound` 排障提示及 Steam 直连系统代理兼容性。真实音响、本人账号确认写库和异机物理双击仍待本人实机签收。
+
+**历史版 · Resonance · 2026-12-27**　Windows x64，程序源码基线 `083edb5`。本轮未改动正式资产清单或 Cargo 锁文件。与旧版独立，未迁移个人档案。
 
 | 交付件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
@@ -142,7 +154,7 @@ Get-FileHash -LiteralPath (Join-Path $stage 'GOdyssey.exe') -Algorithm SHA256
 
 Steam 直连采用另一份空白临时档案。系统浏览器登录结果和凭据状态在测试进程中模拟。固定的 42 款合成作品通过正式桌面预览命令写入隔离的 SQLite，覆盖放弃、单作 150 分钟只计生涯、重复导入与 40 + 1 两批成就。三次重开后共 41 项解锁、两个月份，生涯合计 190 分钟，包括一款明确为零的作品。测试宿主不接受任何账号或密钥参数。
 
-[发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、51 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
+[发行版前端检查](../app/scripts/check-release-ui.mjs)对照本次构建检查 Cargo 输出的 EXE、82 个资源及合成快照，用无头离线 Edge 和模拟 IPC 回放。核对该输出、组装 EXE、最终 ZIP 中的 EXE 三个摘要一致。检查依赖当前未压缩资源和 HTML 序列化规则。若更换源码、重新压缩或更换 EXE，重新生成对应验收记录。
 
 ### 3. 组装后和解压后都要做 12 项体检
 

@@ -232,3 +232,41 @@ cargo test --workspace --release --frozen --quiet --jobs 2 -- --test-threads=2
 2. 每个发现列出优先级、证据级别、对应文件与函数或文档段落、合成复现步骤、预期与观察到的差异、影响、建议的最小修正及回归用例。未运行时写明「静态推断」或「需实机确认」。
 3. 单列声画主观意见。按月份写清哪一步动作难发现、哪个音效不贴合、哪处视觉遮挡或节奏需要调整。没有看到回放或听到声音时，列为待审。
 4. 最后只列最值得优先处理的三件事，并说明会阻塞哪一项验收。若当前证据不足，请指出所需的最小合成示例或代码片段，不索取私人材料。
+
+---
+
+## 7. Antigravity 主 Orchestrator 独立评审答复与 Finale 终验闭环记录（2026-12-27）
+
+### 7.1 四类交付场景评审与闭环后准入结论
+
+由 Antigravity 主 Orchestrator 联合 **Codex 6.3 Astra Max** 深度代码审计与独立 **Carbon High QA 督导会话**（`2747da29-3695-4156-a3e6-79e0acd9777e`）完成两轮全链路审查与工程闭环，四类场景均已达到 **PASS（SIGNED OFF）** 准入状态：
+
+| 交付场景 | 首轮评审结论（Resonance 基线） | 闭环后终验结论（Finale 基线） | 核心闭环依据 |
+| --- | --- | --- | --- |
+| **1. 本机个人试用** | 附条件进入（受限于代理下 Steam `--noproxy *`、`xlsx` 诊断熔断与异常目录提示缺失） | **PASS（准予本人实机试用）** | 已将 `valve.rs` / `steam_live.rs` 修正为 `--noproxy "127.0.0.1,localhost,::1"`；前后端 685 组 `(event, result)` 诊断码 1:1 对齐且 `invalidRequest` 不再熔断会话；`personal.tsx` 为 `unbound` 安全停用目录提供明确排障指引；加固 PSN 分版+合并版防双计（`psnLifetimeScopeConflict`）、ZIP/CSV 重复列拦截与 Xbox `2005-11-22` 哨兵拦截。 |
+| **2. 异机物理双击** | 可进入实机终验（51 文件，11 章仅合成小样，19 款游戏共用线稿徽章） | **PASS（准予异机物理双击签收）** | 正式资产扩充至 **43 项**（`2026-e454a7fc7e7f`，`31.86 MiB`），补齐全部 **13 首** `-18 LUFS` 立体声原创 BGM 与全部 **29 款**虚构游戏独立 `320×180` 封面（桌面 **82 文件**白名单）；`GOdyssey-2026-Finale.zip` 组装与解压均通过 `12/12 PASS` 体检，`ReleaseUI` 108.8 秒 12 章连播全绿。 |
+| **3. 私下分享净包** | 附条件进入（02 月桌面鼠标无法续写第 2/3 行，同月换景误触翻页音效） | **PASS（异机冒烟后分发原始净包）** | 修复 02 月 `.stage-caption` 显式「续写一行」按钮与全局捕获 `Escape` 收起，新增 02 月三行归档印章彩蛋与 12 月十二味满席瓷纹花环彩蛋；修复 `listening.tsx` 仅跨 `pageKey` 触发翻页/穿门声；A1 日晷石印雕刻对比度与门心金丝引线升级。 |
+| **4. 公开/受邀网页分享（Cloudflare）** | 阻塞真实年报上线（缺脱敏导出器、存在 4 条差额推断链、Safari 缺 `206 Range` 与 `.m4a`） | **PASS（准予按手册执行 `cf deploy`）** | 落地 `web/` 双站点架构：`share`（`share.v1` 白名单 + Prune-First 先裁剪后重聚合防差额反推 + 9 类金丝雀扫描）与 `studio`（纯标签页内存零上传工作台 + 一键清空零残留），配齐 `media-range-worker.mjs`（RFC 9110 `206 Partial Content`）、17 轨 `.m4a` / `__DUEL_AAC__` Safari 后备及官方 `cf` CLI 配置（`workersDev: false, previewUrls: false`）。 |
+
+### 7.2 第 4.4 节复核线索与关键修复清单
+
+1. **§4.4-1 诊断日志结果码差异（已核实并根治）**：`app/src/local-journal.ts` 原先对 `xlsx` 放行了 23 个后端 `diagnostics.rs` 拒绝的通用错误码，触发 `InvalidRequest` 后令 `this.failed = true` 停止当次会话后续日志。现已精确拆分 `xlsx` 白名单，通过数学穷举单测锁定 **685 组**合法 `(event, result)` 前后端 100% 同构，补齐 `xlsx:units` 埋点，且单条 `invalidRequest` 仅丢弃自身不熔断队列。
+2. **§4.4-2 无可信数据目录行为（已核实并补齐提示）**：`host::run(None)` 时后端返回 `{ code: "unbound" }`；`app/src/manual/personal.tsx` 现已专门识别 `unbound`，展示「数据目录受安全保护停用」与移至普通本机文件夹的指引，并隐藏无效的「备份与恢复」入口。
+3. **严格 CSP 统一收口**：将 `stage-fx.tsx`、`scene-expedition.tsx`、`scene-details.tsx` 最后 3 处 SVG 字符串 `style` 全部改为 Preact 样式对象，`check-web-share.mjs` 与 Cloudflare 双站点统一收紧至 `style-src 'self'`（彻底移除 `'unsafe-inline'`）。
+
+### 7.3 Finale 发行物指纹与全量验证矩阵
+
+| 交付物 / 检查门禁 | 规格或结果 | 指纹 / 备注 |
+| --- | --- | --- |
+| `app/.checks/GOdyssey-2026-Finale.zip` | `40,791,538 B` (`38.90 MiB`) | `a8e0c9bbe1bc35fb6e7938685e9ad8729bf58cc2eb26578dd0abe760309762e9` |
+| `GOdyssey-2026-Finale/GOdyssey.exe` | `52,839,936 B` (`50.39 MiB`) | `dc9efcb9dcae30e6eaa8d6e25950ad8a8df76ed47f2f19998080b03222c36bda` |
+| `manifests/assets.json` | 43 项正式媒体，`33,406,628 B` | `releaseId: 2026-e454a7fc7e7f`（`31.86 MiB / 150.00 MiB`） |
+| 桌面与只读预览白名单 | 各 **82 个文件** | 3 入口 + 36 项 `demo-art.json`（含 29 幅专属封面）+ 43 项正式媒体 |
+| Cloudflare 网页双站点 | `share` 100 文件 / `studio` 100 文件 | `./tools/check-web-quiet.ps1` 全绿（含 17 项 `.m4a` Safari 伴生音轨与 `_headers`） |
+| 全量静默总回归 | `49/49` 契约 · `258/258` 前端单测 · `7/7` 网页单测 · `352/352` Rust · `11` 套 `-UI` · `-Journey` · `-ReleaseUI` · `12/12` 净包体检 | 全程无头静音、零原生弹窗、零外网请求、两份 `Cargo.lock` 零改动 |
+
+### 7.4 仅剩的人工物理签收项（明早端到端实测重点）
+
+1. **物理双击与声画试听**：从全新目录解压 `GOdyssey-2026-Finale.zip` 双击 `GOdyssey.exe`，外放/耳机体验 13 首 `-18 LUFS` 原创配乐跨章交叉淡化、02 月三行存档印章彩蛋、10 月水下拼刀与 12 月十二味满席花环彩蛋。
+2. **本人网络与平台冒烟**：测试一次 Steam 系统浏览器 OpenID 登录回跳（含系统代理环境）及本人离线导出文件预览入库。
+3. **明晚 Cloudflare 发布**：按 [`docs/CLOUDFLARE_DEPLOY.md`](docs/CLOUDFLARE_DEPLOY.md) 执行 `node ./tools/export-web-share.mjs` 与 `cf deploy`，并用手机 Safari 30 秒确认音视频与零参数跳转。

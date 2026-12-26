@@ -4,7 +4,7 @@
 
 2026-12-26 · Windows 个人桌面版源码索引。主窗口把 JSON 对象直接交给命令，字段用 camelCase。以[前端调用](../../app/src/desktop.tsx)、[请求和回包类型](../../app/src/manual/platform.ts)、[桌面宿主](../../backend/desktop/src/platform.rs)及[归一化和提交逻辑](../../backend/src/store/platform/mod.rs)为准。[platform_import.v1.schema.json](../contracts/platform_import.v1.schema.json) 是设计阶段的归一化契约，不能用来校验本轮 IPC 请求。本文描述源码能力，不代表旧安装包已经更新或真人联机验收通过。
 
-## 主窗口的 15 条命令
+## 主窗口的 16 条命令
 
 [权限表](../../app/src-tauri/permissions/reports.toml)只授权随包主窗口。[Windows 宿主](../../app/src-tauri/src/host.rs)把 `main` 的导航限制在 `http://tauri.localhost/` 和同源的 `/index.html`，拒绝开发服务器、查询串、片段和新窗口。`library_status` 虽在宿主注册，主窗口没有调用权限。声画试演只用 `read_demo`。无可信个人目录时保留合成演示，个人操作受限。
 
@@ -25,6 +25,7 @@
 | `platform_preview` | 由 `kind` 区分的导入对象 | `PlatformPreview`，含本次票据、候选记录及核对提示。 |
 | `platform_discard` | `{previewToken}` | 布尔值，只有匹配当前暂存票据才撤下。 |
 | `platform_apply` | `{previewToken, expectedManualVersion}` | `{list, sources}`，确认后的手填关联列表和来源概览。 |
+| `local_diagnostics` | `{action, entry?}` | `DiagnosticsStatus`（含 `paused, slot, entries`）。记录、暂停、恢复或清空脱敏本地诊断日志（F8）。 |
 
 [手填协议](manual-ipc.md)和[备份协议](manual-backup-ipc.md)分别定义操作参数、重叠确认和恢复槽。还原点的 `expectedVersion` 来自 `ArchiveStatus.version`，平台确认的 `expectedManualVersion` 来自 `ManualList.version`。手填备份、恢复、撤销均不回滚平台提交、私有卡片或系统凭据。
 
