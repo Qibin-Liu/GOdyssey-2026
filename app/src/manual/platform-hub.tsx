@@ -13,6 +13,7 @@ import { personalSteamId, steamApplication } from './connection.ts'
 import { ConnectionProgress, OfficialLinks, useConnection } from './connection-panel.tsx'
 import { PsnCards } from './psn-cards.tsx'
 import { SwitchCards } from './switch-cards.tsx'
+import { combinedLabel, combinedSwitch } from './switch-reading.ts'
 import { coverageHint, psnCoverage } from './psn-career.ts'
 import { gameplayIssue, type GameplayIssue, type PsnData } from './psn-review.ts'
 import { GameplayCheck } from './psn-review.tsx'
@@ -71,6 +72,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   const firstAction = useRef<HTMLButtonElement>(null)
 
   const [draft, setDraft] = useState(blankImport)
+  const combined = draft.nswDevice === combinedSwitch
+  const hasDeviceFacts = [draft.nswMinutes, draft.nswDates, draft.nswDailyDate, draft.nswDailyMins].some(s => s.trim())
   const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>(startAt === 'psn' ? 'wrapup' : 'xlsx')
   const [psnSheet, setPsnSheet] = useState<ParseGameplayOnlineResult>()
   const [psnChoice, setPsnChoice] = useState<XlsxDurationChoice>()
@@ -751,8 +754,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
       </div>}
 
       {tab === 'xbox' && <div class="platform-section" inert={busy}>
-        <OfficialLinks open={open} targets={['xboxAccount', 'xboxStats', 'xboxPrivacy']}
-          hint="登录官网不会授权自动读库。在 Xbox 应用的成就页核对单作统计。隐私面板可能显示接收日期，请勿当成游玩日。" />
+        <OfficialLinks open={open} targets={['xboxAccount', 'xboxStats', 'xboxPlayHistory', 'xboxPrivacy']}
+          hint="在 Xbox 电脑应用的「我的库 → 游玩历史」找作品，进入成就页核对统计。官网登录不会回传记录。隐私面板的接收日期不能当成游玩日。" />
         <div class="fields">
           <label class="wide">选兼容的 Xbox 记录（JSON / CSV / TXT，选填，勿选隐私整包）
             <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
@@ -783,8 +786,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
       </div>}
 
       {tab === 'nintendo' && <div class="platform-section" inert={busy}>
-        <OfficialLinks open={open} targets={['nintendoAccount', 'nintendoActivity']}
-          hint="登录官网不会授权自动读库。在 Switch 或 Switch 2 的 HOME → 头像 → 个人档案核对游玩记录。约数不计入精确时长。" />
+        <OfficialLinks open={open} targets={['nintendoAccount', 'nintendoActivity', 'nintendoActivityJp']}
+          hint="在支持的地区，用 Nintendo Store 手机应用查看游玩记录和最近一周的明细。也可在主机 HOME → 头像 → 个人档案核对约数。官网登录不会回传记录。" />
         <SwitchCards cards={switchCards} revise={card => {
           resetInput()
           setDraft({ ...blankImport, nswTitle: card.title, nswDevice: card.device, nswTitleId: card.titleId ?? '',
@@ -802,25 +805,29 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
               <option value="">请选择设备</option>
               <option value="Switch 2">Switch 2</option>
               <option value="Switch">Switch</option>
+              <option value={combinedSwitch} disabled={hasDeviceFacts}>{combinedLabel}（仅约数）</option>
             </select>
           </label>
-          <label>精确累计时长（纯数字为分钟）<input {...field('nswMinutes')} placeholder="如 2小时30分，约数请留空" /></label>
+          {combined ? <span class="wide subtle">只保存主机原文。不会分给两台设备，也不增加作品、月份或时长。</span>
+            : <label>精确累计时长（纯数字为分钟）<input {...field('nswMinutes')} placeholder="如 2小时30分，约数请留空" /></label>}
+          {hasDeviceFacts && <span class="wide subtle">已有设备时长或日期。要改为跨机约数，请先清空这些字段。</span>}
           <label class="wide">主机显示的约数（可单独保存为本机卡片，不计入总时长）
             <input ref={switchText} {...field('nswApproxText')} maxLength={120} placeholder="如 至少 50 小时" />
           </label>
-          <label class="wide">活跃打卡日期（逗号分隔 YYYY-MM-DD）
+          {!combined && <><label class="wide">实际游玩日期（逗号分隔 YYYY-MM-DD）
             <input {...field('nswDates')} placeholder="2026-09-03, 2026-09-05" />
           </label>
           <label>单日精确记录日期（选填）<input {...field('nswDailyDate')} type="date" /></label>
-          <label>该日时长（选填，纯数字为分钟）<input {...field('nswDailyMins')} placeholder="如 45 或 1h30m" /></label>
+          <label>该日时长（选填，纯数字为分钟）<input {...field('nswDailyMins')} placeholder="如 45 或 1h30m" /></label></>}
         </div>
         <details class="batch-paste-box">
           <summary>多行卡片批量粘贴（一次录入多款 Switch 作品）</summary>
           <div class="batch-paste-body">
             <label class="wide">批量作品行（每行 `作品名 | Switch 或 Switch 2 | 活跃日 | 选填约数或精确分钟`）
               <textarea {...field('batchPasteText')} rows={3}
-                placeholder={'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时'} />
+                placeholder={'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时\n纸岛 | Switch / Switch 2 | | 至少 5 小时'} />
             </label>
+            <p class="subtle">跨机约数的设备写 Switch / Switch 2，第三列留空。只填实际游玩日期，跳过活动签到。</p>
             <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
           </div>
         </details>

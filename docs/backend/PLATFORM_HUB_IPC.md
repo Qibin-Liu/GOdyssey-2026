@@ -49,7 +49,7 @@
 
 ## 官方入口与可取消任务
 
-[入口白名单](../../backend/desktop/src/access/browser.rs)接受 `steamReplay, steamIdHelp, steamKey, psnAccount, psnExport, psnWrap, xboxAccount, xboxStats, xboxPrivacy, nintendoAccount, nintendoActivity`。宿主只接收枚举值。打开官网不会回传网页或会话，也不会自动申请导出。PSN、Xbox、Nintendo 当前依赖本人可见记录和本机导入，没有平台账号同步接口。
+[入口白名单](../../backend/desktop/src/access/browser.rs)接受 `steamReplay, steamIdHelp, steamKey, psnAccount, psnExport, psnWrap, xboxAccount, xboxStats, xboxPlayHistory, xboxPrivacy, nintendoAccount, nintendoActivity, nintendoActivityJp`。`xboxPlayHistory` 指向 Xbox 跨设备历史说明，`nintendoActivity` 与 `nintendoActivityJp` 分别指向美洲及日本的 Nintendo Store 游玩记录说明。宿主只接收枚举值。打开官网不会回传网页或会话，也不会自动申请导出。PSN、Xbox、Nintendo 当前依赖本人可见记录和本机导入。
 
 [Steam 登录](../../backend/desktop/src/steam_login.rs)在系统浏览器使用 Valve OpenID。密码与 Steam Guard 留在官方页面。宿主在 IPv4 回环地址的临时端口等待，限时 180 秒，核对本次回调及断言并向 Valve 校验，成功只返回 `steamId`。登录只核对身份，不提供 Web API Key、库读取权限或 Replay 文件归属证明。个人面板也允许填写本人 17 位个人 SteamID，格式通过不代表已登录。
 
@@ -131,7 +131,7 @@
 
 - `xboxStructured` 的 `titles` 最多 10,000 行。作品优先按 `scid`，其次 `titleId`，再按规范化名称识别。`minutesPlayed` 为累计，跨设备重复时取较大值。`sessions[].date` 可单独提供，`minutes` 是当日读数，同日同值去重，冲突拒绝。`achievements` 的 `id` 可来自所见成就名或代号。`unlockedOn` 和 `timeUnlocked` 互斥，两者均无时仅计生涯。占位时刻拒绝，未解锁或已撤销的条目不新增解锁，部分导入不能删除已有解锁。
 - `nintendoActivity` 的 `titles` 最多 5,000 行。`titleId` 可省，面板要求注明实际设备。`firstPlayedOn / lastPlayedOn` 不填充中间日期。`activeDates / daily` 保存明确日期和当日读数，`cumulativeMinutes` 仅接收精确累计。结构化输入还可有 `deviceLogs`。分机的 `hardware` 区分设备，`reportedCumulativeMinutes` 与其他明确累计取最大值。`daily` 的同日总读数优先，不再加分机读数，分机大于总数时拒绝。没有日总数时两机同值只计一次并提示，不同值相加后仍受当日上限约束。
-- [Switch 约数卡](../../backend/src/store/platform/switch_notes.rs)只保留 `title, device, displayPlaytimeText, titleId?`。同一行需有明确的单台 `Switch` 或 `Switch 2` 与可识别的约数原文。标题最多 200 字，原文最多 120 字。只有分机日志、同一行夹带累计分钟或无法辨识约数时会提示未保存卡片。带约数行及其设备日志的累计不计入统计，独立的逐日证据仍可保留。
+- [Switch 约数卡](../../backend/src/store/platform/switch_notes.rs)只保留 `title, device, displayPlaytimeText, titleId?`。标题最多 200 字，原文最多 120 字。设备可为单台 `Switch`、`Switch 2` 或未分机的 `Switch / Switch 2`。后者单独保留原文，不能视作两个单机值或精确总数。只在创建设备约数卡时扩充了选项，没有修改既有精确日志的归并规则。新表单和卡片文本拒绝未分机约数附带日期或精确时长。旧 JSON 与 CSV 的已有分机日志按原规则处理。约数卡与逐日证据分开，约数不参与累计。旧版无法读含未分机约数的卡片集合，请保留独立的便携目录。
 - 每次最多 256 条约数输入，每槽最多 256 张卡。同作同设备重放相同原文去重，同批互相矛盾则拒绝。跨批替换会在预览中列出新旧原文，确认后只保留最近一次。纯约数卡不生成游戏、日期、时长、占比或解锁。
 
 ## 私有卡片与验证范围

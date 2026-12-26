@@ -1,5 +1,6 @@
 // 离线 Steam Replay HTML 提取与多平台批量文本解析器（纯本机内存转换，零外部依赖、零路径/PII 保留）。
 import { psnTitleKey, psnVersionId, type PsnEdition } from './psn-identity.ts'
+import { combinedSwitch, switchApproximation } from './switch-reading.ts'
 
 export type PlatformKind = 'steam' | 'psn' | 'xbox' | 'nintendo'
 
@@ -1014,6 +1015,7 @@ function normalizeNintendoDevice(rawDevice: string): string {
   const lower = trimmed.toLowerCase()
   if (lower === 'switch' || lower === 'nintendo switch') return 'Switch'
   if (lower === 'switch 2' || lower === 'nintendo switch 2') return 'Switch 2'
+  if (lower.replaceAll(' ', '') === 'switch/switch2') return combinedSwitch
   throw new OfflineParseError('INVALID_DEVICE', `不支持的 Nintendo 设备类型: ${trimmed}`)
 }
 
@@ -1062,13 +1064,16 @@ function parseNintendoBatch(rows: string[][]): NintendoActivityPayload {
     let displayPlaytimeText: string | undefined
 
     if (playtimeRaw !== '') {
-      if (NINTENDO_APPROX_MARKER_RE.test(playtimeRaw)) {
+      if (switchApproximation(playtimeRaw) || NINTENDO_APPROX_MARKER_RE.test(playtimeRaw)) {
         displayPlaytimeText = playtimeRaw
       } else {
         cumulativeMinutes = parseExactDuration(playtimeRaw).totalMinutes
       }
     }
 
+    if (device === combinedSwitch && (datesOrDailyRaw || !switchApproximation(playtimeRaw))) {
+      throw new OfflineParseError('INVALID_DEVICE', '跨机合计只接受约数原文，日期和精确时长请按实际设备另记。')
+    }
     const entry: NintendoActivityPayload['titles'][number] = { title, device }
     if (cumulativeMinutes !== undefined) entry.cumulativeMinutes = cumulativeMinutes
     if (displayPlaytimeText !== undefined) entry.displayPlaytimeText = displayPlaytimeText

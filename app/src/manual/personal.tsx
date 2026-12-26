@@ -18,6 +18,7 @@ import { PlatformHub } from './platform-hub.tsx'
 import type { LocalAnnualCard, LocalSwitchCard } from './platform.ts'
 import { AnnualCardDetail } from './psn-cards.tsx'
 import { coverageHint } from './psn-career.ts'
+import { switchLabel } from './switch-reading.ts'
 
 type Data = { list: ManualList, report: PersonalReport, alert?: string, psnCards?: LocalAnnualCard[], switchCards?: LocalSwitchCard[] }
 
@@ -399,7 +400,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         <button class="enter" onClick={openCards} disabled={busy}>查看 PSN 年度卡<Icon name="next" /></button>
       </div></main>
       : noRecords && data.switchCards?.length ? <main class="intro"><div class="chapter-copy only-annual">
-        <p class="eyebrow">{data.switchCards[0].device} · 游玩记录</p>
+        <p class="eyebrow">{switchLabel(data.switchCards[0].device)} · 游玩记录</p>
         <h1 tabIndex={-1}>我的约数卡</h1>
         <div class="annual-card-detail">
           <div class="annual-card-facts"><strong>{data.switchCards[0].displayPlaytimeText}</strong></div>

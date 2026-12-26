@@ -9,18 +9,23 @@ fn action_names_are_the_only_way_to_choose_a_destination() {
         ("psnExport", "www.playstation.com"), ("psnWrap", "wrapup.playstation.com"),
         ("xboxAccount", "www.xbox.com"), ("xboxStats", "www.xbox.com"),
         ("xboxPrivacy", "account.microsoft.com"), ("nintendoAccount", "accounts.nintendo.com"),
-        ("nintendoActivity", "www.nintendo.com"),
+        ("xboxPlayHistory", "news.xbox.com"),
+        ("nintendoActivity", "en-americas-support.nintendo.com"),
+        ("nintendoActivityJp", "www.nintendo.com"),
     ];
     for (target, host) in fixed {
         let req: OpenRequest = serde_json::from_value(json!({ "target": target })).unwrap();
         let url = tauri::Url::parse(req.target.url()).unwrap();
         assert_eq!(url.scheme(), "https");
         assert_eq!(url.host_str(), Some(host));
+        assert!(url.username().is_empty() && url.password().is_none());
         assert!(url.query().is_none() && url.fragment().is_none() && url.port().is_none());
     }
     for input in [
         json!({"target":"https://steamcommunity.com/"}), json!({"target":"file://tmp"}),
         json!({"target":"steamKey","url":"https://example.org/"}), json!({"target":"other"}),
+        json!({"target":"nintendoActivity","region":"hk"}),
+        json!({"target":"xboxPlayHistory","path":"/profile"}),
     ] {
         assert!(serde_json::from_value::<OpenRequest>(input).is_err());
     }
@@ -28,6 +33,24 @@ fn action_names_are_the_only_way_to_choose_a_destination() {
     assert_eq!(runtime.require_browser(), Err(PlatformError::Forbidden));
     runtime.enable();
     assert!(runtime.require_browser().is_ok());
+}
+
+#[test]
+fn player_help_actions_reach_the_intended_product_and_region() {
+    let cases = [
+        ("psnAccount", "/zh-hant-hk/your-account-for-playstation/"),
+        ("psnExport", "/zh-hant-hk/support/account/data-request/"),
+        ("xboxAccount", "/zh-hk/live"),
+        ("xboxStats", "/zh-HK/apps/xbox-app-on-pc"),
+        ("xboxPlayHistory", "/en-us/2025/08/28/xbox-august-update-cross-device-play-history-controller-updates/"),
+        ("nintendoActivity", "/app/answers/detail/a_id/68647/p/1122"),
+        ("nintendoActivityJp", "/jp/mynintendo/app/index.html"),
+    ];
+    for (target, path) in cases {
+        let req: OpenRequest = serde_json::from_value(json!({ "target": target })).unwrap();
+        let url = tauri::Url::parse(req.target.url()).unwrap();
+        assert_eq!(url.path(), path, "{target}");
+    }
 }
 
 #[test]

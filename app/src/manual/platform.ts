@@ -10,7 +10,7 @@ export type PlatformKind = 'steam' | 'psn' | 'xbox' | 'nintendo'
 // 这里只传动作标识。访问目标由桌面宿主的固定表决定。
 export type OfficialTarget = 'steamReplay' | 'steamIdHelp' | 'steamKey'
   | 'psnAccount' | 'psnExport' | 'psnWrap' | 'xboxAccount' | 'xboxStats' | 'xboxPrivacy'
-  | 'nintendoAccount' | 'nintendoActivity'
+  | 'nintendoAccount' | 'nintendoActivity' | 'nintendoActivityJp' | 'xboxPlayHistory'
 
 export type PlatformProgress = {
   state: 'idle' | 'login' | 'library' | 'achievements' | 'finishing',

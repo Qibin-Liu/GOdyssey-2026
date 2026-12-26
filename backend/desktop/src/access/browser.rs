@@ -13,9 +13,11 @@ pub(super) enum Target {
     PsnWrap,
     XboxAccount,
     XboxStats,
+    XboxPlayHistory,
     XboxPrivacy,
     NintendoAccount,
     NintendoActivity,
+    NintendoActivityJp,
 }
 
 impl Target {
@@ -29,9 +31,11 @@ impl Target {
             Self::PsnWrap => "https://wrapup.playstation.com/",
             Self::XboxAccount => "https://www.xbox.com/zh-hk/live",
             Self::XboxStats => "https://www.xbox.com/zh-HK/apps/xbox-app-on-pc",
+            Self::XboxPlayHistory => "https://news.xbox.com/en-us/2025/08/28/xbox-august-update-cross-device-play-history-controller-updates/",
             Self::XboxPrivacy => "https://account.microsoft.com/privacy",
             Self::NintendoAccount => "https://accounts.nintendo.com/",
-            Self::NintendoActivity => "https://www.nintendo.com/hk/nintendo-switch-app/index.html",
+            Self::NintendoActivity => "https://en-americas-support.nintendo.com/app/answers/detail/a_id/68647/p/1122",
+            Self::NintendoActivityJp => "https://www.nintendo.com/jp/mynintendo/app/index.html",
         }
     }
 }

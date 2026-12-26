@@ -1,6 +1,7 @@
 import { parseBatchPlatformText, parseExactDuration, parseSteamReplayHtml } from './offline-batch-parsers.ts'
 import { monthDays } from './model.ts'
 import { psnVersionId } from './psn-identity.ts'
+import { combinedSwitch, switchApproximation } from './switch-reading.ts'
 import { parseOfflineTextPayload, replayShareLine, type PlatformKind, type PlatformPreviewPayload } from './platform.ts'
 
 type Replay = Extract<PlatformPreviewPayload, { kind: 'steamReplay' }>
@@ -186,6 +187,10 @@ export function manualPayload(tab: PlatformKind, d: Draft): PlatformPreviewPaylo
   const title = d.nswTitle.trim()
   if (!title || !d.nswDevice) throw new Error('请填写游戏名称并选择实际游玩设备。')
   const activeDates = d.nswDates.split(/[,，\s]+/).filter(Boolean)
+  if (d.nswDevice === combinedSwitch && (!switchApproximation(d.nswApproxText) ||
+    activeDates.length || d.nswMinutes.trim() || d.nswDailyDate.trim() || d.nswDailyMins.trim())) {
+    throw new Error('跨机合计只接受约数原文。日期和精确分钟请按实际设备另记。')
+  }
   const date = d.nswDailyDate.trim()
   const total = minutes(d.nswMinutes)
   const day = minutes(d.nswDailyMins)

@@ -186,7 +186,111 @@ fn only_independent_facts_go_to_games_and_game_only_updates_keep_original_card_b
 }
 
 #[test]
-fn ambiguous_hardware_combined_totals_and_unrecognized_text_are_explained_and_skipped() {
+fn explicit_unsplit_text_is_one_private_card_and_never_creates_game_facts() {
+    let temp = tempdir().unwrap();
+    let mut profile = ProfileStore::open(temp.path(), "synthetic").unwrap();
+    let text = "５０時間以上プレイ";
+    let raw = row("合成岛", "Switch / Switch 2", text);
+    let input = activity(vec![raw.clone(), row("合成岛", "switch/switch2", text)]);
+    let staged = stage(&profile, &input, 0).unwrap();
+    assert!(staged.preview.notes.iter().any(|note|
+        note.contains("跨机合计或设备未分列") && note.contains("不与单机读数相加")
+    ));
+    assert_eq!(staged.preview.notes.iter().filter(|note| note.contains(text)).count(), 1);
+    assert!(switch_cards(&profile, SWITCH).unwrap().is_empty());
+    let preview = apply(&mut profile, &input, 1);
+    assert!(!preview.summary.unchanged);
+    assert!(preview.games.is_empty());
+    let revision = profile.revisions().unwrap();
+    assert!(apply(&mut profile, &input, 2).summary.unchanged);
+    assert_eq!(profile.revisions().unwrap(), revision);
+    drop(profile);
+    let reopened = ProfileStore::open(temp.path(), "synthetic").unwrap();
+    let cards = switch_cards(&reopened, SWITCH).unwrap();
+    assert_eq!(serde_json::to_value(cards).unwrap(), json!([raw]));
+    let snapshot = reopened.latest().unwrap().unwrap();
+    let view = snapshot.view();
+    assert!(view.windows.is_empty());
+    assert_eq!(view.sources.len(), 1);
+    let source = &view.sources[0];
+    assert!(source.games.is_empty() && source.time_shares.is_none());
+    assert!(source.complete_play_windows.is_none());
+    let public = std::fs::read_to_string(reopened.directory.join("library_snapshot.json")).unwrap();
+    for hidden in ["合成岛", text, "Switch / Switch 2", "displayPlaytimeText"] {
+        assert!(!public.contains(hidden));
+    }
+}
+
+#[test]
+fn unsplit_updates_are_independent_of_previously_confirmed_single_device_cards() {
+    let temp = tempdir().unwrap();
+    let mut profile = ProfileStore::open(temp.path(), "synthetic").unwrap();
+    let card = |device: &str, text: &str| {
+        let mut entry = row("合成车站", device, text);
+        entry["titleId"] = json!("toy-3");
+        entry
+    };
+    let units = activity(vec![card("Switch", "至少 5 小时"), card("Switch 2", "少於 1 小時")]);
+    apply(&mut profile, &units, 0);
+    let originals = switch_cards(&profile, SWITCH).unwrap();
+    assert_eq!(originals.len(), 2);
+    drop(profile);
+    let mut profile = ProfileStore::open(temp.path(), "synthetic").unwrap();
+    let first = card(UNSPLIT, "至少 5 小时");
+    let next = card(UNSPLIT, "至少 10 小时");
+    apply(&mut profile, &activity(vec![first.clone()]), 1);
+    let prior = profile.cursor(SWITCH).unwrap();
+    let conflicting = activity(vec![first, next.clone()]);
+    assert_eq!(stage(&profile, &conflicting, 2).err(), Some(PlatformError::ConflictingHistory));
+    assert_eq!(profile.cursor(SWITCH).unwrap(), prior);
+    let update = activity(vec![next.clone()]);
+    let proposal = stage(&profile, &update, 2).unwrap();
+    assert!(proposal.preview.notes.iter().any(|note| note.contains(UNSPLIT)
+        && note.contains("替换") && note.contains("至少 5 小时") && note.contains("至少 10 小时")));
+    assert_eq!(profile.cursor(SWITCH).unwrap(), prior);
+    apply(&mut profile, &update, 3);
+    let mut stored = switch_cards(&profile, SWITCH).unwrap();
+    assert_eq!(stored.len(), 3);
+    let pos = stored.iter().position(|c| c.device == UNSPLIT).unwrap();
+    assert_eq!(serde_json::to_value(stored.remove(pos)).unwrap(), next);
+    assert_eq!(stored, originals);
+    assert!(profile.latest().unwrap().unwrap().view().sources[0].games.is_empty());
+}
+
+#[test]
+fn unsplit_note_does_not_change_precise_session_device_or_contribute_any_minutes() {
+    let temp = tempdir().unwrap();
+    let mut profile = ProfileStore::open(temp.path(), "synthetic").unwrap();
+    let exact = json!({
+        "title":"合成渡口", "device":"Switch", "cumulativeMinutes":60,
+        "daily":[{"date":"2026-09-11","minutes":25}]
+    });
+    let input = activity(vec![row("合成渡口", UNSPLIT, "至少 55 小时"), exact.clone()]);
+    apply(&mut profile, &input, 0);
+    let baseline = profile.latest().unwrap().unwrap();
+    let source = &baseline.view().sources[0];
+    assert_eq!(source.games.len(), 1);
+    let game = &source.games[0];
+    assert_eq!(game.device.as_deref(), Some("Switch"));
+    assert_eq!(game.lifetime_seconds, Some(3600));
+    let play = game.play.as_ref().unwrap();
+    assert_eq!(play.len(), 1);
+    assert_eq!(play[0].seconds, Some(1500));
+    assert!(game.unlocks.is_none());
+    let next = activity(vec![row("合成渡口", UNSPLIT, "约 60 小时")]);
+    apply(&mut profile, &next, 1);
+    let changed = profile.latest().unwrap().unwrap();
+    assert_eq!(changed.view().sources[0].games, source.games);
+    assert_eq!(changed.view().windows, baseline.view().windows);
+    let old = profile.cursor(SWITCH).unwrap();
+    let mut invalid = exact;
+    invalid["daily"][0]["minutes"] = json!(1441);
+    assert!(stage(&profile, &activity(vec![row("合成渡口", UNSPLIT, "约 66 小时"), invalid]), 2).is_err());
+    assert_eq!(profile.cursor(SWITCH).unwrap(), old);
+}
+
+#[test]
+fn absent_scope_mixed_totals_and_unrecognized_text_are_explained_and_skipped() {
     let temp = tempdir().unwrap();
     let mut profile = ProfileStore::open(temp.path(), "synthetic").unwrap();
     let mut mixed = row("合成屋", "Switch 2", "至少 5 小时");
@@ -194,7 +298,9 @@ fn ambiguous_hardware_combined_totals_and_unrecognized_text_are_explained_and_sk
     let mut logs = row("合成塔", "Switch", "少於 1 小時");
     logs["deviceLogs"] = json!([{"hardware":"Switch","reportedCumulativeMinutes":60}]);
     let mut rows = vec![
-        mixed, logs, row("合成林", "Switch / Switch 2", "至少 1 小时"),
+        mixed, logs, row("合成林", UNSPLIT, "5 小时"),
+        json!({"title":"合成谷","device":UNSPLIT,"displayPlaytimeText":"至少 1 小时","cumulativeMinutes":60}),
+        json!({"title":"合成崖","displayPlaytimeText":"至少 5 小时"}),
         json!({"title":"合成山","displayPlaytimeText":"至少 3 小时","deviceLogs":[{"hardware":"Switch"}]}),
         row("合成树", "Switch", "5 小时"),
         row("合成叶", "Switch 2", "约 90%"),

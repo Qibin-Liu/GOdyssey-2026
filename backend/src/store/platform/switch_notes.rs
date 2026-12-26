@@ -14,7 +14,9 @@ use super::{
 pub(super) type SwitchChange = CardChange;
 const KIND: CardKind = CardKind::Switch;
 const MAX_CARDS: usize = 256;
-type Key = (String, String); // 与游戏适配器相同的作品标识，以及明确的单台硬件类型。
+// 仅指读数没有分机列出，不能由此断言玩家用过两台主机。
+const UNSPLIT: &str = "Switch / Switch 2";
+type Key = (String, String); // 作品标识和玩家明确选择的显示范围。
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -76,7 +78,7 @@ fn is_approximation(text: &str) -> bool {
 fn canonical(raw: &SwitchNote) -> Result<(Key, SwitchNote), PlatformError> {
     let title = clean_text(&raw.title, "title", 200)?;
     let device = normalize_nintendo_device(&raw.device)?;
-    if !matches!(device.as_str(), "Switch" | "Switch 2") {
+    if !matches!(device.as_str(), "Switch" | "Switch 2" | UNSPLIT) {
         return Err(PlatformError::invalid("device"));
     }
     let display_playtime_text = clean_text(&raw.display_playtime_text, "displayPlaytimeText", 120)?;
@@ -106,7 +108,7 @@ fn decoded(source_id: &str, bytes: &[u8]) -> Result<BTreeMap<Key, SwitchNote>, P
     Ok(existing)
 }
 
-/// 仅供本机个人报告侧卡展示。每个作品、设备仅保留最后一次确认的约数原文。
+/// 仅供本机个人报告侧卡展示。每部作品的各个显示范围分别保留最后确认的原文。
 pub fn switch_cards(profile: &ProfileStore, source_id: &str) -> Result<Vec<SwitchNote>, PlatformError> {
     let bytes = KIND.published_cursor(profile, source_id)?;
     let mut cards: Vec<_> = decoded(source_id, &bytes)?.into_values().collect();
@@ -122,8 +124,8 @@ fn incoming(
     let title = clean_text(&row.title, "title", 200)?;
     let raw = clean_text(text, "displayPlaytimeText", 120)?;
     let device = row.device.as_deref().map(normalize_nintendo_device).transpose()?;
-    let reason = if !matches!(device.as_deref(), Some("Switch" | "Switch 2")) {
-        Some("没有单独注明 Switch 或 Switch 2，无法把原文归给具体设备")
+    let reason = if device.is_none() {
+        Some("未注明显示范围，请核对是单机记录还是跨机合计或设备未分列的记录")
     } else if row.cumulative_minutes.is_some()
         || row.device_logs.iter().any(|log| log.reported_cumulative_minutes.is_some())
     {
@@ -188,7 +190,10 @@ pub(super) fn prepare(
     }
     let mut changed = false;
     if !changes.is_empty() {
-        notes.push("约数卡仅在本机保留每台设备最近确认的原文，不生成游玩日期或时长统计。".into());
+        notes.push("约数卡按作品和显示范围分别保留最近确认的原文，仅在本机查看，不生成游玩日期或时长统计。".into());
+    }
+    if changes.values().any(|card| card.device == UNSPLIT) {
+        notes.push("Switch / Switch 2 表示跨机合计或设备未分列。原文单独保留，不拆分、不与单机读数相加。".into());
     }
     for (key, card) in changes {
         let label = match &card.title_id {

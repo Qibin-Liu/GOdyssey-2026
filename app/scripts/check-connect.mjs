@@ -183,11 +183,13 @@ try {
   await click('打开 PSN 回顾')
   await click('Xbox')
   await click('登录 Xbox')
-  await click('Xbox 应用说明')
+  await click('Xbox 电脑应用（香港）')
+  await click('最近游玩说明（英文）')
   await click('微软隐私面板')
   await click('Switch / Switch 2')
-  await click('登录 Nintendo')
-  await click('游玩记录说明')
+  await click('打开 Nintendo 账号')
+  await click('游玩记录（美洲英文）')
+  await click('游玩记录（日本）')
   await click('Steam')
   assert(!calls.includes('platform_preview') && !calls.includes('platform_steam_key'))
   await click(login)
@@ -226,7 +228,7 @@ try {
   await click('如何查看 SteamID')
   await click('查看已有 Key')
   assert.deepEqual(gates, ['steamReplay', 'psnAccount', 'psnExport', 'psnWrap', 'xboxAccount', 'xboxStats',
-    'xboxPrivacy', 'nintendoAccount', 'nintendoActivity', 'steamIdHelp', 'steamKey'])
+    'xboxPlayHistory', 'xboxPrivacy', 'nintendoAccount', 'nintendoActivity', 'nintendoActivityJp', 'steamIdHelp', 'steamKey'])
   await fill('steamAppId', 'https://store.steampowered.com/app/980001/test/?data=discard-me')
   await click(read)
   await dialog.getByRole('alert').getByText(/请填写本人已有/).waitFor()
@@ -374,7 +376,7 @@ try {
   assert(!await page.evaluate(([key, id]) => [localStorage, sessionStorage].some(store =>
     Object.values(store).some(v => v.includes(key) || v.includes(id))), [fakeKey, identity]))
   assert.deepEqual(errors, [])
-  console.log('官方入口 11 项、Steam 身份和读库分离、取消、超时、账号冲突、换号清空、分页与确认通过。全程内存模拟。')
+  console.log('官方入口 13 项、Steam 身份和读库分离、取消、超时、账号冲突、换号清空、分页与确认通过。全程内存模拟。')
 } finally {
   await browser.close()
 }

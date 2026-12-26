@@ -5,8 +5,10 @@ import type { OfficialTarget, PlatformClient, PlatformProgress } from './platfor
 const links: Record<OfficialTarget, string> = {
   steamReplay: '打开 Steam 回顾', steamIdHelp: '如何查看 SteamID', steamKey: '查看已有 Key',
   psnAccount: '登录 PlayStation', psnExport: '索取港服 Excel', psnWrap: '打开 PSN 回顾',
-  xboxAccount: '登录 Xbox', xboxStats: 'Xbox 应用说明', xboxPrivacy: '微软隐私面板',
-  nintendoAccount: '登录 Nintendo', nintendoActivity: '游玩记录说明'
+  xboxAccount: '登录 Xbox', xboxStats: 'Xbox 电脑应用（香港）', xboxPrivacy: '微软隐私面板',
+  xboxPlayHistory: '最近游玩说明（英文）',
+  nintendoAccount: '打开 Nintendo 账号', nintendoActivity: '游玩记录（美洲英文）',
+  nintendoActivityJp: '游玩记录（日本）'
 }
 
 type PanelProps = {

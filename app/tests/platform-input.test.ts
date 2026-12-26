@@ -1,6 +1,31 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import { batchPayload, blankImport, editImport, filePayload, manualPayload, positiveId } from '../src/manual/platform-input.ts'
+import { combinedSwitch, switchApproximation, switchLabel } from '../src/manual/switch-reading.ts'
+
+describe('未分机的主机读数只保留约数原文', () => {
+  const base = { ...blankImport, nswTitle: '纸岛', nswDevice: combinedSwitch, nswApproxText: '玩了 5 小时以上' }
+  it('批量和表单保留同一原文与设备范围，不补日期或时长', () => {
+    assert.equal(switchLabel(combinedSwitch), '跨机合计或未分机')
+    assert.equal(switchLabel('Switch 2'), 'Switch 2')
+    for (const text of ['少しだけ', '５時間以上プレイ', '約 5 小時', '已遊玩 20 小時以上', 'Played for 80 hours or more', '至少 0 小时']) {
+      const expected = { kind: 'nintendoActivity', titles: [{ title: '纸岛', device: combinedSwitch, displayPlaytimeText: text }] }
+      assert.deepEqual(manualPayload('nintendo', { ...base, nswApproxText: text }), expected)
+      assert.deepEqual(batchPayload('nintendo', '纸岛 | Switch / Switch 2 | | ' + text), expected)
+    }
+  })
+  it('跨机卡拒绝混入实数、行程、矛盾上下界与空值', () => {
+    for (const text of ['', '0', '0h', '1天2小时', 'over 5 hours or less', '至少 3 小时未満', '大约 3 周前', '2026-08-03']) {
+      assert.equal(switchApproximation(text), false)
+      assert.throws(() => manualPayload('nintendo', { ...base, nswApproxText: text }))
+      assert.throws(() => batchPayload('nintendo', '纸岛 | Switch / Switch 2 | | ' + text))
+    }
+    for (const field of ['nswMinutes', 'nswDates', 'nswDailyDate', 'nswDailyMins']) {
+      assert.throws(() => manualPayload('nintendo', { ...base, [field]: '0' }), /跨机/)
+    }
+    assert.throws(() => batchPayload('nintendo', '纸岛 | Switch / Switch 2 | 2026-03-01 | 至少5小时'), /跨机/)
+  })
+})
 
 describe('个人导入只预览本次明确提供的事实', () => {
   const replay = { ...blankImport, replayYear: '2024', replayCutoff: '2024-12-12' }
