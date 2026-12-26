@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import {
+  buildSyntheticXlsx,
   formatExcelDateSerial,
   gameplaySheetRow,
   parseDurationText,
@@ -162,6 +163,37 @@ const gameplayEntry = (r: number, duration = 't="n"><v>0</v>', title = 't="s"><v
     <c r="Z${r}" t="d"><v>${date}</v></c><c r="AA${r}" ${title}</c></row>`
 
 describe('PSN 游玩表的来源、列和计时证据', () => {
+  it('接受表名本身包含的一对英文双引号，保留数据引号，纯数字仍需选择单位', async () => {
+    const rows = gameplayHeader() + gameplayEntry(8, 't="str"><v>90</v>',
+      't="inlineStr"><is><t>&quot;月台&quot;</t></is>')
+    for (const sheet of ['&quot;Gameplay Online&quot;', '&#34; Gameplay   Online &#x22;']) {
+      const data = await gameplayBook(rows, { sheet })
+      await assert.rejects(parseGameplayOnlineXlsx(data), XlsxDurationChoice)
+      const play = await parseGameplayOnlineXlsx(data, { numericUnit: 'unknown' })
+      assert.deepEqual(play.rows, [{ title: '"月台"', playedAt: '2026-08-31', durationSeconds: null }])
+      assert.equal(gameplaySheetRow(play.rows[0]!), 8)
+      assert.deepEqual(play.ignoredSheets, ['Transaction Detail'])
+    }
+  })
+
+  it('带引号和无引号的游玩表同时出现时拒绝导入，近似表名与残缺引号不匹配', async () => {
+    const rows = [['Name', 'Date Of Play', 'Session Duration'], ['合成月台', '2026-01-03', '0']]
+    const book = await buildSyntheticXlsx(['"Gameplay Online"', 'Gameplay Online'].map(name => ({ name, rows })))
+    await assert.rejects(parseGameplayOnlineXlsx(book), { code: 'DUPLICATE_GAMEPLAY_SHEET' })
+    for (const name of ['"Gameplay Online', 'Gameplay Online"', '"Gameplay Online Backup"', '""Gameplay Online""',
+      'Transaction Gameplay Online', 'Game"play Online']) {
+      await assert.rejects(parseGameplayOnlineXlsx(await buildSyntheticXlsx([{ name, rows }])),
+        { code: 'MISSING_GAMEPLAY_ONLINE_SHEET' })
+    }
+  })
+
+  it('带引号的专用列与普通列同样参与重名和交易栏目检查', async () => {
+    const make = (field: string) => buildSyntheticXlsx([{ name: '"Gameplay Online"',
+      rows: [['"Name"', 'Date Of Play', 'Session Duration', field], ['合成月台', '2026-01-03', '0', '']] }])
+    await assert.rejects(parseGameplayOnlineXlsx(await make('"Order ID"')), { code: 'FORBIDDEN_SECTION' })
+    await assert.rejects(parseGameplayOnlineXlsx(await make('Name')), { code: 'DUPLICATE_COLUMN' })
+  })
+
   it('兼容列换序、AA 列、共享富文本、空白行与 ISO 日期，原样保留时区及明确午夜', async () => {
     const times = ['2026-08-31', '2026-08-31T00:00:00', '2026-08-31T16:00:00.125Z', '2026-09-01T01:15:00+10:00']
     const xml = gameplayHeader() + '<row r="4"><c r="AA4" s="0"/></row><row r="5" />' +

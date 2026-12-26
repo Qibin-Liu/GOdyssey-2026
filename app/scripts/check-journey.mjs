@@ -693,7 +693,7 @@ try {
     { name: 'Summary', rows: [['忽略封面']] },
     { name: 'Transaction Detail', rows: [['Name', 'Amount'], ['忽略交易', '199']] },
     { name: 'Stars', rows: [['Name', 'Points'], ['忽略积分', '300']] },
-    { name: 'Gameplay Online', rows: [['Name', 'Date Of Play', 'Session Duration'],
+    { name: '"Gameplay Online"', rows: [['Name', 'Date Of Play', 'Session Duration'],
       ['合成月台', '2025-12-09', '00:30:00'], ['合成车票', '2026-01-13', '90']] }
   ])
   const shownTime = async () => (await page.locator('.period-time .duration').innerText()).replace(/\s/g, '')

@@ -722,6 +722,12 @@ const NON_GAMEPLAY_HEADERS = new Set([
 ])
 const PLAIN_CELL_TYPES = new Set(['s', 'str', 'inlineStr', 'n'])
 
+// 部分官方导出把双引号本身写入了标签。仅去掉完整的一对，不能按子串选表或改变数据单元格。
+function exportLabel(raw: string): string {
+  const label = raw.trim().replace(/\s+/g, ' ').toLowerCase()
+  return label.startsWith('"') && label.endsWith('"') ? label.slice(1, -1).trim() : label
+}
+
 export async function parseGameplayOnlineXlsx(
   buffer: ArrayBuffer | Uint8Array, options: GameplayDurationOptions = {}
 ): Promise<ParseGameplayOnlineResult> {
@@ -768,7 +774,7 @@ export async function parseGameplayOnlineXlsx(
   let target: { name: string, relId: string } | undefined
   const ignoredSheets: string[] = []
   for (const s of sheets) {
-    if (s.name.trim().replace(/\s+/g, ' ').toLowerCase() === 'gameplay online') {
+    if (exportLabel(s.name) === 'gameplay online') {
       if (target) throw new XlsxError('DUPLICATE_GAMEPLAY_SHEET', '发现多张 Gameplay Online 表，请在本机副本中只保留需要导入的一张。')
       target = s
     } else ignoredSheets.push(s.name)
@@ -800,7 +806,7 @@ export async function parseGameplayOnlineXlsx(
     let cName: string | undefined, cDate: string | undefined, cDur: string | undefined, cTotal: string | undefined
     let duplicate = false, mixed = false
     for (const [col, cell] of rowMap.entries()) {
-      const key = cell.text.trim().replace(/\s+/g, ' ').toLowerCase()
+      const key = exportLabel(cell.text)
       if (!key) continue
       sawCandidateHeaderContent = true
       if (key === 'name') { duplicate ||= !!cName; cName = col }
