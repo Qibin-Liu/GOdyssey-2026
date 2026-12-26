@@ -14,7 +14,7 @@ type Props = {
 
 const help: Record<ReadoutKind, { title: string, hint: string, example: string }> = {
   psn: { title: '单作与奖杯', hint: '请保留统计标签和单位。可选单作累计、主机版本或一项已获本体奖杯。',
-    example: '游戏名称：潮汐之外\n主机：PS5\n游玩时间：39.0 小时\n奖杯名称：远方的灯\n奖杯等级：银\n获得日期：2026-08-15' },
+    example: '游戏名称：钟楼花园\n主机：PS5\n游玩时间：39.0 小时\n奖杯名称：远方的灯\n奖杯等级：银\n获得日期：2026-08-15' },
   psnYear: { title: '年度回顾', hint: '只选回顾年份、总小时和奖杯总数。查看日和作品榜单可以在表单补充。',
     example: '2026 Wrap-Up\n总时长：71.0 小时\n奖杯总数：28' },
   xbox: { title: '单作与成就', hint: '从 Xbox 游戏中心的统计信息或已解锁成就详情复制。跳过商店、隐私面板和好友对比。',

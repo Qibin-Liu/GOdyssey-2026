@@ -187,7 +187,16 @@ try {
   await click('登录 PlayStation')
   await click('索取港服 Excel')
   await click('打开 PSN 回顾')
-  const assist = () => click('粘贴官方记录')
+  const demoNames = demo.sources.flatMap(source => source.games.map(game => game.title))
+  const checkExample = async () => {
+    const example = await field('readoutText').getAttribute('placeholder')
+    assert(example && demoNames.every(name => !example.includes(name)), '个人填表示例不可使用演示作品')
+    assert.equal(await field('readoutText').inputValue(), '')
+  }
+  const assist = async () => {
+    await click('粘贴官方记录')
+    await checkExample()
+  }
   const parse = () => click('识别并核对')
   const inject = () => click('填到表单')
   const unchanged = calls.slice()
@@ -201,6 +210,7 @@ try {
   assert.equal(await field('psnWrapViewed').inputValue(), '2026-11-03')
   await assist()
   await click('年度回顾')
+  await checkExample()
   await fill('readoutText', '2026 Wrap-Up\n总时长: 0h\n奖杯总数: 2')
   await parse()
   await inject()
@@ -246,6 +256,7 @@ try {
   await assist()
   assert.equal(await field('readoutText').inputValue(), '')
   await click('同日多款')
+  await checkExample()
   await fill('readoutDay', '2026-10-13')
   await field('readoutDevice').selectOption('Switch 2')
   await fill('readoutText', '火车花园 | 55 分钟\n纸岛 | 0 分钟\n月下花市 | 仅日期')
