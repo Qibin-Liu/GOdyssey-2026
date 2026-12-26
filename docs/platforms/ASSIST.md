@@ -64,6 +64,14 @@ Unlocked on: 2026-09-21
 
 明确零分钟保留数值，不能单独证明活跃。确实玩过但未知时长才用「仅日期」。如果主机显示「已遊玩 50 小時以上」等约数，只能在「单作与约数」中按原文保存。约数不增加作品、时长或月份。跨机约数卡与单台设备卡分开，旧程序不能读取含跨机约数的卡片集合。不要让旧程序读写新版便携数据目录。
 
+## 向谁核实资格
+
+公开入口大多服务于商业伙伴或游戏发行。先问独立 Windows 应用有没有适用的申请类别，不能用虚构的游戏或机构占位。
+
+- Xbox 可先核对 [Xbox 开发者合作说明](https://developer.microsoft.com/en-us/games/partner)，首问如何找到负责应用资格的微软代表。已有 Managed Partner 资格的团队才按 App 产品流程确认下一步。
+- PlayStation 可先看 [PlayStation Partners](https://partners.playstation.net/)，先问玩家工具是否适用 Tools & Middleware。港服本人导出问题另按[账号资料请求说明](https://www.playstation.com/zh-hant-hk/support/account/data-request/)核对。
+- Nintendo 可按[开发者门户地区联系页](https://developer.nintendo.com/contact)查询合适的业务窗口。开发、发行和个人资料请求的适用范围不同。
+
 ## 合作方回应后如何推进
 
 - [Xbox 英文稿](XBOX_APP_BRIEF.en.md)、[PSN 英文稿](PSN_APP_BRIEF.en.md)与 [Nintendo 英文稿](NINTENDO_APP_BRIEF.en.md)均为未发送草稿。未申请资格、提交资料、请求个人导出或使用玩家凭据。合成截图只供内部检查。初次咨询仅提资格与公开说明，遵守 [SIE 关于主动提案的条款](https://sonyinteractive.com/en/terms-of-service/)，不发送产品方案、截图、代码或其他作品。

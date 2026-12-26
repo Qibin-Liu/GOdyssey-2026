@@ -6,11 +6,11 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **网页路线**　[Cloudflare 分享与朋友自助生成](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。只读合成版已通过本机 HTTPS 模拟，尚未上线。个人档案和凭据仍留在本机。
 
-**2026 个人报告版 · Connect**　[Windows x64 程序](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Connect.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html)。原始 ZIP 直接分享，解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移。请勿用旧版打开已由新版写入的目录。实际账号和异机双击待本人验证。
+**2026 个人报告版 · Assist**　[Windows x64 程序](app/.checks/Play-Assist/GOdyssey-2026-Assist/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Assist.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html)。分享原始 ZIP，解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移。请勿用旧版打开已由新版写入的目录。实际账号和异机双击待本人验证。
 
-**首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，完成 Steam Guard 后再独立选择读取范围。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 使用官方记录与本机导入，网站登录后需回到程序操作。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
+**首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，在官网完成 Steam Guard 后再独立选择读取范围。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 可在「平台与导入」主动选择资料或「粘贴官方记录」，先核对候选与预览，再确认保存。官网登录不会自动回传这三家的游戏记录。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)和[授权复核与识别示例](docs/platforms/ASSIST.md)。
 
-**历史版本**　[Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
+**历史版本**　[Connect](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [Connect 便携包](app/.checks/GOdyssey-2026-Connect.zip) · [Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
 
 对比时可以在十月看红穗落水、在十二月连续敲两次十二点。个人报告的空档案可直接手填或导入。平台表单里的示例不会变成个人记录，无法去重的活跃天数按来源分列。详见[本轮交付记录](docs/WINDOWS_DELIVERY.md)。也可回看[29 秒有声演示](app/.checks/art-renders/chimes-with-sound.mp4)和[全年配乐串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
 
@@ -31,7 +31,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
   - **Steam**　系统浏览器完成 Valve OpenID 与 Steam Guard，成功后回到程序核对身份。读取游戏库需要本人已有的官方 Web API Key。可选单作或全库，成就每批最多核对 40 款。新版可选保存在本机 Windows 用户的通用凭据中，各新版副本共用，旧版凭据不迁移。免 Key 路线支持本人核对 Replay 或选择带可识别数据的本机 HTML 和兼容 JSON。
   - **PSN**　本人登录官网查阅或选择已有官方导出。只提取 Excel 的 `Gameplay Online` 游玩表，跳过交易和 Stars。单位未明确可只留日期，同日冲突按原表行号核对。年度卡可单独保存和修订。PS4、PS5 版本及奖杯支持逐作和多行录入。
   - **Xbox**　对照官方显示逐作记录、批量粘贴或导入兼容 CSV 和 JSON。按可核对的 SCID 合并跨设备的同一作。解锁按绝对时刻、仅知日期和无日期分开，缺少时刻时不推断午夜。
-  - **Switch / Switch 2**　支持按设备录入、批量文本与兼容 CSV 和 JSON。仅有「至少 50 小时」之类的约数时可独立保存为原文卡片。有日期可生成足迹，约数不计入精确时长。无系统成就。
+  - **Switch / Switch 2**　支持按设备录入、同日多款、批量文本与兼容 CSV 和 JSON。仅有「至少 50 小时」之类的约数时可独立保留原文，跨机合计或无法分机时选对应范围。有日期可生成足迹，约数不计入精确时长。无系统成就。
 - **授权范围**　PSN、Xbox 与 Nintendo 的按钮会在玩家点击后打开[对应官网](docs/platforms/OFFICIAL_GATES.md)，当前均需回到桌面程序选择文件或提供读数。未取得自动读取这三家跨游戏历史的权限。详见[四平台桌面协议](docs/backend/PLATFORM_HUB_IPC.md)。
 - **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；本机普通版默认静音，可按需开启背景音乐与操作音。十月有正式音视频，其余为原创实时配乐小样。**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
