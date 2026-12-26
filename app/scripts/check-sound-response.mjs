@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core'
 import { topics, monthCodes } from '../src/topics.ts'
 import { stageBeats } from '../src/topics/stage-beats.ts'
 import { openMonth } from './check-annual.mjs'
+import { installDuelMeter } from './duel-meter.mjs'
 
 delete process.env.PWDEBUG
 const browser = await chromium.launch({
@@ -19,28 +20,25 @@ try {
   page.setDefaultTimeout(7500)
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('意外网络请求') })
+  await page.addInitScript(installDuelMeter)
   await page.addInitScript(() => {
-    const probe = window.soundProbe = { sources: [], media: [], requests: [], faults: [] }
+    const probe = window.soundProbe = { sources: [], media: [], faults: [] }
     document.addEventListener('securitypolicyviolation', e => probe.faults.push(e.effectiveDirective))
     const NativeAudio = window.Audio
     window.Audio = class extends NativeAudio {
       constructor() { super(); probe.media.push(this) }
     }
+    // 触点无需另开媒体播放器，所有短声使用同一采样时钟。
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (...args) {
-      if (this instanceof HTMLAudioElement) {
-        const id = /sfx-(draw|clash|drop)\.ogg$/.exec(this.src)?.[1]
-        if (!id || this.loop) probe.faults.push('意外音轨')
-        const track = { id, at: performance.now(), started: null }
-        probe.requests.push(track)
-        this.addEventListener('playing', () => { track.started = performance.now() }, { once: true })
-      }
-      return play.apply(this, args)
+      if (this instanceof HTMLAudioElement) probe.faults.push('意外音轨')
+      return play.apply(this,args)
     }
     const start = AudioBufferSourceNode.prototype.start
     const stop = AudioBufferSourceNode.prototype.stop
     const records = new WeakMap()
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (window.duelMeter.buffers.has(this.buffer)) return start.apply(this,args)
       const record = { at: performance.now(), buffer: this.buffer, stopIn: null }
       probe.sources.push(record)
       records.set(this, record)
@@ -159,19 +157,13 @@ try {
       assert.ok(item.ms >= 0 && item.ms < 180, code + ' 启动延迟 ' + item.ms)
     }
     if (id === 'ink-rain') {
-      await page.waitForFunction(() => window.soundProbe.requests.some(r => r.id === 'drop' && r.started != null), null, { timeout: 3950 })
-      recorded = await page.evaluate(key => {
-        const { requests, sources, media } = window.soundProbe
-        const zero = sources[key].at
-        if (media.slice(0, -3).some(n => !n.paused || n.getAttribute('src'))) throw Error('重播后旧刀声未释放')
-        return requests.filter(r => r.at >= zero).map(r => [r.id, r.started === null ? null : Math.round(r.started - zero)])
-      }, group.at(-1).key)
+      await page.waitForFunction(() => window.duelMeter.takes.at(-1)?.clips.length === 3)
+      recorded = await page.evaluate(() => window.duelMeter.inspect())
       assert.deepEqual(recorded.map(row => row[0]), ['draw', 'clash', 'drop'])
       const beat = stageBeats.duel
       const target = [beat.draw, beat.clash, beat.drop]
-      const offset = [245, 3.79, 11.96]
-      for (const [k, [, time]] of recorded.entries()) {
-        assert.ok(time !== null && Math.abs(time + offset[k] - target[k]) <= 85, '十月实际录音启动偏差 ' + JSON.stringify(recorded))
+      for (const [k, [, , peak]] of recorded.entries()) {
+        assert.ok(Math.abs(peak - target[k]) <= 10, '十月主响偏差 ' + JSON.stringify(recorded))
       }
     }
     await button(enabled).click()
@@ -197,7 +189,7 @@ try {
   assert.deepEqual(errors, [])
   console.log(`12 月景音效通过 · ${all.length} 次有声触发 · 本机静音实测启动最长 ${Math.ceil(Math.max(...all.map(x => x.ms)))} ms`)
   console.log('盘沿十二声与重复零点 主峰 Hz', pitches.join(' / '))
-  console.log('十月录音 playing 相对合成层启动 ms', JSON.stringify(recorded))
+  console.log('十月同一音频时钟的音轨、起点与实测主响 ms', JSON.stringify(recorded))
 } finally {
   await browser.close()
 }

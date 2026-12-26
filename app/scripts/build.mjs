@@ -21,9 +21,12 @@ for (const [mediaPath, data] of topics) {
   assert(!files.has(mediaPath), mediaPath)
   files.set(mediaPath, data)
 }
+// 只用上方已逐字节校验的三个短音效。内存解码不需要放宽 CSP，也适用于 file: 预览。
+const bladeOpus = ['draw', 'clash', 'drop'].map(name =>
+  topics.get('media/topic-ink-rain-sfx-' + name + '.ogg')?.toString('base64') ?? '')
 const result = await build({
   entryPoints: [testing ? 'tests/manual-preview.tsx' : `src/${kind}.tsx`], format: 'iife', bundle: true, target: 'chrome105',
-  define: { __READ_ONLY_WEB__: JSON.stringify(kind === 'preview') },
+  define: { __READ_ONLY_WEB__: JSON.stringify(kind === 'preview'), __DUEL_OPUS__: JSON.stringify(bladeOpus) },
   outfile: 'app.js', write: false, minify: true, metafile: true, charset: 'utf8'
 })
 const inputs = Object.keys(result.metafile.inputs)

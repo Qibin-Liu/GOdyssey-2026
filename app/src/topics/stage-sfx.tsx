@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
 import type { TopicId } from '../topics.ts'
 import { stageBeats } from './stage-beats.ts'
-import { crossingBlades } from './soundtrack.ts'
+import { crossingBlades, prepareBlades, type BladeBuffers } from './soundtrack.ts'
 
 export const STAGE_CUE_MAX_PEAK = 0.45
 export const STAGE_CUE_FADE_OUT_SECONDS = 0.03
@@ -58,7 +58,7 @@ export type AudioBufferLike = {
 export type AudioBufferSourceNodeLike = AudioNodeLike & {
   buffer: AudioBufferLike | null
   onended: (() => void) | null
-  start: (when?: number) => void
+  start: (when?: number, offset?: number, duration?: number) => void
   stop: (when?: number) => void
 }
 
@@ -72,6 +72,7 @@ export type AudioContextLike = {
   close?: () => Promise<void> | void
   createBuffer: (numberOfChannels: number, length: number, sampleRate: number) => AudioBufferLike
   createBufferSource: () => AudioBufferSourceNodeLike
+  decodeAudioData?: (encoded: ArrayBuffer) => Promise<AudioBufferLike>
   createGain: () => GainNodeLike
 }
 
@@ -735,6 +736,7 @@ export class StageSfxPlayer {
   private readonly listeners = new Set<(enabled: boolean, reason: StateChangeReason) => void>()
   private readonly onSfx?: StageSfxPlayerOptions['onSfx']
   private current?: CueRun
+  private blades?: BladeBuffers
   private context?: AudioContextLike
   private _enabled = false
   private closed = false
@@ -946,6 +948,11 @@ export class StageSfxPlayer {
     return buffer
   }
 
+  primeDuel() {
+    if (!this._enabled || this.closed || this.checkHidden() || !this.context) return
+    this.blades ??= prepareBlades(this.context)
+  }
+
   prepare(topicId: TopicId, step: number) {
     if (!this._enabled || this.closed || this.checkHidden() || this.context?.state !== 'running') return
     try { this.getOrCreateBuffer(this.context, topicId, step) } catch { /* 触发时重试。 */ }
@@ -995,7 +1002,6 @@ export class StageSfxPlayer {
 
       this.voices.add(next)
       source.onended = () => this.disconnectVoice(next)
-      const origin = performance.now()
       source.start(now)
       if (topicId === 'ink-rain') {
         const failed = () => {
@@ -1003,7 +1009,9 @@ export class StageSfxPlayer {
           run.kind = 'fallback'
           this.event(run, 'error')
         }
-        try { run.stopTracks = crossingBlades(origin, failed) } catch { failed() }
+        this.primeDuel()
+        if (this.blades) run.stopTracks = crossingBlades(ctx, now, gainNode, this.blades, failed)
+        else failed()
       }
       this.event(run, 'start')
       return true
@@ -1035,6 +1043,7 @@ export class StageSfxPlayer {
     this._enabled = false
     this.stop()
     this.cache.clear()
+    this.blades = undefined
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
     }
@@ -1129,7 +1138,7 @@ export function useStageSfx(
   }
 
   const prepare = (topic: TopicId, step: number) => player.prepare(topic, step)
-  return { enabled, failed, toggle, play, cue, stop, prepare }
+  return { enabled, failed, toggle, play, cue, stop, prepare, primeDuel: () => player.primeDuel() }
 }
 
 export function StageSoundButton({ sound }: { sound: ReturnType<typeof useStageSfx> }) {

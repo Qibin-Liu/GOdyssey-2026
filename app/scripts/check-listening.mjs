@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { topics } from '../src/topics.ts'
 import { filmFrame } from './check-annual.mjs'
+import { installDuelMeter } from './duel-meter.mjs'
 
 delete process.env.PWDEBUG
 const browser = await chromium.launch({
@@ -15,6 +16,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('网络请求') })
   page.setDefaultTimeout(6500)
+  await page.addInitScript(installDuelMeter)
   await page.addInitScript(() => {
     const outputs = new Set()
     const connect = AudioNode.prototype.connect
@@ -40,11 +42,7 @@ try {
     window.tracks = []
     const base = window.Audio
     window.Audio = class extends base {
-      constructor() {
-        super()
-        this.addEventListener('playing', () => { this.started = this.src }, {once:true})
-        window.tracks.push(this)
-      }
+      constructor() { super(); window.tracks.push(this) }
     }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (...args) {
@@ -108,17 +106,16 @@ try {
     const video = document.querySelector('video')
     return video?.muted && video.loop && video.currentTime > .12 && video.videoWidth === 1920
   })
-  assert.equal(await page.evaluate(() => window.tracks.length),0)
+  assert.deepEqual(await page.evaluate(() => [window.tracks.length,window.duelMeter.clips.length]),[0,0])
   await press('开启背景音乐')
   await page.waitForFunction(() => window.tracks.filter(n => n.loop && !n.paused && n.currentTime > .15 && n.volume > 0).length === 2)
   await press('水下拼刀')
   const reflection = page.locator('.duel-canvas[data-plate=ready]')
   await reflection.waitFor()
   await page.locator('.duel-canvas[data-phase=locked]').waitFor()
-  await page.waitForFunction(() => window.tracks.some(n => n.src.endsWith('sfx-clash.ogg') && n.currentTime > 0))
+  assert.deepEqual(await page.evaluate(() => window.duelMeter.inspect().map(row=>row[0])),['draw','clash','drop'])
   await page.locator('.duel-canvas[data-phase=splash]').waitFor()
-  await page.waitForFunction(() => ['draw','clash','drop'].every(name =>
-    window.tracks.some(n => !n.loop && n.started?.endsWith('sfx-' + name + '.ogg'))))
+  assert(await page.evaluate(() => window.duelMeter.clips.every(c => c.ctx.currentTime >= c.when - .055)))
   assert.equal(await page.locator('.water-cut').count(),1)
   await press('跳过')
   await press('关闭触点音效')

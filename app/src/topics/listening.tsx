@@ -47,6 +47,7 @@ export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event:
       effects.cue(from === 'annual' ? 'gate-in' : scene === 'annual' ? 'gate-out' : 'chapter-turn')
     }
     if (effects.enabled && scene && scene !== 'annual') {
+      if (scene === 'ink-rain') effects.primeDuel()
       // 仅在主动启用音效之后缓存本月首声。取消或切月不加载上一章的素材。
       const initial = scene === 'twelve-chimes' ? 11 : scene === 'one-more-floor' ? 3 : 0
       const timer = window.setTimeout(() => effects.prepare(scene, initial), 60)

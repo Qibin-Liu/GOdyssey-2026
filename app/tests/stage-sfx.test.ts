@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { topics, type TopicId } from '../src/topics.ts'
 import { stageBeats } from '../src/topics/stage-beats.ts'
-import { bladeTracks } from '../src/topics/soundtrack.ts'
+import { bladeTracks, crossingBlades } from '../src/topics/soundtrack.ts'
 import type * as StageSfxModule from '../src/topics/stage-sfx.tsx'
 
 type RenderedNode = {
@@ -256,6 +256,8 @@ class MockSource implements StageSfxModule.AudioBufferSourceNodeLike {
   connectedGain?: MockGain
   disconnected = false
   startedAt?: number
+  offset?: number
+  span?: number
   stoppedAt?: number
   connect(dest: unknown) {
     this.connectedGain = dest as MockGain
@@ -265,7 +267,11 @@ class MockSource implements StageSfxModule.AudioBufferSourceNodeLike {
     this.disconnected = true
     this.connectedGain = undefined
   }
-  start(when = 0) { this.startedAt = when }
+  start(when = 0, offset = 0, duration?: number) {
+    this.startedAt = when
+    this.offset = offset
+    this.span = duration
+  }
   stop(when = 0) { this.stoppedAt = when }
 }
 
@@ -899,136 +905,73 @@ test('useStageSfx 与 StageSoundButton：无障碍标签、Icon 切换、activeK
   assert.equal(clock.closes, 1)
 })
 
-test('十月只在点击后加载，快速重播、拒播、迟到、切月与隐藏均不会串音', async t => {
-  const sfx = await sfxPromise
+test('十月三声与合成层共用采样时钟。快速重播和迟到解码不会留下旧声', async () => {
   const clock = new MockAudioClock()
-  const doc = sfx.createMiniDoc()
+  await clock.resume()
+  const out = clock.createGain()
+  const block = clock.createBuffer(2, 2 * clock.sampleRate, clock.sampleRate)
+  const clips = [Promise.resolve(block),Promise.resolve(block),Promise.resolve(block)]
+  let failed = 0
+  const stop = crossingBlades(clock, 5, out, clips, () => failed++)
+  await Promise.all(clips)
+  assert.deepEqual(clock.sources.map(s=>Math.round((s.startedAt! - 5)*1000)),[55,1496,2528])
+  assert.deepEqual(clock.sources.map(s=>s.connectedGain?.gain.setCalls[0][0]),[.82,.28,.62])
+  assert(clock.sources.every(s=>s.connectedGain?.connectedTo===out))
+  clock.currentTime = 5.2
+  stop()
+  assert(clock.sources.every(s=>Math.abs(s.stoppedAt!-5.23)<.0001))
+  const cancelled = crossingBlades(clock,5.2,out,clips,()=>failed++)
+  cancelled()
+  await Promise.all(clips)
+  assert.equal(clock.sources.length,3)
+  assert.equal(failed,0)
+
+  // 解码完成得太晚时只跳过迟到的拔刀。单独缺失交锋也不影响落水。
+  const partial = [Promise.resolve(block),Promise.resolve(undefined),Promise.resolve(block)]
+  clock.currentTime = 5.45
+  const stopPartial = crossingBlades(clock,5.2,out,partial,()=>failed++)
+  await Promise.all(partial)
+  assert.equal(failed,2)
+  assert.equal(clock.sources.length,4)
+  assert.equal(Math.round(clock.sources[3].startedAt!*1000),7728)
+  stopPartial()
+})
+
+test('十月冷解码晚于开头时切到相应采样位置。异常只报告备用状态',async () => {
+  const clock = new MockAudioClock()
+  await clock.resume()
+  clock.currentTime=5.068
+  const block = clock.createBuffer(2, 2 * clock.sampleRate, clock.sampleRate)
+  const clips = Array.from({length:3},()=>Promise.resolve(block))
+  const stop = crossingBlades(clock,5,clock.createGain(),clips,()=>assert.fail())
+  await Promise.all(clips)
+  assert.equal(clock.sources[0].startedAt,5.068)
+  assert.ok(Math.abs(clock.sources[0].offset!-.013)<.0001)
+  assert.ok(Math.abs(clock.sources[0].span!-.932)<.0001)
+  stop()
+
+  // 无媒体数据的单测构建会保留完整合成声层，不能再次开始同一触点。
+  const sfx = await sfxPromise
   const log: StageSfxModule.StageSfxEvent[] = []
-  const media: Clip[] = []
-  const plays: Array<[number, string]> = []
-  let now = 0, seq = 0
-  let failedId = '', stalledId = ''
-  const tasks = new Map<number, { at: number, job: () => void }>()
-  const advance = (ms: number) => {
-    const end = now + ms
-    for (;;) {
-      const next = [...tasks.entries()].sort((a, b) => a[1].at - b[1].at)[0]
-      if (!next || next[1].at > end) break
-      now = next[1].at
-      clock.currentTime = 5 + now / 1000
-      tasks.delete(next[0])
-      next[1].job()
-    }
-    now = end
-    clock.currentTime = 5 + now / 1000
-  }
-  class Clip {
-    src = ''
-    preload = ''
-    loop = false
-    paused = true
-    onplaying: (() => void) | null = null
-    onerror: (() => void) | null = null
-    constructor() { media.push(this) }
-    play() {
-      plays.push([now, this.src])
-      if (failedId && this.src.includes(failedId)) return Promise.reject(Error('不得写入事件的异常原文'))
-      if (stalledId && this.src.includes(stalledId)) return new Promise<void>(() => {})
-      this.paused = false
-      this.onplaying?.()
-      return Promise.resolve()
-    }
-    pause() { this.paused = true }
-    removeAttribute(name: string) { if (name === 'src') this.src = '' }
-    load() {}
-  }
-  const win = {
-    setTimeout(job: () => void, ms: number) { tasks.set(++seq, { at: now + ms, job }); return seq },
-    clearTimeout(id: number) { tasks.delete(id) }
-  }
-  t.mock.method(performance, 'now', () => now)
-  for (const [key, value] of Object.entries({ document: doc, window: win, Audio: Clip })) {
-    const old = Object.getOwnPropertyDescriptor(globalThis, key)
-    Object.defineProperty(globalThis, key, { configurable: true, value })
-    t.after(() => {
-      if (old) Object.defineProperty(globalThis, key, old)
-      else Reflect.deleteProperty(globalThis, key)
-    })
-  }
-  const player = new sfx.StageSfxPlayer({ createContext: () => clock, onSfx: event => log.push(event) })
-  t.after(() => player.dispose())
-  player.prepare('ink-rain', 0)
-  assert.equal(await player.play('ink-rain'), false)
-  assert.equal(player.hasContext, false)
-  assert.equal(await player.enable(), true)
-  player.prepare('ink-rain', 0)
-  assert.equal(media.length, 0)
-  assert.equal(log.length, 0)
-  assert.equal(await player.play('ink-rain'), true)
-  assert.equal(media.length, 3)
-  assert.ok(media.every(clip => clip.paused && !clip.loop && clip.preload === 'auto'))
-  assert.deepEqual(media.map(clip => clip.src), bladeTracks.map(track => './media/topic-ink-rain-sfx-' + track.id + '.ogg'))
-  advance(55)
-  assert.equal(plays.length, 1)
-  const staleError = media[0].onerror
-  advance(145)
-  assert.equal(await player.play('ink-rain'), true)
-  assert.ok(media.slice(0, 3).every(clip => clip.paused && !clip.src))
-  staleError?.()
-  advance(4100)
-  assert.deepEqual(plays.map(([at]) => at), [55, 255, 1696, 2728])
-  assert.equal(player.activeVoiceCount, 0)
-  assert.equal(tasks.size, 0)
-  assert.deepEqual(log.map(entry => entry.type), ['start', 'cancel', 'start'])
-  assert.equal(log[1].elapsedMs, 200)
-
-  failedId = 'clash'
-  assert.equal(await player.play('ink-rain'), true)
-  advance(1500)
+  const player = new sfx.StageSfxPlayer({ createContext: () => clock, onSfx: e => log.push(e) })
+  assert.equal(await player.play('ink-rain'),false)
+  assert.equal(await player.enable(),true)
+  player.primeDuel()
+  assert.equal(await player.play('ink-rain'),true)
   await Promise.resolve()
-  assert.equal(log.at(-1)?.type, 'error')
-  assert.equal(log.at(-1)?.kind, 'fallback')
-  assert.equal(clock.sources.length, 3, '拒播不从头重放触点')
-  advance(1100)
-  assert.ok(plays.at(-1)?.[1].endsWith('drop.ogg'), '刀击拒播不影响后续落水')
-  assert.equal(player.enabled, true)
-  assert.equal(await player.play('sunset-radio'), true)
-  assert.ok(media.every(clip => clip.paused && !clip.src))
-  assert.equal(tasks.size, 0)
-  advance(700)
-
-  failedId = ''
-  stalledId = 'draw'
-  assert.equal(await player.play('ink-rain'), true)
-  advance(138)
-  assert.equal(log.at(-1)?.type, 'error')
-  assert.equal(log.at(-1)?.kind, 'fallback')
-  assert.equal(media.at(-3)?.src, '', '超时的首段不能在画面过后补播')
+  assert.deepEqual(log.map(e=>e.type),['start','error'])
+  assert.equal(log[1].kind,'fallback')
+  assert.equal(player.activeVoiceCount,1)
   player.disable()
-  assert.equal(player.activeVoiceCount, 0)
-  assert.equal(tasks.size, 0)
-  assert.ok(media.every(clip => clip.paused && !clip.src))
-  assert.equal(await player.enable(), true)
-  stalledId = ''
-  assert.equal(await player.play('ink-rain'), true)
-  advance(100)
-  const count = plays.length
-  doc.hidden = true
-  doc.emit('visibilitychange')
-  advance(5000)
-  assert.equal(plays.length, count)
-  assert.equal(player.enabled, false)
-  assert.equal(player.activeVoiceCount, 0)
-  assert.ok(media.every(clip => clip.paused && !clip.src))
-  assert.equal(log.at(-1)?.type, 'cancel')
-  assert.equal(log.filter(entry => entry.type === 'error').length, 2)
+  assert.equal(player.activeVoiceCount,0)
+  assert.equal(log.at(-1)?.type,'cancel')
   for (const event of log) {
     assert.deepEqual(Object.keys(event).sort(), ['cue', 'elapsedMs', 'kind', 'type'])
     assert.ok(Number.isInteger(event.elapsedMs) && event.elapsedMs >= 0)
   }
   assert.doesNotMatch(JSON.stringify(log), /异常原文|\.ogg|media\//)
+  player.dispose()
 })
-
 test('异步音频恢复取消、快速重复敲击与声源启动异常均能回收，统计失败不影响发声', async () => {
   const sfx = await sfxPromise
   const clock = new MockAudioClock()

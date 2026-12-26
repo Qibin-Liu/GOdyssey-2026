@@ -29,7 +29,7 @@ function Invoke-QuietBrowserChecks {
         # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
             'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs',
-            'app/scripts/check-annual.mjs','docs/contracts/annual.synthetic.json',
+            'app/scripts/check-annual.mjs','app/scripts/duel-meter.mjs','docs/contracts/annual.synthetic.json',
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')

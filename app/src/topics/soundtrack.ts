@@ -1,5 +1,7 @@
 import { topicMedia } from '../media.ts'
 import { barSeconds, charts, ensemble, type SceneId } from './score.ts'
+import { sceneEvents } from '../scene-events.ts'
+import type { AudioBufferLike, AudioBufferSourceNodeLike, AudioContextLike, GainNodeLike } from './stage-sfx.tsx'
 import { stageBeats } from './stage-beats.ts'
 
 const crossing = 1.15
@@ -37,13 +39,12 @@ function perform(ctx: AudioContext, scene: Exclude<SceneId,'ink-rain'>): Part {
 }
 
 // 使用内嵌的同源媒体路径，file 预览与 WebView 均不需要 fetch 或外部解码器。
-function voice(id: string, loop: boolean, gain: number, failed: () => void) {
+function voice(id: string, failed: () => void) {
   const url = ink(id)
   if (!url) throw Error('缺失音轨')
   const audio = new Audio()
-  audio.loop = loop
-  if (!loop) audio.preload = 'auto'
-  audio.volume = gain
+  audio.loop = true
+  audio.volume = 0
   let done = false
   let disposed = false
   const error = () => {
@@ -70,8 +71,8 @@ function voice(id: string, loop: boolean, gain: number, failed: () => void) {
 }
 
 function rainScore(failed: () => void): Part {
-  const score = voice('bgm',true,0,failed)
-  const rain = voice('sfx-rain',true,0,() => rain.dispose())
+  const score = voice('bgm',failed)
+  const rain = voice('sfx-rain',() => rain.dispose())
   const start = performance.now()
   let frame = 0
   function blend(from: number, to: number, begin: number) {
@@ -159,49 +160,67 @@ export const bladeTracks = [
   { id: 'drop', delay: drop - 12, gain: .62, until: end }
 ] as const
 
-// 录音只在触发后从白名单载入。三段共用合成触点的起点，任何一段失效都不推迟后两拍。
-export function crossingBlades(origin: number, failed: () => void): () => void {
-  const tracks: ReturnType<typeof voice>[] = []
-  const timers: number[] = []
-  let active = true
-  const stop = () => {
-    if (!active) return
-    active = false
-    timers.forEach(id => window.clearTimeout(id))
-    tracks.forEach(track => track.dispose())
-  }
-  const schedule = (ms: number, action: () => void) => {
-    timers.push(window.setTimeout(() => {
-      if (!active) return
-      if (document.hidden) stop()
-      else action()
-    }, Math.max(0, origin + ms - performance.now())))
-  }
-  for (const { id, delay, gain, until } of bladeTracks) {
+declare const __DUEL_OPUS__: readonly string[]
+export type BladeBuffers = readonly Promise<AudioBufferLike | undefined>[]
+
+// 由构建器按顺序取三段已批准的 Opus 原始字节。默认静音时不创建解码器。
+export function prepareBlades(ctx: AudioContextLike): BladeBuffers {
+  const bytes = typeof __DUEL_OPUS__ === 'undefined' ? [] : __DUEL_OPUS__
+  return bladeTracks.map(async (_, index) => {
     try {
-      let started = false, skipped = false
-      const skip = () => {
-        if (skipped || !active) return
-        skipped = true
-        track.dispose()
+      if (!ctx.decodeAudioData || !bytes[index]) return
+      const data = Uint8Array.from(atob(bytes[index]), c => c.charCodeAt(0))
+      return await ctx.decodeAudioData(data.buffer)
+    } catch { return }
+  })
+}
+
+// 用合成层同一个 AudioContext 的采样时钟，定时不依赖视频首帧、磁盘或 DOM 回调。
+// 解码略迟可从对应采样点接入。漏掉主响时只保留同步合成层，避免补播。
+export function crossingBlades(ctx: AudioContextLike, origin: number, output: GainNodeLike,
+  clips: BladeBuffers, failed: () => void) {
+  let active = true
+  const nodes = new Set<AudioBufferSourceNodeLike>()
+  bladeTracks.forEach(({id,delay,gain,until}, index) => {
+    void clips[index].then(buffer => {
+      if (!active) return
+      const when = origin + delay / 1000
+      const begin = Math.max(when, ctx.currentTime)
+      const offset = begin - when
+      const missed = () => {
+        sceneEvents.report?.({event:'track', result:`${id}Missed`, cue:'ink-rain', ms:(begin-origin)*1000})
         failed()
       }
-      const track = voice('sfx-' + id, false, gain, skip)
-      tracks.push(track)
-      track.audio.onplaying = () => {
-        if (!active || skipped || document.hidden || performance.now() > origin + delay + 80) skip()
-        else started = true
+      if (!buffer || ctx.state !== 'running' || offset > (id === 'draw' ? .145 : .002)) return missed()
+      const duration = Math.min((until - delay)/1000, buffer.length / ctx.sampleRate) - offset
+      if (duration <= 0) return missed()
+      const source = ctx.createBufferSource()
+      const level = ctx.createGain()
+      const release = () => {
+        source.onended = null
+        nodes.delete(source)
+        source.disconnect()
+        level.disconnect()
       }
-      schedule(delay, () => {
-        if (skipped) return
-        if (performance.now() > origin + delay + 45) return skip()
-        try { track.play() } catch { skip() }
-      })
-      // 不补播过期的录音。对应的 WebAudio 动作层已经在同一时间轴上。
-      schedule(delay + 80, () => { if (!started) skip() })
-      schedule(until, () => track.audio.pause())
-    } catch { failed() }
+      try {
+        level.gain.value = gain
+        level.gain.setValueAtTime?.(gain, begin + Math.max(0,duration-.014))
+        level.gain.linearRampToValueAtTime?.(0, begin + duration)
+        source.buffer = buffer
+        source.connect(level)
+        level.connect(output)
+        nodes.add(source)
+        source.onended = release
+        source.start(begin, offset, duration)
+        sceneEvents.report?.({ event:'track',result:id,cue:'ink-rain',ms:(begin-origin)*1000 })
+      } catch { release(); missed() }
+    }).catch(() => { if (active) failed() })
+  })
+  return () => {
+    active = false
+    for (const source of nodes) {
+      try { source.stop(ctx.currentTime + .03) } catch { source.disconnect() }
+    }
+    nodes.clear()
   }
-  schedule(end, stop)
-  return stop
 }

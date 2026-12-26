@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
+import { installDuelMeter } from './duel-meter.mjs'
 import { chromium } from 'playwright-core'
 import media from '../demo-art.json' with { type: 'json' }
 import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
@@ -94,15 +95,12 @@ try {
     }
     return replies.get(cmd)
   })
+  await page.addInitScript(installDuelMeter)
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = { invoke: window.offlineRead }
     window.musicTracks = []
     window.Audio = class extends Audio {
-      constructor() {
-        super()
-        this.addEventListener('playing', () => { this.started = this.src }, {once:true})
-        window.musicTracks.push(this)
-      }
+      constructor() { super(); window.musicTracks.push(this) }
     }
     window.cspErrors = []
     document.addEventListener('securitypolicyviolation', e => window.cspErrors.push(e.effectiveDirective))
@@ -206,10 +204,10 @@ try {
   await click('开启触点音效')
   await click('水下拼刀')
   await page.locator('.duel-canvas[data-phase=locked][data-plate=ready]').waitFor()
-  await page.waitForFunction(() => ['draw','clash','drop'].every(name =>
-    window.musicTracks.some(n => !n.loop && n.started?.endsWith('sfx-' + name + '.ogg'))))
+  await page.locator('.duel-canvas[data-phase=splash]').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.duelMeter.inspect().map(x=>x[0])), ['draw','clash','drop'])
   await click('我的报告')
-  await page.waitForFunction(() => window.musicTracks.every(t => t.paused))
+  await page.waitForFunction(() => window.musicTracks.every(t => t.paused) && window.duelMeter.clips.every(c=>c.stopped))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   console.log('Release 十月五轨、静音视频与十二月海湾阳伞挞通过，离开演示已释放声音。')
   await page.locator('.personal .frames button').first().waitFor()
