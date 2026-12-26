@@ -11,8 +11,9 @@ fn bundled_page(url: &Url) -> bool {
 
 pub fn run(root: Option<&Path>) {
     let mut host = DesktopHost::new().expect("invalid annual demo");
-    if root.is_some() {
+    if let Some(path) = root {
         host.enable_official_actions();
+        host.enable_diagnostics(path);
     }
     launch(host, root, tauri::generate_context!(), "GOdyssey");
 }
@@ -25,9 +26,14 @@ pub fn launch(
     if let Some(path) = root {
         host.configure_manual(path, "local").expect("invalid local profile target");
     }
+    let diagnostics = host.diagnostics_enabled();
     host.install(tauri::Builder::default())
         .setup(move |app| {
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+            if diagnostics {
+                window = window.initialization_script("window.__GO_LOCAL_DIAGNOSTICS__ = true;");
+            }
+            window
                 .title(title)
                 .inner_size(1280.0, 720.0)
                 .min_inner_size(960.0, 600.0)
@@ -63,6 +69,7 @@ mod tests {
         let root = temp.path().join("isolated");
         let mut host = DesktopHost::new().unwrap();
         host.configure_manual(&root, "local").unwrap();
+        host.enable_diagnostics(&root);
         let app = host
             .install(mock_builder())
             .build(tauri::generate_context!())
@@ -105,7 +112,7 @@ mod tests {
             "manual_list", "manual_apply", "read_library",
             "manual_backup_status", "manual_backup", "manual_restore",
             "platform_status", "platform_steam_key", "platform_preview", "platform_apply",
-            "platform_open", "platform_steam_login", "platform_task", "platform_discard",
+            "platform_open", "platform_steam_login", "platform_task", "platform_discard", "local_diagnostics",
         ] {
             assert!(invoke(&other, local, cmd, json!({})).is_err());
             assert!(invoke(&main, "http://localhost:5173/", cmd, json!({})).is_err());
@@ -116,6 +123,26 @@ mod tests {
             .deserialize::<Value>().unwrap();
         assert_eq!(hub0["sources"], json!([]));
         assert!(!root.exists(), "platform_status must stay lazy");
+        let diag = |body| invoke(&main, local, "local_diagnostics", body);
+        assert!(diag(json!({"action":"write","entry":{"event":"xlsx","result":"ready","path":"never"}})).is_err());
+        assert!(diag(json!({"action":"write","entry":{"event":"xlsx","result":"unexpected free text"}})).is_err());
+        assert!(diag(json!({"action":"clear","path":"other"})).is_err());
+        assert!(invoke(&other, local, "local_diagnostics", json!({"action":"status"})).is_err());
+        assert!(!root.exists(), "invalid diagnostics must not touch disk");
+        let write = json!({"action":"write","entry":{"event":"xlsx","result":"MISSING_GAMEPLAY_ONLINE_SHEET","ms":5}});
+        let reply: Value = diag(write.clone()).unwrap().deserialize().unwrap();
+        assert_eq!(reply["slot"],1);
+        assert!(!root.join("profiles").exists());
+        let log = root.join("diagnostics/session-1.log");
+        let first = std::fs::read_to_string(&log).unwrap();
+        assert!(first.contains("xlsx") && first.contains("MISSING_GAMEPLAY_ONLINE_SHEET"));
+        diag(json!({"action":"pause"})).unwrap();
+        let reply: Value = diag(write).unwrap().deserialize().unwrap();
+        assert_eq!(reply["paused"],true);
+        assert_eq!(std::fs::read_to_string(&log).unwrap(),first);
+        diag(json!({"action":"clear"})).unwrap();
+        assert!(!log.exists());
+        diag(json!({"action":"resume"})).unwrap();
         let status = || {
             invoke(&main, local, "manual_backup_status", json!({}))
                 .unwrap().deserialize::<Value>().unwrap()

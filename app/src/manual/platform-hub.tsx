@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
+import { instrument, JournalLink } from '../diagnostics.tsx'
 import { formatTime } from './model.ts'
 import {
   platformApplyErrorMessage, platformErrorMessage, platformLabels,
@@ -401,14 +402,19 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
     // 取消选择不动草稿。真正换文件时先作废旧工作表，即使新文件解析失败也不能复用。
     resetInput()
     void runPreview(async () => {
-      if (file.size > 64 * 1024 * 1024) throw new Error('文件超过 64 MiB，请核对是否选错文件，或按年份分批导入。')
-      if (tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')) {
-        const sheet = await parseGameplayOnlineXlsx(await file.arrayBuffer())
+      const excel = tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')
+      if (file.size > 64 * 1024 * 1024) {
+        return instrument(excel ? 'xlsx' : 'file', () => {
+          throw Object.assign(new Error('文件超过 64 MiB，请核对是否选错文件，或按年份分批导入。'), { code: 'too_large' })
+        })
+      }
+      if (excel) {
+        const sheet = await instrument('xlsx', async () => parseGameplayOnlineXlsx(await file.arrayBuffer()))
         setPsnSheet(sheet)
         return { kind: 'psnGameplay', ...sheet }
       }
       const mode = tab === 'psn' ? psnMode : tab === 'steam' ? steamMode : 'default'
-      return filePayload(tab, mode, file.name, await file.text())
+      return instrument('file', async () => filePayload(tab, mode, file.name, await file.text()))
     })
   }
 
@@ -417,7 +423,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   }
 
   function submitBatchPaste() {
-    if (tab !== 'steam') void runPreview(() => batchPayload(tab, draft.batchPasteText, draft.psnWrapViewed))
+    if (tab !== 'steam') void runPreview(() => instrument('batch', () => batchPayload(tab, draft.batchPasteText, draft.psnWrapViewed)))
   }
 
   function submitSteamLive() {
@@ -549,6 +555,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           ? '临时预览 · 刷新后清空。'
           : '官网在系统浏览器打开。先预览，确认后才写入个人报告。'}
         选新文件、切换方式或平台、重新登录会清空草稿。
+        <JournalLink />
       </p>
       <div class="platform-status-row platform-tabs" role="group" aria-label="选择平台">
         {ALL_PLATFORMS.map(p => {
@@ -704,8 +711,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           {review && <GameplayCheck issue={review} clear={resetInput}
             resolve={(adjusted, note) => void runPreview(() => adjusted, note)} />}
           {psnChoice && <PsnFileUnits choice={psnChoice} clear={resetInput}
-            resolve={units => void runPreview(() => {
-              const sheet = psnChoice.resolve(units)
+            resolve={units => void runPreview(async () => {
+              const sheet = await instrument('xlsx', () => psnChoice.resolve(units))
               setPsnSheet(sheet)
               return { kind: 'psnGameplay', ...sheet }
             })} />}

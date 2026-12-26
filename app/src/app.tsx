@@ -5,6 +5,7 @@ import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
 import { Book, Edition, MotionButton } from './book.tsx'
 import { TopicPicker, useTopics } from './topics/picker.tsx'
 import { Listening, useListening } from './topics/listening.tsx'
+import { reportSound } from './scene-events.ts'
 import { Ending, useReader } from './experience/reader.tsx'
 import { ModePicker } from './experience/viewer.tsx'
 import type { Personal } from './manual/personal.tsx'
@@ -39,7 +40,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   const { view, raw, idle, done, turn, open, close, tour, transition, choose } = reader
   const stageKey = !show && chapter && !done && topics.resolved
     ? `${month.key}:${topics.resolved.stage.id}:${view}` : undefined
-  const sound = useListening(show ? undefined : chapter && !done ? topics.resolved?.stage.id : 'annual', stageKey)
+  const sound = useListening(show ? undefined : chapter && !done ? topics.resolved?.stage.id : 'annual', stageKey, reportSound)
 
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return }

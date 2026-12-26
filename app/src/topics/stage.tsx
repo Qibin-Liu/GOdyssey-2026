@@ -11,6 +11,7 @@ import { ArcadiaTart } from './arcadia-tart.tsx'
 import { AmbientLayer } from './ambient.tsx'
 import { Midnight } from './midnight.tsx'
 import { Duel } from './duel.tsx'
+import { sceneEvents } from '../scene-events.ts'
 
 function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = []) {
   const available = new Set(files.keys())
@@ -74,6 +75,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
   const [strike, setStrike] = useState(0)
+  const gestureAt = useRef(0)
   const [step, setStep] = useState(() =>
     stage.touch?.dishes ? stage.touch.dishes.length - 1 : stage.touch?.cards ? 3 : 0
   )
@@ -234,13 +236,27 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     }
   }, [playing, step, strike, touch?.resetMs])
 
+  useLayoutEffect(() => {
+    // 标记手势之后首次排版完成的帧。拼刀另外报告真正接管画面的时刻。
+    if (!sceneEvents.report || !playing || stage.id === 'ink-rain') return
+    const frame = requestAnimationFrame(() => sceneEvents.report?.({
+      event: 'frame', result: 'ready', cue: stage.id, ms: performance.now() - gestureAt.current
+    }))
+    return () => cancelAnimationFrame(frame)
+  }, [stage.id, playing, strike])
+
   const closeAndFocus = () => {
+    sceneEvents.report?.({ event: 'touch', result: 'skip', cue: stage.id })
     stopCue?.()
     setPlaying(false)
     button.current?.focus({ preventScroll: true })
   }
 
   const selectStep = (idx: number) => {
+    if (sceneEvents.report) {
+      gestureAt.current = performance.now()
+      sceneEvents.report({ event: 'touch', result: motion ? 'play' : 'still', cue: stage.id })
+    }
     pause()
     // 同一次手势同时重启动作与声音。常驻环境不重建。
     setStrike(n => n + 1)

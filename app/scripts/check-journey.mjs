@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core'
 import media from '../demo-art.json' with { type: 'json' }
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
 import { readReleaseTopicManifest } from './release-media.mjs'
-import { checkOverview } from './check-annual.mjs'
+import { checkOverview, openMonth } from './check-annual.mjs'
 
 function syntheticHost() {
   const child = spawn(resolve('../target/debug/examples/synthetic_journey.exe'), ['--synthetic-only'],
@@ -77,6 +77,8 @@ const allowed = new Set(['read_demo', 'manual_list', 'read_library', 'manual_app
   'manual_backup', 'manual_restore', 'platform_status', 'platform_preview', 'platform_apply', 'platform_discard'])
 const imports = new Set(['steamReplay', 'psnGameplay', 'psnWrapUp', 'xboxStructured', 'nintendoActivity'])
 const calls = [], errors = [], reviews = []
+const journalCalls = []
+let checkingJournal = false
 let host = syntheticHost()
 let steamScenario = false
 const sampleId = '76561199000000001', sampleKey = 'a1'.repeat(16)
@@ -100,6 +102,12 @@ try {
       headers: file === 'index.html' ? { 'Content-Security-Policy': csp } : {} })
   })
   await page.exposeFunction('syntheticInvoke', async (cmd, args) => {
+    if (checkingJournal && cmd === 'local_diagnostics') {
+      journalCalls.push(args)
+      const result = await host.command(cmd, args)
+      if (!result.ok) errors.push('日志命令被拒绝')
+      return result
+    }
     // 浏览器核身与凭据状态仅在内存回答。传给独立测试宿主的只有请求编号和白名单范围。
     // 主动点击后由 Rust 用固定合成回包执行正式直连预览命令，不传账号或密钥字段。
     if (steamScenario) {
@@ -768,6 +776,75 @@ try {
   assert.deepEqual(calls.slice(start).filter(cmd => cmd === 'platform_apply'), Array(3).fill('platform_apply'))
   assert.deepEqual(errors, [])
   console.log('空档案先 PSN 第四表、再 Steam 单作。放弃无写入，补单位后分年 30 和 90 分钟，生涯 270 分钟，重导无新增。')
+
+  // 仅在这一段注入正式宿主启用标志，保留上文对未启用时零诊断 IPC 的断言。
+  checkingJournal = true
+  await page.addInitScript(() => { window.__GO_LOCAL_DIAGNOSTICS__ = true })
+  await enter(true)
+  await click('平台与导入')
+  await click('PSN', dialog)
+  const workbook = buffer => field('psnXlsxFile').setInputFiles({
+    name: 'sensitive-title.synthetic.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(buffer)
+  })
+  await workbook(await buildSyntheticXlsx([{ name: 'Only Transaction', rows: [['SensitiveCell']] }]))
+  await dialog.getByText(/未在工作簿中找到/).waitFor()
+  await workbook(fourth)
+  await button('不确定的行只记日期',dialog).waitFor()
+  await page.keyboard.press('F8')
+  const logPanel = page.getByRole('dialog',{name:'本地诊断'})
+  const events = logPanel.locator('.journal-list')
+  await logPanel.getByText(/正在记录/).waitFor()
+  assert.match(await events.innerText(),/DURATION_UNIT_REQUIRED/)
+  assert.match(await events.innerText(),/MISSING_GAMEPLAY_ONLINE_SHEET/)
+  for(const [width,height] of [[960,600],[390,800],[1280,720]]) {
+    await page.setViewportSize({width,height})
+    assert.equal(await logPanel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth),true)
+  }
+  await page.keyboard.press('Escape')
+  await button('不确定的行只记日期',dialog).waitFor()
+  await click('不确定的行只记日期',dialog)
+  await click('放弃预览',dialog)
+  await dialog.locator('.journal-link').click()
+  await logPanel.getByText(/正在记录/).waitFor()
+  assert.match(await events.innerText(),/platform_preview/)
+  assert.doesNotMatch(JSON.stringify(journalCalls),new RegExp('合成车票|合成月台|sensitive|Only Transaction|[.]xlsx|2025-12|2026-01|previewToken|'+sampleId+'|'+sampleKey,'i'))
+  await click('暂停记录', logPanel)
+  await button('恢复记录', logPanel).waitFor()
+  await click('完成',logPanel)
+  const first = journalCalls.length
+  await enter(true)
+  await page.keyboard.press('F8')
+  await button('恢复记录',logPanel).waitFor()
+  assert.match(await events.innerText(),/暂无事件/)
+  assert.equal(journalCalls.slice(first).filter(c => c.action==='write').length,0)
+  await click('恢复记录',logPanel)
+  await button('暂停记录',logPanel).waitFor()
+  await click('清空日志',logPanel)
+  await click('取消',logPanel)
+  await click('清空日志',logPanel)
+  await click('确认清空',logPanel)
+  await logPanel.getByText(/已清空诊断/).waitFor()
+  assert.equal((await host.command('local_diagnostics',{action:'status'})).value.slot,null)
+  await click('完成',logPanel)
+  assert.deepEqual(await snapshot(),finalPair)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(origin + '/index.html')
+  await openMonth(page,'10')
+  await page.locator('[data-crossing],[data-passage]').waitFor({state:'detached'})
+  await click('开启触点音效')
+  await click('水下拼刀')
+  await page.locator('.duel-canvas[data-phase=splash]').waitFor()
+  await page.waitForTimeout(180)
+  await page.keyboard.press('F8')
+  await logPanel.getByText(/正在记录/).waitFor()
+  for (const term of ['触发动作','已安排录音','拔刀录音起点','交锋录音起点','落水录音起点','拼刀','落水']) {
+    assert((await events.innerText()).includes(term),term)
+  }
+  assert.doesNotMatch(await events.innerText(),/夜雨断桥|雨里接刀|2026-10|[.]ogg|[.]webp/)
+  await click('完成',logPanel)
+  assert.deepEqual(errors,[])
+  console.log('本地诊断通过。两种 Excel 结果码、F8 与单位确认互不干扰，暂停后重启、清空与合成档案隔离。')
 } finally {
   try { await browser?.close() } finally { await host.close() }
 }

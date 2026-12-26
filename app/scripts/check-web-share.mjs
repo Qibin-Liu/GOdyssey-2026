@@ -69,7 +69,7 @@ function snapshot() {
   }
   const js = files.get('app.js').toString('utf8')
   assert(js.includes('浏览器预览') && /\bmode:"synthetic"/.test(js), '缺少只读演示入口或合成快照')
-  assert(!/__TAURI_INTERNALS__|manual_apply|platform_apply|platform_preview|manual_restore|__archiveHarness/.test(js),
+  assert(!/__TAURI_INTERNALS__|local_diagnostics|__GO_LOCAL_DIAGNOSTICS__|manual_apply|platform_apply|platform_preview|manual_restore|__archiveHarness/.test(js),
     '分享页含桌面命令或测试入口')
   const [largest, body] = [...files].sort((a, b) => b[1].length - a[1].length)[0]
   const total = [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0)

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { topicMedia } from '../media.ts'
+import { sceneEvents } from '../scene-events.ts'
 import { beats, cameraAt, contact, ease, phaseAt, world } from './duel-pose.ts'
 import { makePool, paintDuel } from './duel-water.ts'
 
@@ -76,12 +77,20 @@ export function Duel({ motion, active, strike }: Props) {
         c.setTransform(node.width/world[0],0,0,node.height/world[1],0,0)
       }
       paintedAt=t
-      if (node.dataset.phase !== phase) node.dataset.phase = phase
+      if (node.dataset.phase !== phase) {
+        node.dataset.phase = phase
+        if (phase === 'locked' || phase === 'splash') {
+          sceneEvents.report?.({ event: 'frame', result: phase, cue: 'ink-rain', ms: t })
+        }
+      }
       const ready = img?.complete && img.naturalWidth === 2560 && img.naturalHeight === 1440
       const rest = fallback?.complete && fallback.naturalWidth===2560 && fallback.naturalHeight===1440 ? fallback : undefined
       const underlay = ready ? img : rest
       const source = ready ? 'ready' : 'fallback'
-      if (node.dataset.plate !== source) node.dataset.plate = source
+      if (node.dataset.plate !== source) {
+        node.dataset.plate = source
+        sceneEvents.report?.({ event: 'frame', result: source, cue: 'ink-rain', ms: performance.now() - started })
+      }
       c.clearRect(0,0,...world)
       c.save()
       if (underlay) {

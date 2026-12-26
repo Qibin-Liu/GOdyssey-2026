@@ -1,4 +1,33 @@
 /* 本机档案沿用两套总览的字体、色板与焦点色。 */
+.journal-link {
+  font: inherit; color: var(--accent); border: 0; background: transparent;
+  padding: .3em .45em; text-decoration: underline; text-underline-offset: .22em;
+}
+.journal-link kbd { font: inherit; }
+dialog.records.journal {
+  --panel: #0b1c26; --line: #e6f2f73d; --tint: #071015b8; --hover: #f8fcff22;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  width: min(48rem, 95vw);
+}
+.journal-info { padding: .35em 0; line-height: 1.6; }
+.journal-path { margin: .25em 0 .65em; font: .88em/1.6 Consolas, monospace; color: #ffcf70; overflow-wrap: anywhere; }
+.journal-heading { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.journal-heading h3 { font-size: 1rem; }
+.journal-list {
+  max-height: clamp(8rem, 34dvh, 22rem); overflow-y: auto; border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; margin-top: .45em;
+}
+.journal-list li {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: baseline; gap: 1em; padding: .55em .3em; font-size: .87rem;
+}
+.journal-list li + li { border-top: 1px solid #ffffff14; }
+.journal-list time, .journal-list li > span:last-child { color: #b5c7cf; }
+.journal-list span { overflow-wrap: anywhere; }
+.journal-list strong { color: #ffe6ae; }
+.journal-list code { font-family: Consolas, monospace; margin-left: .55em; color: #b8dcd5; }
+.journal-list:focus-visible { outline: 2px solid var(--accent); outline-offset: .15em; }
+.journal-info + .actions { margin-top: .6rem; }
 .action, .secondary, .record-tools select {
   font: inherit; border-radius: var(--radius); min-height: 40px; padding: .55em 1.15em;
   border: 1px solid var(--line); color: var(--ink); background: var(--tint);

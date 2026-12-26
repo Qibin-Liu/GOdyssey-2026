@@ -1,8 +1,18 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke as callHost, type InvokeArgs } from '@tauri-apps/api/core'
+import { LocalJournal, type Task } from './local-journal.ts'
+import { installJournal, instrument } from './diagnostics.tsx'
 import type { Snapshot } from './report.ts'
 import { start } from './app.tsx'
 import { Personal } from './manual/personal.tsx'
 import type { Client } from './manual/model.ts'
+
+// 仅可信宿主可启用。独立试演和网页预览不持有日志命令。
+if ((window as Window & { __GO_LOCAL_DIAGNOSTICS__?: boolean }).__GO_LOCAL_DIAGNOSTICS__ === true) {
+  installJournal(new LocalJournal(request => callHost('local_diagnostics', request)))
+}
+function invoke<T>(event: Task, args: InvokeArgs) {
+  return instrument(event, () => callHost<T>(event, args))
+}
 
 // 此入口不导入预览样本。调用或校验失败时显示错误，禁止切换数据源。
 const client: Client = {

@@ -3,6 +3,8 @@ import { Book, Edition, MotionButton } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
 import { TopicPicker, useTopics } from '../topics/picker.tsx'
 import { Listening, useListening } from '../topics/listening.tsx'
+import { reportSound } from '../scene-events.ts'
+import { JournalLink } from '../diagnostics.tsx'
 import { Ending, useReader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
 import { useMotion } from '../motion.ts'
@@ -99,7 +101,8 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const sound = useListening(
     !listening ? undefined : chapter && !reader.done ? topics.resolved?.stage.id : 'annual',
     listening && chapter && !reader.done && month && topics.resolved
-      ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined
+      ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined,
+    reportSound
   )
   function visit(next: Cursor) {
     if (!next.chapter) { go(next); return }
@@ -304,6 +307,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         {health && <p>{primaryHint(health)}{automaticNames[health.automatic]}。</p>}
         <div class="actions">
           {client.archive && <button class="action" onClick={() => openArchive('rescue')}>备份与恢复</button>}
+          <JournalLink />
           <button class="secondary" onClick={() => void reload()}>重新读取</button>
         </div>
       </>}

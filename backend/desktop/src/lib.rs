@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod access;
+mod diagnostics;
 mod manual;
 mod platform;
 pub mod steam_live;
@@ -162,6 +163,7 @@ struct Cache {
     manual: manual::Service,
     platform: platform::PlatformRuntime,
     access: access::AccessRuntime,
+    diagnostics: Option<diagnostics::Service>,
 }
 
 impl Cache {
@@ -202,6 +204,7 @@ impl DesktopHost {
                 manual: manual::Service::default(),
                 platform: platform::PlatformRuntime::default(),
                 access: access::AccessRuntime::default(),
+                diagnostics: None,
             },
             profile: None,
         })
@@ -222,6 +225,15 @@ impl DesktopHost {
         self.cache.platform.transport_enabled = true;
     }
 
+    /// 仅供可信桌面宿主配置。不会打开玩家档案或在此处创建目录。
+    pub fn enable_diagnostics(&mut self, root: &Path) {
+        self.cache.diagnostics = Some(diagnostics::Service::new(root));
+    }
+
+    pub fn diagnostics_enabled(&self) -> bool {
+        self.cache.diagnostics.is_some()
+    }
+
     /// 一次注册全部命令。默认不允许访问个人档案。
     pub fn install<R: Runtime>(&self, builder: Builder<R>) -> Builder<R> {
         builder
@@ -232,6 +244,7 @@ impl DesktopHost {
                 platform::platform_status, platform::platform_steam_key,
                 platform::platform_preview, platform::platform_apply, platform::platform_discard,
                 access::platform_open, access::platform_steam_login, access::platform_task,
+                diagnostics::local_diagnostics,
             ])
     }
 
@@ -284,6 +297,9 @@ impl DesktopHost {
 
 impl Drop for DesktopHost {
     fn drop(&mut self) {
+        if let Some(service) = self.cache.diagnostics.take() {
+            service.shutdown();
+        }
         self.unbind();
     }
 }
