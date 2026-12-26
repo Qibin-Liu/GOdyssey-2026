@@ -1,21 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { TopicId } from '../topics.ts'
-import { StageSoundButton, useStageSfx } from './stage-sfx.tsx'
+import { StageSoundButton, useStageSfx, type StageSfxEvent } from './stage-sfx.tsx'
 import { charts, type SceneId } from './score.ts'
-import { crossingBlades, Soundtrack } from './soundtrack.ts'
+import { Soundtrack } from './soundtrack.ts'
 
-export function useListening(scene?: SceneId, stageKey?: string) {
-  const effects = useStageSfx(stageKey)
+export type { StageSfxEvent } from './stage-sfx.tsx'
+
+export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event: StageSfxEvent) => void) {
+  const report = useRef(onSfx)
+  report.current = onSfx
+  const effects = useStageSfx(stageKey, { onSfx: event => report.current?.(event) })
   const [music] = useState(() => new Soundtrack())
   const [enabled,setEnabled] = useState(false)
   const [failed,setFailed] = useState(false)
-  const blade = useRef<() => void>()
   const previous = useRef(scene)
 
-  function stopBlade() {
-    blade.current?.()
-    blade.current = undefined
-  }
   function mute() {
     setEnabled(false)
     setFailed(false)
@@ -23,14 +22,13 @@ export function useListening(scene?: SceneId, stageKey?: string) {
   }
 
   useLayoutEffect(() => {
-    const hide = () => { stopBlade(); mute() }
+    const hide = () => { mute() }
     const visibility = () => { if (document.hidden) hide() }
     document.addEventListener('visibilitychange',visibility)
     window.addEventListener('pagehide',hide)
     return () => {
       document.removeEventListener('visibilitychange',visibility)
       window.removeEventListener('pagehide',hide)
-      stopBlade()
       music.stop()
     }
   }, [music])
@@ -48,16 +46,16 @@ export function useListening(scene?: SceneId, stageKey?: string) {
     if (effects.enabled && scene && from && scene !== from) {
       effects.cue(from === 'annual' ? 'gate-in' : scene === 'annual' ? 'gate-out' : 'chapter-turn')
     }
-    return stopBlade
+    if (effects.enabled && scene && scene !== 'annual') {
+      // 仅在主动启用音效之后缓存本月首声。取消或切月不加载上一章的素材。
+      const initial = scene === 'twelve-chimes' ? 11 : scene === 'one-more-floor' ? 3 : 0
+      const timer = window.setTimeout(() => effects.prepare(scene, initial), 60)
+      return () => clearTimeout(timer)
+    }
   }, [scene,stageKey,effects.enabled])
 
   function cue(id: TopicId, step: number) {
-    stopBlade()
-    if (!effects.enabled || !scene) return
-    if (id === 'ink-rain') {
-      effects.stop()
-      blade.current = crossingBlades(() => effects.cue(id,step))
-    } else effects.cue(id,step)
+    if (effects.enabled && id === scene) effects.cue(id,step)
   }
   function toggle() {
     if (enabled) { mute(); return }
@@ -68,7 +66,7 @@ export function useListening(scene?: SceneId, stageKey?: string) {
   }
   return {
     effects, enabled, failed, toggle, cue, scene,
-    stop() { stopBlade(); effects.stop() }
+    stop: effects.stop
   }
 }
 

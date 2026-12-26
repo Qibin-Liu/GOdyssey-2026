@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
 import type { TopicId } from '../topics.ts'
+import { stageBeats } from './stage-beats.ts'
+import { crossingBlades } from './soundtrack.ts'
 
 export const STAGE_CUE_MAX_PEAK = 0.45
 export const STAGE_CUE_FADE_OUT_SECONDS = 0.03
@@ -9,14 +11,14 @@ export const CELESTA_MONTH_SCALE_HZ = [
   349.23, // 01 月 · F4
   392.00, // 02 月 · G4
   440.00, // 03 月 · A4
-  493.88, // 04 月 · B4
+  466.16, // 04 月 · B♭4，F 大调的第四级
   523.25, // 05 月 · C5
   587.33, // 06 月 · D5
   659.25, // 07 月 · E5
   698.46, // 08 月 · F5
   783.99, // 09 月 · G5
   880.00, // 10 月 · A5
-  987.77, // 11 月 · B5
+  932.33, // 11 月 · B♭5
   1046.50 // 12 月 · C6（叠入 C5 柔和八度双音共鸣）
 ] as const
 
@@ -79,6 +81,7 @@ export type StageSfxPlayerOptions = {
   readonly AudioContext?: AudioContextConstructor
   readonly createContext?: () => AudioContextLike
   readonly isHidden?: () => boolean
+  readonly onSfx?: (event: StageSfxEvent) => void
 }
 
 const TWO_PI = Math.PI * 2
@@ -94,6 +97,14 @@ export function normalizeCueStep(step: number, modulo: number): number {
 }
 
 type CueId = TopicId | 'gate-in' | 'gate-out' | 'chapter-turn'
+
+// 仅上报公开的声音类别与相对耗时，不传入舞台键、播放路径或异常原文。
+export type StageSfxEvent = {
+  readonly type: 'start' | 'cancel' | 'error'
+  readonly cue: CueId
+  readonly kind: 'synth' | 'recording' | 'fallback'
+  readonly elapsedMs: number
+}
 
 function stepModuloForTopic(topicId: CueId): number {
   switch (topicId) {
@@ -237,612 +248,379 @@ function finalizeCue(
   }
 }
 
-function synthArcadiaOpen(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.75 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rngL = createRng('arcadia-open', 0, 1)
-  const rngR = createRng('arcadia-open', 0, 2)
-  const breezeL = new StateVariableFilter()
-  const breezeR = new StateVariableFilter()
+type Pan = number | readonly [number, number]
 
-  let pluckPhase = 0
-  let glidePhase1 = 0
-  let glidePhase2 = 0
+// 一次触点只合成一对 PCM。事件按毫秒落在采样点上，不用 DOM 计时器逐次敲响。
+class Foley {
+  private readonly left: Float32Array
+  private readonly right: Float32Array
+  private readonly noise: () => number
 
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
+  constructor(private readonly sr: number, ms: number, id: TopicId, step = 0) {
+    const length = Math.round(ms * sr / 1000)
+    this.left = new Float32Array(length)
+    this.right = new Float32Array(length)
+    this.noise = createRng(id, step)
+  }
 
-    // 绳结松脱微弹
-    if (t >= 0.004 && t < 0.12) {
-      const dt = t - 0.004
-      const freq = 236 + 52 * Math.exp(-32 * dt)
-      pluckPhase += (TWO_PI * freq) / sr
-      const env = (1 - Math.exp(-480 * dt)) * Math.exp(-36 * dt)
-      const val = env * (Math.sin(pluckPhase) + 0.28 * Math.sin(2 * pluckPhase)) * 0.18
-      addStereo(left, right, i, val, 0.22)
-    }
-
-    // 轻盈上浮微风（由右侧沙滩飘向左上裂隙）
-    if (t >= 0.012 && t < 0.735) {
-      const u = (t - 0.012) / 0.723
-      const fc = 460 + 820 * smoothstep(u)
-      const env = Math.pow(Math.sin(Math.PI * u), 1.3) * 0.22
-      const airL = breezeL.process(rngL(), sr, fc, 3.2).bp
-      const airR = breezeR.process(rngR(), sr, fc * 1.04, 3.2).bp
-      const pan = 0.26 - 0.48 * smoothstep(u)
-      addStereo(left, right, i, airL * env, pan - 0.12)
-      addStereo(left, right, i, airR * env, pan + 0.12)
-    }
-
-    // 柔和空灵上滑五度泛音（F4 -> C5 与 A4 -> E5 平滑上扬并悬浮共鸣）
-    if (t >= 0.024) {
-      const dt = t - 0.024
-      const f1 = 349.23 + (523.25 - 349.23) * smoothstep(dt / 0.26)
-      glidePhase1 += (TWO_PI * f1) / sr
-      const env1 = (1 - Math.exp(-36 * dt)) * Math.exp(-2.05 * dt)
-      const tone1 =
-        env1 *
-        (Math.sin(glidePhase1) +
-          0.24 * Math.sin(2 * glidePhase1) * Math.exp(-2.2 * dt) +
-          0.07 * Math.sin(3 * glidePhase1) * Math.exp(-4.5 * dt)) *
-        0.56
-      addStereo(left, right, i, tone1, 0.16 - 0.34 * Math.min(1, dt / 0.68))
-    }
-
-    if (t >= 0.068) {
-      const dt = t - 0.068
-      const f2 = 440.0 + (659.25 - 440.0) * smoothstep(dt / 0.27)
-      glidePhase2 += (TWO_PI * f2) / sr
-      const env2 = (1 - Math.exp(-34 * dt)) * Math.exp(-2.25 * dt)
-      const tone2 = env2 * (Math.sin(glidePhase2) + 0.18 * Math.sin(2 * glidePhase2)) * 0.34
-      addStereo(left, right, i, tone2, -0.22 + 0.18 * Math.min(1, dt / 0.65))
+  layer(at: number, ms: number, pan: Pan, sample: (dt: number, u: number) => number) {
+    const start = Math.round(at * this.sr / 1000)
+    const length = Math.round(ms * this.sr / 1000)
+    const end = Math.min(start + length, this.left.length)
+    const from = typeof pan === 'number' ? pan : pan[0]
+    const span = typeof pan === 'number' ? 0 : pan[1] - from
+    const angle = (from + 1) * Math.PI / 4
+    const l = Math.cos(angle), r = Math.sin(angle)
+    for (let i = start; i < end; i++) {
+      const j = i - start, u = j / length
+      const value = sample(j / this.sr, u)
+      if (span) addStereo(this.left, this.right, i, value, from + span * smoothstep(u))
+      else {
+        this.left[i] += value * l
+        this.right[i] += value * r
+      }
     }
   }
 
-  return finalizeCue(left, right, sr, 0.34)
+  // 一根绳、一片簧或一块木板的单个振型。指数变频的相位按时间积分，避免起音跑调。
+  mode(at: number, hz: number, level: number, decayMs: number, pan: Pan,
+    attackMs = 1, bend = 0, settleMs = 18) {
+    const settle = settleMs / 1000
+    this.layer(at, decayMs * 6, pan, (dt, u) => {
+      const phase = hz * dt + (bend ? bend * settle * (1 - Math.exp(-dt / settle)) : 0)
+      const envelope = (1 - Math.exp(-1000 * dt / attackMs)) * Math.exp(-1000 * dt / decayMs)
+      return Math.sin(TWO_PI * phase) * level * envelope * (1 - smoothstep((u - .9) * 10))
+    })
+  }
+
+  // 摩擦只在物体运动期间发声。改变接触速度、纹理间距、滤波中心与重心位置。
+  rub(at: number, ms: number, from: number, to: number, level: number, pan: Pan,
+    textureHz = 0, crest = .25, q = 1.4) {
+    const filter = new StateVariableFilter()
+    this.layer(at, ms, pan, (dt, u) => {
+      const envelope = u < crest ? smoothstep(u / crest) : smoothstep((1 - u) / (1 - crest))
+      const grain = textureHz ? .72 + .28 * Math.sin(TWO_PI * textureHz * dt * (1 + .16 * u)) : 1
+      const noise = filter.process(this.noise(), this.sr, from + (to - from) * u, q)
+      return level * envelope * grain * noise.bp
+    })
+  }
+
+  finish(peak = .30) {
+    return finalizeCue(this.left, this.right, this.sr, peak)
+  }
+}
+
+function synthArcadiaOpen(sr: number): SynthesizedStageCue {
+  const { knot, rift } = stageBeats.arcadia
+  const f = new Foley(sr, rift + 190, 'arcadia-open')
+  // 尼龙绳从指尖滑开，绳扣弹起，海风沿气球轨迹渐远。
+  f.rub(0, 68, 2450, 1220, .62, .32, 90, .08)
+  f.mode(0, 310, .17, 14, .32, 1, 135)
+  f.mode(knot, 235, .38, 35, .31, .8, 96, 12)
+  f.mode(knot, 494, .12, 22, .26, 1, 190, 10)
+  f.rub(knot, rift - knot, 350, 1280, .65, [.32, -.05], 5, .42)
+  f.rub(knot + 60, rift - knot - 70, 620, 1650, .34, [.12, .24], 7, .6)
+  f.mode(knot + 40, 523.25, .059, 485, [.24, .02], 130, -174, 65)
+  // 裂隙边缘两次极短干放电，随气球消失。
+  f.rub(rift, 36, 2850, 950, .50, .12, 0, .08)
+  f.mode(rift, 1220, .10, 24, .10, .6, 230, 7)
+  f.rub(rift + 41, 50, 2140, 670, .38, .06, 0, .08)
+  return f.finish()
 }
 
 function synthAutoSave(sr: number, step: number): SynthesizedStageCue {
   const variant = normalizeCueStep(step, 3)
-  const pitch = [0.945, 1.0, 1.058][variant]
-  const n = Math.round(0.45 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rng = createRng('auto-save', variant, 11)
-  const railFilter = new StateVariableFilter()
-  const paperFilter = new StateVariableFilter()
-
-  let railPhase = 0
-  let stopPhase = 0
-  let thudBodyPhase = 0
-  let hammerPhase = 0
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    const noise = rng()
-
-    // 1. 回车滑轨棘齿清脆滑行（0.006s - 0.186s）
-    if (t >= 0.006 && t < 0.186) {
-      const dt = t - 0.006
-      const u = dt / 0.18
-      const teeth = 0.52 + 0.48 * Math.max(0, Math.sin(TWO_PI * (90 * pitch) * dt))
-      const env = Math.sin(Math.PI * u) * teeth
-      const fc = (1680 + 980 * u) * pitch
-      const zip = railFilter.process(noise, sr, fc, 4.4).bp
-      railPhase += (TWO_PI * (2240 + 320 * u) * pitch) / sr
-      const sample = env * (zip * 0.52 + Math.sin(railPhase) * 0.14)
-      addStereo(left, right, i, sample, 0.36 - 0.58 * u)
-    }
-
-    // 2. 滑轨止挡微响（0.192s）
-    if (t >= 0.192 && t < 0.255) {
-      const dt = t - 0.192
-      stopPhase += (TWO_PI * 1080 * pitch) / sr
-      const env = (1 - Math.exp(-1300 * dt)) * Math.exp(-105 * dt)
-      const tick = env * (Math.sin(stopPhase) + 0.45 * Math.sin(2.38 * stopPhase)) * 0.34
-      addStereo(left, right, i, tick, -0.22)
-    }
-
-    // 3. 纸页短促落锤音（0.244s）
-    if (t >= 0.244) {
-      const dt = t - 0.244
-      const bodyHz = (148 + 92 * Math.exp(-85 * dt)) * pitch
-      thudBodyPhase += (TWO_PI * bodyHz) / sr
-      hammerPhase += (TWO_PI * 1490 * pitch) / sr
-      const bodyEnv = (1 - Math.exp(-1100 * dt)) * Math.exp(-46 * dt)
-      const strikeEnv = (1 - Math.exp(-1600 * dt)) * Math.exp(-118 * dt)
-      const fiber = dt < 0.025 ? paperFilter.process(noise, sr, 1950 * pitch, 2.2).bp * Math.exp(-150 * dt) : 0
-      const thud =
-        bodyEnv * Math.sin(thudBodyPhase) * 0.62 +
-        strikeEnv * (Math.sin(hammerPhase) + 0.38 * Math.sin(2.04 * hammerPhase)) * 0.34 +
-        fiber * 0.32
-      addStereo(left, right, i, thud, -0.06 + (variant - 1) * 0.06)
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.38)
+  const pitch = [.945, 1, 1.058][variant]
+  const beat = stageBeats.typing
+  const f = new Foley(sr, beat.return + 300, 'auto-save', variant)
+  // 先压键帽。五个字锤各自有键杆、纸背与油墨带的瞬态，力度微错开。
+  f.mode(0, 410 * pitch, .19, 15, .26, 1, 130)
+  f.rub(0, 44, 1250, 2200, .39, .26, 0, .10)
+  beat.keys.forEach((at, i) => {
+    const pan = .19 + .025 * i
+    const force = [1, .81, .94, .79, 1.06][i]
+    f.mode(at, 186 * pitch, .29 * force, 18, pan, .6, 112, 7)
+    f.mode(at, 1490 * pitch, .21 * force, 7.5, pan, .5)
+    f.mode(at + 3, 2690 * pitch, .10 * force, 6, pan, .5)
+    f.rub(at + 1, 28, 2260, 930, .40 * force, pan, 0, .07)
+    f.mode(at + 28, 735 * pitch, .054 * force, 9, pan, .8)
+  })
+  // 齿轨快速退回，止挡和温和短铃落在走纸帧。
+  f.rub(beat.keys[4] + 22, 130, 1160, 2090, .65, [.29, -.12], 80, .46)
+  f.mode(beat.return, 142 * pitch, .36, 25, -.12, 1, 95, 8)
+  f.mode(beat.return, 892 * pitch, .10, 12, -.12, .6)
+  f.mode(beat.return + 8, 1670 * pitch, .099, 71, .05, 2)
+  f.mode(beat.return + 8, 2565 * pitch, .037, 38, .05)
+  return f.finish(.285)
 }
 
 function synthOneMoreFloor(sr: number, step: number): SynthesizedStageCue {
-  const cardIdx = normalizeCueStep(step, 5)
-  const basePan = [-0.40, -0.20, 0, 0.20, 0.40][cardIdx]
-  const woodTune = 1 + (cardIdx - 2) * 0.024
-  const n = Math.round(0.38 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rngL = createRng('one-more-floor', cardIdx, 21)
-  const rngR = createRng('one-more-floor', cardIdx, 22)
-  const parchmentBody = new StateVariableFilter()
-  const parchmentEdge = new StateVariableFilter()
-  const woodSnap = new StateVariableFilter()
-
-  let mode1 = 0
-  let mode2 = 0
-  let mode3 = 0
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-
-    // 1. 厚羊皮纸卡牌抽收摩挲声（0.005s - 0.165s）
-    if (t >= 0.005 && t < 0.165) {
-      const dt = t - 0.005
-      const u = dt / 0.16
-      const grain = 0.76 + 0.24 * Math.sin(TWO_PI * 26 * dt)
-      const env = Math.sin(Math.PI * u) * grain
-      const body = parchmentBody.process(rngL(), sr, (860 + 720 * u) * woodTune, 2.3).bp
-      const edge = parchmentEdge.process(rngR(), sr, (2550 - 650 * u) * woodTune, 3.1).bp
-      const pan = clamp(basePan - 0.08 * (1 - u), -0.9, 0.9)
-      addStereo(left, right, i, env * body * 0.42, pan - 0.05)
-      addStereo(left, right, i, env * edge * 0.24, pan + 0.05)
+  const card = normalizeCueStep(step, 5)
+  const pan = -.37 + card * .08
+  const tune = 1 + (card - 2) * .024
+  const { land } = stageBeats.cards
+  const f = new Foley(sr, land + 1420, 'one-more-floor', card)
+  // 五张牌都在地图左下。纸角翘起，厚牌沿桌滑行，拍落后才出现各张牌的动作。
+  f.mode(0, 375 * tune, .19, 16, pan, .8, 112)
+  f.rub(0, 48, 2680, 1430, .51, pan, 0, .1)
+  f.rub(12, land - 12, 780 * tune, 1690, .84, [pan - .12, pan], 24, .44)
+  f.rub(24, land - 32, 2780, 1280 * tune, .44, [pan + .10, pan], 29, .68)
+  f.mode(land, 126 * tune, .45, 39, pan)
+  f.mode(land, 279 * tune, .20, 24, pan + .05)
+  f.mode(land, 535 * tune, .11, 12, pan)
+  f.rub(land, 25, 1310, 520, .56, pan, 0, .08)
+  if (card === 0) {
+    f.rub(land, 393, 340, 970, .68, pan, 16)
+    for (const offset of [0, 92, 184, 276]) f.rub(land + offset, 45, 2600, 1040, .38, pan, 0, .08)
+  } else if (card === 1) {
+    for (const offset of [0, 110, 220]) {
+      f.rub(land + offset, 88, 1280, 2640, .37, pan, 0, .3)
+      f.mode(land + offset, 1720, .092, 23, pan, .9, 145, 12)
     }
-
-    // 2. 沉稳低频木桌轻叩（0.152s - 0.38s）
-    if (t >= 0.152) {
-      const dt = t - 0.152
-      const f1 = (124 + 26 * Math.exp(-70 * dt)) * woodTune
-      const f2 = 236 * woodTune
-      const f3 = 438 * woodTune
-      mode1 += (TWO_PI * f1) / sr
-      mode2 += (TWO_PI * f2) / sr
-      mode3 += (TWO_PI * f3) / sr
-
-      const att = 1 - Math.exp(-950 * dt)
-      const knock =
-        att *
-        (Math.sin(mode1) * Math.exp(-24 * dt) * 0.76 +
-          Math.sin(mode2) * Math.exp(-38 * dt) * 0.34 +
-          Math.sin(mode3) * Math.exp(-72 * dt) * 0.18)
-      const transient = dt < 0.018 ? woodSnap.process(rngL(), sr, 620 * woodTune, 1.8).lp * Math.exp(-190 * dt) * 0.18 : 0
-      addStereo(left, right, i, knock + transient, basePan)
-      // 木桌面腔体微立体声宽度
-      const room = att * Math.sin(mode2 + 0.7) * Math.exp(-34 * dt) * 0.06
-      addStereo(left, right, i, room, clamp(basePan + 0.22, -0.95, 0.95))
-      addStereo(left, right, i, -room, clamp(basePan - 0.22, -0.95, 0.95))
+  } else if (card === 2) {
+    for (const offset of [0, 65, 130, 195]) {
+      f.rub(land + offset, 30, 3400, 1150, .56, pan, 165, .08)
+      f.mode(land + offset, 894, .095, 13, pan, .45, 567, 9)
+    }
+  } else if (card === 3) {
+    f.rub(land + 60, 240, 610, 1890, .67, [pan, -.04], 0, .68)
+    f.mode(land + 288, 1320, .112, 81, -.11)
+    f.mode(land + 288, 2137, .053, 36, -.11)
+  } else {
+    f.rub(land + 180, 458, 880, 1910, .49, [pan, .12], 28)
+    f.mode(land + 665, 315, .19, 21, .12, 1, 76)
+  }
+  // 路线从桌面移往右侧。盾牌通往篝火，其余路线掠过三枚标记。
+  f.rub(land + 490, 362, 2140, 1200, .32, [.09, .27], 62)
+  if (card === 0) {
+    f.rub(land + 1050, 283, 670, 1820, .42, .15, 28)
+    f.rub(land + 1150, 47, 2600, 1350, .25, .17, 0, .09)
+  } else {
+    for (const offset of [900, 1080, 1260]) {
+      f.rub(land + offset, 72, 1720, 750, .27, .25, 0, .10)
+      f.mode(land + offset, 360, .061, 18, .26, 1.3, 72)
     }
   }
-
-  return finalizeCue(left, right, sr, 0.37)
+  return f.finish()
 }
 
 function synthLunarStudio(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.65 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rng = createRng('lunar-studio', 0, 31)
-  const wipe1 = new StateVariableFilter()
-  const wipe2 = new StateVariableFilter()
-
-  let curtain1Phase = 0
-  let curtain2Phase = 0
-  let ringL1 = 0
-  let ringR1 = 0
-  let ringL2 = 0
-  let ringR2 = 0
-  let crystalPhase = 0
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    const noise = rng()
-
-    // 柔润快门双帘轻擦
-    if (t >= 0.006 && t < 0.095) {
-      const dt = t - 0.006
-      const hz = 520 + 250 * Math.exp(-65 * dt)
-      curtain1Phase += (TWO_PI * hz) / sr
-      const air = wipe1.process(noise, sr, 1580 + 420 * (dt / 0.09), 2.7).bp
-      const env = (1 - Math.exp(-700 * dt)) * Math.exp(-52 * dt)
-      addStereo(left, right, i, env * (Math.sin(curtain1Phase) * 0.22 + air * 0.28), -0.18)
-    }
-
-    if (t >= 0.052 && t < 0.145) {
-      const dt = t - 0.052
-      const hz = 460 + 180 * Math.exp(-70 * dt)
-      curtain2Phase += (TWO_PI * hz) / sr
-      const air = wipe2.process(noise, sr, 2080, 3.0).bp
-      const env = (1 - Math.exp(-750 * dt)) * Math.exp(-58 * dt)
-      addStereo(left, right, i, env * (Math.sin(curtain2Phase) * 0.18 + air * 0.24), 0.18)
-    }
-
-    // 晶莹高音显影微鸣（B5 + F#6 + C#7 轻微双耳温润相位差）
-    if (t >= 0.068) {
-      const dt = t - 0.068
-      ringL1 += (TWO_PI * 987.1) / sr
-      ringR1 += (TWO_PI * 988.5) / sr
-      ringL2 += (TWO_PI * 1480.8) / sr
-      ringR2 += (TWO_PI * 1479.2) / sr
-      crystalPhase += (TWO_PI * 2217.46) / sr
-
-      const att = 1 - Math.exp(-52 * dt)
-      const envMain = att * Math.exp(-4.1 * dt)
-      const envHigh = att * Math.exp(-7.4 * dt)
-      const sparkle = Math.sin(crystalPhase) * envHigh * 0.14
-
-      left[i] += envMain * (Math.sin(ringL1) * 0.44 + Math.sin(ringL2) * 0.24) + sparkle * 0.82
-      right[i] += envMain * (Math.sin(ringR1) * 0.40 + Math.sin(ringR2) * 0.28) + sparkle * 1.12
-    }
+  const { shutter, photo, petal } = stageBeats.lunar
+  const f = new Foley(sr, petal + 180, 'lunar-studio')
+  f.mode(0, 630, .14, 10, .09, .7, 108)
+  f.rub(0, 40, 2240, 1120, .39, .06, 0, .1)
+  shutter.forEach((at, i) => {
+    const pan = i ? .16 : -.16
+    f.mode(at, i ? 453 : 529, i ? .22 : .27, 15, pan, .9, 220, 14)
+    f.mode(at, i ? 1380 : 1630, .08, 6, pan, .5)
+    f.rub(at, 38, 1730, 2400, .54, pan, 0, .1)
+  })
+  // 相纸推入后才出现玻璃微鸣。花瓣边缘逐片掠过纸面。
+  f.rub(shutter[1] + 36, 240, 780, 1800, .43, [.23, -.12], 37, .62)
+  f.mode(photo, 987.77, .14, 255, .09, 17)
+  f.mode(photo + 4, 1481, .068, 216, -.1, 26)
+  f.rub(photo, petal - photo, 1720, 750, .26, [-.16, .24], 8, .28)
+  for (const at of [photo + 343, photo + 675, petal]) {
+    f.rub(at, 128, 2760, 1130, .28, [.1, .29], 29, .16)
+    f.mode(at, 1980, .052, 35, .16, 4)
   }
-
-  return finalizeCue(left, right, sr, 0.33)
+  return f.finish(.28)
 }
 
 function synthSnowTurn(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.70 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rngWind = createRng('snow-turn', 0, 41)
-  const rngAir = createRng('snow-turn', 0, 42)
-  const windFilter = new StateVariableFilter()
-  const roadFilter = new StateVariableFilter()
-
-  const crystals = [
-    { onset: 0.245, hz: 1174.66, amp: 0.36, pan: 0.38 },
-    { onset: 0.282, hz: 1479.98, amp: 0.30, pan: 0.54 },
-    { onset: 0.318, hz: 1760.00, amp: 0.26, pan: 0.44 },
-    { onset: 0.356, hz: 2349.32, amp: 0.19, pan: 0.62 }
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-
-    // 低机位掠弯风声扫频（立体声由左 -0.84 向右 +0.84 掠过）
-    if (t >= 0.004 && t < 0.585) {
-      const u = (t - 0.004) / 0.581
-      const apex = Math.sin(Math.PI * Math.pow(u, 0.82))
-      const fc = 300 + 1060 * apex
-      const env = Math.pow(Math.sin(Math.PI * u), 0.88)
-      const wind = windFilter.process(rngWind(), sr, fc, 2.6).bp
-      const lowRush = roadFilter.process(rngAir(), sr, 185 + 95 * apex, 1.3).lp
-      const pan = -0.84 + 1.68 * smoothstep(u)
-      addStereo(left, right, i, env * (wind * 0.56 + lowRush * 0.20), pan)
-    }
-
-    // 出弯见雪清透高音冰晶泛音
-    for (const c of crystals) {
-      if (t >= c.onset) {
-        const dt = t - c.onset
-        const phase = TWO_PI * c.hz * dt
-        const env = (1 - Math.exp(-240 * dt)) * Math.exp(-5.8 * dt)
-        const val = env * (Math.sin(phase) + 0.16 * Math.sin(2.004 * phase) * Math.exp(-8 * dt)) * c.amp
-        addStereo(left, right, i, val, c.pan)
-      }
-    }
+  const { dust, leaf, snow } = stageBeats.road
+  const f = new Foley(sr, snow + 370, 'snow-turn')
+  // 胎块咬地，车身外侧扬尘。弯心和转向留给胎噪，不让高频冰晶盖住车的运动。
+  f.mode(0, 135, .19, 39, -.49, 1.8, 77, 28)
+  f.rub(0, 125, 1120, 520, .8, -.47, 75, .055)
+  f.rub(0, leaf + 108, 220, 730, 1.6, [-.60, .22], 39, .5)
+  f.rub(dust, 210, 1860, 810, .89, [-.48, -.05], 63, .1)
+  f.rub(leaf - 98, snow - leaf + 115, 1160, 305, 1.23, [.18, .62], 29, .26)
+  for (const [i, delay] of [0, 127, 254].entries()) {
+    f.rub(leaf + delay, 112, 2380, 1120, .79 - i * .14, [.39, .58], 33, .10)
   }
-
-  return finalizeCue(left, right, sr, 0.36)
+  f.mode(leaf, 103, .14, 110, .46, 4, 80, 67)
+  f.rub(snow, 350, 500, 1290, .51, [.23, -.1], 0, .2)
+  f.mode(snow, 1460, .043, 103, .38, 9)
+  return f.finish()
 }
 
 function synthSeventhWindow(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.32 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rng1 = createRng('seventh-window', 0, 51)
-  const rng2 = createRng('seventh-window', 0, 52)
-  const snap1 = new StateVariableFilter()
-  const snap2 = new StateVariableFilter()
-
-  const pulses = [
-    { onset: 0.022, f1: 1140, f2: 2420, f3: 3860, damp: 168, pan: -0.20, glint: 0, filter: snap1, rng: rng1, snapHz: 2550 },
-    { onset: 0.150, f1: 1365, f2: 2840, f3: 4320, damp: 176, pan: 0.22, glint: 0.026, filter: snap2, rng: rng2, snapHz: 3050 }
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    for (const p of pulses) {
-      if (t >= p.onset) {
-        const dt = t - p.onset
-        if (dt < 0.075) {
-          const att = 1 - Math.exp(-2400 * dt)
-          const env = att * Math.exp(-p.damp * dt)
-          const modes =
-            Math.sin(TWO_PI * p.f1 * dt) * 0.56 +
-            Math.sin(TWO_PI * p.f2 * dt) * 0.38 +
-            Math.sin(TWO_PI * p.f3 * dt) * 0.22
-          const transient =
-            dt < 0.012 ? p.filter.process(p.rng(), sr, p.snapHz, 4.2).bp * Math.exp(-340 * dt) * 0.55 : 0
-          addStereo(left, right, i, env * modes + transient, p.pan)
-        }
-        if (p.glint > 0 && dt < 0.15) {
-          const glintEnv = (1 - Math.exp(-400 * dt)) * Math.exp(-28 * dt)
-          addStereo(left, right, i, glintEnv * Math.sin(TWO_PI * 1975.53 * dt) * p.glint, p.pan + 0.12)
-        }
-      }
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.38)
+  const { clicks, flash } = stageBeats.lens
+  const f = new Foley(sr, flash + 198, 'seventh-window')
+  // 手指拧过滚花，两道不同阻尼的棘爪。留白之后才收到对面镜片的反光。
+  f.rub(0, 75, 910, 1820, .57, [-.08, .03], 92, .08)
+  f.mode(0, 297, .12, 13, -.08, .8)
+  clicks.forEach((at, i) => {
+    const pan = i ? .19 : .03
+    f.mode(at, i ? 1365 : 1140, .25, 6, pan, .45)
+    f.mode(at, i ? 2840 : 2420, .135, 5, pan, .47)
+    f.mode(at, i ? 4320 : 3860, .063, 4, pan, .38)
+    f.rub(at, 15, 2800, 1380, .21, pan, 0, .07)
+  })
+  f.mode(flash, 1917, .077, 43, .31, 3)
+  f.mode(flash, 2830, .032, 28, .27, 1.6)
+  f.rub(flash, 87, 2470, 760, .19, .25)
+  return f.finish(.27)
 }
 
 function synthFullSail(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.80 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rngRope = createRng('full-sail', 0, 61)
-  const rngSea = createRng('full-sail', 0, 62)
-  const ropeFilter = new StateVariableFilter()
-  const breezeFilterL = new StateVariableFilter()
-  const breezeFilterR = new StateVariableFilter()
-
-  const creaks = [
-    { onset: 0.010, fStart: 238, fEnd: 315, pan: -0.26, amp: 0.32 },
-    { onset: 0.056, fStart: 272, fEnd: 352, pan: -0.18, amp: 0.29 },
-    { onset: 0.104, fStart: 306, fEnd: 388, pan: -0.10, amp: 0.26 }
-  ]
-  const creakPhases = [0, 0, 0]
-
-  // G 大三和弦开阔排布（G4 - B4 - D5 - G5）
-  const chord = [
-    { onset: 0.125, hz: 392.00, amp: 0.42, pan: -0.40 },
-    { onset: 0.158, hz: 493.88, amp: 0.35, pan: 0.36 },
-    { onset: 0.190, hz: 587.33, amp: 0.32, pan: -0.04 },
-    { onset: 0.222, hz: 783.99, amp: 0.20, pan: 0.20 }
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-
-    // 1. 麻绳缆索拉紧木滑轮微响
-    for (let k = 0; k < creaks.length; k++) {
-      const c = creaks[k]
-      if (t >= c.onset && t < c.onset + 0.075) {
-        const dt = t - c.onset
-        const hz = c.fStart + (c.fEnd - c.fStart) * (1 - Math.exp(-42 * dt))
-        creakPhases[k] += (TWO_PI * hz) / sr
-        const env = (1 - Math.exp(-650 * dt)) * Math.exp(-46 * dt)
-        const wood = Math.sin(creakPhases[k]) + 0.36 * Math.sin(2 * creakPhases[k]) + 0.18 * Math.sin(3 * creakPhases[k])
-        const hemp = ropeFilter.process(rngRope(), sr, 1180 + k * 140, 3.4).bp * 0.45
-        addStereo(left, right, i, env * (wood * 0.65 + hemp) * c.amp, c.pan)
-      }
-    }
-
-    // 2. 开阔大三和弦海风鼓帆泛音
-    if (t >= 0.12 && t < 0.785) {
-      const u = (t - 0.12) / 0.665
-      const swell = Math.pow(Math.sin(Math.PI * u), 1.15) * 0.13
-      const seaNoise = rngSea()
-      const airL = breezeFilterL.process(seaNoise, sr, 660 + 300 * u, 2.8).bp
-      const airR = breezeFilterR.process(-seaNoise * 0.8 + rngRope() * 0.6, sr, 710 + 310 * u, 2.8).bp
-      addStereo(left, right, i, airL * swell, -0.32)
-      addStereo(left, right, i, airR * swell, 0.32)
-    }
-
-    for (const voice of chord) {
-      if (t >= voice.onset) {
-        const dt = t - voice.onset
-        const phase = TWO_PI * voice.hz * dt
-        const env = (1 - Math.exp(-19 * dt)) * Math.exp(-2.85 * dt)
-        const harmonic = Math.sin(phase) + 0.24 * Math.sin(2 * phase) * Math.exp(-2.5 * dt)
-        addStereo(left, right, i, env * harmonic * voice.amp, voice.pan)
-      }
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.36)
+  const { rope, sails, bow } = stageBeats.sail
+  const f = new Foley(sr, bow + 415, 'full-sail')
+  // 拉直缆绳的粗糙纤维，接滑轮短促的木吱声。
+  f.rub(0, 216, 465, 1490, 1.27, [-.26, -.10], 46, .05)
+  f.mode(0, 212, .21, 23, -.22, 1, 63)
+  f.mode(rope, 328, .22, 54, -.15, 2, -113, 27)
+  f.mode(rope + 48, 412, .14, 40, -.08, 2, -108, 23)
+  // 帆布被风撑满的一记低扑和边缘抖动，逐面移向船首。
+  sails.forEach((at, i) => {
+    const pan = (i - 1) * .26
+    f.mode(at, 104 - i * 8, .27 + i * .03, 44, pan, 2.4, 85, 21)
+    f.rub(at, 190, 540, 184, 1.21, pan, 12, .14)
+    f.rub(at + 11, 105, 1290, 550, .52, pan + .10, 27, .17)
+  })
+  f.rub(bow, 406, 491, 1840, .88, [.18, -.34], 9, .19)
+  f.rub(bow, 382, 1210, 730, .64, [.26, .44], 17, .22)
+  f.mode(bow, 123, .14, 51, .19, 3.2, 48, 18)
+  return f.finish()
 }
 
 function synthFiveTowers(sr: number): SynthesizedStageCue {
-  const n = Math.round(1.15 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-
-  // 五声音阶 C5-D5-E5-G5-A5 由近及远，立体声左右交替，末尾附峡谷对岸微弱回响
-  const beacons = [
-    { onset: 0.020, hz: FIVE_TOWERS_SCALE_HZ[0], amp: 0.62, pan: -0.54, bright: 1.0 },
-    { onset: 0.195, hz: FIVE_TOWERS_SCALE_HZ[1], amp: 0.50, pan: 0.48, bright: 0.84 },
-    { onset: 0.370, hz: FIVE_TOWERS_SCALE_HZ[2], amp: 0.40, pan: -0.40, bright: 0.70 },
-    { onset: 0.545, hz: FIVE_TOWERS_SCALE_HZ[3], amp: 0.31, pan: 0.34, bright: 0.56 },
-    { onset: 0.720, hz: FIVE_TOWERS_SCALE_HZ[4], amp: 0.24, pan: -0.26, bright: 0.44 },
-    { onset: 0.900, hz: FIVE_TOWERS_SCALE_HZ[4], amp: 0.11, pan: 0.36, bright: 0.22 }
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    for (const b of beacons) {
-      if (t >= b.onset) {
-        const dt = t - b.onset
-        const phase = TWO_PI * b.hz * dt
-        const env = (1 - Math.exp(-260 * dt)) * Math.exp(-9.2 * dt)
-        const overtones =
-          Math.sin(phase) +
-          0.25 * b.bright * Math.sin(2 * phase) * Math.exp(-10 * dt) +
-          0.08 * b.bright * Math.sin(3 * phase) * Math.exp(-16 * dt)
-        addStereo(left, right, i, env * overtones * b.amp, b.pan)
-      }
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.37)
+  const { lights, reply } = stageBeats.towers
+  const f = new Foley(sr, reply + 410, 'five-towers')
+  // 灯座轻叩与五座塔同帧，声像对应红、黄、黑、绿、蓝灯在画面中的横向位置。
+  const pan = [.05, .04, .23, .20, .35]
+  lights.forEach((at, i) => {
+    const hz = FIVE_TOWERS_SCALE_HZ[i]
+    const amp = .49 - i * .053
+    f.mode(at, 230 + 19 * i, amp * .32, 12, pan[i], .9)
+    f.rub(at, 24, 1830, 915, .36, pan[i], 0, .12)
+    f.mode(at, hz, amp, 106, pan[i], 2.4)
+    f.mode(at, hz * 2, amp * .21, 58, pan[i], 1)
+    f.mode(at, hz * 3.01, amp * .063, 35, pan[i])
+  })
+  f.mode(reply, FIVE_TOWERS_SCALE_HZ[4], .115, 123, .17, 8)
+  f.mode(reply, FIVE_TOWERS_SCALE_HZ[4] * 2, .027, 70, .16, 9)
+  f.rub(reply, 144, 1680, 830, .21, .15)
+  return f.finish(.285)
 }
 
 function synthAutumnRise(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.95 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-
-  // 四层七扇窗（2 + 2 + 2 + 1）晶莹玻璃泛音逐级上行琶音
-  const windows = [
-    { onset: 0.020, hz: 698.46, amp: 0.36, pan: -0.28 }, // Tier 1-A (F5)
-    { onset: 0.095, hz: 783.99, amp: 0.35, pan: 0.24 },  // Tier 1-B (G5)
-    { onset: 0.195, hz: 880.00, amp: 0.35, pan: -0.32 }, // Tier 2-A (A5)
-    { onset: 0.270, hz: 1046.50, amp: 0.34, pan: 0.28 }, // Tier 2-B (C6)
-    { onset: 0.370, hz: 1174.66, amp: 0.33, pan: -0.22 }, // Tier 3-A (D6)
-    { onset: 0.445, hz: 1396.91, amp: 0.33, pan: 0.32 }, // Tier 3-B (F6)
-    { onset: 0.560, hz: 1760.00, amp: 0.38, pan: 0.08 }  // Tier 4   (A6 顶层天际单窗)
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    for (let wIdx = 0; wIdx < windows.length; wIdx++) {
-      const w = windows[wIdx]
-      if (t >= w.onset) {
-        const dt = t - w.onset
-        const phase = TWO_PI * w.hz * dt
-        const decay = wIdx === 6 ? 4.4 : 6.4
-        const env = (1 - Math.exp(-340 * dt)) * Math.exp(-decay * dt)
-        const glass =
-          Math.sin(phase) +
-          0.19 * Math.sin(2.003 * phase) * Math.exp(-7 * dt) +
-          (wIdx === 6 ? 0.16 * Math.sin(TWO_PI * 2093.0 * dt) * Math.exp(-6.5 * dt) : 0)
-        addStereo(left, right, i, env * glass * w.amp, w.pan)
-      }
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.35)
+  const { floors } = stageBeats.autumn
+  const f = new Foley(sr, floors[3] + 535, 'autumn-rise')
+  // 四层红窗自下而上，双窗间有轻微回响。干叶擦声在相邻两层之间穿过。
+  const panes = [[698.46, 783.99], [880, 1046.50], [1174.66, 1396.91], [1760]]
+  floors.forEach((at, i) => {
+    f.mode(at, [146, 196, 246, 293][i], .12, 75, .22, 2)
+    f.rub(at, 88, 2340, 1060, .53, [.20, .30], 37, .10)
+    panes[i].forEach((hz, j) => {
+      const t = at + j * 72
+      f.mode(t, hz, i === 3 ? .23 : .185, i === 3 ? 169 : 111, .19 + j * .14, 4)
+      f.mode(t, hz * 2.003, .028, 51, .23, 2)
+    })
+    f.rub(at + 78, 234, 1620, 3160, .28, [-.1 + i * .07, .13 + i * .06], 28, .39)
+  })
+  return f.finish(.28)
 }
 
 function synthInkRain(sr: number): SynthesizedStageCue {
-  const n = Math.round(0.85 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-
-  // 一滴雨水落入水面倒月的上扬频率包络与两圈克制涟漪回响
-  const drops = [
-    { onset: 0.015, hz: 436, chirp: 0.061, att: 600, dec: 13.8, amp: 0.62, pan: 0.16 },
-    { onset: 0.155, hz: 668, chirp: 0.042, att: 420, dec: 11.2, amp: 0.23, pan: -0.26 },
-    { onset: 0.320, hz: 524, chirp: 0.022, att: 240, dec: 6.2, amp: 0.11, pan: 0.34 }
-  ] as const
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    for (const d of drops) {
-      if (t >= d.onset) {
-        const dt = t - d.onset
-        const phase = TWO_PI * d.hz * (dt + d.chirp * (Math.exp(-13 * dt) - 1))
-        const env = (1 - Math.exp(-d.att * dt)) * Math.exp(-d.dec * dt)
-        const harmonics = Math.sin(phase) + 0.22 * Math.sin(2 * phase) * Math.exp(-4 * dt)
-        addStereo(left, right, i, env * harmonics * d.amp, d.pan)
-      }
-    }
-  }
-
-  return finalizeCue(left, right, sr, 0.34)
+  const { draw, clash, hold, drop, end } = stageBeats.duel
+  const f = new Foley(sr, end, 'ink-rain')
+  // 触柄、拔刃、交锋、断穗和水圈自成一条时间线。正式录音未就绪也无需等候或重放前拍。
+  f.mode(0, 254, .24, 26, .23, .8, 109)
+  f.rub(0, 57, 1680, 660, .6, .23, 0, .08)
+  f.mode(16, 1080, .074, 30, .20)
+  f.rub(draw - 144, 365, 590, 2330, .71, [.31, -.22], 14, .40)
+  f.mode(draw, 1740, .124, 115, [.17, -.18], 3, -240, 82)
+  f.mode(draw, 2750, .046, 77, -.14, 1.9)
+  f.rub(clash - 250, 250, 394, 1730, .68, [-.28, .12], 0, .8)
+  f.mode(clash, 210, .32, 43, .03, .8, 95)
+  f.mode(clash, 1325, .12, 105, -.10, .5)
+  f.mode(clash, 2204, .091, 127, .16, .9)
+  f.rub(clash, 92, 2380, 680, .50, .10, 0, .05)
+  f.rub(hold, 99, 2350, 1380, .29, .26, 33, .11)
+  f.mode(hold + 5, 1040, .045, 29, .18, 1, -182)
+  f.mode(drop, 816, .23, 64, .21, 1.8, -612, 33)
+  f.rub(drop, 104, 1520, 460, .49, .20, 0, .07)
+  f.mode(drop + 128, 670, .086, 99, .09, 5, -316, 26)
+  f.mode(drop + 335, 523, .037, 158, .30, 7, -118, 43)
+  return f.finish(.255)
 }
 
 function synthSunsetRadio(sr: number, step: number): SynthesizedStageCue {
+  const { dial, lock } = stageBeats.radio
   const channel = normalizeCueStep(step, 3)
-  const n = Math.round(0.36 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
-  const rngL = createRng('sunset-radio', channel, 71)
-  const rngR = createRng('sunset-radio', channel, 72)
-  const bandL = new StateVariableFilter()
-  const bandR = new StateVariableFilter()
-  const warmL = new StateVariableFilter()
-  const warmR = new StateVariableFilter()
-
-  const stations = [
-    { f1: 523.25, f2: 659.25, pan: -0.24 }, // FM 89.4 路况台
-    { f1: 698.46, f2: 880.00, pan: 0.00 },  // FM 96.8 点歌台
-    { f1: 932.33, f2: 1174.66, pan: 0.24 }  // FM 104.2 新闻台
-  ] as const
-  const station = stations[channel]
-
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-
-    // 1. 35ms 短促温暖调频白噪沙沙声 + 旋钮轻触（0.004s - 0.039s）
-    if (t >= 0.004 && t < 0.039) {
-      const dt = t - 0.004
-      const u = dt / 0.035
-      const env = Math.sin(Math.PI * u)
-      const bpL = bandL.process(rngL(), sr, 1180 + 520 * u, 0.9).bp
-      const bpR = bandR.process(rngR(), sr, 1260 + 520 * u, 0.9).bp
-      const hissL = warmL.process(bpL, sr, 2650, 0.75).lp
-      const hissR = warmR.process(bpR, sr, 2650, 0.75).lp
-      const dialClick = dt < 0.012 ? Math.sin(TWO_PI * 440 * dt) * Math.exp(-220 * dt) * 0.24 : 0
-      addStereo(left, right, i, env * hissL * 0.98 + dialClick, station.pan - 0.14)
-      addStereo(left, right, i, env * hissR * 0.98 + dialClick, station.pan + 0.14)
+  const f = new Foley(sr, lock + 845, 'sunset-radio', channel)
+  const pan = .17 + channel * .08
+  // 旋钮压下、越过挡位，调频沙声随指针扫过并在锁定瞬间退净。
+  f.mode(0, 307, .17, 13, .21, 1, 72)
+  f.rub(0, 31, 1120, 1780, .35, .21, 0, .11)
+  f.mode(dial, 835, .20, 12, .22, .6)
+  f.mode(dial, 1530, .091, 7, .23, .5)
+  f.rub(dial, lock - dial, 680, 1830 + channel * 210, .65, [.25, pan], 19, .43, .92)
+  f.rub(dial + 56, lock - dial - 56, 2280, 960, .40, [.12, pan], 33, .48)
+  f.mode(lock, 158, .2, 16, pan, .6, 79, 7)
+  const first = [523.25, 698.46, 932.33][channel]
+  const ident = [659.25, 880, 1174.66][channel]
+  f.mode(lock, first, .18, 41, pan, 2)
+  f.mode(lock + 49, ident, .26, 78, pan, 3)
+  f.mode(lock + 49, ident * 2, .038, 43, pan)
+  // 频点锁定后听到各台画面里的物件。旋翼掠过、霓虹灯接通、钞票翻动。
+  if (channel === 0) {
+    f.rub(lock, 776, 385, 158, .59, [-.27, -.08], 21, .35)
+    for (const offset of [180, 355, 530, 705]) {
+      f.mode(lock + offset, 115, .054, 30, -.18, 4, 39)
     }
-
-    // 2. 锁定电台双短音（0.042s & 0.104s）
-    if (t >= 0.042 && t < 0.145) {
-      const dt = t - 0.042
-      const phase = TWO_PI * station.f1 * dt
-      const env = (1 - Math.exp(-380 * dt)) * Math.exp(-15 * dt)
-      const val = env * (Math.sin(phase) + 0.16 * Math.sin(2 * phase)) * 0.44
-      addStereo(left, right, i, val, station.pan - 0.08)
+  } else if (channel === 1) {
+    for (const offset of [130, 285, 510]) {
+      f.rub(lock + offset, 28, 2350, 1630, .32, .17, 0, .09)
+      f.mode(lock + offset, 1550, .052, 32, .16, 1, -173, 8)
     }
-    if (t >= 0.104) {
-      const dt = t - 0.104
-      const phase = TWO_PI * station.f2 * dt
-      const env = (1 - Math.exp(-360 * dt)) * Math.exp(-9.8 * dt)
-      const val = env * (Math.sin(phase) + 0.14 * Math.sin(2 * phase) * Math.exp(-6 * dt)) * 0.52
-      addStereo(left, right, i, val, station.pan + 0.08)
-    }
+  } else {
+    f.rub(lock, 230, 760, 2450, .41, [.14, -.06], 27, .45)
+    f.rub(lock + 230, 122, 2550, 1160, .42, .03, 43, .16)
+    f.mode(lock + 230, 486, .072, 19, .02, .8, 132)
   }
-
-  return finalizeCue(left, right, sr, 0.36)
+  return f.finish(.28)
 }
 
 function synthTwelveChimes(sr: number, step: number): SynthesizedStageCue {
-  const monthIdx = normalizeCueStep(step, 12)
-  const hz = CELESTA_MONTH_SCALE_HZ[monthIdx]
-  const isMidnightFinale = monthIdx === 11
-  const n = Math.round(0.90 * sr)
-  const left = new Float32Array(n)
-  const right = new Float32Array(n)
+  const index = normalizeCueStep(step, 12)
+  const hz = CELESTA_MONTH_SCALE_HZ[index]
+  const midnight = index === 11
+  const { tap, light, center, fireworks, end } = stageBeats.chimes
+  const length = midnight ? end : 900
+  const pan = Math.sin((index + 1) * Math.PI / 6) * .28
+  const f = new Foley(sr, length, 'twelve-chimes', index)
 
-  const plateAngle = ((monthIdx + 1) % 12) * (Math.PI / 6)
-  const clockPan = isMidnightFinale ? 0.20 : Math.sin(plateAngle) * 0.28
+  // 钟琴簧片按下即响。保留基音和原有谐波关系，瓷碟触点与光晕只带出同音泛音。
+  f.layer(2, length - 2, pan, dt => {
+    const phase = TWO_PI * hz * dt
+    const tine = .052 * Math.sin(5.38 * phase) * Math.exp(-44 * dt)
+    return .58 * (1 - Math.exp(-420 * dt)) * (
+      Math.sin(phase) * Math.exp(-3.15 * dt) +
+      .22 * Math.sin(2 * phase) * Math.exp(-5.4 * dt) +
+      .075 * Math.sin(3 * phase) * Math.exp(-9.6 * dt) + tine
+    )
+  })
+  f.rub(tap, 25, 2280, 1180, .29, pan, 0, .08)
+  f.mode(tap, hz * 3, .053, 31, pan - .08)
+  f.mode(light, hz * 2, .063, 96, pan + .11, 5)
+  f.mode(center, hz, .047, 137, -.08, 14)
 
-  for (let i = 0; i < n; i++) {
-    const t = i / sr
-    if (t >= 0.008) {
-      const dt = t - 0.008
-      const phase = TWO_PI * hz * dt
-      const att = 1 - Math.exp(-420 * dt)
-      const tine = 0.052 * Math.sin(5.38 * phase) * Math.exp(-44 * dt)
-      const celesta =
-        att *
-        (Math.sin(phase) * Math.exp(-3.15 * dt) +
-          0.22 * Math.sin(2 * phase) * Math.exp(-5.4 * dt) +
-          0.075 * Math.sin(3 * phase) * Math.exp(-9.6 * dt) +
-          tine)
-      addStereo(left, right, i, celesta * (isMidnightFinale ? 0.46 : 0.58), clockPan)
-
-      // 钟琴音板微立体声空间余韵
-      const chamber = att * Math.sin(phase + 0.65) * Math.exp(-3.8 * dt) * 0.065
-      addStereo(left, right, i, chamber, clamp(clockPan + 0.25, -0.95, 0.95))
-      addStereo(left, right, i, -chamber, clamp(clockPan - 0.25, -0.95, 0.95))
-
-      // 第 12 声（12 月 · 星树姜饼）叠入柔和低八度 C5 双音共鸣与星顶微光
-      if (isMidnightFinale && t >= 0.014) {
-        const dtLow = t - 0.014
-        const lowHz = hz * 0.5
-        const lowPhase = TWO_PI * lowHz * dtLow
-        const lowAtt = 1 - Math.exp(-300 * dtLow)
-        const lowVoice =
-          lowAtt *
-          (Math.sin(lowPhase) * Math.exp(-2.85 * dtLow) * 0.44 +
-            0.18 * Math.sin(2 * lowPhase) * Math.exp(-4.6 * dtLow) * 0.44 +
-            0.08 * Math.sin(TWO_PI * (hz * 2) * dtLow) * Math.exp(-7.2 * dtLow))
-        addStereo(left, right, i, lowVoice, -0.22)
+  if (midnight) {
+    // 仅十二点在 C6 下补 C5，远处两朵烟花各自有闷响和稀疏的金星落点。
+    f.mode(14, hz / 2, .378, 351, -.16, 3.3)
+    fireworks.forEach((at, i) => {
+      const side = i ? .29 : -.27
+      f.mode(at, 98 - 12 * i, .114, 55, side, 2, 76, 18)
+      f.rub(at, 311, 425, 1780, .43, [side, side * 1.5], 17, .11)
+      for (const offset of [63, 98, 156, 232, 351, 420]) {
+        f.rub(at + offset, 43, 2630, 1250, .26 * (1 - offset / 540), side, 0, .1)
       }
-    }
+    })
   }
-
-  return finalizeCue(left, right, sr, isMidnightFinale ? 0.39 : 0.36)
+  return f.finish(midnight ? .31 : .29)
 }
 
 // 门内浪声缓慢聚拢再散开，翻页只留一记短促的纸响。
@@ -908,11 +686,20 @@ export function synthesizeStageCue(
   }
 }
 
+type CueRun = {
+  readonly cue: CueId
+  readonly at: number
+  kind: StageSfxEvent['kind']
+  stopTracks?: () => void
+}
+
 type ActiveVoice = {
+  readonly run: CueRun
   readonly source: AudioBufferSourceNodeLike
   readonly gainNode: GainNodeLike
   stopAt: number
   disconnected: boolean
+  fading?: boolean
 }
 
 function defaultIsHidden(): boolean {
@@ -946,6 +733,8 @@ export class StageSfxPlayer {
   private readonly cache = new Map<string, AudioBufferLike>()
   private readonly voices = new Set<ActiveVoice>()
   private readonly listeners = new Set<(enabled: boolean, reason: StateChangeReason) => void>()
+  private readonly onSfx?: StageSfxPlayerOptions['onSfx']
+  private current?: CueRun
   private context?: AudioContextLike
   private _enabled = false
   private closed = false
@@ -966,6 +755,7 @@ export class StageSfxPlayer {
         this.createCtx = () => new Ctor({ latencyHint: 'interactive', sampleRate: 48000 })
       }
       this.checkHidden = options?.isHidden ?? defaultIsHidden
+      this.onSfx = options?.onSfx
     }
 
     this.onVisibilityChange = () => {
@@ -1005,6 +795,22 @@ export class StageSfxPlayer {
 
   private notify(reason: StateChangeReason) {
     for (const listener of this.listeners) listener(this._enabled, reason)
+  }
+
+  private event(run: CueRun, type: StageSfxEvent['type']) {
+    try {
+      this.onSfx?.({
+        type, cue: run.cue, kind: run.kind,
+        elapsedMs: Math.max(0, Math.round(performance.now() - run.at))
+      })
+    } catch { /* 统计失败不能影响操作或声音。 */ }
+  }
+
+  private finish(run: CueRun, reason?: 'cancel' | 'error') {
+    if (this.current !== run) return
+    this.current = undefined
+    run.stopTracks?.()
+    if (reason) this.event(run, reason)
   }
 
   private handleBackgrounded() {
@@ -1088,6 +894,7 @@ export class StageSfxPlayer {
 
   private disconnectVoice(voice: ActiveVoice) {
     if (voice.disconnected) return
+    this.finish(voice.run)
     voice.disconnected = true
     this.voices.delete(voice)
     voice.source.onended = null
@@ -1113,10 +920,11 @@ export class StageSfxPlayer {
     const duration = ctx.state === 'running' ? Math.max(0, fadeSeconds) : 0
     const targetStop = now + duration
     for (const voice of [...this.voices]) {
-      if (now >= voice.stopAt) {
+      if (voice.fading || now >= voice.stopAt) {
         this.disconnectVoice(voice)
         continue
       }
+      voice.fading = true
       if (targetStop >= voice.stopAt) continue
       voice.stopAt = targetStop
       scheduleGainFadeOut(voice.gainNode.gain, now, duration)
@@ -1138,6 +946,11 @@ export class StageSfxPlayer {
     return buffer
   }
 
+  prepare(topicId: TopicId, step: number) {
+    if (!this._enabled || this.closed || this.checkHidden() || this.context?.state !== 'running') return
+    try { this.getOrCreateBuffer(this.context, topicId, step) } catch { /* 触发时重试。 */ }
+  }
+
   async play(topicId: CueId, step = 0): Promise<boolean> {
     if (this.closed) return false
     if (this.checkHidden()) {
@@ -1146,28 +959,32 @@ export class StageSfxPlayer {
     }
     if (!this._enabled) return false
 
-    // 快速连点或切月时，先把上一条未播完的节点在 30ms 内平滑淡出停止
+    // 连点立即撤下旧录音和定时器，合成层最多保留一个极短的淡出尾音。
     this.pruneCompletedVoices()
+    if (this.current) this.finish(this.current, 'cancel')
     this.fadeOutActiveVoices(STAGE_CUE_FADE_OUT_SECONDS)
 
     const request = ++this.playGeneration
-    const ctx = await this.activate()
+    const run: CueRun = { cue: topicId, at: performance.now(), kind: topicId === 'ink-rain' ? 'recording' : 'synth' }
+    this.current = run
+    const ctx = this.context?.state === 'running' ? this.context : await this.activate()
     if (request !== this.playGeneration) return false
     if (!ctx || !this._enabled || this.closed || this.checkHidden()) {
       if (this.checkHidden()) this.handleBackgrounded()
+      else this.finish(run, 'error')
       return false
     }
 
+    let voice: ActiveVoice | undefined
     try {
-      this.pruneCompletedVoices()
-      this.fadeOutActiveVoices(STAGE_CUE_FADE_OUT_SECONDS)
-
       const buffer = this.getOrCreateBuffer(ctx, topicId, step)
       const source = ctx.createBufferSource()
       const gainNode = ctx.createGain()
       const now = ctx.currentTime
       const duration = buffer.length / ctx.sampleRate
 
+      const next: ActiveVoice = { run, source, gainNode, stopAt: now + duration, disconnected: false }
+      voice = next
       gainNode.gain.value = 1
       if (typeof gainNode.gain.setValueAtTime === 'function') {
         gainNode.gain.setValueAtTime(1, now)
@@ -1176,25 +993,31 @@ export class StageSfxPlayer {
       source.connect(gainNode)
       gainNode.connect(ctx.destination)
 
-      const voice: ActiveVoice = {
-        source,
-        gainNode,
-        stopAt: now + duration,
-        disconnected: false
-      }
-      this.voices.add(voice)
-      source.onended = () => {
-        this.disconnectVoice(voice)
-      }
+      this.voices.add(next)
+      source.onended = () => this.disconnectVoice(next)
+      const origin = performance.now()
       source.start(now)
+      if (topicId === 'ink-rain') {
+        const failed = () => {
+          if (this.current !== run || run.kind === 'fallback') return
+          run.kind = 'fallback'
+          this.event(run, 'error')
+        }
+        try { run.stopTracks = crossingBlades(origin, failed) } catch { failed() }
+      }
+      this.event(run, 'start')
       return true
     } catch {
+      this.finish(run, 'error')
+      if (voice) this.disconnectVoice(voice)
       return false
     }
   }
 
   stop(): void {
     this.playGeneration++
+    this.pruneCompletedVoices()
+    if (this.current) this.finish(this.current, 'cancel')
     const ctx = this.context
     const now = ctx ? ctx.currentTime : 0
     for (const voice of [...this.voices]) {
@@ -1305,7 +1128,8 @@ export function useStageSfx(
     })
   }
 
-  return { enabled, failed, toggle, play, cue, stop }
+  const prepare = (topic: TopicId, step: number) => player.prepare(topic, step)
+  return { enabled, failed, toggle, play, cue, stop, prepare }
 }
 
 export function StageSoundButton({ sound }: { sound: ReturnType<typeof useStageSfx> }) {

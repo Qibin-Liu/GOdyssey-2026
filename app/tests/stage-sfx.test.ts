@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { topics, type TopicId } from '../src/topics.ts'
+import { stageBeats } from '../src/topics/stage-beats.ts'
+import { bladeTracks } from '../src/topics/soundtrack.ts'
 import type * as StageSfxModule from '../src/topics/stage-sfx.tsx'
 
 type RenderedNode = {
@@ -368,17 +370,17 @@ function zeroCrossingRate(buf: Float32Array, sr: number, tStart: number, tEnd: n
 const sfxPromise = loadStageSfxHarness()
 
 const EXPECTED_DURATIONS: Record<TopicId, number> = {
-  'arcadia-open': 0.75,
-  'auto-save': 0.45,
-  'one-more-floor': 0.38,
-  'lunar-studio': 0.65,
-  'snow-turn': 0.70,
-  'seventh-window': 0.32,
-  'full-sail': 0.80,
-  'five-towers': 1.15,
-  'autumn-rise': 0.95,
-  'ink-rain': 0.85,
-  'sunset-radio': 0.36,
+  'arcadia-open': 1.54,
+  'auto-save': 0.92,
+  'one-more-floor': 1.70,
+  'lunar-studio': 1.48,
+  'snow-turn': 1.17,
+  'seventh-window': 0.818,
+  'full-sail': 1.265,
+  'five-towers': 1.75,
+  'autumn-rise': 1.255,
+  'ink-rain': 3.96,
+  'sunset-radio': 1.125,
   'twelve-chimes': 0.90
 }
 
@@ -449,22 +451,27 @@ test('各月声学特征核验：01 上滑泛音、02 打字机三档音高与�
   const sfx = await sfxPromise
   const sr = 48000
 
-  // 01: 泛音由 F4(349.23Hz) 上滑至 C5(523.25Hz)
+  // 01: 弹绳后上滑至 C5，气球碰到裂隙时留下极短的擦响。
   const c01 = sfx.synthesizeStageCue(sr, 'arcadia-open', 0)
   const early523 = goertzelMagnitude(c01.left, sr, 523.25, 0.03, 0.16)
   const late523 = goertzelMagnitude(c01.left, sr, 523.25, 0.30, 0.62)
   assert.ok(late523 > early523 * 1.4, '01 上滑后段 C5 泛音应显著增强')
 
-  // 02: step % 3 三档音高区分 + 滑轨与 0.244s 落锤双段包络
+  // 02: step % 3 三档音高区分，逐一核对键锤与回车止挡。
   const c02Steps = [0, 1, 2, 3].map(s => sfx.synthesizeStageCue(sr, 'auto-save', s))
   assert.deepEqual(c02Steps[0].left, c02Steps[3].left, '02 step % 3 应循环同构')
   assert.notDeepEqual(c02Steps[0].left, c02Steps[1].left)
   assert.notDeepEqual(c02Steps[1].left, c02Steps[2].left)
   const zcr02 = [0, 1, 2].map(i => zeroCrossingRate(c02Steps[i].left, sr, 0.02, 0.17))
   assert.ok(zcr02[0] < zcr02[1] && zcr02[1] < zcr02[2], `02 三档音高应单调递增: ${zcr02}`)
-  const hammerPeak = stereoRmsRange(c02Steps[1], sr, 0.244, 0.285)
-  const preHammerGap = stereoRmsRange(c02Steps[1], sr, 0.220, 0.240)
-  assert.ok(hammerPeak > preHammerGap * 4, '02 应包含清晰的纸页短促落锤瞬态')
+  for (const cue of c02Steps) {
+    for (const at of [...stageBeats.typing.keys, stageBeats.typing.return]) {
+      const t = at / 1000
+      const strike = stereoRmsRange(cue, sr, t, t + .017)
+      const gap = stereoRmsRange(cue, sr, t - .018, t - .003)
+      assert.ok(strike > gap * 2.5, '02 键锤或回车应有清晰瞬态 ' + at)
+    }
+  }
 
   // 03: step % 5 五张卡牌从左到右轻微立体声摆位 + 沉稳低频木桌轻叩
   const balances03 = [0, 1, 2, 3, 4].map(step => {
@@ -475,11 +482,11 @@ test('各月声学特征核验：01 上滑泛音、02 打字机三档音高与�
     assert.ok(balances03[i] > balances03[i - 1], `03 卡牌立体声摆位应随 step % 5 递增: ${balances03}`)
   }
   const c03Center = sfx.synthesizeStageCue(sr, 'one-more-floor', 2)
-  const woodLow = goertzelMagnitude(c03Center.left, sr, 126, 0.155, 0.34)
-  const woodHigh = goertzelMagnitude(c03Center.left, sr, 2000, 0.155, 0.34)
+  const woodLow = goertzelMagnitude(c03Center.left, sr, 126, 0.28, 0.39)
+  const woodHigh = goertzelMagnitude(c03Center.left, sr, 2000, 0.28, 0.39)
   assert.ok(woodLow > woodHigh * 6, '03 木桌轻叩应以沉稳低频共鸣为主')
 
-  // 05: 掠弯风声从左声道扫向右声道 + 后段高音冰晶泛音
+  // 05: 山道胎噪由左向右掠弯
   const c05 = sfx.synthesizeStageCue(sr, 'snow-turn', 0)
   const earlyL = rmsRange(c05.left, sr, 0.03, 0.20)
   const earlyR = rmsRange(c05.right, sr, 0.03, 0.20)
@@ -490,15 +497,15 @@ test('各月声学特征核验：01 上滑泛音、02 打字机三档音高与�
 
   // 06: 两声极短高阻尼机械脉冲，中间有清晰高阻尼静音谷
   const c06 = sfx.synthesizeStageCue(sr, 'seventh-window', 0)
-  const pulse1 = stereoRmsRange(c06, sr, 0.020, 0.050)
-  const valley = stereoRmsRange(c06, sr, 0.080, 0.138)
-  const pulse2 = stereoRmsRange(c06, sr, 0.148, 0.180)
-  const tail06 = stereoRmsRange(c06, sr, 0.240, 0.310)
+  const pulse1 = stereoRmsRange(c06, sr, .08, .10)
+  const valley = stereoRmsRange(c06, sr, .14, .195)
+  const pulse2 = stereoRmsRange(c06, sr, .215, .235)
+  const tail06 = stereoRmsRange(c06, sr, .265, .355)
   assert.ok(pulse1 > valley * 8 && pulse2 > valley * 8, '06 双段棘轮脉冲间必须呈高阻尼快速衰减')
   assert.ok(pulse2 > tail06 * 10, '06 第二声调焦咔哒后须迅速收止')
 })
 
-test('各月声学特征核验：04/07/10 音色区分、08 五塔五声音阶由近及远交替、09 四层上行琶音、11 35ms 调频白噪与三台锁频、12 十二月钟琴与零点双八度共鸣', async () => {
+test('04 相纸、07 帆布、10 水声，08 五塔接力、09 四层窗光、11 调频三台及 12 零点八度共鸣', async () => {
   const sfx = await sfxPromise
   const sr = 48000
 
@@ -508,17 +515,17 @@ test('各月声学特征核验：04/07/10 音色区分、08 五塔五声音阶�
   const c10 = sfx.synthesizeStageCue(sr, 'ink-rain', 0)
   assert.ok(
     zeroCrossingRate(c04.left, sr, 0.12, 0.55) > zeroCrossingRate(c07.left, sr, 0.20, 0.70) * 1.5,
-    '04 晶莹高音微鸣过零率应显著高于 07 温暖大三和弦海风'
+    '04 玻璃微鸣过零率应显著高于 07 鼓帆声'
   )
   // 10 水滴先升调后克制留白
   assert.ok(
-    stereoRmsRange(c10, sr, 0.015, 0.22) > stereoRmsRange(c10, sr, 0.55, 0.82) * 8,
+    stereoRmsRange(c10, sr, 2.54, 2.67) > stereoRmsRange(c10, sr, 3.12, 3.60) * 8,
     '10 一滴雨水入水后尾段须保持克制留白'
   )
 
-  // 08: 五声音阶 (C5-D5-E5-G5-A5) 五座信号塔由近及远 + 立体声左右交替
+  // 08: 五声音阶 (C5-D5-E5-G5-A5) 声像随五塔由中间向右，对岸回应位于蓝塔左侧。
   const c08 = sfx.synthesizeStageCue(sr, 'five-towers', 0)
-  const towerOnsets = [0.020, 0.195, 0.370, 0.545, 0.720]
+  const towerOnsets = stageBeats.towers.lights.map(ms => ms / 1000)
   const towerEnergies: number[] = []
   for (let idx = 0; idx < 5; idx++) {
     const t0 = towerOnsets[idx]
@@ -536,12 +543,12 @@ test('各月声学特征核验：04/07/10 音色区分、08 五塔五声音阶�
       assert.ok(targetMag > otherMag * 1.8, `08 第 ${idx + 1} 塔主频应为 ${expectedHz}Hz`)
     }
 
-    // 奇偶塔左右声道交替
     const lRms = rmsRange(c08.left, sr, t0, t1)
     const rRms = rmsRange(c08.right, sr, t0, t1)
-    if (idx % 2 === 0) assert.ok(lRms > rRms * 1.15, `08 第 ${idx + 1} 塔应偏左`)
-    else assert.ok(rRms > lRms * 1.15, `08 第 ${idx + 1} 塔应偏右`)
+    assert.ok(rRms > lRms, `08 第 ${idx + 1} 塔应偏右`)
   }
+  const balance = (start: number) => rmsRange(c08.right, sr, start, start + .1) / rmsRange(c08.left, sr, start, start + .1)
+  assert.ok(balance(1.36) > 1 && balance(1.36) < balance(1.06), '对岸回应应靠右且在蓝塔左侧')
   for (let idx = 1; idx < 5; idx++) {
     assert.ok(towerEnergies[idx] < towerEnergies[idx - 1], `08 五塔能量应由近及远递减: ${towerEnergies}`)
   }
@@ -550,27 +557,27 @@ test('各月声学特征核验：04/07/10 音色区分、08 五塔五声音阶�
   const c09 = sfx.synthesizeStageCue(sr, 'autumn-rise', 0)
   const tierWindows: Array<[number, number]> = [
     [0.02, 0.17],
-    [0.20, 0.35],
-    [0.37, 0.53],
-    [0.56, 0.80]
+    [0.26, 0.41],
+    [0.50, 0.65],
+    [0.74, 0.89]
   ]
   const tierZcr = tierWindows.map(([a, b]) => zeroCrossingRate(c09.right, sr, a, b))
   for (let i = 1; i < tierZcr.length; i++) {
     assert.ok(tierZcr[i] > tierZcr[i - 1], `09 四层琶音频谱应逐层上行: ${tierZcr}`)
   }
 
-  // 11: 前 35ms 调频白噪 + step % 3 三台不同锁定频点
+  // 11: 调频沙声持续到指针锁定，三台标识音各有不同频点。
   const c11 = [0, 1, 2].map(s => sfx.synthesizeStageCue(sr, 'sunset-radio', s))
   const lockTargets = [659.25, 880.00, 1174.66]
   for (let ch = 0; ch < 3; ch++) {
-    const hissRms = stereoRmsRange(c11[ch], sr, 0.006, 0.038)
-    assert.ok(hissRms > 0.04, '11 前 35ms 应包含温暖调频白噪沙沙声')
+    const hissRms = stereoRmsRange(c11[ch], sr, 0.065, 0.225)
+    assert.ok(hissRms > 0.02, '11 调频时应有沙声')
     const mix = new Float32Array(c11[ch].left.length)
     for (let i = 0; i < mix.length; i++) mix[i] = c11[ch].left[i] + c11[ch].right[i]
-    const ownLock = goertzelMagnitude(mix, sr, lockTargets[ch], 0.105, 0.30)
+    const ownLock = goertzelMagnitude(mix, sr, lockTargets[ch], .33, .55)
     for (let other = 0; other < 3; other++) {
       if (other === ch) continue
-      const otherLock = goertzelMagnitude(mix, sr, lockTargets[other], 0.105, 0.30)
+      const otherLock = goertzelMagnitude(mix, sr, lockTargets[other], .33, .55)
       assert.ok(ownLock > otherLock * 2.5, `11 频道 ${ch} 锁定频点必须独立可辨`)
     }
   }
@@ -592,18 +599,111 @@ test('各月声学特征核验：04/07/10 音色区分、08 五塔五声音阶�
     '12 负数 step 应安全归一化至对应月份'
   )
 
-  const chime11 = sfx.synthesizeStageCue(sr, 'twelve-chimes', 10) // 11 月 B5 单音
+  const chime11 = sfx.synthesizeStageCue(sr, 'twelve-chimes', 10) // 11 月 B♭5 单音
   const chime12 = sfx.synthesizeStageCue(sr, 'twelve-chimes', 11) // 12 月 C6 + C5 八度双音
   const mix11 = chime11.left.map((v, i) => v + chime11.right[i])
   const mix12 = chime12.left.map((v, i) => v + chime12.right[i])
   const c5In12 = goertzelMagnitude(mix12, sr, 523.25, 0.02, 0.70)
   const c6In12 = goertzelMagnitude(mix12, sr, 1046.50, 0.02, 0.70)
-  const b4In11 = goertzelMagnitude(mix11, sr, 493.88, 0.02, 0.70)
-  const b5In11 = goertzelMagnitude(mix11, sr, 987.77, 0.02, 0.70)
+  const b4In11 = goertzelMagnitude(mix11, sr, 466.16, 0.02, 0.70)
+  const b5In11 = goertzelMagnitude(mix11, sr, 932.33, 0.02, 0.70)
   assert.ok(
     c5In12 > c6In12 * 0.45 && b4In11 < b5In11 * 0.08,
     '12 第 12 声星树姜饼必须叠入显著的低八度 C5 双音共鸣，而普通月份保持单音钟琴'
   )
+})
+
+test('十二声从 F4 依次上行至 C6，独立扫描实际 PCM 主峰，两个 fa 都是降 B', async () => {
+  const sfx = await sfxPromise
+  // 从 F 大调的全半音推导参考频率，扫描时不引用程序的频率常量。
+  const semitones = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19]
+  for (const sr of [44100, 48000]) {
+    for (const [step, interval] of semitones.entries()) {
+      const cue = sfx.synthesizeStageCue(sr, 'twelve-chimes', step)
+      const mix = cue.left.map((x, i) => x + cue.right[i])
+      let peak = 0, found = 0
+      const probe = (hz: number) => {
+        const energy = goertzelMagnitude(mix, sr, hz, .06, .45)
+        if (energy > peak) { peak = energy; found = hz }
+      }
+      for (let hz = 300; hz <= 1100; hz += 2) probe(hz)
+      const coarse = found
+      for (let i = -60; i <= 60; i++) probe(coarse + i / 50)
+      const expected = 440 * 2 ** ((interval - 4) / 12)
+      const cents = 1200 * Math.log2(found / expected)
+      assert.ok(Math.abs(cents) < .5, `第 ${step + 1} 声在 ${sr} Hz 下实测 ${found} Hz，偏差 ${cents} 音分`)
+      if (step === 3 || step === 10) {
+        const natural = goertzelMagnitude(mix, sr, expected * 2 ** (1 / 12), .06, .45)
+        assert.ok(peak > 24 * natural, '两个 fa 不应仍有明显的还原 B')
+      }
+    }
+  }
+})
+
+test('全年触点在前 12 毫秒响应，动作点都有可测能量且尾声收束', async () => {
+  const sfx = await sfxPromise
+  const b = stageBeats
+  const beats: Record<TopicId, readonly number[]> = {
+    'arcadia-open': [b.arcadia.knot, b.arcadia.rift],
+    'auto-save': [...b.typing.keys, b.typing.return],
+    'one-more-floor': [b.cards.land],
+    'lunar-studio': [...b.lunar.shutter, b.lunar.photo, b.lunar.petal],
+    'snow-turn': [b.road.dust, b.road.leaf, b.road.snow],
+    'seventh-window': [...b.lens.clicks, b.lens.flash],
+    'full-sail': [b.sail.rope, ...b.sail.sails, b.sail.bow],
+    'five-towers': [...b.towers.lights, b.towers.reply],
+    'autumn-rise': b.autumn.floors,
+    'ink-rain': [b.duel.draw, b.duel.clash, b.duel.hold, b.duel.drop],
+    'sunset-radio': [b.radio.dial, b.radio.lock],
+    'twelve-chimes': [b.chimes.tap, b.chimes.light, b.chimes.center, ...b.chimes.fireworks]
+  }
+  const sr = 48000
+  for (const { id } of topics) {
+    const cue = sfx.synthesizeStageCue(sr, id, id === 'twelve-chimes' ? 11 : 0)
+    assert.ok(stereoRmsRange(cue, sr, 0, .012) > .015, `${id} 起音过晚`)
+    for (const ms of beats[id]) {
+      const t = ms / 1000
+      assert.ok(stereoRmsRange(cue, sr, t, t + .045) > .010, `${id} 在 ${ms}ms 缺一拍`)
+    }
+    const end = cue.durationSeconds
+    assert.ok(stereoRmsRange(cue, sr, end - .016, end) < .01, `${id} 尾声应衰减`)
+  }
+})
+
+test('十月三轨按 v07 首段能量峰与采样峰反推起播时间，避开拔刀末尾的额外冲击', () => {
+  assert.deepEqual(bladeTracks.map(t => t.id), ['draw', 'clash', 'drop'])
+  const peakMs = [245, 3.79, 11.96]
+  const targets = [300, 1500, 2540]
+  for (const [index, track] of bladeTracks.entries()) {
+    assert.ok(Math.abs(track.delay + peakMs[index] - targets[index]) < 1)
+    assert.ok(track.until > targets[index] && track.until <= stageBeats.duel.end)
+  }
+  assert.ok(bladeTracks[0].until < bladeTracks[0].delay + 1240)
+})
+
+test('五张牌与三台各自的收尾声对应分镜，纸牌落桌后才走路线', async () => {
+  const sfx = await sfxPromise
+  const sr = 48000
+  const cards = Array.from({ length: 5 }, (_, i) => sfx.synthesizeStageCue(sr, 'one-more-floor', i))
+  const channels = Array.from({ length: 3 }, (_, i) => sfx.synthesizeStageCue(sr, 'sunset-radio', i))
+  const sound = (cue: StageSfxModule.SynthesizedStageCue, ms: number, width = 50) =>
+    stereoRmsRange(cue, sr, ms / 1000, (ms + width) / 1000)
+  const land = stageBeats.cards.land
+  // 火花、三把短刃、四道电弧、剑芒、按图指尖。
+  const offsets = [[92,184,276], [110,220], [65,130,195], [288], [665]]
+  for (const [i, card] of cards.entries()) {
+    for (const delay of offsets[i]) assert.ok(sound(card, land + delay) > .01, '牌面动作 ' + i)
+    assert.ok(sound(card, land + 560) > .004, '路线笔迹 ' + i)
+    if (i === 0) {
+      assert.ok(sound(card, land + 1050) > .005 && sound(card, land + 900) < .001, '盾牌通往篝火')
+    } else {
+      for (const delay of [900, 1080, 1260]) assert.ok(sound(card, land + delay) > .008, '三处标记 ' + i)
+    }
+  }
+  const lock = stageBeats.radio.lock
+  assert.ok(sound(channels[0], lock + 705) > .01 && sound(channels[1], lock + 705) < .001, '旋翼远去')
+  assert.ok(sound(channels[1], lock + 510) > .015 && sound(channels[2], lock + 510) < .001, '霓虹最后一次接通')
+  assert.ok(sound(channels[2], lock + 230) > .025, '纸币翻动')
 })
 
 test('StageSfxPlayer：默认静音零 AudioContext、30ms 平滑淡出防叠音、stop/dispose 立即断开、document.hidden 自动静音退出', async () => {
@@ -797,6 +897,171 @@ test('useStageSfx 与 StageSoundButton：无障碍标签、Icon 切换、activeK
 
   mounted.unmount()
   assert.equal(clock.closes, 1)
+})
+
+test('十月只在点击后加载，快速重播、拒播、迟到、切月与隐藏均不会串音', async t => {
+  const sfx = await sfxPromise
+  const clock = new MockAudioClock()
+  const doc = sfx.createMiniDoc()
+  const log: StageSfxModule.StageSfxEvent[] = []
+  const media: Clip[] = []
+  const plays: Array<[number, string]> = []
+  let now = 0, seq = 0
+  let failedId = '', stalledId = ''
+  const tasks = new Map<number, { at: number, job: () => void }>()
+  const advance = (ms: number) => {
+    const end = now + ms
+    for (;;) {
+      const next = [...tasks.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+      if (!next || next[1].at > end) break
+      now = next[1].at
+      clock.currentTime = 5 + now / 1000
+      tasks.delete(next[0])
+      next[1].job()
+    }
+    now = end
+    clock.currentTime = 5 + now / 1000
+  }
+  class Clip {
+    src = ''
+    preload = ''
+    loop = false
+    paused = true
+    onplaying: (() => void) | null = null
+    onerror: (() => void) | null = null
+    constructor() { media.push(this) }
+    play() {
+      plays.push([now, this.src])
+      if (failedId && this.src.includes(failedId)) return Promise.reject(Error('不得写入事件的异常原文'))
+      if (stalledId && this.src.includes(stalledId)) return new Promise<void>(() => {})
+      this.paused = false
+      this.onplaying?.()
+      return Promise.resolve()
+    }
+    pause() { this.paused = true }
+    removeAttribute(name: string) { if (name === 'src') this.src = '' }
+    load() {}
+  }
+  const win = {
+    setTimeout(job: () => void, ms: number) { tasks.set(++seq, { at: now + ms, job }); return seq },
+    clearTimeout(id: number) { tasks.delete(id) }
+  }
+  t.mock.method(performance, 'now', () => now)
+  for (const [key, value] of Object.entries({ document: doc, window: win, Audio: Clip })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old)
+      else Reflect.deleteProperty(globalThis, key)
+    })
+  }
+  const player = new sfx.StageSfxPlayer({ createContext: () => clock, onSfx: event => log.push(event) })
+  t.after(() => player.dispose())
+  player.prepare('ink-rain', 0)
+  assert.equal(await player.play('ink-rain'), false)
+  assert.equal(player.hasContext, false)
+  assert.equal(await player.enable(), true)
+  player.prepare('ink-rain', 0)
+  assert.equal(media.length, 0)
+  assert.equal(log.length, 0)
+  assert.equal(await player.play('ink-rain'), true)
+  assert.equal(media.length, 3)
+  assert.ok(media.every(clip => clip.paused && !clip.loop && clip.preload === 'auto'))
+  assert.deepEqual(media.map(clip => clip.src), bladeTracks.map(track => './media/topic-ink-rain-sfx-' + track.id + '.ogg'))
+  advance(55)
+  assert.equal(plays.length, 1)
+  const staleError = media[0].onerror
+  advance(145)
+  assert.equal(await player.play('ink-rain'), true)
+  assert.ok(media.slice(0, 3).every(clip => clip.paused && !clip.src))
+  staleError?.()
+  advance(4100)
+  assert.deepEqual(plays.map(([at]) => at), [55, 255, 1696, 2728])
+  assert.equal(player.activeVoiceCount, 0)
+  assert.equal(tasks.size, 0)
+  assert.deepEqual(log.map(entry => entry.type), ['start', 'cancel', 'start'])
+  assert.equal(log[1].elapsedMs, 200)
+
+  failedId = 'clash'
+  assert.equal(await player.play('ink-rain'), true)
+  advance(1500)
+  await Promise.resolve()
+  assert.equal(log.at(-1)?.type, 'error')
+  assert.equal(log.at(-1)?.kind, 'fallback')
+  assert.equal(clock.sources.length, 3, '拒播不从头重放触点')
+  advance(1100)
+  assert.ok(plays.at(-1)?.[1].endsWith('drop.ogg'), '刀击拒播不影响后续落水')
+  assert.equal(player.enabled, true)
+  assert.equal(await player.play('sunset-radio'), true)
+  assert.ok(media.every(clip => clip.paused && !clip.src))
+  assert.equal(tasks.size, 0)
+  advance(700)
+
+  failedId = ''
+  stalledId = 'draw'
+  assert.equal(await player.play('ink-rain'), true)
+  advance(138)
+  assert.equal(log.at(-1)?.type, 'error')
+  assert.equal(log.at(-1)?.kind, 'fallback')
+  assert.equal(media.at(-3)?.src, '', '超时的首段不能在画面过后补播')
+  player.disable()
+  assert.equal(player.activeVoiceCount, 0)
+  assert.equal(tasks.size, 0)
+  assert.ok(media.every(clip => clip.paused && !clip.src))
+  assert.equal(await player.enable(), true)
+  stalledId = ''
+  assert.equal(await player.play('ink-rain'), true)
+  advance(100)
+  const count = plays.length
+  doc.hidden = true
+  doc.emit('visibilitychange')
+  advance(5000)
+  assert.equal(plays.length, count)
+  assert.equal(player.enabled, false)
+  assert.equal(player.activeVoiceCount, 0)
+  assert.ok(media.every(clip => clip.paused && !clip.src))
+  assert.equal(log.at(-1)?.type, 'cancel')
+  assert.equal(log.filter(entry => entry.type === 'error').length, 2)
+  for (const event of log) {
+    assert.deepEqual(Object.keys(event).sort(), ['cue', 'elapsedMs', 'kind', 'type'])
+    assert.ok(Number.isInteger(event.elapsedMs) && event.elapsedMs >= 0)
+  }
+  assert.doesNotMatch(JSON.stringify(log), /异常原文|\.ogg|media\//)
+})
+
+test('异步音频恢复取消、快速重复敲击与声源启动异常均能回收，统计失败不影响发声', async () => {
+  const sfx = await sfxPromise
+  const clock = new MockAudioClock()
+  const events: StageSfxModule.StageSfxEvent[] = []
+  const player = new sfx.StageSfxPlayer({
+    createContext: () => clock,
+    onSfx(event) { events.push(event); throw Error('测试观察器不工作') }
+  })
+  player.setEnabled(true)
+  const pending = player.play('ink-rain')
+  player.stop()
+  assert.equal(await pending, false)
+  assert.deepEqual(events.map(item => item.type), ['cancel'])
+  assert.equal(clock.sources.length, 0)
+  for (let i = 0; i < 30; i++) {
+    assert.equal(await player.play('twelve-chimes', 11), true)
+    assert.ok(player.activeVoiceCount <= 2)
+  }
+  assert.equal(events.filter(item => item.type === 'start').length, 30)
+  player.stop()
+  assert.equal(events.filter(item => item.type === 'cancel').length, 31)
+  assert.ok(clock.sources.every(node => node.disconnected))
+  const makeSource = clock.createBufferSource.bind(clock)
+  clock.createBufferSource = () => {
+    const source = makeSource()
+    source.start = () => { throw Error('模拟设备不可用') }
+    return source
+  }
+  assert.equal(await player.play('auto-save'), false)
+  assert.equal(events.at(-1)?.type, 'error')
+  assert.equal(player.activeVoiceCount, 0)
+  assert.ok(clock.gains.every(node => node.disconnected))
+  player.dispose()
 })
 
 test('净机白名单铁律自检：源码与单测零审阅/原片/夹具禁词残留', () => {
