@@ -60,7 +60,9 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**跨年声画版。** [GOdyssey-2026-Midnight.zip](../app/.checks/GOdyssey-2026-Midnight.zip) 共 23,154,076 B，SHA-256 为 `64169472d22b71033fe31034ac16379a15a11fa7b95f23dbb5af5947b39d1ce9`。包内 x64 EXE 为 34,478,080 B，SHA-256 为 `a41ccd3cb5da36f3280e71206517c245b46128efc251d991c21840b217810c9c`。构建输出、组装版与解压版 EXE 摘要一致。组装和解压各通过 12 项检查。
+**Encore 候选版 · 2026-12-26。** [GOdyssey-2026-Encore.zip](../app/.checks/GOdyssey-2026-Encore.zip) 共 23,155,648 B，SHA-256 为 `32d632ff8c7a0f9a6860d3dc20a55ff5bdaea290557523be450ae726ade2ed16`。x64 EXE 为 34,484,224 B，SHA-256 为 `9c757ddd4525c6195dea47daa6a30ef2e8e82410e999778a39bd0ade567eb57d`。Release、组装与解压版摘要相同。组装和解压各过 12 项检查，另核对唯一顶层、4 个普通文件、随包摘要和空便携目录。50 个嵌入文件及全年合成快照与构建匹配。此版本尚未做异机原生双击或真实账号验收。
+
+**历史版本 · 跨年声画。** [GOdyssey-2026-Midnight.zip](../app/.checks/GOdyssey-2026-Midnight.zip) 共 23,154,076 B，SHA-256 为 `64169472d22b71033fe31034ac16379a15a11fa7b95f23dbb5af5947b39d1ce9`。包内 x64 EXE 为 34,478,080 B，SHA-256 为 `a41ccd3cb5da36f3280e71206517c245b46128efc251d991c21840b217810c9c`。构建输出、组装版与解压版 EXE 摘要一致。组装和解压各通过 12 项检查。
 
 **历史版本 · 交互日晷。** [GOdyssey-2026-Gateway.zip](../app/.checks/GOdyssey-2026-Gateway.zip) 共 15,145,736 B，SHA-256 为 `92a0cc565c4e092ff0a4f4df5bb00ad78a8df368aad1f70d956dc8b89d1e3b0b`。包内 x64 EXE 为 26,440,192 B，SHA-256 为 `bd94fe3fa59ce86c8e21d915625d5efbaa0f81e0cb96c5ef7b318958185b6fe6`。该程序含门心按钮和悬停显影层。构建输出、组装版与解压版 EXE 摘要一致。组装及重新解压后各通过 12 项检查。异机物理双击仍待签收。
 
@@ -96,7 +98,7 @@ pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir $bundle -MaxMe
 if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 ```
 
-文件及预算体检不会代替压缩包完整性验证。对照第一节检查唯一顶层目录、文件名、空目录和多余文件，逐项核对 `SHA256SUMS.txt` 中除该清单自身以外的所有随包文件。新旧包不能混用。**本次文档复核未重建、解压或运行程序。**
+文件及预算体检不会代替压缩包完整性验证。对照第一节检查唯一顶层目录、文件名、空目录和多余文件，逐项核对 `SHA256SUMS.txt` 中除该清单自身以外的所有随包文件。新旧包不能混用。
 
 | 序号 | 检查 ID | 放行条件 |
 | --- | --- | --- |
