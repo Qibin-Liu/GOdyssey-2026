@@ -4,6 +4,8 @@
 
 已有港服 PSN Excel 可先在本机预览。Xbox 和 Switch 优先对照官方应用或主机填写，暂未确认能直接导入目标地区的个人数据副本。
 
+Assist 在三个平台都有「粘贴官方记录」，可先核对候选再填表。见[文字格式、官方授权进展和咨询草案](ASSIST.md)。所有示例为合成记录。
+
 在「我的报告 → 平台与导入」先选一个来源。回到程序后，选择已有的兼容文件，或按官方显示填写一款游戏。选文件即在本机解析，手录点「生成内存预览」。首次核对后先点「放弃预览」。范围和单位都确认后再决定是否写入。详见[首验卡和批量格式](FIRST_CHECK.md)。
 
 ## Steam
@@ -25,6 +27,8 @@
 
 ## Nintendo Switch 与 Switch 2
 
+程序的两个游玩记录入口分别指向[美洲 Nintendo Store 操作说明](https://en-americas-support.nintendo.com/app/answers/detail/a_id/68647/p/1122)与[日区应用介绍](https://www.nintendo.com/jp/mynintendo/app/index.html)。近期逐日记录可按实际设备一次选一天。Switch App 的个人资料和 Nintendo Store 的近期记录分开核对。
+
 | 建议按钮 | 玩家操作与限制 |
 | --- | --- |
 | [打开 Nintendo Account](https://accounts.nintendo.com/) | [账号说明](https://support.nintendo.com/tw/nintendo_account/index.html)列出设置、余额和购买记录。核对本人账号即可，购买日期不能证明当天玩过。 |
@@ -45,6 +49,8 @@
 | [查看 Xbox Playback 适用地区](https://news.xbox.com/en-us/2026/11/12/xbox-playback-25th-anniversary-review/) · [美区活动页](https://www.xbox.com/en-US/playback) | 25 周年生涯回顾至 **2026-12-31**。官方列出的 15 个市场不含中国大陆、香港、台湾及日本。符合条件的玩家可在公告中进入视频与 Playback Archive，至少要有 1 点玩家分数、1 项成就、1 分钟有效游玩。记录可能不全，不能当作 2026 全年明细。 |
 
 ## 正式授权还缺什么
+
+已逐项复核 [Xbox 的 App 路线与开放统计](XBOX_AUTH_REVIEW.md)、[PlayStation 工具合作及港服适用范围](PSN_AUTH_REVIEW.md)和 [Nintendo 账号与设备副本条件](NINTENDO_AUTH_REVIEW.md)。可申请的渠道还需平台确认应用资格、个人授权和相应字段。
 
 - **PSN** 允许玩家[管理已授权应用](https://www.playstation.com/zh-hant-hk/support/account/manage-authorized-apps/)。[SIE 合作流程](https://sonyinteractive.com/en/news/blog/showing-your-game-to-playstation/)面向游戏项目。尚未核得独立 Windows 工具自助读取跨作品会话、累计和奖杯的权限。需索尼明确批准用途与字段。
 - **Nintendo** 允许[合作方请求部分账号信息](https://en-americas-support.nintendo.com/app/answers/detail/a_id/27499/p/850/c/737)。未核得跨作品游玩记录范围。[主机开发者注册](https://developer.nintendo.com/web/development/register)不能证明获准在 PC 读取历史。

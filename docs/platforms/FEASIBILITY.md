@@ -1,6 +1,10 @@
 # GOdyssey v2 多平台数据接入可行性
 
-**2026-12-24（UTC+8）· 当前决定。** 按[首轮接入范围](../PLATFORM_ACCESS_PLAN.md)，Steam 个人版先验**一款指定游戏**，便携版保持免 Key。个人版现有[后端离线预览](../backend/STEAM_PREVIEW.md)，仍未开放真实取数与落盘。PSN 先由本人保留限时回顾，随后核对单作与奖杯。详见[首轮核验卡](FIRST_CHECK.md)。
+**2026-12-26（UTC+8）· 当前状态。** [个人桌面版](../PLATFORM_ACCESS_PLAN.md)已实现 Steam 官方登录核验与本人 Key 读库，支持单作、全库和分批成就。免 Key 仍可选择 Replay。PSN、Xbox 与 Nintendo 已支持本地核对玩家主动提供的官方记录，[Assist 专题](ASSIST.md)说明地区、申请渠道、文字识别及未获授权的范围。未接入真实玩家验证。首次使用见[核对步骤](FIRST_CHECK.md)。
+
+## 2026-12-24 调研记录
+
+下文保留当时的能力判断和实施次序。项目实现以本页顶部的现状为准。
 
 **Steam 历年回顾。** 经用户授权，先前已从 [Steam Replay](https://store.steampowered.com/replay/) 逐份打开 2022–2026 正文。五份均统计当年 1 月 1 日至 12 月 14 日，均有月图和按月分组的作品卡。本人确认作品和月份后，可在[新版手填](../frontend/manual-entry.md)选择「时长未知」。三处比例仍缺少各自的官方分母定义。见[Steam 逐年核对](STEAM.md)与[离线合成演示](replay-lab.html)。
 

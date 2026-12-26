@@ -1,6 +1,6 @@
 # Steam 与 PSN 首轮接入
 
-2026-12-26 · Connect。玩家操作请见[四平台首验卡](platforms/FIRST_CHECK.md)，协议以[桌面导入说明](backend/PLATFORM_HUB_IPC.md)为准。真实凭据、账号、个人文件、平台请求及写入由玩家本人在本机分别发起。公开资料见[官网入口与授权要求](platforms/OFFICIAL_GATES.md)。回归只使用隔离合成样本。
+2026-12-26 · Assist。三家主机平台的[授权复核、合作询问草稿和文字录入](platforms/ASSIST.md)已就绪。玩家操作请见[四平台首验卡](platforms/FIRST_CHECK.md)，协议以[桌面导入说明](backend/PLATFORM_HUB_IPC.md)为准。真实凭据、账号、个人文件、平台请求及写入由玩家本人在本机分别发起。公开资料见[官网入口与授权要求](platforms/OFFICIAL_GATES.md)。回归只使用隔离合成样本。
 
 ## 已用合成数据验证的范围
 
