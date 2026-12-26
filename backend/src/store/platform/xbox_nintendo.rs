@@ -9,10 +9,14 @@ use super::{
     slot_source_id,
 };
 use crate::{
-    Coverage, Event, Game, Grain, Mode, Play, ReadView, Source, UnlockBatch, Window, build_v2,
+    CheckedV2, Coverage, Event, Game, Grain, Mode, Play, ReadView, Source, UnlockBatch, Window,
+    build_v2,
 };
 
-const XBOX_360_LAUNCH_DATE: &str = "2005-11-22";
+const XBOX_360_LAUNCH_DATE: NaiveDate = NaiveDate::from_ymd_opt(2005, 11, 22).unwrap();
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -58,9 +62,12 @@ pub struct XboxAchievementEntry {
     pub unlocked: bool,
     #[serde(default)]
     pub is_revoked: bool,
-    /// `None` 表示 Xbox 360 离线等无时刻成就（仅计入生涯解锁，不生成月份）。
+    /// 仅有日期时按报告时区归日，不补造零点。日期与精确时刻只能填写一项。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlocked_on: Option<String>,
+    /// 两个字段都为空表示 Xbox 360 离线等只有生涯解锁证据的成就。
     /// 严禁传入 `0001-01-01` 或 `1970-01-01` 等哨兵时刻（检测到即整批拒绝）。
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_unlocked: Option<String>,
 }
 
@@ -88,7 +95,7 @@ pub struct NintendoTitleEntry {
     pub first_played_on: Option<String>,
     #[serde(default)]
     pub last_played_on: Option<String>,
-    /// 仅当官方显示为精确数值时填写；若同时带有约数/门槛文本（如「至少 50 小时」），将不转写精确秒数。
+    /// 仅当官方显示为精确数值时填写。约数提示与同一行的精确累计互斥。
     #[serde(default)]
     pub cumulative_minutes: Option<u64>,
     #[serde(default)]
@@ -126,17 +133,260 @@ struct MergedXboxGame {
     title: String,
     devices: BTreeSet<String>,
     minutes_played: Option<u64>,
-    sessions_by_day: BTreeMap<NaiveDate, Option<u64>>,
-    dated_achievements: BTreeMap<String, (Option<String>, DateTime<Utc>)>,
-    undated_achievements: BTreeMap<String, Option<String>>,
+    // 分钟与活跃日分别取证。另一条未给分钟的游玩记录不会被同日零读数抹掉。
+    sessions_by_day: BTreeMap<NaiveDate, (Option<u64>, bool)>,
+    achievements: BTreeMap<String, XboxUnlock>,
+    revoked: BTreeSet<String>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum XboxWhen {
+    #[default]
+    Unknown,
+    On(NaiveDate),
+    At(DateTime<Utc>),
+}
+
+impl XboxWhen {
+    fn stored(event: &Event, window: &Window, zone: Tz) -> Result<Self, PlatformError> {
+        if let Some(at) = &event.at {
+            return at
+                .parse()
+                .map(Self::At)
+                .map_err(|_| PlatformError::ConflictingHistory);
+        }
+        if window.zone != zone.name() {
+            return Err(PlatformError::ConflictingHistory);
+        }
+        match window.grain {
+            Grain::Day => window
+                .from
+                .parse()
+                .map(Self::On)
+                .map_err(|_| PlatformError::ConflictingHistory),
+            Grain::Range => Ok(Self::Unknown),
+            _ => Err(PlatformError::ConflictingHistory),
+        }
+    }
+
+    fn day(self, zone: Tz) -> Option<NaiveDate> {
+        match self {
+            Self::Unknown => None,
+            Self::On(day) => Some(day),
+            Self::At(at) => Some(at.with_timezone(&zone).date_naive()),
+        }
+    }
+}
+
+#[derive(Default)]
+struct XboxUnlock {
+    title: Option<String>,
+    when: XboxWhen,
+}
+
+impl XboxUnlock {
+    // 批内和历史用同一套核对规则。日期只约束报告区日历，绝对时刻必须指向同一瞬间。
+    fn refine(&mut self, next: Self, zone: Tz) -> Result<(), PlatformError> {
+        if let (Some(a), Some(b)) = (&self.title, &next.title)
+            && a != b
+        {
+            return Err(PlatformError::ConflictingHistory);
+        }
+        if let (Some(a), Some(b)) = (self.when.day(zone), next.when.day(zone))
+            && a != b
+        {
+            return Err(PlatformError::ConflictingHistory);
+        }
+        self.when = match (self.when, next.when) {
+            (XboxWhen::At(a), XboxWhen::At(b)) if a != b => {
+                return Err(PlatformError::ConflictingHistory);
+            }
+            (XboxWhen::Unknown, new) | (_, new @ XboxWhen::At(_)) => new,
+            (old, _) => old,
+        };
+        self.title = self.title.take().or(next.title);
+        Ok(())
+    }
+}
+
+fn prior_games<'a>(
+    baseline: Option<&'a CheckedV2>,
+    source_id: &str,
+) -> BTreeMap<&'a str, &'a Game> {
+    baseline
+        .and_then(|snapshot| snapshot.view().sources.iter().find(|s| s.id == source_id))
+        .into_iter()
+        .flat_map(|s| &s.games)
+        .map(|g| (g.id.as_str(), g))
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum IdentityKind {
+    Name,
+    TitleId,
+    Scid,
+}
+
+// 标题只用于发现同槽里的标识混用。相同类型的两个不同 ID 仍由各自的 game_id 分组。
+// SCID 和 TitleId 不可直接比较，设备也不能证明两条记录是不同版本。
+#[derive(Default)]
+struct IdentityIndex {
+    by_title: BTreeMap<String, BTreeSet<IdentityKind>>,
+}
+
+impl IdentityIndex {
+    fn new(prior: &BTreeMap<&str, &Game>) -> Self {
+        let mut index = Self::default();
+        for game in prior.values() {
+            // 旧快照即使已有混用记录，也只在本次涉及该标题时要求核对。
+            let _ = index.remember(&game.id, &game.title);
+        }
+        index
+    }
+
+    fn remember(&mut self, id: &str, title: &str) -> Option<IdentityKind> {
+        let kind = if id.starts_with("xbox-scid-") {
+            IdentityKind::Scid
+        } else if id.starts_with("xbox-title-")
+            || (id.starts_with("nsw-title-") && id == short_slug_hash("nsw-title", title))
+        {
+            // Nintendo 显式 TitleId 也可用 title- 开头，须核对完整名称代号。
+            IdentityKind::Name
+        } else {
+            IdentityKind::TitleId
+        };
+        let key = title
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        let kinds = self.by_title.entry(key).or_default();
+        kinds.insert(kind);
+        (kinds.len() == 1).then_some(kind)
+    }
+}
+
+// accept 会保留未传的日期和成就，但传入同一窗口会覆盖原秒数。只提交新增证据，
+// 无法区分两次读数是更正还是重叠的会话时，留在预览前核对，不改写旧窗口。
+fn supplement(
+    mut game: Game,
+    prior: Option<&Game>,
+    warnings: &mut Vec<String>,
+    games: &mut Vec<Game>,
+) -> Result<(), PlatformError> {
+    let known: BTreeMap<_, _> = prior
+        .into_iter()
+        .flat_map(|g| g.play.iter().flatten())
+        .map(|p| (p.window.as_str(), p))
+        .collect();
+    let mut daily_seconds = known
+        .values()
+        .filter_map(|p| p.seconds)
+        .fold(0u64, u64::saturating_add);
+    let mut added = Vec::new();
+    for row in game.play.take().unwrap_or_default() {
+        let previous = known.get(row.window.as_str());
+        let seconds = previous.and_then(|p| p.seconds);
+        if let Some(new) = row.seconds {
+            if seconds.is_some_and(|old| old != new) {
+                return Err(PlatformError::ConflictingHistory);
+            }
+            if seconds.is_none() {
+                daily_seconds = daily_seconds.saturating_add(new);
+            }
+        }
+        // 归一化后的每行只有一天，零分钟与独立提供的活跃日期可以同时存在。
+        let new_date = row.active_dates.is_some()
+            && previous.is_none_or(|p| p.active_dates.is_none());
+        if previous.is_none() || new_date || (row.seconds.is_some() && seconds.is_none()) {
+            added.push(row);
+        }
+    }
+    game.play = (!added.is_empty()).then_some(added);
+    let lifetime = prior.and_then(|old| old.lifetime_seconds);
+    if game
+        .lifetime_seconds
+        .zip(lifetime)
+        .is_some_and(|(new, old)| new < old)
+    {
+        warnings.push(format!(
+            "《{}》累计分钟低于已确认值，保留原累计。",
+            game.title
+        ));
+    }
+    game.lifetime_seconds = game.lifetime_seconds.max(lifetime);
+    if game
+        .lifetime_seconds
+        .is_some_and(|total| total < daily_seconds)
+    {
+        warnings.push(format!(
+            "《{}》累计时长低于已知日记录小计，请核对来源。未用小计改写累计。",
+            game.title
+        ));
+    }
+    if let Some(old) = prior {
+        let devices: BTreeSet<_> = old
+            .device
+            .iter()
+            .chain(&game.device)
+            .flat_map(|device| device.split(" / "))
+            .collect();
+        game.device = (!devices.is_empty())
+            .then(|| devices.into_iter().collect::<Vec<_>>().join(" / "));
+        // 历史分批到达，已有的首末记录不能被较窄的摘录覆盖。
+        game.first_played_on = old
+            .first_played_on
+            .iter()
+            .chain(&game.first_played_on)
+            .min()
+            .cloned();
+        game.last_played_on = old
+            .last_played_on
+            .iter()
+            .chain(&game.last_played_on)
+            .max()
+            .cloned();
+        if game.first_played_on.is_some() || game.last_played_on.is_some() {
+            let dates = old
+                .play
+                .iter()
+                .chain(&game.play)
+                .flatten()
+                .flat_map(|p| p.active_dates.iter().flatten());
+            for date in dates {
+                if game.first_played_on.as_ref().is_some_and(|first| date < first) {
+                    return Err(PlatformError::ConflictingHistory);
+                }
+                if game.last_played_on.as_ref().is_some_and(|last| date > last) {
+                    game.last_played_on = Some(date.clone());
+                }
+            }
+        }
+        if game.title == old.title
+            && game.device == old.device
+            && game.lifetime_seconds == old.lifetime_seconds
+            && game.first_played_on == old.first_played_on
+            && game.last_played_on == old.last_played_on
+            && game.play.is_none()
+            && game.unlocks.is_none()
+        {
+            return Ok(());
+        }
+    }
+    games.push(game);
+    Ok(())
 }
 
 pub(super) fn normalize_xbox(
     input: &XboxStructuredInput,
+    baseline: Option<&CheckedV2>,
     now: DateTime<Utc>,
     zone: Tz,
 ) -> Result<NormalizedPatch, PlatformError> {
     let source_id = slot_source_id("xbox", input.slot)?;
+    let prior = prior_games(baseline, &source_id);
+    let mut warnings = Vec::new();
     if input.titles.is_empty() || input.titles.len() > 10_000 {
         return Err(PlatformError::invalid("titles"));
     }
@@ -148,15 +398,19 @@ pub(super) fn normalize_xbox(
 
     let mut grouped: BTreeMap<String, MergedXboxGame> = BTreeMap::new();
     let mut revoked_excluded = 0usize;
-    let mut play_anywhere_merged = 0usize;
+    let mut identities = IdentityIndex::new(&prior);
+    let mut merged = BTreeMap::<IdentityKind, usize>::new();
 
     for row in &input.titles {
         let title = clean_text(&row.title, "title", 200)?;
         let game_id = resolve_xbox_game_id(row.scid.as_deref(), row.title_id.as_deref(), &title)?;
+        let identity = identities
+            .remember(&game_id, &title)
+            .ok_or(PlatformError::invalid("xboxIdentityConflict"))?;
         let already_exists = grouped.contains_key(&game_id);
         let target = grouped.entry(game_id).or_default();
         if already_exists {
-            play_anywhere_merged += 1;
+            *merged.entry(identity).or_default() += 1;
         } else {
             target.title = title;
         }
@@ -177,14 +431,18 @@ pub(super) fn normalize_xbox(
             let secs = match s.minutes {
                 Some(m) => Some(
                     m.checked_mul(60)
-                        .filter(|&v| v <= 86_400 * 7)
+                        .filter(|&v| v <= 86_400)
                         .ok_or(PlatformError::invalid("sessionMinutes"))?,
                 ),
                 None => None,
             };
-            let entry = target.sessions_by_day.entry(day).or_insert(None);
+            let (seconds, active) = target.sessions_by_day.entry(day).or_default();
+            *active |= secs != Some(0);
             if let Some(val) = secs {
-                *entry = Some(entry.map_or(val, |old| old.max(val)));
+                if seconds.is_some_and(|old| old != val) {
+                    return Err(PlatformError::ConflictingHistory);
+                }
+                *seconds = Some(val);
             }
         }
         for ach in &row.achievements {
@@ -194,53 +452,68 @@ pub(super) fn normalize_xbox(
                 .as_deref()
                 .map(|t| clean_text(t, "achievementTitle", 200))
                 .transpose()?;
+            if ach.unlocked_on.is_some() && ach.time_unlocked.is_some() {
+                return Err(PlatformError::invalid("unlockedOn"));
+            }
             if ach.is_revoked {
                 revoked_excluded += 1;
+                target.revoked.insert(ach_id);
                 continue;
             }
             if !ach.unlocked {
                 continue;
             }
-            match &ach.time_unlocked {
-                None => {
-                    if !target.dated_achievements.contains_key(&ach_id) {
-                        target
-                            .undated_achievements
-                            .entry(ach_id)
-                            .or_insert(ach_title);
-                    }
+            let when = if let Some(raw) = &ach.unlocked_on {
+                let day = parse_date(raw, "unlockedOn", 2005, today_report)?;
+                if day < XBOX_360_LAUNCH_DATE {
+                    return Err(PlatformError::invalid("unlockedOn"));
                 }
-                Some(raw_ts) => {
-                    let trimmed = raw_ts.trim();
-                    if is_xbox_sentinel(trimmed) {
-                        return Err(PlatformError::invalid("sentinelTimeUnlocked"));
-                    }
-                    let parsed = DateTime::parse_from_rfc3339(trimmed)
-                        .map_err(|_| PlatformError::invalid("timeUnlocked"))?;
-                    let utc_at = parsed.with_timezone(&Utc);
-                    if utc_at.year() <= 1970 || utc_at > now {
-                        return Err(PlatformError::invalid("timeUnlocked"));
-                    }
-                    if let Some((_, prev_at)) = target.dated_achievements.get(&ach_id)
-                        && *prev_at != utc_at
-                    {
-                        return Err(PlatformError::ConflictingHistory);
-                    }
-                    target.undated_achievements.remove(&ach_id);
-                    target
-                        .dated_achievements
-                        .insert(ach_id, (ach_title, utc_at));
+                XboxWhen::On(day)
+            } else if let Some(raw) = &ach.time_unlocked {
+                let trimmed = raw.trim();
+                if is_xbox_sentinel(trimmed) {
+                    return Err(PlatformError::invalid("sentinelTimeUnlocked"));
                 }
-            }
+                let parsed = DateTime::parse_from_rfc3339(trimmed)
+                    .map_err(|_| PlatformError::invalid("timeUnlocked"))?;
+                let at = parsed.with_timezone(&Utc);
+                if at.year() <= 1970 || at > now {
+                    return Err(PlatformError::invalid("timeUnlocked"));
+                }
+                XboxWhen::At(at)
+            } else {
+                XboxWhen::Unknown
+            };
+            target
+                .achievements
+                .entry(ach_id)
+                .or_default()
+                .refine(XboxUnlock { title: ach_title, when }, zone)?;
         }
     }
 
     let mut windows = BTreeMap::new();
     let mut games = Vec::new();
+    let mut date_only_count = 0usize;
     for (game_id, item) in grouped {
+        let old = prior.get(game_id.as_str()).copied();
+        let known: BTreeMap<_, _> = old
+            .into_iter()
+            .flat_map(|game| game.unlocks.iter().flatten())
+            .flat_map(|batch| {
+                batch.events.iter()
+                    .map(move |event| (event.id.as_str(), (batch.window.as_str(), event)))
+            })
+            .collect();
+        if item.revoked.iter().any(|id| {
+            known.contains_key(id.as_str()) || item.achievements.contains_key(id)
+        }) {
+            // 部分导入没有撤销旧事件的权限，更不能同时接受同一项的解锁和撤销。
+            return Err(PlatformError::ConflictingHistory);
+        }
         let lifetime_seconds = item.minutes_played.map(|m| m * 60);
         let mut plays = Vec::new();
-        for (day, secs) in item.sessions_by_day {
+        for (day, (seconds, active)) in item.sessions_by_day {
             let until = day.succ_opt().ok_or(PlatformError::invalid("date"))?;
             let win_id = format!("xbox-day-{day}");
             windows.entry(win_id.clone()).or_insert_with(|| Window {
@@ -253,48 +526,71 @@ pub(super) fn normalize_xbox(
             });
             plays.push(Play {
                 window: win_id,
-                seconds: secs,
-                active_dates: Some(vec![day.to_string()]),
+                seconds,
+                active_dates: active.then(|| vec![day.to_string()]),
             });
         }
 
         let mut batches: BTreeMap<String, Vec<Event>> = BTreeMap::new();
-        for (ach_id, (ach_title, utc_at)) in item.dated_achievements {
-            let day = utc_at.date_naive();
-            let until = day
-                .succ_opt()
-                .ok_or(PlatformError::invalid("timeUnlocked"))?;
-            let win_id = format!("xbox-unlock-utc-{day}");
-            windows.entry(win_id.clone()).or_insert_with(|| Window {
-                origin: "user-import".into(),
-                grain: Grain::Day,
-                coverage: Coverage::Partial,
-                zone: "UTC".into(),
-                from: day.to_string(),
-                until: until.to_string(),
-            });
+        for (ach_id, mut reading) in item.achievements {
+            if let Some(&(original, previous)) = known.get(ach_id.as_str()) {
+                let window = baseline
+                    .and_then(|s| s.view().windows.get(original))
+                    .ok_or(PlatformError::ConflictingHistory)?;
+                let when = XboxWhen::stored(previous, window, zone)?;
+                // 生涯证据也有边界，已在旧档案中解锁的成就不可能迟至其后才解锁。
+                if when == XboxWhen::Unknown
+                    && let Some(day) = reading.when.day(zone)
+                {
+                    let date = day.to_string();
+                    if date < window.from || date >= window.until {
+                        return Err(PlatformError::ConflictingHistory);
+                    }
+                }
+                reading.refine(XboxUnlock { title: previous.title.clone(), when }, zone)?;
+                if reading.when == when {
+                    // 若只补名称，仍用已保存的原窗口，避免重复导入改变无日期成就的覆盖范围。
+                    if reading.title != previous.title {
+                        windows.entry(original.to_owned()).or_insert_with(|| window.clone());
+                        batches.entry(original.to_owned()).or_default().push(Event {
+                            title: reading.title,
+                            ..previous.clone()
+                        });
+                    }
+                    continue;
+                }
+            }
+            let (win_id, at) = match reading.when {
+                XboxWhen::Unknown => {
+                    let id = format!("xbox-undated-career-{undated_until}");
+                    windows.entry(id.clone()).or_insert_with(|| Window {
+                        origin: "user-import".into(),
+                        grain: Grain::Range,
+                        coverage: Coverage::Partial,
+                        zone: zone.name().to_owned(),
+                        from: XBOX_360_LAUNCH_DATE.to_string(),
+                        until: undated_until.clone(),
+                    });
+                    (id, None)
+                }
+                XboxWhen::On(day) => {
+                    date_only_count += 1;
+                    let id = format!("xbox-unlock-local-{day}");
+                    add_unlock_day(&mut windows, &id, day, zone.name())?;
+                    (id, None)
+                }
+                XboxWhen::At(at) => {
+                    let day = at.date_naive();
+                    let id = format!("xbox-unlock-utc-{day}");
+                    add_unlock_day(&mut windows, &id, day, "UTC")?;
+                    (id, Some(at.to_rfc3339_opts(SecondsFormat::AutoSi, true)))
+                }
+            };
             batches.entry(win_id).or_default().push(Event {
                 id: ach_id,
                 kind: "achievement".into(),
-                title: ach_title,
-                at: Some(utc_at.to_rfc3339_opts(SecondsFormat::Secs, true)),
-            });
-        }
-        for (ach_id, ach_title) in item.undated_achievements {
-            let win_id = "xbox-undated-career".to_owned();
-            windows.entry(win_id.clone()).or_insert_with(|| Window {
-                origin: "user-import".into(),
-                grain: Grain::Range,
-                coverage: Coverage::Partial,
-                zone: zone.name().to_owned(),
-                from: XBOX_360_LAUNCH_DATE.into(),
-                until: undated_until.clone(),
-            });
-            batches.entry(win_id).or_default().push(Event {
-                id: ach_id,
-                kind: "achievement".into(),
-                title: ach_title,
-                at: None,
+                title: reading.title,
+                at,
             });
         }
 
@@ -302,11 +598,11 @@ pub(super) fn normalize_xbox(
             continue;
         }
         let device = if item.devices.is_empty() {
-            Some("Xbox".into())
+            old.is_none().then(|| "Xbox".into())
         } else {
             Some(item.devices.into_iter().collect::<Vec<_>>().join(" / "))
         };
-        games.push(Game {
+        let game = Game {
             id: game_id,
             title: item.title,
             work_id: None,
@@ -322,13 +618,24 @@ pub(super) fn normalize_xbox(
                     .map(|(window, events)| UnlockBatch { window, events })
                     .collect()
             }),
-        });
+        };
+        supplement(game, old, &mut warnings, &mut games)?;
     }
 
-    let mut notes = vec!["已按 Xbox 本机合规结构核验（支持 Play Anywhere SCID 消重与 360 离线无时刻成就归入生涯）。".to_owned()];
-    if play_anywhere_merged > 0 {
+    let mut notes = vec!["已核对 Xbox 游玩记录。缺少日期和时刻的成就仅计入生涯。".to_owned()];
+    if date_only_count > 0 {
         notes.push(format!(
-            "已按相同 SCID 自动合并 {play_anywhere_merged} 条跨设备（PC / 主机）重复记录，避免双计。"
+            "{date_only_count} 项成就仅有日期，按报告时区归入当天，未推定具体时刻。"
+        ));
+    }
+    for (kind, count) in merged {
+        let basis = match kind {
+            IdentityKind::Name => "同名且未填平台标识",
+            IdentityKind::TitleId => "相同 TitleId",
+            IdentityKind::Scid => "相同 SCID",
+        };
+        notes.push(format!(
+            "已合并 {count} 条{basis}的 Xbox 记录，累计时长取最大值。"
         ));
     }
     if revoked_excluded > 0 {
@@ -343,7 +650,7 @@ pub(super) fn normalize_xbox(
             commit_mode: CommitMode::Accept,
             patch: None,
             notes,
-            warnings: Vec::new(),
+            warnings,
         });
     }
 
@@ -369,8 +676,26 @@ pub(super) fn normalize_xbox(
         commit_mode: CommitMode::Accept,
         patch: Some(patch),
         notes,
-        warnings: Vec::new(),
+        warnings,
     })
+}
+
+fn add_unlock_day(
+    windows: &mut BTreeMap<String, Window>,
+    id: &str,
+    day: NaiveDate,
+    zone: &str,
+) -> Result<(), PlatformError> {
+    let until = day.succ_opt().ok_or(PlatformError::invalid("unlockedOn"))?;
+    windows.entry(id.to_owned()).or_insert_with(|| Window {
+        origin: "user-import".into(),
+        grain: Grain::Day,
+        coverage: Coverage::Partial,
+        zone: zone.to_owned(),
+        from: day.to_string(),
+        until: until.to_string(),
+    });
+    Ok(())
 }
 
 fn resolve_xbox_game_id(
@@ -416,16 +741,53 @@ struct MergedNintendoGame {
     last_played_on: Option<NaiveDate>,
     cumulative_minutes: Option<u64>,
     active_dates: BTreeSet<NaiveDate>,
-    daily_minutes_by_hw: BTreeMap<(NaiveDate, String), u64>,
-    approximate_notes: Vec<String>,
+    daily: BTreeMap<NaiveDate, DailyReadings>,
+}
+
+#[derive(Default)]
+struct DailyReadings {
+    total: Option<u64>,
+    switch: Option<u64>,
+    switch2: Option<u64>,
+}
+
+impl MergedNintendoGame {
+    fn record_day(
+        &mut self,
+        day: &NintendoDailyPlay,
+        hardware: Option<&str>,
+        today: NaiveDate,
+    ) -> Result<(), PlatformError> {
+        let date = parse_date(&day.date, "date", 2017, today)?;
+        if day.minutes != Some(0) {
+            self.active_dates.insert(date);
+        }
+        let values = self.daily.entry(date).or_default();
+        if let Some(minutes) = day.minutes {
+            if minutes > 1440 {
+                return Err(PlatformError::invalid("dailyMinutes"));
+            }
+            let slot = match hardware {
+                Some("Switch") => &mut values.switch,
+                Some("Switch 2") => &mut values.switch2,
+                _ => &mut values.total,
+            };
+            if slot.replace(minutes).is_some_and(|old| old != minutes) {
+                return Err(PlatformError::ConflictingHistory);
+            }
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn normalize_nintendo(
     input: &NintendoActivityInput,
+    baseline: Option<&CheckedV2>,
     now: DateTime<Utc>,
     zone: Tz,
 ) -> Result<NormalizedPatch, PlatformError> {
     let source_id = slot_source_id("nintendo", input.slot)?;
+    let prior = prior_games(baseline, &source_id);
     if input.titles.is_empty() || input.titles.len() > 5_000 {
         return Err(PlatformError::invalid("titles"));
     }
@@ -433,20 +795,45 @@ pub(super) fn normalize_nintendo(
 
     let mut grouped: BTreeMap<String, MergedNintendoGame> = BTreeMap::new();
     let mut warnings = Vec::new();
+    let mut identities = IdentityIndex::new(&prior);
+    let mut warned_approximation = BTreeSet::new();
 
     for row in &input.titles {
         let title = clean_text(&row.title, "title", 200)?;
         let game_id = resolve_nintendo_game_id(row.title_id.as_deref(), &title)?;
+        identities
+            .remember(&game_id, &title)
+            .ok_or(PlatformError::invalid("nintendoIdentityConflict"))?;
+        if let Some(note) = &row.display_playtime_text {
+            clean_text(note, "displayPlaytimeText", 120)?;
+            if warned_approximation.insert(game_id.clone()) {
+                warnings.push(format!(
+                    "《{title}》附有约数提示，该行及其设备日志不写入累计时长。独立的日记录仍可保留。"
+                ));
+            }
+            // 纯约数由本机侧卡保存。没有独立日期证据时，不能给另一行补设备或替换标题。
+            if row.first_played_on.is_none()
+                && row.last_played_on.is_none()
+                && row.active_dates.is_empty()
+                && row.daily.is_empty()
+                && row.device_logs.iter()
+                    .all(|log| log.active_dates.is_empty() && log.daily.is_empty())
+            {
+                if let Some(device) = &row.device {
+                    normalize_nintendo_device(device)?;
+                }
+                for log in &row.device_logs {
+                    normalize_nintendo_device(&log.hardware)?;
+                }
+                continue;
+            }
+        }
         let entry = grouped.entry(game_id).or_default();
         if entry.title.is_empty() {
-            entry.title = title.clone();
+            entry.title = title;
         }
-        let default_hw = match &row.device {
-            Some(d) => normalize_nintendo_device(d)?,
-            None => "Switch".to_owned(),
-        };
-        if row.device.is_some() || row.device_logs.is_empty() {
-            entry.devices.insert(default_hw.clone());
+        if let Some(device) = &row.device {
+            entry.devices.insert(normalize_nintendo_device(device)?);
         }
         if let Some(first_raw) = &row.first_played_on {
             let d = parse_date(first_raw, "firstPlayedOn", 2017, today_report)?;
@@ -462,29 +849,16 @@ pub(super) fn normalize_nintendo(
             return Err(PlatformError::invalid("lastPlayedOn"));
         }
 
-        let is_approx = row
-            .display_playtime_text
-            .as_deref()
-            .is_some_and(has_approximate_marker);
-        if let Some(note) = &row.display_playtime_text {
-            let clean_note = clean_text(note, "displayPlaytimeText", 120)?;
-            if is_approx {
-                entry.approximate_notes.push(clean_note);
-            }
-        }
-        if let Some(mins) = row.cumulative_minutes {
-            if is_approx {
-                warnings.push(format!(
-                    "《{title}》附带约数/门槛描述，已跳过精确累计秒数写入，仅保留日期足迹。"
-                ));
-            } else {
-                let _ = mins
-                    .checked_mul(60)
-                    .filter(|&s| s <= 9_007_199_254_740_991)
-                    .ok_or(PlatformError::invalid("cumulativeMinutes"))?;
-                entry.cumulative_minutes =
-                    Some(entry.cumulative_minutes.map_or(mins, |old| old.max(mins)));
-            }
+        // 此字段来自约数输入框。避免依赖语言或关键词判断正文是否足以证明精确时长。
+        if row.display_playtime_text.is_none()
+            && let Some(mins) = row.cumulative_minutes
+        {
+            let _ = mins
+                .checked_mul(60)
+                .filter(|&s| s <= 9_007_199_254_740_991)
+                .ok_or(PlatformError::invalid("cumulativeMinutes"))?;
+            entry.cumulative_minutes =
+                Some(entry.cumulative_minutes.map_or(mins, |old| old.max(mins)));
         }
 
         for raw_d in &row.active_dates {
@@ -492,19 +866,14 @@ pub(super) fn normalize_nintendo(
             entry.active_dates.insert(d);
         }
         for d_play in &row.daily {
-            let d = parse_date(&d_play.date, "date", 2017, today_report)?;
-            entry.active_dates.insert(d);
-            if let Some(mins) = d_play.minutes {
-                if mins > 1440 {
-                    return Err(PlatformError::invalid("dailyMinutes"));
-                }
-                record_hw_daily(&mut entry.daily_minutes_by_hw, d, &default_hw, mins)?;
-            }
+            entry.record_day(d_play, None, today_report)?;
         }
         for log in &row.device_logs {
             let hw = normalize_nintendo_device(&log.hardware)?;
             entry.devices.insert(hw.clone());
-            if let Some(mins) = log.reported_cumulative_minutes {
+            if let Some(mins) = log.reported_cumulative_minutes
+                && row.display_playtime_text.is_none()
+            {
                 let _ = mins
                     .checked_mul(60)
                     .filter(|&s| s <= 9_007_199_254_740_991)
@@ -518,52 +887,51 @@ pub(super) fn normalize_nintendo(
                 entry.active_dates.insert(d);
             }
             for d_play in &log.daily {
-                let d = parse_date(&d_play.date, "date", 2017, today_report)?;
-                entry.active_dates.insert(d);
-                if let Some(mins) = d_play.minutes {
-                    if mins > 1440 {
-                        return Err(PlatformError::invalid("dailyMinutes"));
-                    }
-                    record_hw_daily(&mut entry.daily_minutes_by_hw, d, &hw, mins)?;
-                }
+                entry.record_day(d_play, Some(&hw), today_report)?;
             }
         }
     }
 
     let mut windows = BTreeMap::new();
     let mut games = Vec::new();
-    for (game_id, item) in grouped {
-        let mut daily_totals: BTreeMap<NaiveDate, u64> = BTreeMap::new();
-        for ((day, _hw), mins) in &item.daily_minutes_by_hw {
-            let sum = daily_totals.entry(*day).or_insert(0);
-            *sum = sum
-                .checked_add(mins * 60)
-                .ok_or(PlatformError::invalid("dailyMinutes"))?;
-        }
-
-        if !item.approximate_notes.is_empty() {
-            warnings.push(format!(
-                "《{}》显示为约数/门槛（{}），按契约未折算为精确秒数。",
-                item.title,
-                item.approximate_notes.join(" / ")
-            ));
-        }
-
-        let mut all_days = item.active_dates.clone();
-        all_days.extend(daily_totals.keys().copied());
+    for (game_id, mut item) in grouped {
+        let old = prior.get(game_id.as_str()).copied();
         if let Some(first) = item.first_played_on
-            && all_days.iter().any(|&d| d < first)
+            && item.active_dates.iter().any(|&d| d < first)
         {
             return Err(PlatformError::invalid("firstPlayedOn"));
         }
         if let Some(last) = item.last_played_on
-            && all_days.iter().any(|&d| d > last)
+            && item.active_dates.iter().any(|&d| d > last)
         {
             return Err(PlatformError::invalid("lastPlayedOn"));
         }
 
+        for &day in &item.active_dates {
+            item.daily.entry(day).or_default();
+        }
         let mut plays = Vec::new();
-        for day in all_days {
+        let mut repeated = 0;
+        for (day, row) in item.daily {
+            // daily 是单作日读数。只有 deviceLogs 明列两份分机时长才可能相加。
+            // 两机同步后可能重复报告同一数值。明确的日汇总优先，绝不再加分机记录。
+            let minutes = match (row.total, row.switch, row.switch2) {
+                (Some(total), a, b) => {
+                    if a.max(b).is_some_and(|m| m > total) {
+                        return Err(PlatformError::ConflictingHistory);
+                    }
+                    Some(total)
+                }
+                (None, Some(a), Some(b)) if a == b => {
+                    repeated += 1;
+                    Some(a)
+                }
+                (None, Some(a), Some(b)) => Some(a + b),
+                (None, a, b) => a.or(b),
+            };
+            if minutes.is_some_and(|m| m > 1440) {
+                return Err(PlatformError::invalid("dailyMinutes"));
+            }
             let until = day.succ_opt().ok_or(PlatformError::invalid("date"))?;
             let win_id = format!("nintendo-day-{day}");
             windows.entry(win_id.clone()).or_insert_with(|| Window {
@@ -574,26 +942,23 @@ pub(super) fn normalize_nintendo(
                 from: day.to_string(),
                 until: until.to_string(),
             });
-            let secs = daily_totals.get(&day).copied();
-            let active = if secs == Some(0) && !item.active_dates.contains(&day) {
-                None
-            } else {
-                Some(vec![day.to_string()])
-            };
-            if secs.is_some() || active.is_some() {
-                plays.push(Play {
-                    window: win_id,
-                    seconds: secs,
-                    active_dates: active,
-                });
-            }
+            plays.push(Play {
+                window: win_id,
+                seconds: minutes.map(|m| m * 60),
+                active_dates: item
+                    .active_dates
+                    .contains(&day)
+                    .then(|| vec![day.to_string()]),
+            });
         }
 
-        let sum_daily_secs: u64 = daily_totals.values().sum();
-        let lifetime_seconds = match item.cumulative_minutes.map(|m| m * 60) {
-            Some(cum) => Some(cum.max(sum_daily_secs)),
-            None => None,
-        };
+        if repeated > 0 {
+            warnings.push(format!(
+                "《{}》两台主机有 {repeated} 天的分钟数相同，按重复读数只计一次，请核对。",
+                item.title
+            ));
+        }
+        let lifetime_seconds = item.cumulative_minutes.map(|m| m * 60);
 
         if lifetime_seconds.is_none()
             && plays.is_empty()
@@ -606,10 +971,10 @@ pub(super) fn normalize_nintendo(
         let device = if item.devices.len() >= 2 {
             Some("Switch / Switch 2".into())
         } else {
-            item.devices.into_iter().next().or_else(|| Some("Switch".into()))
+            item.devices.into_iter().next()
         };
 
-        games.push(Game {
+        let game = Game {
             id: game_id,
             title: item.title,
             work_id: None,
@@ -621,7 +986,8 @@ pub(super) fn normalize_nintendo(
             play: (!plays.is_empty()).then_some(plays),
             // Nintendo 协议层强约束零成就字段，界面自动隐藏成就栏。
             unlocks: None,
-        });
+        };
+        supplement(game, old, &mut warnings, &mut games)?;
     }
 
     let notes = vec![
@@ -667,23 +1033,7 @@ pub(super) fn normalize_nintendo(
     })
 }
 
-fn record_hw_daily(
-    map: &mut BTreeMap<(NaiveDate, String), u64>,
-    day: NaiveDate,
-    hw: &str,
-    mins: u64,
-) -> Result<(), PlatformError> {
-    if let Some(&old) = map.get(&(day, hw.to_owned())) {
-        if old != mins {
-            return Err(PlatformError::ConflictingHistory);
-        }
-    } else {
-        map.insert((day, hw.to_owned()), mins);
-    }
-    Ok(())
-}
-
-fn resolve_nintendo_game_id(
+pub(super) fn resolve_nintendo_game_id(
     title_id: Option<&str>,
     title: &str,
 ) -> Result<String, PlatformError> {
@@ -695,12 +1045,17 @@ fn resolve_nintendo_game_id(
         {
             return Err(PlatformError::invalid("titleId"));
         }
-        return Ok(format!("nsw-{}", tid.to_ascii_lowercase()));
+        let id = format!("nsw-{}", tid.to_ascii_lowercase());
+        // 玩家复制了本机名称代号时，不能把它当成可验证的官方 TitleId。
+        if id.starts_with("nsw-title-") && id == short_slug_hash("nsw-title", title) {
+            return Err(PlatformError::invalid("nintendoIdentityConflict"));
+        }
+        return Ok(id);
     }
     Ok(short_slug_hash("nsw-title", title))
 }
 
-fn normalize_nintendo_device(raw: &str) -> Result<String, PlatformError> {
+pub(super) fn normalize_nintendo_device(raw: &str) -> Result<String, PlatformError> {
     let trimmed = clean_text(raw, "device", 32)?;
     let lower = trimmed.to_ascii_lowercase().replace(' ', "");
     match lower.as_str() {
@@ -709,17 +1064,4 @@ fn normalize_nintendo_device(raw: &str) -> Result<String, PlatformError> {
         "switch/switch2" => Ok("Switch / Switch 2".into()),
         _ => Err(PlatformError::invalid("device")),
     }
-}
-
-fn has_approximate_marker(text: &str) -> bool {
-    let lower = text.to_ascii_lowercase();
-    for marker in [
-        "至少", "约", "少于", "不足", "以上", "左右", "游玩过", "at least", "or more",
-        "less than", "a little while", "~", "+",
-    ] {
-        if lower.contains(marker) {
-            return true;
-        }
-    }
-    false
 }

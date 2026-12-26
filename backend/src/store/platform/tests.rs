@@ -138,6 +138,52 @@ fn steam_official_single_and_full_scopes_preserve_zero_undated_and_reject_1970_o
 }
 
 #[test]
+fn steam_marker_binds_on_commit_survives_replay_and_is_absent_from_reports() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("isolated");
+    let mut profile = ProfileStore::open(&root, "local").unwrap();
+    let first = "76561199000000001";
+    let second = "76561199000000002";
+    let sample = |subject| parse_platform_input(&json!({
+        "kind":"steamOfficial", "subject":subject,
+        "scope":{"mode":"singleOwned", "appId":990101},
+        "ownedJson": json!({"response":{
+            "game_count":1, "games":[{"appid":990101,"name":"Amber Circuit","playtime_forever":125}]
+        }}).to_string()
+    })).unwrap();
+    let input = sample(first);
+    let preview = preview_import(&input, None, None, step_now(0), None).unwrap();
+    let again = preview_import(&input, None, None, step_now(0), None).unwrap();
+    assert_ne!(again.preview.preview_token, preview.preview.preview_token);
+    assert!(profile.cursor("steam-local-1").unwrap().is_none());
+    assert!(check_steam_account(Some(&profile), None, second).is_ok());
+    let snap = commit_staged(&mut profile, None, &preview, &preview.preview.preview_token, None, step_now(0))
+        .unwrap().unwrap();
+    let marker = profile.cursor("steam-local-1").unwrap().unwrap();
+    assert_eq!(marker, steam_marker(first).unwrap());
+    assert!(!String::from_utf8(marker.clone()).unwrap().contains(first));
+    let replay = parse_platform_input(&json!({
+        "kind":"steamReplay", "year":2026, "cutoffDate":"2026-12-14",
+        "monthlyShares":[{"month":"2026-08","fraction":0.85}],
+        "games":[{"appId":990101,"title":"Amber Circuit","months":[{"month":"2026-08","activeDates":["2026-08-12"]}]}]
+    })).unwrap();
+    let patch = preview_import(&replay, Some(&snap), None, step_now(1), None).unwrap();
+    let next = commit_staged(&mut profile, None, &patch, &patch.preview.preview_token, None, step_now(1))
+        .unwrap().unwrap();
+    let wire = serde_json::to_string(&next).unwrap();
+    assert!(!wire.contains(first) && !wire.contains("steam-account-v1"));
+    drop(profile);
+    let mut profile = ProfileStore::open(&root, "local").unwrap();
+    assert_eq!(profile.cursor("steam-local-1").unwrap(), Some(marker));
+    assert!(check_steam_account(Some(&profile), Some(1), first).is_ok());
+    assert!(check_steam_account(Some(&profile), Some(2), second).is_ok());
+    assert_eq!(check_steam_account(Some(&profile), None, second), Err(PlatformError::AccountMismatch));
+    let wrong = preview_import(&sample(second), Some(&next), None, step_now(2), None).unwrap();
+    assert_eq!(commit_staged(&mut profile, None, &wrong, &wrong.preview.preview_token, None, step_now(2)).err(),
+        Some(PlatformError::AccountMismatch));
+}
+
+#[test]
 fn steam_replay_supports_december_partial_reconciles_with_api_and_rejects_excess_shares() {
     let dir = tempdir().unwrap();
     let root = dir.path().join("isolated");

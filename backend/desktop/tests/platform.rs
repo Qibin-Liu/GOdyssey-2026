@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 use godyssey_core::store::{Failure, platform::PlatformError};
 use godyssey_desktop::{DesktopHost, steam_live::SteamTransport};
@@ -42,6 +42,8 @@ struct MemorySteamTransport {
     deny: Mutex<bool>,
     invalid_owned: Mutex<bool>,
     fail_save: Mutex<bool>,
+    wait_for_call: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
+    empty: Mutex<bool>,
     calls: Mutex<Vec<&'static str>>,
 }
 
@@ -75,6 +77,13 @@ impl SteamTransport for MemorySteamTransport {
         single_app_id: Option<u32>,
     ) -> Result<String, Failure> {
         self.calls.lock().unwrap().push("fetch");
+        if let Some((ready, resume)) = self.wait_for_call.lock().unwrap().take() {
+            ready.send(()).unwrap();
+            resume.recv_timeout(std::time::Duration::from_secs(8)).unwrap();
+        }
+        if *self.empty.lock().unwrap() {
+            return Ok(json!({"response": {"game_count": 0}}).to_string());
+        }
         if *self.deny.lock().unwrap() {
             return Err(Failure::Denied);
         }
@@ -154,6 +163,221 @@ fn live_request() -> Value {
         "rememberKey": true,
         "scope": { "mode": "singleOwned", "appId": 4115450 }
     })
+}
+
+#[test]
+fn browser_is_opt_in_and_only_accepts_fixed_requests() {
+    let root = tempdir().unwrap();
+    let target = root.path().join("empty");
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(&target, "local").unwrap();
+    for (cmd, data, code) in [
+        ("platform_open", json!({"target": "psnAccount"}), "forbidden"),
+        ("platform_open", json!({"target": "https://example.org/"}), "invalidInput"),
+        ("platform_open", json!({"target": "steamReplay", "url": "file:///C:/tmp"}), "invalidInput"),
+        ("platform_steam_login", json!({"jobId": "9".repeat(64)}), "forbidden"),
+        ("platform_steam_login", json!({"jobId": "2".repeat(64), "state": "x"}), "invalidInput"),
+        ("platform_task", json!({"action": "status", "jobId": "x"}), "invalidInput"),
+        ("platform_discard", json!({"previewToken": "x"}), "invalidInput"),
+    ] {
+        let error = invoke(&main, cmd, LOCAL, InvokeBody::Json(data)).unwrap_err();
+        assert_eq!(error["code"], code);
+    }
+    assert!(!target.exists());
+    assert!(transport.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn cancelling_a_live_fetch_blocks_late_staging_and_key_storage() {
+    for fail_after_cancel in [false, true] {
+        cancel_during_fetch(fail_after_cancel);
+    }
+}
+
+fn cancel_during_fetch(fail_after_cancel: bool) {
+    use std::time::Duration;
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let (ready, started) = mpsc::channel();
+    let (resume, wait) = mpsc::channel();
+    *transport.wait_for_call.lock().unwrap() = Some((ready, wait));
+    let id = "e".repeat(64);
+    let mut req = live_request();
+    req["jobId"] = json!(id);
+    let window = main.clone();
+    let worker = std::thread::spawn(move || invoke(&window, "platform_preview", LOCAL, InvokeBody::Json(req)));
+    started.recv_timeout(Duration::from_secs(8)).unwrap();
+    let task = |action| invoke(&main, "platform_task", LOCAL,
+        InvokeBody::Json(json!({"action": action, "jobId": id}))).unwrap();
+    assert_eq!(task("status")["state"], "library");
+    assert_eq!(invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(live_request()))
+        .unwrap_err()["code"], "taskBusy");
+    assert_eq!(task("cancel")["cancelled"], true);
+    *transport.deny.lock().unwrap() = fail_after_cancel;
+    resume.send(()).unwrap();
+    assert_eq!(worker.join().unwrap().unwrap_err(), json!({"code":"remoteFailed","reason":"cancelled"}));
+    assert_eq!(task("status")["state"], "idle");
+    assert_eq!(read(&main, "platform_status")["hasStagedPreview"], false);
+    assert_eq!(*transport.calls.lock().unwrap(), ["fetch"]);
+    assert!(transport.read_saved_key().unwrap().is_none());
+}
+
+#[test]
+fn wrap_up_only_reopens_privately_without_fake_months_and_retains_revisions() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let ingest = |revision: u32, hours: &str| {
+        let input = json!({"kind":"psnWrapUp","annual":[{
+            "year": 2025, "viewedOn": "2025-12-20", "revision": revision,
+            "duration": {"value":hours, "unit":"hours"},
+            "frequentTitles": ["本机合成年度卡"], "trophyMilestones":[{"kind":"all","count":0}]
+        }]});
+        let version = read(&main, "manual_list")["version"].clone();
+        let preview = invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(input))?;
+        assert_eq!(preview["summary"]["totalSourceGames"], 0);
+        assert_eq!(preview["summary"]["unchanged"], false);
+        let token = preview["previewToken"].clone();
+        invoke(&main, "platform_apply", LOCAL, InvokeBody::Json(json!({
+            "previewToken":token, "expectedManualVersion":version
+        })))
+    };
+    ingest(1,"0").unwrap();
+    ingest(2,"71.0").unwrap();
+    assert_eq!(ingest(2,"72").unwrap_err()["code"], "conflictingHistory");
+    host.unbind();
+    host.configure_manual(root.path(), "local").unwrap();
+    let list = read(&main, "manual_list");
+    assert_eq!(list["entries"], json!([]));
+    let library = read(&main, "read_library");
+    let cards = library["psnCards"].as_array().unwrap();
+    assert_eq!(cards.len(), 2);
+    assert_eq!(cards[0]["sourceId"], "psn-local-1");
+    assert_eq!(cards[0]["duration"]["value"], "71.0");
+    assert_eq!(cards[0]["trophyMilestones"][0]["count"], 0);
+    assert_eq!(cards[1]["duration"]["value"], "0");
+    assert_eq!(library["snapshot"]["sources"][0]["games"], json!([]));
+    assert_eq!(library["snapshot"]["windows"], json!({}));
+    assert!(!library["snapshot"].to_string().contains("本机合成年度卡"));
+    assert!(!read(&main, "read_demo").to_string().contains("本机合成年度卡"));
+    assert!(transport.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn switch_estimates_remain_local_and_do_not_create_playtime_or_a_game() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let submit = |text: &str, apply: bool| {
+        let input = json!({"kind":"nintendoActivity","titles":[{
+            "title":"私有合成约数", "device":"Switch 2", "displayPlaytimeText":text
+        }]});
+        let version = read(&main, "manual_list")["version"].clone();
+        let preview = invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(input)).unwrap();
+        assert_eq!(preview["summary"]["totalSourceGames"], 0);
+        assert_eq!(preview["summary"]["unchanged"], false);
+        assert!(preview["notes"].to_string().contains(text));
+        let token = preview["previewToken"].clone();
+        if apply {
+            invoke(&main, "platform_apply", LOCAL, InvokeBody::Json(json!({
+                "previewToken":token, "expectedManualVersion":version
+            }))).unwrap();
+        } else {
+            invoke(&main, "platform_discard", LOCAL, InvokeBody::Json(json!({"previewToken":token}))).unwrap();
+        }
+    };
+    submit("至少 50 小时", true);
+    submit("至少 55 小时", false);
+    assert_eq!(read(&main, "read_library")["switchCards"][0]["displayPlaytimeText"], "至少 50 小时");
+    submit("至少 60 小时", true);
+    host.unbind();
+    assert!(read(&main, "read_library").get("switchCards").is_none());
+    host.configure_manual(root.path(), "local").unwrap();
+    // 与正式入口顺序相同。切换档案后用 manual_list 首次打开本机档案并发布缓存。
+    assert_eq!(read(&main, "manual_list")["entries"], json!([]));
+    let library = read(&main, "read_library");
+    assert_eq!(library["switchCards"], json!([{
+        "sourceId":"nintendo-local-1", "title":"私有合成约数", "device":"Switch 2",
+        "displayPlaytimeText":"至少 60 小时"
+    }]));
+    assert_eq!(library["snapshot"]["windows"], json!({}));
+    assert_eq!(library["snapshot"]["sources"][0]["games"], json!([]));
+    assert!(!library["snapshot"].to_string().contains("私有合成约数"));
+    assert!(!read(&main, "read_demo").to_string().contains("私有合成约数"));
+    assert!(transport.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn preview_separates_day_only_achievements_from_undated_career_counts() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let input = json!({"kind":"xboxStructured","titles":[{
+        "title":"日与时分","achievements":[
+            {"id":"甲", "unlockedOn":"2024-03-11"},
+            {"id":"乙", "timeUnlocked":null},
+            {"id":"丙", "timeUnlocked":"2024-04-02T08:15:00+08:00"}
+        ]
+    }]});
+    let preview = invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(input)).unwrap();
+    for counts in [&preview["summary"], &preview["games"][0]] {
+        assert_eq!(counts["datedUnlocks"], 1);
+        assert_eq!(counts["undatedUnlocks"], 2);
+        assert_eq!(counts["dayOnlyUnlocks"], 1);
+    }
+    assert!(transport.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn empty_results_do_not_replace_the_previous_key() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    *transport.empty.lock().unwrap() = true;
+    *transport.saved_key.lock().unwrap() = Some("1".repeat(32));
+    let mut input = live_request();
+    input["scope"] = json!({"mode": "fullLibrary", "includeAchievements":false});
+    let response = invoke(&main, "platform_preview", LOCAL, InvokeBody::Json(input)).unwrap();
+    assert_eq!(response["rememberedKey"], false);
+    assert_eq!(transport.read_saved_key().unwrap(), Some("1".repeat(32)));
+}
+
+#[test]
+fn discarded_and_replaced_previews_are_invalid_and_account_is_checked_before_contacts() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let version = read(&main, "manual_list")["version"].clone();
+    let request = |command, payload| invoke(&main, command, LOCAL, InvokeBody::Json(payload));
+    let apply = |preview: &Value| request("platform_apply", json!({
+        "previewToken": preview["previewToken"], "expectedManualVersion": version
+    }));
+    let drop_preview = |preview: &Value| request("platform_discard", json!({
+        "previewToken": preview["previewToken"]
+    })).unwrap();
+    let first = request("platform_preview", live_request()).unwrap();
+    assert_eq!(first["rememberedKey"], true);
+    assert_eq!(drop_preview(&first), true);
+    assert_eq!(read(&main, "platform_status")["hasStagedPreview"], false);
+    let second = request("platform_preview", live_request()).unwrap();
+    assert_ne!(first["previewToken"], second["previewToken"]);
+    assert_eq!(drop_preview(&first), false);
+    assert_eq!(apply(&first).unwrap_err()["code"], "stalePreview");
+    apply(&second).unwrap();
+    assert_eq!(read(&main, "platform_status")["hasStagedPreview"], false);
+    host.unbind();
+    host.configure_manual(root.path(), "local").unwrap();
+    transport.calls.lock().unwrap().clear();
+    let mut other = live_request();
+    other["steamId"] = json!("76561198000000043");
+    other.as_object_mut().unwrap().remove("apiKey");
+    // 即使请求中没有 Key，先后顺序也必须是账号归属、凭据再网络。
+    assert_eq!(request("platform_preview", other).unwrap_err()["code"], "accountMismatch");
+    assert!(transport.calls.lock().unwrap().is_empty());
+    let report = read(&main, "read_library").to_string();
+    assert!(!report.contains("76561198000000042") && !report.contains("steam-account-v1"));
+    assert!(request("platform_preview", live_request()).is_ok());
 }
 
 #[test]
@@ -318,6 +542,10 @@ fn platform_commands_enforce_main_window_bundled_origin_and_forbid_path_or_secre
 
     for (cmd, body) in [
         ("platform_status", json!({})),
+        ("platform_open", json!({ "target": "psnExport" })),
+        ("platform_steam_login", json!({ "jobId": "b".repeat(64) })),
+        ("platform_task", json!({ "action": "status", "jobId": "a".repeat(64) })),
+        ("platform_discard", json!({ "previewToken": "a".repeat(64) })),
         ("platform_steam_key", json!({ "action": "status" })),
         (
             "platform_preview",

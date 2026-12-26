@@ -10,7 +10,7 @@ use godyssey_core::store::{
     },
     platform::{
         PlatformError, PlatformInput, PlatformPreview, StagedImport, commit_staged,
-        connected_sources, preview_import, utc_now,
+        check_steam_account, connected_sources, preview_import_with_profile, utc_now,
     },
 };
 use serde::Deserialize;
@@ -77,6 +77,42 @@ impl Service {
         self.with_platform_target(session, |target| {
             let handle = target.opened.lock().map_err(|_| PlatformError::Unavailable)?;
             Ok(handle.as_ref().is_some_and(|o| o.staged.is_some()))
+        })
+    }
+
+    pub(super) fn verify_steam_account(
+        &self, cache: &Cache, session: &Arc<()>, slot: Option<u16>, steam_id: &str,
+    ) -> Result<(), PlatformError> {
+        check_steam_account(None, slot, steam_id)?;
+        self.with_platform_target(session, |target| {
+            if target.bound {
+                return Err(PlatformError::Forbidden);
+            }
+            let mut handle = target.opened.lock().map_err(|_| PlatformError::Unavailable)?;
+            if handle.is_none() {
+                *handle = Some(target.open(cache).map_err(|_| PlatformError::Unavailable)?);
+            }
+            let opened = handle.as_ref().ok_or(PlatformError::Unavailable)?;
+            let library = cache.current().map_err(|_| PlatformError::Unavailable)?;
+            if matches!(library.status.state, LibraryState::Recovery | LibraryState::Unavailable) {
+                return Err(PlatformError::Unavailable);
+            }
+            check_steam_account(opened.profile.as_ref(), slot, steam_id)
+        })
+    }
+
+    pub(super) fn discard_platform(
+        &self, session: &Arc<()>, preview_token: &str,
+    ) -> Result<bool, PlatformError> {
+        self.with_platform_target(session, |target| {
+            let mut handle = target.opened.lock().map_err(|_| PlatformError::Unavailable)?;
+            if let Some(opened) = handle.as_mut()
+                && opened.staged.as_ref().is_some_and(|s| s.preview.preview_token == preview_token)
+            {
+                opened.staged = None;
+                return Ok(true);
+            }
+            Ok(false)
         })
     }
 
@@ -198,13 +234,31 @@ impl Target {
         ) {
             return Err(PlatformError::Unavailable);
         }
-        let staged = preview_import(
+        let mut staged = preview_import_with_profile(
             input,
             library.snapshot.as_ref(),
             Some(&mut opened.store),
+            opened.profile.as_ref(),
             utc_now(),
             None,
         )?;
+        if matches!(input, PlatformInput::SteamReplay(_)) {
+            staged.preview.warnings.push(
+                "登录只能核对当前 Steam 身份，无法验证回顾文件。请确认回顾属于本档案同一位玩家。".to_owned()
+            );
+        }
+        if let Some(profile) = &opened.profile {
+            staged.check_account(profile)?;
+            if matches!(input, PlatformInput::SteamOfficial(_))
+                && library.snapshot.as_ref().is_some_and(|snapshot|
+                    snapshot.view().sources.iter().any(|s| s.id == staged.preview.source_id))
+                && profile.cursor(&staged.preview.source_id)?.is_none()
+            {
+                staged.preview.warnings.push(
+                    "已有 Steam 记录未核对账号归属。请确认来自同一账号，写入新游戏库记录后会在本机记住账号比对值。".to_owned()
+                );
+            }
+        }
         let preview = staged.preview.clone();
         opened.staged = Some(staged);
         Ok(preview)
@@ -266,6 +320,7 @@ impl Target {
             Err(error @ (
                 PlatformError::VersionConflict
                 | PlatformError::StalePreview
+                | PlatformError::AccountMismatch
                 | PlatformError::ConflictingHistory
             )) => return Err(error),
             result => result,

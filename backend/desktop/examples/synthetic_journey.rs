@@ -139,7 +139,7 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
             return Ok(Value::Null);
         }
         "read_demo" | "read_library" | "manual_list" | "manual_apply" | "manual_backup_status"
-        | "manual_backup" | "manual_restore" | "platform_status" | "platform_apply" => {}
+        | "manual_backup" | "manual_restore" | "platform_status" | "platform_apply" | "platform_discard" => {}
         "platform_preview" if matches!(
             args.get("kind").and_then(Value::as_str),
             Some("steamReplay" | "psnGameplay" | "psnWrapUp" | "xboxStructured" | "nintendoActivity")

@@ -3,6 +3,9 @@
 //! 所有输入先在内存归一化并经与 [`ProfileStore`] 完全一致的合并规则生成候选 [`CheckedV2`]，
 //! 核对与 [`ManualStore`] 既有手填记录的重叠，再凭一次性预览摘要令牌由宿主显式提交。
 
+mod annual;
+mod private_cards;
+mod switch_notes;
 mod psn;
 mod steam;
 mod xbox_nintendo;
@@ -10,7 +13,10 @@ mod xbox_nintendo;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeMap, fmt, fmt::Write, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet}, fmt, fmt::Write,
+    sync::{Arc, atomic::{AtomicU64, Ordering}},
+};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
@@ -28,6 +34,8 @@ pub use psn::{
     PsnAnnualCard, PsnDisplayDuration, PsnEdition, PsnGameplayInput, PsnGameplayRow,
     PsnLifetimeEntry, PsnMilestone, PsnTrophyEntry, PsnVersionEntry, PsnWrapUpInput,
 };
+pub use annual::psn_cards;
+pub use switch_notes::{SwitchNote, switch_cards};
 pub use serde_json::Value as JsonValue;
 pub use steam::{
     ReplayGame, ReplayGameMonth, ReplayMonthShare, SteamOfficialInput, SteamReplayInput,
@@ -55,6 +63,13 @@ pub enum PlatformError {
     VersionConflict,
     StalePreview,
     ConflictingHistory,
+    /// 从 1 开始的数据行序号，不返回标题、时间或文件路径。
+    GameplayReview { dates: Vec<usize>, skip: Vec<usize> },
+    GameplayDate { row: usize },
+    AccountMismatch,
+    TaskBusy,
+    LoginFailed { reason: &'static str },
+    BrowserUnavailable,
     RemoteFailed { reason: Failure },
     MissingApiKey,
 }
@@ -140,6 +155,8 @@ pub struct PreviewSummary {
     pub time_shares: usize,
     pub dated_unlocks: usize,
     pub undated_unlocks: usize,
+    /// 缺绝对时刻、但有明确日窗口。是 undated_unlocks 的子集，不能重复相加。
+    pub day_only_unlocks: usize,
     pub manual_overlaps: usize,
     pub unchanged: bool,
 }
@@ -154,10 +171,18 @@ pub struct PreviewGameRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lifetime_seconds: Option<u64>,
     pub period_rows: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_day: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_day: Option<String>,
     pub active_days: usize,
     pub dated_unlocks: usize,
     pub undated_unlocks: usize,
+    pub day_only_unlocks: usize,
     pub is_new: bool,
+    pub is_updated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -181,6 +206,9 @@ pub struct StagedImport {
     pub(crate) patch: Option<Arc<CheckedV2>>,
     pub(crate) baseline_digest: String,
     pub(crate) manual_version: Option<String>,
+    // 只在当前内存票据和已确认的 SQLite 游标中使用，不属于可展示的快照。
+    steam_account: Option<Vec<u8>>,
+    cards: Option<private_cards::CardChange>,
 }
 
 impl StagedImport {
@@ -191,6 +219,42 @@ impl StagedImport {
     pub fn manual_version(&self) -> Option<&str> {
         self.manual_version.as_deref()
     }
+
+    pub fn check_account(&self, profile: &ProfileStore) -> Result<(), PlatformError> {
+        if let Some(proposed) = &self.steam_account {
+            check_account_marker(profile, &self.preview.source_id, proposed)?;
+        }
+        Ok(())
+    }
+}
+
+// Steam Web API 的整库读数无分页游标。用该来源的本地私有游标同事务保存账号比对值。
+// 不将 SteamID、Web API Key 或登录凭据写入快照。Replay 的补充操作不覆盖游标。
+fn steam_marker(subject: &str) -> Result<Vec<u8>, PlatformError> {
+    let id = SteamOfficialInput::individual_id(subject).ok_or(PlatformError::invalid("steamId"))?;
+    let digest = hex_sha256(&[b"GOdyssey/steam-account/v1", &id.to_be_bytes()]);
+    Ok(format!("steam-account-v1:{digest}").into_bytes())
+}
+
+fn check_account_marker(
+    profile: &ProfileStore, source_id: &str, proposed: &[u8],
+) -> Result<(), PlatformError> {
+    if let Some(previous) = profile.cursor(source_id)? && previous != proposed {
+        return Err(PlatformError::AccountMismatch);
+    }
+    Ok(())
+}
+
+/// 先于读取凭据和网络请求核对账号。即使绕过预检，提交阶段仍会核对已绑定的来源。
+pub fn check_steam_account(
+    profile: Option<&ProfileStore>, slot: Option<u16>, subject: &str,
+) -> Result<(), PlatformError> {
+    let source = slot_source_id("steam", slot)?;
+    let marker = steam_marker(subject)?;
+    if let Some(profile) = profile {
+        check_account_marker(profile, &source, &marker)?;
+    }
+    Ok(())
 }
 
 pub(crate) struct NormalizedPatch {
@@ -314,6 +378,18 @@ pub fn preview_import(
     now: DateTime<Utc>,
     requested_zone: Option<&str>,
 ) -> Result<StagedImport, PlatformError> {
+    preview_import_with_profile(input, baseline, manual, None, now, requested_zone)
+}
+
+/// 由持有同一份本机档案的宿主调用。年度卡只在本机来源中核对，不进入共享快照。
+pub fn preview_import_with_profile(
+    input: &PlatformInput,
+    baseline: Option<&CheckedV2>,
+    manual: Option<&mut ManualStore>,
+    profile: Option<&ProfileStore>,
+    now: DateTime<Utc>,
+    requested_zone: Option<&str>,
+) -> Result<StagedImport, PlatformError> {
     if let Some(old) = baseline {
         if old.view().mode != Mode::Personal {
             return Err(PlatformError::Forbidden);
@@ -341,13 +417,13 @@ pub fn preview_import(
         .parse()
         .map_err(|_| PlatformError::invalid("reportZone"))?;
 
-    let normalized = match input {
+    let mut normalized = match input {
         PlatformInput::SteamOfficial(v) => steam::normalize_official(v, baseline, now, zone)?,
         PlatformInput::SteamReplay(v) => steam::normalize_replay(v, now, zone)?,
-        PlatformInput::PsnGameplay(v) => psn::normalize_gameplay(v, now, zone)?,
-        PlatformInput::PsnWrapUp(v) => psn::normalize_wrap_up(v, now, zone)?,
-        PlatformInput::XboxStructured(v) => xbox_nintendo::normalize_xbox(v, now, zone)?,
-        PlatformInput::NintendoActivity(v) => xbox_nintendo::normalize_nintendo(v, now, zone)?,
+        PlatformInput::PsnGameplay(v) => psn::normalize_gameplay(v, baseline, now, zone)?,
+        PlatformInput::PsnWrapUp(v) => psn::normalize_wrap_up(v, baseline, now, zone)?,
+        PlatformInput::XboxStructured(v) => xbox_nintendo::normalize_xbox(v, baseline, now, zone)?,
+        PlatformInput::NintendoActivity(v) => xbox_nintendo::normalize_nintendo(v, baseline, now, zone)?,
     };
 
     let baseline_digest = snapshot_digest(baseline)?;
@@ -355,6 +431,17 @@ pub fn preview_import(
         .and_then(|b| b.view().sources.iter().find(|s| s.id == normalized.source_id));
     if prior_source.is_some_and(|old| old.platform != normalized.platform) {
         return Err(PlatformError::invalid("sourceId"));
+    }
+    let cards = match input {
+        PlatformInput::PsnWrapUp(_) => annual::prepare(profile, input, &normalized.source_id)?,
+        PlatformInput::NintendoActivity(_) => switch_notes::prepare(profile, input, &normalized.source_id)?,
+        _ => None,
+    };
+    if let Some(change) = &cards {
+        normalized.notes.extend(change.notes.iter().cloned());
+        if change.changed && normalized.patch.is_none() {
+            normalized.patch = Some(change.empty_patch(now, zone)?);
+        }
     }
 
     let mut unchanged = false;
@@ -402,13 +489,16 @@ pub fn preview_import(
             .count();
     }
 
-    let (summary, games) = summarize_diff(
+    let (mut summary, games) = summarize_diff(
         prior_source,
         proposed.as_ref().or(baseline),
         &normalized.source_id,
         manual_overlaps,
         unchanged,
     );
+    if cards.as_ref().is_some_and(|a| a.changed) {
+        summary.unchanged = false;
+    }
 
     let patch_bytes = match &normalized.patch {
         Some(p) => {
@@ -418,8 +508,20 @@ pub fn preview_import(
         }
         None => Vec::new(),
     };
+    let steam_account = match input {
+        PlatformInput::SteamOfficial(data) => Some(steam_marker(&data.subject)?),
+        _ => None,
+    };
+    // 相同数据重新预览也要换票，防止取消前的迟到确认命中后一次预览。
+    static SERIAL: AtomicU64 = AtomicU64::new(0);
     let preview_token = hex_sha256(&[
-        b"platform-preview-v1",
+        b"platform-preview-v2",
+        &SERIAL.fetch_add(1, Ordering::Relaxed).to_be_bytes(),
+        &now.timestamp().to_be_bytes(),
+        &now.timestamp_subsec_nanos().to_be_bytes(),
+        steam_account.as_deref().unwrap_or_default(),
+        cards.as_ref().map(|a| a.baseline_digest.as_bytes()).unwrap_or_default(),
+        cards.as_ref().map(|a| a.candidate_digest.as_bytes()).unwrap_or_default(),
         baseline_digest.as_bytes(),
         manual_version.as_deref().unwrap_or("").as_bytes(),
         normalized.source_id.as_bytes(),
@@ -443,6 +545,8 @@ pub fn preview_import(
         patch: if unchanged { None } else { normalized.patch.map(Arc::new) },
         baseline_digest,
         manual_version,
+        steam_account,
+        cards,
     })
 }
 
@@ -456,6 +560,16 @@ pub fn commit_staged(
     now: DateTime<Utc>,
 ) -> Result<Option<CheckedV2>, PlatformError> {
     if staged.preview.preview_token != expected_token {
+        return Err(PlatformError::StalePreview);
+    }
+    staged.check_account(profile)?;
+    if let Some(change) = &staged.cards {
+        change.verify(profile, &staged.preview.source_id)?;
+    } else if matches!(staged.preview.platform.as_str(), "psn" | "nintendo")
+        && staged.preview.commit_mode == CommitMode::Accept
+        && profile.cursor(&staged.preview.source_id)?.is_some_and(|data| !data.is_empty())
+    {
+        // 旧调用方只给了共享快照，不足以证明该来源没有更晚的本机卡片。
         return Err(PlatformError::StalePreview);
     }
     let loaded = profile.load()?;
@@ -487,7 +601,9 @@ pub fn commit_staged(
     let mut refresh = profile.begin(now)?;
     match staged.preview.commit_mode {
         CommitMode::Accept => {
-            refresh.accept(patch, &staged.preview.source_id, None)?;
+            let private = staged.steam_account.as_deref()
+                .or_else(|| staged.cards.as_ref().map(|a| a.cursor.as_slice()).filter(|b| !b.is_empty()));
+            refresh.accept(patch, &staged.preview.source_id, private)?;
         }
         CommitMode::SupplementPlay => {
             let change = refresh.supplement_play(patch, &staged.preview.source_id)?;
@@ -535,6 +651,7 @@ fn summarize_diff(
     let mut period_play_rows = 0usize;
     let mut dated_unlocks = 0usize;
     let mut undated_unlocks = 0usize;
+    let mut day_only_unlocks = 0usize;
     let mut rows = Vec::with_capacity(source.games.len());
 
     for game in &source.games {
@@ -552,35 +669,62 @@ fn summarize_diff(
         }
         let p_rows = game.play.as_ref().map_or(0, Vec::len);
         period_play_rows += p_rows;
-        let active_days: usize = game
-            .play
-            .iter()
-            .flatten()
-            .map(|p| p.active_dates.as_ref().map_or(usize::from(p.seconds.is_some_and(|n| n > 0)), Vec::len))
-            .sum();
+        let mut dates = BTreeSet::new();
+        let mut day_totals = BTreeMap::new();
+        let mut unique_days = true;
+        for play in game.play.iter().flatten() {
+            dates.extend(play.active_dates.iter().flatten().map(String::as_str));
+            if let Some(window) = after_snapshot.and_then(|s| s.view().windows.get(&play.window))
+                && window.grain == crate::Grain::Day
+                && let Some(seconds) = play.seconds
+            {
+                if seconds > 0 {
+                    dates.insert(window.from.as_str());
+                }
+                if day_totals.insert(window.from.as_str(), seconds).is_some() {
+                    unique_days = false;
+                }
+            }
+        }
+        // 仅对不重叠的逐日读数求小计。月份、年份及只有打卡的记录不能换算。
+        let day_seconds = if unique_days && !day_totals.is_empty() {
+            day_totals.values().try_fold(0_u64, |sum, &n| sum.checked_add(n))
+        } else {
+            None
+        };
         let mut g_dated = 0usize;
         let mut g_undated = 0usize;
+        let mut g_day_only = 0usize;
         for batch in game.unlocks.iter().flatten() {
+            let has_day = after_snapshot.and_then(|s| s.view().windows.get(&batch.window))
+                .is_some_and(|w| w.grain == crate::Grain::Day);
             for ev in &batch.events {
                 if ev.at.is_some() {
                     g_dated += 1;
                 } else {
                     g_undated += 1;
+                    g_day_only += usize::from(has_day);
                 }
             }
         }
         dated_unlocks += g_dated;
         undated_unlocks += g_undated;
+        day_only_unlocks += g_day_only;
         rows.push(PreviewGameRow {
             id: game.id.clone(),
             title: game.title.clone(),
             device: game.device.clone(),
             lifetime_seconds: game.lifetime_seconds,
             period_rows: p_rows,
-            active_days,
+            active_days: dates.len(),
+            day_seconds,
+            first_day: dates.first().map(|d| d.to_string()),
+            last_day: dates.last().map(|d| d.to_string()),
             dated_unlocks: g_dated,
             undated_unlocks: g_undated,
+            day_only_unlocks: g_day_only,
             is_new: !unchanged && is_new,
+            is_updated: !unchanged && !is_new && old != Some(game),
         });
     }
 
@@ -597,6 +741,7 @@ fn summarize_diff(
             time_shares,
             dated_unlocks,
             undated_unlocks,
+            day_only_unlocks,
             manual_overlaps,
             unchanged: effectively_unchanged,
         },

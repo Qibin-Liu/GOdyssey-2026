@@ -1,9 +1,13 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
+mod access;
 mod manual;
 mod platform;
 pub mod steam_live;
+mod steam_login;
+#[cfg(windows)]
+mod system_tools;
 
 use std::{
     collections::BTreeSet,
@@ -13,7 +17,7 @@ use std::{
 
 use godyssey_core::{
     CheckedV2, DataError, Mode,
-    store::{BackupState, Failure, ProfileStore, StoreError},
+    store::{BackupState, Failure, ProfileStore, StoreError, platform::{PsnAnnualCard, SwitchNote, psn_cards, switch_cards}},
     validate_v2,
 };
 use serde::Serialize;
@@ -53,9 +57,27 @@ struct Status {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalCard<T> {
+    source_id: String,
+    #[serde(flatten)]
+    card: T,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Library {
     status: Status,
     snapshot: Option<CheckedV2>,
+    // 仅随个人 read_library 返回。补充卡从不写入 v2 快照、只读演示或分享包。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    psn_cards: Vec<LocalCard<PsnAnnualCard>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    psn_cards_unavailable: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    switch_cards: Vec<LocalCard<SwitchNote>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    switch_cards_unavailable: bool,
 }
 
 impl Library {
@@ -63,6 +85,10 @@ impl Library {
         Self {
             status: Status { state, backup: None, failures: vec![] },
             snapshot: None,
+            psn_cards: Vec::new(),
+            psn_cards_unavailable: false,
+            switch_cards: Vec::new(),
+            switch_cards_unavailable: false,
         }
     }
 
@@ -81,6 +107,32 @@ impl Library {
             .flat_map(|s| &s.view().sources)
             .map(|source| source.id.as_str())
             .collect();
+        let mut cards = Vec::new();
+        let mut psn_cards_unavailable = false;
+        let mut notes = Vec::new();
+        let mut switch_cards_unavailable = false;
+        if matches!(state, LibraryState::Ready | LibraryState::Recovery) {
+            for source in loaded.snapshot.iter().flat_map(|s| &s.view().sources)
+                .filter(|s| s.platform == "nintendo" && s.id.starts_with("nintendo-local-"))
+            {
+                match switch_cards(store, &source.id) {
+                    Ok(items) => notes.extend(items.into_iter().map(|card| LocalCard {
+                        source_id: source.id.clone(), card,
+                    })),
+                    Err(_) => switch_cards_unavailable = true,
+                }
+            }
+            for source in loaded.snapshot.iter().flat_map(|s| &s.view().sources)
+                .filter(|s| s.platform == "psn" && s.id.starts_with("psn-local-"))
+            {
+                match psn_cards(store, &source.id) {
+                    Ok(items) => cards.extend(items.into_iter().map(|card| LocalCard {
+                        source_id: source.id.clone(), card,
+                    })),
+                    Err(_) => psn_cards_unavailable = true,
+                }
+            }
+        }
         let failures = store.failures()?.into_iter()
             .map(|(id, reason)| SourceIssue {
                 source_id: visible.contains(id.as_str()).then_some(id),
@@ -94,6 +146,10 @@ impl Library {
                 failures,
             },
             snapshot: loaded.snapshot,
+            psn_cards: cards,
+            psn_cards_unavailable,
+            switch_cards: notes,
+            switch_cards_unavailable,
         })
     }
 }
@@ -105,6 +161,7 @@ struct Cache {
     library: Arc<RwLock<Arc<Library>>>,
     manual: manual::Service,
     platform: platform::PlatformRuntime,
+    access: access::AccessRuntime,
 }
 
 impl Cache {
@@ -144,6 +201,7 @@ impl DesktopHost {
                 )))),
                 manual: manual::Service::default(),
                 platform: platform::PlatformRuntime::default(),
+                access: access::AccessRuntime::default(),
             },
             profile: None,
         })
@@ -152,9 +210,16 @@ impl DesktopHost {
     /// 注入自定义 Steam 传输与凭据实现（供离线测试模拟官方 Web API 与凭据保管，不触碰真实网络或系统凭据库）。
     pub fn set_steam_transport(&mut self, transport: Arc<dyn steam_live::SteamTransport>) {
         self.cache.platform.transport = transport;
+        self.cache.platform.transport_enabled = true;
         if let Ok(mut guard) = self.cache.platform.cached_key_saved.lock() {
             *guard = None;
         }
+    }
+
+    /// 只由正式个人版宿主在 install 前启用。演示、预览和离线测试不打开浏览器。
+    pub fn enable_official_actions(&mut self) {
+        self.cache.access.enable();
+        self.cache.platform.transport_enabled = true;
     }
 
     /// 一次注册全部命令。默认不允许访问个人档案。
@@ -165,7 +230,8 @@ impl DesktopHost {
                 read_demo, read_library, library_status, manual::manual_list, manual::manual_apply,
                 manual::manual_backup_status, manual::manual_backup, manual::manual_restore,
                 platform::platform_status, platform::platform_steam_key,
-                platform::platform_preview, platform::platform_apply,
+                platform::platform_preview, platform::platform_apply, platform::platform_discard,
+                access::platform_open, access::platform_steam_login, access::platform_task,
             ])
     }
 
@@ -188,6 +254,7 @@ impl DesktopHost {
     }
 
     pub fn unbind(&mut self) {
+        self.cache.access.stop();
         self.cache.manual.clear();
         self.cache.replace(Library::without_profile(LibraryState::Unbound));
         self.profile = None;
