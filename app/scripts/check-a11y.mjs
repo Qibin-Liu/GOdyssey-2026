@@ -99,7 +99,13 @@ try {
 
   await page.getByRole('button', { name: '平台与导入', exact: true }).click()
   await assertAccessible('personal:platform-hub-steam')
+  const steam = page.getByRole('dialog')
+  assert.equal(await steam.locator('[name=replayShares]').inputValue(), '')
+  await steam.locator('[name=replayYear]').fill('2026')
+  await steam.locator('[name=replayCutoff]').fill('2026-12-14')
+  await steam.locator('[name=replayShares]').fill('2026-08: 60%\n2026-12: 40%')
   await page.getByRole('dialog').getByRole('button', { name: '生成内存预览', exact: true }).click()
+  await steam.getByRole('button', { name: '放弃预览', exact: true }).waitFor()
   await assertAccessible('personal:platform-hub-preview-pane')
   await page.getByRole('dialog').getByRole('button', { name: '放弃预览', exact: true }).click()
 

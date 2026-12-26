@@ -2,12 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
 import { formatTime } from './model.ts'
 import {
-  parseOfflineTextPayload, platformErrorMessage, platformLabels, replayShareLine,
+  platformErrorMessage, platformLabels,
   type ConnectedSource, type PlatformApplyResponse, type PlatformClient,
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
-import { parseBatchPlatformText } from './offline-batch-parsers.ts'
-import { parseGameplayOnlineXlsx } from './xlsx-gameplay.ts'
+import { batchPayload, blankImport, editImport, filePayload, manualPayload, positiveId } from './platform-input.ts'
+import { parseGameplayOnlineXlsx, type ParseGameplayOnlineResult } from './xlsx-gameplay.ts'
 
 type Props = {
   client: PlatformClient,
@@ -37,63 +37,18 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
   const [notice, setNotice] = useState('')
   const [preview, setPreview] = useState<PlatformPreview>()
 
-  // Steam 状态
-  const [steamMode, setSteamMode] = useState<'replay' | 'api'>('replay')
-  const [replayYear, setReplayYear] = useState('2026')
-  const [replayDecPartial, setReplayDecPartial] = useState(true)
-  const [replayCutoff, setReplayCutoff] = useState('2026-12-14')
-  const [replaySharesText, setReplaySharesText] = useState('2026-08: 60\n2026-12: 40')
-  const [replayAppId, setReplayAppId] = useState('')
-  const [replayTitle, setReplayTitle] = useState('')
-  const [replayDates, setReplayDates] = useState('')
+  const [draft, setDraft] = useState(blankImport)
+  const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>('xlsx')
+  const [psnSheet, setPsnSheet] = useState<ParseGameplayOnlineResult>()
 
+  const [steamMode, setSteamMode] = useState<'replay' | 'api'>('replay')
   const [steamId, setSteamId] = useState('')
   const [steamScope, setSteamScope] = useState<'single' | 'full'>('single')
-  const [steamAppId, setSteamAppId] = useState('4115450')
-  const [steamIncludeAch, setSteamIncludeAch] = useState(true)
+  const [steamAppId, setSteamAppId] = useState('')
+  const [steamIncludeAch, setSteamIncludeAch] = useState(false)
   const [steamUseSavedKey, setSteamUseSavedKey] = useState(false)
   const [steamApiKey, setSteamApiKey] = useState('')
   const [steamRememberKey, setSteamRememberKey] = useState(false)
-
-  // PSN 状态
-  const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>('xlsx')
-  const [psnParsedRows, setPsnParsedRows] = useState<Array<{ title: string, playedAt: string, durationSeconds: number, totalSessions?: number }>>()
-  const [psnIgnoredSheets, setPsnIgnoredSheets] = useState<string[]>([])
-  const [psnFileLabel, setPsnFileLabel] = useState('')
-
-  const [psnWrapYear, setPsnWrapYear] = useState('2026')
-  const [psnWrapRev, setPsnWrapRev] = useState('1')
-  const [psnWrapViewed, setPsnWrapViewed] = useState('2026-12-25')
-  const [psnWrapHours, setPsnWrapHours] = useState('')
-  const [psnVerId, setPsnVerId] = useState('harbor-ps5')
-  const [psnTitle, setPsnTitle] = useState('')
-  const [psnEdition, setPsnEdition] = useState<'ps5' | 'ps4' | 'combined' | 'unspecified'>('ps5')
-  const [psnDurationVal, setPsnDurationVal] = useState('')
-  const [psnDurationUnit, setPsnDurationUnit] = useState<'hours' | 'minutes'>('hours')
-  const [psnTrophyId, setPsnTrophyId] = useState('')
-  const [psnTrophyGrade, setPsnTrophyGrade] = useState<'bronze' | 'silver' | 'gold' | 'platinum'>('silver')
-  const [psnTrophyDate, setPsnTrophyDate] = useState('')
-
-  // Xbox 状态
-  const [xboxTitle, setXboxTitle] = useState('')
-  const [xboxScid, setXboxScid] = useState('')
-  const [xboxDevice, setXboxDevice] = useState('Xbox Series X')
-  const [xboxMinutes, setXboxMinutes] = useState('')
-  const [xboxSessionDate, setXboxSessionDate] = useState('')
-  const [xboxSessionMins, setXboxSessionMins] = useState('')
-  const [xboxAchId, setXboxAchId] = useState('')
-  const [xboxAchTime, setXboxAchTime] = useState('')
-
-  // Nintendo 状态
-  const [nswTitle, setNswTitle] = useState('')
-  const [nswTitleId, setNswTitleId] = useState('')
-  const [nswDevice, setNswDevice] = useState<'Switch' | 'Switch 2'>('Switch 2')
-  const [nswMinutes, setNswMinutes] = useState('')
-  const [nswApproxText, setNswApproxText] = useState('')
-  const [nswDates, setNswDates] = useState('')
-  const [nswDailyDate, setNswDailyDate] = useState('')
-  const [nswDailyMins, setNswDailyMins] = useState('')
-  const [batchText, setBatchText] = useState('')
 
   useLayoutEffect(() => {
     let alive = true
@@ -123,21 +78,60 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     return () => { active = false }
   }, [client, tab, steamMode, keySaved, steamApiKey])
 
-  function switchTab(next: PlatformKind) {
-    if (busy) return
-    setTab(next)
-    setBatchText('')
+  function field(name: keyof typeof draft) {
+    return {
+      name, value: draft[name], disabled: busy, autoComplete: 'off' as const,
+      onInput: (e: Event) => {
+        if (busyRef.current) return
+        const value = (e.currentTarget as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value
+        setDraft(current => editImport(current, name, value))
+        setError('')
+      }
+    }
+  }
+
+  function resetInput() {
+    setDraft(blankImport)
+    setPsnSheet(undefined)
+    setPreview(undefined)
     setError('')
     setNotice('')
   }
 
-  async function runPreview(payload: PlatformPreviewPayload) {
+  function leaveSteamApi() {
+    setSteamMode('replay')
+    setSteamApiKey('')
+    setSteamId('')
+    setSteamScope('single')
+    setSteamAppId('')
+    setSteamIncludeAch(false)
+    setSteamRememberKey(false)
+  }
+
+  function switchTab(next: PlatformKind) {
+    if (busyRef.current || tab === next) return
+    resetInput()
+    if (steamMode === 'api') leaveSteamApi()
+    setTab(next)
+  }
+
+  function switchMode(next: typeof steamMode | typeof psnMode) {
+    if (busyRef.current || steamMode === next || psnMode === next) return
+    resetInput()
+    if (next === 'api') setSteamMode(next)
+    else if (next === 'replay') leaveSteamApi()
+    else setPsnMode(next)
+  }
+
+  // 文件解析和宿主预览共用同一把锁，切页或第二份输入不能越过尚未完成的预览。
+  async function runPreview(read: () => PlatformPreviewPayload | Promise<PlatformPreviewPayload>) {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try {
+      const payload = await read()
       const res = await client.preview(payload)
       if (payload.kind === 'steamOfficialLive' && payload.rememberKey) {
         setKeySaved(true)
@@ -146,6 +140,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
       }
       setPreview(res)
     } catch (err) {
+      setPsnSheet(undefined)
       setError(platformErrorMessage(err))
     } finally {
       busyRef.current = false
@@ -167,6 +162,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
       const label = `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
       applied(res, label)
     } catch (err) {
+      setPreview(undefined)
       setError(platformErrorMessage(err))
       busyRef.current = false
       setBusy(false)
@@ -174,7 +170,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
   }
 
   async function manageSteamKey(action: 'save' | 'clear') {
-    if (!client.steamKey || busy) return
+    if (!client.steamKey || busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
@@ -194,98 +191,35 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     } catch (err) {
       setError(platformErrorMessage(err))
     } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleFileSelect(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    if (!file || busyRef.current) return
-    setError('')
-    setNotice('')
-    busyRef.current = true
-    setBusy(true)
-    let nextPayload: PlatformPreviewPayload | undefined
-    try {
-      const lower = file.name.toLowerCase()
-      if (tab === 'psn' && lower.endsWith('.xlsx')) {
-        const buf = await file.arrayBuffer()
-        const parsed = await parseGameplayOnlineXlsx(buf)
-        setPsnParsedRows(parsed.rows)
-        setPsnIgnoredSheets(parsed.ignoredSheets)
-        setPsnFileLabel(`已解析 ${parsed.rows.length} 条 Gameplay Online 会话` +
-          (parsed.ignoredSheets.length ? `（已跳过：${parsed.ignoredSheets.join('、')}）` : ''))
-        nextPayload = {
-          kind: 'psnGameplay',
-          rows: parsed.rows,
-          ignoredSheets: parsed.ignoredSheets
-        }
-      } else {
-        const text = await file.text()
-        const subMode = tab === 'psn' ? psnMode : tab === 'steam' ? steamMode : 'default'
-        nextPayload = parseOfflineTextPayload(tab, subMode, file.name, text)
-      }
-    } catch (err) {
-      setError(platformErrorMessage(err))
-    } finally {
-      input.value = ''
       busyRef.current = false
       setBusy(false)
     }
-    if (nextPayload) {
-      await runPreview(nextPayload)
-    }
   }
 
-  function submitSteamReplay() {
-    const year = Number.parseInt(replayYear.trim(), 10)
-    if (!Number.isSafeInteger(year) || year < 2022 || year > 2030) {
-      setError('Steam Replay 年份须在 2022 到 2030 之间。')
-      return
-    }
-    const monthlyShares: Array<{ month: string, fraction: number }> = []
-    for (const line of replaySharesText.split(/\r?\n/)) {
-      const clean = line.trim()
-      if (!clean) continue
-      const share = replayShareLine(clean)
-      if (!share) {
-        setError('请按月份填写 0% 到 100% 的占比，例如 2026-08: 60%。')
-        return
+  function handleFileSelect(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file || busyRef.current) return
+    input.value = ''
+    // 取消选择不动草稿。真正换文件时先作废旧工作表，即使新文件解析失败也不能复用。
+    resetInput()
+    void runPreview(async () => {
+      if (tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')) {
+        const sheet = await parseGameplayOnlineXlsx(await file.arrayBuffer())
+        setPsnSheet(sheet)
+        return { kind: 'psnGameplay', ...sheet }
       }
-      monthlyShares.push(share)
-    }
-    const games: NonNullable<Extract<PlatformPreviewPayload, { kind: 'steamReplay' }>['games']> = []
-    if (replayTitle.trim() || replayAppId.trim()) {
-      const appId = Number.parseInt(replayAppId.trim(), 10)
-      if (!Number.isSafeInteger(appId) || appId <= 0 || !replayTitle.trim()) {
-        setError('填写 Replay 代表作品时需同时提供正整数 AppID 与游戏名。')
-        return
-      }
-      const dates = replayDates.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean)
-      if (!dates.length) {
-        setError('请至少填写一个该作品在当年的游玩日期（如 2026-08-12）。')
-        return
-      }
-      const byMonth = new Map<string, string[]>()
-      for (const d of dates) {
-        const mk = d.slice(0, 7)
-        byMonth.set(mk, [...(byMonth.get(mk) ?? []), d])
-      }
-      games.push({
-        appId,
-        title: replayTitle.trim(),
-        months: [...byMonth.entries()].map(([month, activeDates]) => ({ month, activeDates }))
-      })
-    }
-    void runPreview({
-      kind: 'steamReplay',
-      year,
-      decemberPartial: replayDecPartial,
-      ...(replayDecPartial && replayCutoff.trim() ? { cutoffDate: replayCutoff.trim() } : {}),
-      monthlyShares,
-      ...(games.length ? { games } : {})
+      const mode = tab === 'psn' ? psnMode : tab === 'steam' ? steamMode : 'default'
+      return filePayload(tab, mode, file.name, await file.text())
     })
+  }
+
+  function submitManual() {
+    void runPreview(() => manualPayload(tab, draft))
+  }
+
+  function submitBatchPaste() {
+    if (tab !== 'steam') void runPreview(() => batchPayload(tab, draft.batchPasteText, draft.psnWrapViewed))
   }
 
   function submitSteamLive() {
@@ -295,8 +229,8 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     }
     let scope: Extract<PlatformPreviewPayload, { kind: 'steamOfficialLive' }>['scope']
     if (steamScope === 'single') {
-      const appId = Number.parseInt(steamAppId.trim(), 10)
-      if (!Number.isSafeInteger(appId) || appId <= 0) {
+      const appId = positiveId(steamAppId)
+      if (!appId) {
         setError('单作验证需提供有效的正整数 AppID。')
         return
       }
@@ -306,118 +240,12 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
     } else {
       scope = { mode: 'fullLibrary', includeAchievements: steamIncludeAch }
     }
-    void runPreview({
+    void runPreview(() => ({
       kind: 'steamOfficialLive',
       steamId: steamId.trim(),
       ...(steamUseSavedKey ? { useSavedKey: true } : { apiKey: steamApiKey.trim(), rememberKey: steamRememberKey }),
       scope
-    })
-  }
-
-  function submitPsnWrapUp() {
-    const annual: NonNullable<Extract<PlatformPreviewPayload, { kind: 'psnWrapUp' }>['annual']> = []
-    if (psnWrapHours.trim()) {
-      annual.push({
-        year: Number.parseInt(psnWrapYear, 10) || 2026,
-        revision: Number.parseInt(psnWrapRev, 10) || 1,
-        viewedOn: psnWrapViewed.trim(),
-        duration: { value: psnWrapHours.trim(), unit: 'hours' }
-      })
-    }
-    const versions: NonNullable<Extract<PlatformPreviewPayload, { kind: 'psnWrapUp' }>['versions']> = []
-    const lifetime: NonNullable<Extract<PlatformPreviewPayload, { kind: 'psnWrapUp' }>['lifetime']> = []
-    const trophies: NonNullable<Extract<PlatformPreviewPayload, { kind: 'psnWrapUp' }>['trophies']> = []
-    if (psnTitle.trim()) {
-      const vid = psnVerId.trim().toLowerCase()
-      versions.push({ id: vid, title: psnTitle.trim(), edition: psnEdition })
-      if (psnDurationVal.trim() !== '') {
-        lifetime.push({
-          version: vid,
-          viewedOn: psnWrapViewed.trim(),
-          duration: { value: psnDurationVal.trim(), unit: psnDurationUnit }
-        })
-      }
-      if (psnTrophyId.trim() && psnTrophyDate.trim()) {
-        const dt = psnTrophyDate.trim()
-        const isInstant = dt.includes('T')
-        trophies.push({
-          version: vid,
-          group: 'base',
-          id: psnTrophyId.trim().toLowerCase(),
-          grade: psnTrophyGrade,
-          ...(isInstant ? { earnedAt: dt } : { earnedOn: dt })
-        })
-      }
-    }
-    void runPreview({ kind: 'psnWrapUp', annual, versions, lifetime, trophies })
-  }
-
-  function submitXbox() {
-    if (!xboxTitle.trim()) {
-      setError('请填写 Xbox 游戏名称，或直接选择本机导出的 JSON / CSV 文件。')
-      return
-    }
-    const sessions = xboxSessionDate.trim()
-      ? [{
-          date: xboxSessionDate.trim(),
-          ...(xboxSessionMins.trim() !== '' ? { minutes: Number.parseInt(xboxSessionMins.trim(), 10) } : {})
-        }]
-      : []
-    const achievements = xboxAchId.trim()
-      ? [{
-          id: xboxAchId.trim(),
-          timeUnlocked: xboxAchTime.trim() ? xboxAchTime.trim() : null
-        }]
-      : []
-    void runPreview({
-      kind: 'xboxStructured',
-      titles: [{
-        title: xboxTitle.trim(),
-        ...(xboxScid.trim() ? { scid: xboxScid.trim() } : {}),
-        ...(xboxDevice.trim() ? { device: xboxDevice.trim() } : {}),
-        ...(xboxMinutes.trim() !== '' ? { minutesPlayed: Number.parseInt(xboxMinutes.trim(), 10) } : {}),
-        ...(sessions.length ? { sessions } : {}),
-        ...(achievements.length ? { achievements } : {})
-      }]
-    })
-  }
-
-  function submitNintendo() {
-    if (!nswTitle.trim()) {
-      setError('请填写 Switch / Switch 2 游戏名称，或选择本机活动 JSON / CSV 文件。')
-      return
-    }
-    const activeDates = nswDates.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean)
-    const daily = nswDailyDate.trim()
-      ? [{
-          date: nswDailyDate.trim(),
-          ...(nswDailyMins.trim() !== '' ? { minutes: Number.parseInt(nswDailyMins.trim(), 10) } : {})
-        }]
-      : []
-    void runPreview({
-      kind: 'nintendoActivity',
-      titles: [{
-        title: nswTitle.trim(),
-        ...(nswTitleId.trim() ? { titleId: nswTitleId.trim() } : {}),
-        device: nswDevice,
-        ...(nswMinutes.trim() !== '' ? { cumulativeMinutes: Number.parseInt(nswMinutes.trim(), 10) } : {}),
-        ...(nswApproxText.trim() ? { displayPlaytimeText: nswApproxText.trim() } : {}),
-        ...(activeDates.length ? { activeDates } : {}),
-        ...(daily.length ? { daily } : {})
-      }]
-    })
-  }
-
-  function submitBatchPaste() {
-    if (tab === 'steam') return
-    try {
-      const payload = parseBatchPlatformText(tab, batchText, {
-        viewedOn: psnWrapViewed.trim() || '2026-12-25'
-      })
-      void runPreview(payload)
-    } catch (err) {
-      setError(platformErrorMessage(err))
-    }
+    }))
   }
 
   return <Dialog title={preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
@@ -488,6 +316,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         {temporary
           ? '隔离预览环境 · 支持在内存演练四平台两阶段核对与入库，刷新后清空。'
           : '所有原始导出与凭据仅留在本机处理，先生成内存预览核对差异与手填重叠，确认后才写入本机个人库。'}
+        选文件、切换平台或方式会清空本页手填内容。取消选文件会保留输入。
       </p>
       <div class="platform-status-row" aria-label="已接入平台概览">
         {ALL_PLATFORMS.map(p => {
@@ -502,47 +331,39 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
       </div>
 
       <div class="precision platform-tabs" role="group" aria-label="选择平台">
-        {ALL_PLATFORMS.map(p => <button type="button" key={p} aria-pressed={tab === p}
+        {ALL_PLATFORMS.map(p => <button type="button" key={p} disabled={busy} aria-pressed={tab === p}
           onClick={() => switchTab(p)}>{platformLabels[p]}</button>)}
       </div>
 
-      {tab === 'steam' && <div class="platform-section">
+      {tab === 'steam' && <div class="platform-section" inert={busy}>
         <div class="precision" role="group" aria-label="Steam 接入方式">
-          <button type="button" aria-pressed={steamMode === 'replay'} onClick={() => { setSteamMode('replay'); setError('') }}>
+          <button type="button" aria-pressed={steamMode === 'replay'} disabled={busy} onClick={() => switchMode('replay')}>
             免 Key 年度回顾（便携通用）
           </button>
-          <button type="button" aria-pressed={steamMode === 'api'} onClick={() => { setSteamMode('api'); setError('') }}>
+          <button type="button" aria-pressed={steamMode === 'api'} disabled={busy} onClick={() => switchMode('api')}>
             官方 Web API 直连（个人版）
           </button>
         </div>
         {steamMode === 'replay' ? <>
-          <p class="subtle">本机导入 Steam Replay 网页或 JSON，也可按官方回顾录入月度占比。只有切到个人版直连时才会检查已存的 Windows 凭据。</p>
+          <p class="subtle">可选本机 Steam Replay 网页或 JSON，也可手填。请核对年份和截止日，早于 12 月 31 日按部分覆盖处理。只有切到个人版直连时才会检查已存的 Windows 凭据。</p>
           <div class="fields">
             <label class="wide">从本机选择 Steam Replay 离线网页或 JSON（`.html` / `.json`，不上传路径）
-              <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={e => void handleFileSelect(e)} />
+              <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={handleFileSelect} />
             </label>
-            <label>回顾年份<input name="replayYear" value={replayYear} onInput={e => setReplayYear(e.currentTarget.value)} inputMode="numeric" /></label>
-            <label>12 月统计截止日<input name="replayCutoff" type="date" value={replayCutoff} disabled={!replayDecPartial}
-              onInput={e => setReplayCutoff(e.currentTarget.value)} /></label>
-            <div class="time-option">
-              <label><input type="checkbox" checked={replayDecPartial}
-                onChange={e => setReplayDecPartial(e.currentTarget.checked)} />12 月为年中截断（partial）</label>
-            </div>
+            <label>回顾年份（改年会清空本页手填）<input {...field('replayYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
+            <label>回顾实际统计截止日（含当日）<input {...field('replayCutoff')} type="date" /></label>
             <label class="wide">月度时间占比（每行如 2026-08: 1%，不带百分号的 1 代表 100%）
-              <textarea name="replayShares" rows={3} value={replaySharesText}
-                onInput={e => setReplaySharesText(e.currentTarget.value)} placeholder="2026-08: 60&#10;2026-12: 40" />
+              <textarea {...field('replayShares')} rows={3} placeholder={'2026-08: 60%\n2026-12: 40%'} />
             </label>
-            <label>代表作品 AppID（选填）<input name="replayAppId" value={replayAppId}
-              onInput={e => setReplayAppId(e.currentTarget.value)} placeholder="如 4115450" /></label>
-            <label>代表作品名称（选填）<input name="replayTitle" value={replayTitle}
-              onInput={e => setReplayTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
+            <label>代表作品 AppID（选填）<input {...field('replayAppId')} placeholder="如 4115450" /></label>
+            <label>代表作品名称（选填）<input {...field('replayTitle')} placeholder="输入作品名" /></label>
             <label class="wide">已确认游玩日期（选填，逗号分隔 YYYY-MM-DD）
-              <input name="replayDates" value={replayDates} onInput={e => setReplayDates(e.currentTarget.value)} placeholder="2026-08-12, 2026-08-15" />
+              <input {...field('replayDates')} placeholder="2026-08-12, 2026-08-15" />
             </label>
           </div>
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-            <button type="button" class="action" onClick={submitSteamReplay} disabled={busy}>生成内存预览</button>
+            <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
           </div>
         </> : <>
           <p class="subtle">仅走 Valve 官方接口与 `x-webapi-key` 请求头。建议先用单个自有 AppID 做只读最小验证；无时刻成就仅归入生涯，不造幽灵月。</p>
@@ -550,13 +371,17 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
             <label>64 位 SteamID<input name="steamId" value={steamId} onInput={e => setSteamId(e.currentTarget.value)}
               placeholder="76561198..." data-start /></label>
             <label>同步范围
-              <select name="steamScope" value={steamScope} onChange={e => setSteamScope(e.currentTarget.value as 'single' | 'full')}>
+              <select name="steamScope" value={steamScope} onChange={e => {
+                setSteamScope(e.currentTarget.value as 'single' | 'full')
+                setSteamAppId('')
+                setSteamIncludeAch(false)
+              }}>
                 <option value="single">单作最小核验（指定 AppID）</option>
                 <option value="full">全库可见作品同步</option>
               </select>
             </label>
             {steamScope === 'single' && <label>目标作品 AppID
-              <input name="steamAppId" value={steamAppId} onInput={e => setSteamAppId(e.currentTarget.value)} inputMode="numeric" />
+              <input name="steamAppId" placeholder="如 4115450" value={steamAppId} onInput={e => setSteamAppId(e.currentTarget.value)} inputMode="numeric" />
             </label>}
             <div class="time-option">
               <label><input type="checkbox" checked={steamIncludeAch}
@@ -588,12 +413,12 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         </>}
       </div>}
 
-      {tab === 'psn' && <div class="platform-section">
+      {tab === 'psn' && <div class="platform-section" inert={busy}>
         <div class="precision" role="group" aria-label="PSN 接入方式">
-          <button type="button" aria-pressed={psnMode === 'xlsx'} onClick={() => { setPsnMode('xlsx'); setError('') }}>
+          <button type="button" aria-pressed={psnMode === 'xlsx'} disabled={busy} onClick={() => switchMode('xlsx')}>
             官方个人导出 Excel（Gameplay Online）
           </button>
-          <button type="button" aria-pressed={psnMode === 'wrapup'} onClick={() => { setPsnMode('wrapup'); setError('') }}>
+          <button type="button" aria-pressed={psnMode === 'wrapup'} disabled={busy} onClick={() => switchMode('wrapup')}>
             2026 年度回顾与分版奖杯
           </button>
         </div>
@@ -604,49 +429,52 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
           <div class="fields">
             <label class="wide">选择 PSN 官方导出文件（`.xlsx` / `.csv` / `.json`）
               <input name="psnXlsxFile" type="file" accept=".xlsx,.csv,.json" disabled={busy}
-                onChange={e => void handleFileSelect(e)} />
+                onChange={handleFileSelect} />
             </label>
           </div>
-          {psnFileLabel && <p class="subtle">{psnFileLabel}</p>}
+          {psnSheet && <p class="subtle">已解析 {psnSheet.rows.length} 条 Gameplay Online 会话
+            {psnSheet.ignoredSheets.length > 0 && '（已跳过：' + psnSheet.ignoredSheets.join('、') + '）'}
+          </p>}
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-            {psnParsedRows && <button type="button" class="action" disabled={busy}
-              onClick={() => void runPreview({ kind: 'psnGameplay', rows: psnParsedRows, ignoredSheets: psnIgnoredSheets })}>
+            {psnSheet && <button type="button" class="action" disabled={busy}
+              onClick={() => void runPreview(() => ({ kind: 'psnGameplay', ...psnSheet }))}>
               重新预览已选工作表
             </button>}
           </div>
         </> : <>
-          <p class="subtle">建议在 2027-01-08 活动下线前留存 2026 年度回顾。PS4 与 PS5 同名分版将独立保存，不会混加累计时长。</p>
+          <p class="subtle">建议在 2027-01-08 活动下线前留存 2026 年度回顾。年度卡需填写年份、修订号、查看日和总小时。可单独录入作品和奖杯，同名作品按主机版本分开。</p>
           <div class="fields">
             <label class="wide">或从本机导入 PSN Wrap-Up 文件（`.json` / `.txt`，选填）
-              <input name="psnWrapFile" type="file" accept=".json,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
+              <input name="psnWrapFile" type="file" accept=".json,.txt" disabled={busy} onChange={handleFileSelect} />
             </label>
-            <label>年度回顾年份<input name="psnWrapYear" value={psnWrapYear} onInput={e => setPsnWrapYear(e.currentTarget.value)} /></label>
-            <label>年度卡修订号<input name="psnWrapRev" value={psnWrapRev} onInput={e => setPsnWrapRev(e.currentTarget.value)} /></label>
-            <label>官方页面查看日<input name="psnWrapViewed" type="date" value={psnWrapViewed} onInput={e => setPsnWrapViewed(e.currentTarget.value)} /></label>
-            <label>年度展示总小时（选填）<input name="psnWrapHours" value={psnWrapHours} onInput={e => setPsnWrapHours(e.currentTarget.value)} placeholder="如 71" /></label>
-            <label>作品本机版本代号<input name="psnVerId" value={psnVerId} onInput={e => setPsnVerId(e.currentTarget.value)} placeholder="如 harbor-ps5" /></label>
-            <label>作品名称<input name="psnTitle" value={psnTitle} onInput={e => setPsnTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
+            <label>年度回顾年份（改年清空本页手填）<input {...field('psnWrapYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
+            <label>年度卡修订号<input {...field('psnWrapRev')} inputMode="numeric" placeholder="如 1" /></label>
+            <label>官方页面查看日<input {...field('psnWrapViewed')} type="date" /></label>
+            <label>年度展示总小时（选填）<input {...field('psnWrapHours')} placeholder="如 71" /></label>
+            <label>作品本机版本代号<input {...field('psnVerId')} placeholder="如 harbor-ps5" /></label>
+            <label>作品名称<input {...field('psnTitle')} placeholder="输入作品名" /></label>
             <label>主机版本
-              <select name="psnEdition" value={psnEdition} onChange={e => setPsnEdition(e.currentTarget.value as typeof psnEdition)}>
+              <select {...field('psnEdition')}>
+                <option value="unspecified">未注明版本</option>
                 <option value="ps5">PS5 版</option>
                 <option value="ps4">PS4 版</option>
                 <option value="combined">官方合并统计</option>
-                <option value="unspecified">未注明版本</option>
               </select>
             </label>
             <label>单作展示累计时长（选填）
-              <input name="psnDurationVal" value={psnDurationVal} onInput={e => setPsnDurationVal(e.currentTarget.value)} placeholder="如 39.0 或 0" />
+              <input {...field('psnDurationVal')} placeholder="如 39.0 或 0" />
             </label>
             <label>时长单位
-              <select name="psnDurationUnit" value={psnDurationUnit} onChange={e => setPsnDurationUnit(e.currentTarget.value as 'hours' | 'minutes')}>
+              <select {...field('psnDurationUnit')}>
                 <option value="hours">小时</option>
                 <option value="minutes">分钟</option>
               </select>
             </label>
-            <label>已获奖杯代号（选填）<input name="psnTrophyId" value={psnTrophyId} onInput={e => setPsnTrophyId(e.currentTarget.value)} placeholder="如 tr-clear" /></label>
+            <label>已获本体奖杯代号（选填）<input {...field('psnTrophyId')} placeholder="如 tr-clear" /></label>
             <label>奖杯等级
-              <select name="psnTrophyGrade" value={psnTrophyGrade} onChange={e => setPsnTrophyGrade(e.currentTarget.value as typeof psnTrophyGrade)}>
+              <select {...field('psnTrophyGrade')}>
+                <option value="">请选择等级</option>
                 <option value="bronze">铜杯</option>
                 <option value="silver">银杯</option>
                 <option value="gold">金杯</option>
@@ -654,50 +482,48 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
               </select>
             </label>
             <label class="wide">奖杯获得日期或带偏移时刻（选填，YYYY-MM-DD 或 RFC3339）
-              <input name="psnTrophyDate" value={psnTrophyDate} onInput={e => setPsnTrophyDate(e.currentTarget.value)} placeholder="2026-08-04 或 2026-09-01T01:15:00+10:00" />
+              <input {...field('psnTrophyDate')} placeholder="2026-08-04 或 2026-09-01T01:15:00+10:00" />
             </label>
           </div>
           <details class="batch-paste-box">
             <summary>多行卡片批量粘贴（一次录入多款 PSN 作品）</summary>
             <div class="batch-paste-body">
-              <label class="wide">批量作品行（每行 `作品名 | ps5/ps4/combined | 时长如 38h 或 90m`）
-                <textarea name="batchPasteText" rows={3} value={batchText}
-                  onInput={e => setBatchText(e.currentTarget.value)}
-                  placeholder={'Glass Harbor | ps5 | 38h\nTidal Bell | ps4 | 135m'} />
+              <label class="wide">每行按「作品名 | 版本 | 时长 | 查看日」填写。粘贴可共用上方查看日，文件须逐行注明。
+                <textarea {...field('batchPasteText')} rows={3}
+                  placeholder={'Glass Harbor | ps5 | 38h | 2026-12-20\nTidal Bell | ps4 | 0m | 2026-12-20'} />
               </label>
               <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
             </div>
           </details>
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-            <button type="button" class="action" onClick={submitPsnWrapUp} disabled={busy}>生成内存预览</button>
+            <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
           </div>
         </>}
       </div>}
 
-      {tab === 'xbox' && <div class="platform-section">
+      {tab === 'xbox' && <div class="platform-section" inert={busy}>
         <p class="subtle">
           微软 GDK / `XR-048` 不向个人自建应用开放跨发行商在线拉取；此处支持本机合规导出（JSON / CSV）或结构化录入。自动按 `SCID` 合并 Play Anywhere 跨端记录，拦截 `0001-01-01` / `1970-01-01` 哨兵值并剔除已撤销成就；Xbox 360 无时刻离线成就仅计入生涯。
         </p>
         <div class="fields">
           <label class="wide">从本机选择 Xbox 导出文件（`.json` / `.csv` / `.txt`，选填）
-            <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
+            <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
           </label>
-          <label>游戏名称<input name="xboxTitle" value={xboxTitle} onInput={e => setXboxTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
-          <label>Play Anywhere SCID（选填）<input name="xboxScid" value={xboxScid} onInput={e => setXboxScid(e.currentTarget.value)} placeholder="同 SCID 自动防双计" /></label>
-          <label>设备名称<input name="xboxDevice" value={xboxDevice} onInput={e => setXboxDevice(e.currentTarget.value)} /></label>
-          <label>累计游玩分钟（选填）<input name="xboxMinutes" value={xboxMinutes} onInput={e => setXboxMinutes(e.currentTarget.value)} inputMode="numeric" placeholder="如 960" /></label>
-          <label>已知会话日期（选填）<input name="xboxSessionDate" type="date" value={xboxSessionDate} onInput={e => setXboxSessionDate(e.currentTarget.value)} /></label>
-          <label>当日会话分钟（选填）<input name="xboxSessionMins" value={xboxSessionMins} onInput={e => setXboxSessionMins(e.currentTarget.value)} inputMode="numeric" /></label>
-          <label>已解锁成就代号（选填）<input name="xboxAchId" value={xboxAchId} onInput={e => setXboxAchId(e.currentTarget.value)} placeholder="如 ach-01" /></label>
-          <label>解锁时刻（360 离线无时刻留空）<input name="xboxAchTime" value={xboxAchTime} onInput={e => setXboxAchTime(e.currentTarget.value)} placeholder="2026-08-21T10:00:00Z" /></label>
+          <label>游戏名称<input {...field('xboxTitle')} placeholder="输入作品名" /></label>
+          <label>Play Anywhere SCID（选填）<input {...field('xboxScid')} placeholder="同 SCID 自动防双计" /></label>
+          <label>设备名称（选填）<input {...field('xboxDevice')} placeholder="如 Xbox Series X" /></label>
+          <label>累计游玩分钟（选填）<input {...field('xboxMinutes')} inputMode="numeric" placeholder="如 960" /></label>
+          <label>已知会话日期（选填）<input {...field('xboxSessionDate')} type="date" /></label>
+          <label>当日会话分钟（选填）<input {...field('xboxSessionMins')} inputMode="numeric" /></label>
+          <label>已解锁成就代号（选填）<input {...field('xboxAchId')} placeholder="如 ach-01" /></label>
+          <label>解锁时刻（360 离线无时刻留空）<input {...field('xboxAchTime')} placeholder="2026-08-21T10:00:00Z" /></label>
         </div>
         <details class="batch-paste-box">
           <summary>多行卡片批量粘贴（一次录入多款 Xbox 作品）</summary>
           <div class="batch-paste-body">
             <label class="wide">批量作品行（每行 `作品名 | 设备 | 时长 | 选填 SCID | 选填会话如 2026-08-10=45m`）
-              <textarea name="batchPasteText" rows={3} value={batchText}
-                onInput={e => setBatchText(e.currentTarget.value)}
+              <textarea {...field('batchPasteText')} rows={3}
                 placeholder={'Velvet Lantern | Xbox Series X | 240m | | 2026-08-10=45m'} />
             </label>
             <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
@@ -705,42 +531,42 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         </details>
         <div class="actions">
           <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-          <button type="button" class="action" onClick={submitXbox} disabled={busy}>生成内存预览</button>
+          <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
         </div>
       </div>}
 
-      {tab === 'nintendo' && <div class="platform-section">
+      {tab === 'nintendo' && <div class="platform-section" inert={busy}>
         <p class="subtle">
           支持 Switch 与 Switch 2 游玩活动导入。同账号跨两代主机自动消重；若官方页面显示「至少 50 小时」「少于 1 小时」等约数门槛，只保留活跃日期足迹，绝不虚构精确秒数；全程无成就字段。
         </p>
         <div class="fields">
           <label class="wide">从本机选择 Nintendo 活动文件（`.json` / `.csv` / `.txt`，选填）
-            <input name="nintendoFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={e => void handleFileSelect(e)} />
+            <input name="nintendoFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
           </label>
-          <label>游戏名称<input name="nswTitle" value={nswTitle} onInput={e => setNswTitle(e.currentTarget.value)} placeholder="输入作品名" /></label>
-          <label>TitleID（选填，用于双机消重）<input name="nswTitleId" value={nswTitleId} onInput={e => setNswTitleId(e.currentTarget.value)} placeholder="如 0100999000001000" /></label>
+          <label>游戏名称<input {...field('nswTitle')} placeholder="输入作品名" /></label>
+          <label>TitleID（选填，用于双机消重）<input {...field('nswTitleId')} placeholder="如 0100999000001000" /></label>
           <label>游玩设备
-            <select name="nswDevice" value={nswDevice} onChange={e => setNswDevice(e.currentTarget.value as 'Switch' | 'Switch 2')}>
+            <select {...field('nswDevice')}>
+              <option value="">请选择设备</option>
               <option value="Switch 2">Switch 2</option>
               <option value="Switch">Switch</option>
             </select>
           </label>
-          <label>精确累计分钟（仅精确可见时填）<input name="nswMinutes" value={nswMinutes} onInput={e => setNswMinutes(e.currentTarget.value)} inputMode="numeric" placeholder="若仅显示“至少”请留空" /></label>
+          <label>精确累计分钟（仅精确可见时填）<input {...field('nswMinutes')} inputMode="numeric" placeholder="若仅显示“至少”请留空" /></label>
           <label class="wide">官方约数/门槛提示（选填，如「至少 50 小时」，不会折算为秒数）
-            <input name="nswApproxText" value={nswApproxText} onInput={e => setNswApproxText(e.currentTarget.value)} placeholder="如 至少 50 小时" />
+            <input {...field('nswApproxText')} placeholder="如 至少 50 小时" />
           </label>
           <label class="wide">活跃打卡日期（逗号分隔 YYYY-MM-DD）
-            <input name="nswDates" value={nswDates} onInput={e => setNswDates(e.currentTarget.value)} placeholder="2026-09-03, 2026-09-05" />
+            <input {...field('nswDates')} placeholder="2026-09-03, 2026-09-05" />
           </label>
-          <label>单日精确记录日期（选填）<input name="nswDailyDate" type="date" value={nswDailyDate} onInput={e => setNswDailyDate(e.currentTarget.value)} /></label>
-          <label>该日游玩分钟（选填）<input name="nswDailyMins" value={nswDailyMins} onInput={e => setNswDailyMins(e.currentTarget.value)} inputMode="numeric" placeholder="如 45" /></label>
+          <label>单日精确记录日期（选填）<input {...field('nswDailyDate')} type="date" /></label>
+          <label>该日游玩分钟（选填）<input {...field('nswDailyMins')} inputMode="numeric" placeholder="如 45" /></label>
         </div>
         <details class="batch-paste-box">
           <summary>多行卡片批量粘贴（一次录入多款 Switch 作品）</summary>
           <div class="batch-paste-body">
             <label class="wide">批量作品行（每行 `作品名 | Switch 或 Switch 2 | 活跃日 | 选填约数或精确分钟`）
-              <textarea name="batchPasteText" rows={3} value={batchText}
-                onInput={e => setBatchText(e.currentTarget.value)}
+              <textarea {...field('batchPasteText')} rows={3}
                 placeholder={'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时'} />
             </label>
             <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
@@ -748,7 +574,7 @@ export function PlatformHub({ client, manualVersion, temporary, close, applied }
         </details>
         <div class="actions">
           <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
-          <button type="button" class="action" onClick={submitNintendo} disabled={busy}>生成内存预览</button>
+          <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
         </div>
       </div>}
 
