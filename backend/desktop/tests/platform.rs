@@ -237,6 +237,76 @@ fn failed_live_save_blocks_apply_until_a_successful_new_preview() {
 }
 
 #[test]
+fn failed_publication_discards_the_preview_and_reloads_the_committed_revision() {
+    let root = tempdir().unwrap();
+    let (mut host, _app, main, _transport) = setup_with_mock_steam();
+    host.configure_manual(root.path(), "local").unwrap();
+    let preview = |minutes| {
+        invoke(
+            &main,
+            "platform_preview",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "kind": "xboxStructured",
+                "titles": [{ "scid": "scid-1", "title": "Driftwood Signal", "minutesPlayed": minutes }]
+            })),
+        )
+    };
+    let apply = |ticket: &Value, version: &Value| {
+        invoke(
+            &main,
+            "platform_apply",
+            LOCAL,
+            InvokeBody::Json(json!({
+                "previewToken": ticket["previewToken"], "expectedManualVersion": version
+            })),
+        )
+    };
+    let initial = read(&main, "manual_list");
+    let first = apply(&preview(60).unwrap(), &initial["version"]).unwrap();
+    let version = &first["list"]["version"];
+    let ticket = preview(90).unwrap();
+    // 版本冲突发生在写入前，仍能使用原来的票据和正确版本。
+    assert_eq!(apply(&ticket, &initial["version"]).unwrap_err()["code"], "versionConflict");
+    assert_eq!(read(&main, "platform_status")["hasStagedPreview"], true);
+    assert_eq!(read(&main, "read_library")["status"]["state"], "ready");
+
+    // 旧版 JSON 已匹配。只阻塞第二次 SQLite 提交后的 JSON 替换。
+    let blocked = root.path().join("profiles/p-local/.library_snapshot.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    assert_eq!(apply(&ticket, version), Err(json!({"code": "unavailable"})));
+    let report = read(&main, "read_library");
+    assert_eq!(report["status"]["state"], "unavailable");
+    assert!(report["snapshot"].is_null());
+    assert_eq!(read(&main, "platform_status")["hasStagedPreview"], false);
+    assert_eq!(apply(&ticket, version).unwrap_err()["code"], "stalePreview");
+
+    // 阻塞未解除时不能把旧确认版当成当前基线，也不能让下一次重试卡在旧句柄。
+    assert_eq!(
+        invoke(&main, "manual_list", LOCAL, InvokeBody::Json(json!({}))),
+        Err(json!({"code": "unavailable"}))
+    );
+    assert_eq!(preview(120), Err(json!({"code": "unavailable"})));
+    assert!(read(&main, "read_library")["snapshot"].is_null());
+    {
+        let profile = godyssey_core::store::ProfileStore::open(root.path(), "local").unwrap();
+        let revisions = profile.revisions().unwrap();
+        assert_eq!((revisions.committed, revisions.published), (2, 1));
+    }
+    std::fs::remove_dir(blocked).unwrap();
+    let refreshed = read(&main, "manual_list");
+    assert_ne!(refreshed["version"], *version);
+    let report = read(&main, "read_library");
+    assert_eq!(report["status"]["state"], "ready");
+    assert_eq!(report["snapshot"]["sources"][0]["games"][0]["lifetimeSeconds"], 5400);
+    assert_eq!(apply(&ticket, &refreshed["version"]).unwrap_err()["code"], "stalePreview");
+    host.unbind();
+    let profile = godyssey_core::store::ProfileStore::open(root.path(), "local").unwrap();
+    let revisions = profile.revisions().unwrap();
+    assert_eq!((revisions.committed, revisions.published), (2, 2));
+}
+
+#[test]
 fn platform_commands_enforce_main_window_bundled_origin_and_forbid_path_or_secret_fields() {
     let root = tempdir().unwrap();
     let target = root.path().join("isolated");

@@ -132,23 +132,35 @@ impl Service {
 }
 
 impl Target {
+    fn open(&self, cache: &Cache) -> Result<Opened, ManualError> {
+        let unavailable = matches!(
+            cache.current().map_err(permission)?.status.state, LibraryState::Unavailable
+        );
+        let (store, mut profile) = if self.bound {
+            if unavailable {
+                return Err(ManualError::Unavailable);
+            }
+            (ManualStore::open(&self.root, &self.alias)?, None)
+        } else {
+            ManualStore::open_local(&self.root, &self.alias)?
+        };
+        if let Some(profile) = profile.as_mut() {
+            let library = Library::load(profile)?;
+            // 提交后补发仍受阻时，不能把旧确认版固定在句柄中。保留下一次重新打开的机会。
+            if unavailable && matches!(library.status.state, LibraryState::Stale) {
+                return Err(ManualError::Unavailable);
+            }
+            cache.replace(library);
+        } else if unavailable {
+            return Err(ManualError::Unavailable);
+        }
+        Ok(Opened { store, profile, staged: None })
+    }
+
     fn entries(&self, cache: &Cache, request: Option<ManualRequest>) -> Result<ManualList, ManualError> {
         let mut handle = self.opened.lock().map_err(|_| ManualError::Unavailable)?;
         if handle.is_none() {
-            if self.bound && matches!(
-                cache.current().map_err(permission)?.status.state, LibraryState::Unavailable
-            ) {
-                return Err(ManualError::Unavailable);
-            }
-            let (store, mut profile) = if self.bound {
-                (ManualStore::open(&self.root, &self.alias)?, None)
-            } else {
-                ManualStore::open_local(&self.root, &self.alias)?
-            };
-            if let Some(profile) = profile.as_mut() {
-                cache.replace(Library::load(profile)?);
-            }
-            *handle = Some(Opened { store, profile, staged: None });
+            *handle = Some(self.open(cache)?);
         }
         // reload 只能在事务之外切换确认版。不可用的档案不能当成没有平台历史。
         let library = cache.library.read().map_err(|_| ManualError::Unavailable)?;
@@ -165,48 +177,16 @@ impl Target {
         }
     }
 
-    fn ensure_platform_opened<'a>(
-        &self,
-        handle: &'a mut Option<Opened>,
-        cache: &Cache,
-    ) -> Result<&'a mut Opened, PlatformError> {
-        if handle.is_none() {
-            if self.bound
-                && matches!(
-                    cache.current().map_err(|_| PlatformError::Unavailable)?.status.state,
-                    LibraryState::Unavailable
-                )
-            {
-                return Err(PlatformError::Unavailable);
-            }
-            let (store, mut profile) = if self.bound {
-                (
-                    ManualStore::open(&self.root, &self.alias).map_err(|_| PlatformError::Unavailable)?,
-                    None,
-                )
-            } else {
-                ManualStore::open_local(&self.root, &self.alias)
-                    .map_err(|_| PlatformError::Unavailable)?
-            };
-            if let Some(profile) = profile.as_mut() {
-                cache.replace(Library::load(profile)?);
-            }
-            *handle = Some(Opened {
-                store,
-                profile,
-                staged: None,
-            });
-        }
-        handle.as_mut().ok_or(PlatformError::Unavailable)
-    }
-
     fn preview_platform(
         &self,
         cache: &Cache,
         input: &PlatformInput,
     ) -> Result<PlatformPreview, PlatformError> {
         let mut handle = self.opened.lock().map_err(|_| PlatformError::Unavailable)?;
-        let opened = self.ensure_platform_opened(&mut handle, cache)?;
+        if handle.is_none() {
+            *handle = Some(self.open(cache).map_err(|_| PlatformError::Unavailable)?);
+        }
+        let opened = handle.as_mut().ok_or(PlatformError::Unavailable)?;
         let library = cache
             .library
             .read()
@@ -274,23 +254,42 @@ impl Target {
             }
         }
         let profile = opened.profile.as_mut().ok_or(PlatformError::Unavailable)?;
-        let _ = commit_staged(
+        let committed = match commit_staged(
             profile,
             Some(&mut opened.store),
             &staged,
             preview_token,
             Some(expected_manual_version),
             utc_now(),
-        )?;
+        ) {
+            // 已知的写前冲突仍由调用方核对，不撤下当前确认版。
+            Err(error @ (
+                PlatformError::VersionConflict
+                | PlatformError::StalePreview
+                | PlatformError::ConflictingHistory
+            )) => return Err(error),
+            result => result,
+        };
         opened.staged = None;
-        let next_library = Library::load(profile)?;
-        let list = opened
-            .store
-            .list(next_library.snapshot.as_ref())
-            .map_err(|_| PlatformError::Unavailable)?;
-        let sources = connected_sources(next_library.snapshot.as_ref());
-        cache.replace(next_library);
-        Ok(PlatformApplyResponse { list, sources })
+        let response = committed.and_then(|_| {
+            let next_library = Library::load(profile)?;
+            if matches!(next_library.status.state, LibraryState::Stale | LibraryState::Recovery) {
+                return Err(PlatformError::Unavailable);
+            }
+            let list = opened
+                .store
+                .list(next_library.snapshot.as_ref())
+                .map_err(|_| PlatformError::Unavailable)?;
+            let sources = connected_sources(next_library.snapshot.as_ref());
+            cache.replace(next_library);
+            Ok(PlatformApplyResponse { list, sources })
+        });
+        if response.is_err() {
+            // SQLite 可能已经提交。撤下旧快照与连接，由下次 manual_list 从磁盘核对。
+            cache.replace(Library::without_profile(LibraryState::Unavailable));
+            *handle = None;
+        }
+        response
     }
 
     fn backup(&self, cache: &Cache, action: BackupAction) -> Result<ArchiveStatus, ManualError> {
