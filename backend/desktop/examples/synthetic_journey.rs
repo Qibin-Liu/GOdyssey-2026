@@ -31,7 +31,10 @@ const LOCAL: &str = if cfg!(windows) {
     "tauri://localhost/"
 };
 
-// 双保险。即使以后某条离线命令误用传输层，也无法访问网络或凭据库。
+// 传输层永不访问网络或凭据库。固定模拟数据只通过 __steamSample 注入。
+const SYNTHETIC_ID: u64 = 76_561_199_000_000_001;
+const FIRST_TITLE: u32 = 980_001;
+
 struct Disconnected;
 
 impl SteamTransport for Disconnected {
@@ -47,16 +50,34 @@ impl SteamTransport for Disconnected {
     fn clear_key(&self) -> Result<(), PlatformError> {
         Err(PlatformError::Forbidden)
     }
-    fn fetch_owned_games(&self, _: &str, _: u64, _: Option<u32>) -> Result<String, Failure> {
-        Err(Failure::Denied)
+    fn fetch_owned_games(&self, key: &str, id: u64, filter: Option<u32>) -> Result<String, Failure> {
+        if id != SYNTHETIC_ID || key != "A1".repeat(16) || filter.is_some_and(|v| v != FIRST_TITLE) {
+            return Err(Failure::Denied);
+        }
+        // 主作品 150 分钟，40 款各 1 分钟，另有一款明确为零。
+        let games: Vec<_> = (0..if filter.is_some() { 1 } else { 42 })
+            .map(|i| json!({
+                "appid": FIRST_TITLE + i,
+                "name": format!("合成灯塔 {:02}", i + 1),
+                "playtime_forever": match i { 0 => 150, 41 => 0, _ => 1 }
+            }))
+            .collect();
+        Ok(json!({"response": {"game_count": games.len(), "games": games}}).to_string())
     }
     fn fetch_player_achievements(
         &self,
-        _: &str,
-        _: u64,
-        _: u32,
+        key: &str,
+        id: u64,
+        app: u32,
     ) -> Result<Option<String>, Failure> {
-        Err(Failure::Denied)
+        if id != SYNTHETIC_ID || key != "A1".repeat(16) || !(FIRST_TITLE..=FIRST_TITLE+40).contains(&app) {
+            return Err(Failure::Denied);
+        }
+        let instant = if app == FIRST_TITLE+40 { 1776236400 } else { 1773558000 };
+        Ok(Some(json!({"playerstats": {
+            "steamID": id.to_string(), "appid": app, "success": true,
+            "achievements": [{"apiname": "FIRST_STEP", "achieved": 1, "unlocktime": instant}]
+        }}).to_string()))
     }
 }
 
@@ -137,6 +158,29 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
             drop(session.take());
             *session = Some(Session::open(root)?);
             return Ok(Value::Null);
+        }
+        // 仅测试程序内部替换固定虚拟身份和 Key，不接收任何外部账号、回包、URL 或凭据。
+        // 真实入口的命令与参数结构仍由正式 DesktopHost 验证并执行。
+        "__steamSample" => {
+            let scope = args.get("scope").ok_or_else(invalid)?;
+            let job = args.get("jobId").and_then(Value::as_str).ok_or_else(invalid)?;
+            if args.len() != 2 || job.len() != 64 || !job.bytes().all(|b| b.is_ascii_hexdigit())
+                || ![
+                    json!({"mode":"singleOwned","appId":FIRST_TITLE}),
+                    json!({"mode":"singleWithAchievements","appId":FIRST_TITLE}),
+                    json!({"mode":"fullLibrary","includeAchievements":true}),
+                    json!({"mode":"achievementPage","page":2}),
+                ].contains(scope)
+            {
+                return Err(invalid());
+            }
+            return session.as_ref().ok_or_else(unavailable)?.invoke(Request {
+                cmd: "platform_preview".into(),
+                args: json!({
+                    "kind": "steamOfficialLive", "jobId": job, "scope": scope,
+                    "steamId": SYNTHETIC_ID.to_string(), "apiKey": "A1".repeat(16), "rememberKey": false
+                }),
+            });
         }
         "read_demo" | "read_library" | "manual_list" | "manual_apply" | "manual_backup_status"
         | "manual_backup" | "manual_restore" | "platform_status" | "platform_apply" | "platform_discard" => {}

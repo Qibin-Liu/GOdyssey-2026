@@ -74,10 +74,12 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const files = new Set(['index.html', 'app.js', 'app.css', ...Object.keys(media).map(k => 'media/' + k),
   ...readReleaseTopicManifest().map(entry => entry.mediaPath)])
 const allowed = new Set(['read_demo', 'manual_list', 'read_library', 'manual_apply', 'manual_backup_status',
-  'manual_backup', 'manual_restore', 'platform_status', 'platform_preview', 'platform_apply'])
+  'manual_backup', 'manual_restore', 'platform_status', 'platform_preview', 'platform_apply', 'platform_discard'])
 const imports = new Set(['steamReplay', 'psnGameplay', 'psnWrapUp', 'xboxStructured', 'nintendoActivity'])
-const calls = [], errors = []
-const host = syntheticHost()
+const calls = [], errors = [], reviews = []
+let host = syntheticHost()
+let steamScenario = false
+const sampleId = '76561199000000001', sampleKey = 'a1'.repeat(16)
 let dropConfirmation = false
 let browser
 try {
@@ -98,13 +100,44 @@ try {
       headers: file === 'index.html' ? { 'Content-Security-Policy': csp } : {} })
   })
   await page.exposeFunction('syntheticInvoke', async (cmd, args) => {
+    // 浏览器核身与凭据状态仅在内存回答。传给独立测试宿主的只有请求编号和白名单范围。
+    // 主动点击后由 Rust 用固定合成回包执行正式直连预览命令，不传账号或密钥字段。
+    if (steamScenario) {
+      if (cmd === 'platform_steam_login') {
+        assert.deepEqual(Object.keys(args), ['jobId'])
+        assert.match(args.jobId, /^[a-f0-9]{64}$/)
+        calls.push(cmd)
+        return { ok: true, value: { steamId: sampleId } }
+      }
+      if (cmd === 'platform_steam_key') {
+        assert.deepEqual(args, { action: 'status' })
+        calls.push(cmd)
+        return { ok: true, value: { steamKeySaved: false } }
+      }
+      if (cmd === 'platform_task' && args.action === 'status') {
+        return { ok: true, value: { state: 'idle', done: 0, total: 0, cancelled: false } }
+      }
+      if (cmd === 'platform_preview' && args.kind === 'steamOfficialLive') {
+        const { scope, jobId } = args
+        assert.deepEqual(args, { kind: 'steamOfficialLive', steamId: sampleId, apiKey: sampleKey,
+          rememberKey: false, scope, jobId })
+        calls.push(cmd)
+        const result = await host.command('__steamSample', { scope, jobId })
+        if (!result.ok) errors.push(cmd + ' ' + result.error.code)
+        return result
+      }
+    }
     if (!allowed.has(cmd) || (cmd === 'platform_preview' && !imports.has(args?.kind))) {
       errors.push('拦截非预期宿主调用')
       throw new Error('非合成命令')
     }
     calls.push(cmd)
     const result = await host.command(cmd, args)
-    if (!result.ok) errors.push(cmd + ' ' + result.error.code)
+    if (!result.ok) {
+      if (cmd === 'platform_preview' && args.kind === 'psnGameplay' &&
+          ['gameplayDate', 'gameplayReview'].includes(result.error.code)) reviews.push(result.error)
+      else errors.push(cmd + ' ' + result.error.code)
+    }
     if (cmd === 'platform_apply' && result.ok && dropConfirmation) {
       // 只丢弃已经成功落盘的应答。下一次读取必须由真实宿主提供，不注入任何报告内容。
       dropConfirmation = false
@@ -175,7 +208,8 @@ try {
     const notice = await page.locator('.record-tools .result').innerText()
     assert.match(notice, loseResponse ? /未能确认平台写入结果.*核对/ : /已写入本机档案/)
     if (loseResponse) assert.doesNotMatch(notice, /保持不变|已写入本机档案/)
-    assert.deepEqual(calls.slice(-4), ['platform_apply', ...refresh])
+    const order = ['platform_apply', ...(loseResponse ? ['platform_discard'] : []), ...refresh]
+    assert.deepEqual(calls.slice(-order.length), order)
   }
   async function restore(returning) {
     await click('备份与恢复')
@@ -225,7 +259,10 @@ try {
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(sheet) })
   await button('放弃预览', dialog).waitFor()
   assert.match(await dialog.innerText(), /检出 1 条手填记录待核对/)
+  assert.match(await dialog.innerText(), /逐日已知 15 分钟[\s\S]*2025-12-31 至 2026-01-01/)
   await click('放弃预览', dialog)
+  await button('重新预览已选工作表', dialog).waitFor()
+  assert.equal((await host.read('platform_status')).hasStagedPreview, false)
   assert.deepEqual(await ledger(), before)
   assert.equal(await snapshot(), null)
   await click('重新预览已选工作表', dialog)
@@ -305,11 +342,295 @@ try {
   assert.deepEqual(await snapshot(), all)
   await button('管理记录 · 1 待核对').waitFor()
   assert.equal(await button('撤销上次手填').count(), 0)
+  // 选择表格时不能在单位未确认前发出预览。重选后不得借用旧的单位或行。
+  await click('平台与导入')
+  await click('PSN', dialog)
+  const ambiguous = await buildSyntheticXlsx([
+    { name: 'Gameplay Online', rows: [['Name', 'Date Of Play', 'Session Duration'],
+      ['海风邮局', '2026-06-30 23:58:00', '90'], ['纸艇', '2026-07-01', '01:30'],
+      ['零点港口', '2026-07-02', '0']] },
+    { name: 'Transaction Detail', rows: [['Amount'], ['不应出现']] }
+  ])
+  const choose = () => field('psnXlsxFile').setInputFiles({ name: 'calendar.synthetic.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(ambiguous) })
+  const attempts = () => calls.filter(n => n === 'platform_preview').length
+  const beforeChoice = attempts()
+  await choose()
+  await field('numericUnit').waitFor()
+  assert.equal(await field('numericUnit').inputValue(), '')
+  assert.equal(await field('clockUnit').inputValue(), '')
+  assert.equal(attempts(), beforeChoice)
+  assert(await button('按所选单位预览', dialog).isDisabled())
+  await field('numericUnit').selectOption('seconds')
+  await field('clockUnit').selectOption('hoursMinutes')
+  await click('按所选单位预览', dialog)
+  await button('放弃预览', dialog).waitFor()
+  const detail = dialog.locator('.platform-game-list')
+  assert.match(await detail.locator('li').filter({ hasText: '海风邮局' }).innerText(), /1 分钟 30 秒.*2026-06-30/)
+  assert.match(await detail.locator('li').filter({ hasText: '纸艇' }).innerText(), /1 小时 30 分钟/)
+  await click('放弃预览', dialog)
+  await click('清空已选表格', dialog)
+  assert.equal(await field('numericUnit').count(), 0)
+  assert.deepEqual(await snapshot(), all)
+  await choose()
+  await field('clockUnit').waitFor()
+  assert.equal(await field('clockUnit').inputValue(), '')
+  await click('不确定的行只记日期', dialog)
+  await button('放弃预览', dialog).waitFor()
+  assert.doesNotMatch(await detail.locator('li').filter({ hasText: '纸艇' }).innerText(), /小时|分钟|逐日已知/)
+  assert.match(await detail.locator('li').filter({ hasText: '零点港口' }).innerText(), /逐日已知 0 分钟/)
+  await commit()
+  const psnRows = (await snapshot()).sources.find(s => s.platform === 'psn').games
+  assert.deepEqual(psnRows.find(g => g.title === '海风邮局').play[0].activeDates, ['2026-06-30'])
+  assert.equal(psnRows.find(g => g.title === '海风邮局').play[0].seconds, undefined)
+  assert.equal(psnRows.find(g => g.title === '零点港口').play[0].seconds, 0)
+  console.log('合成 PSN Excel 单位确认、换表、取消、日期限定与明确零值通过。')
+
+  // 通过正式表单创建两版年度卡。旧版留存，不修改个人足迹或把汇总数字分配到月份。
+  await click('平台与导入')
+  await click('PSN', dialog)
+  await click('2026 年度回顾与分版奖杯', dialog)
+  const priorGames = (await snapshot()).sources.find(s => s.platform === 'psn').games
+  await fill('psnWrapYear', '2025')
+  await fill('psnWrapRev', '1')
+  await fill('psnWrapViewed', '2025-12-21')
+  await fill('psnWrapHours', '71.0')
+  await fill('psnWrapTrophies', '0')
+  await fill('psnWrapTitles', '仅年度卡标题')
+  await click('生成内存预览', dialog)
+  await commit()
+  await click('PSN 年度卡')
+  await dialog.getByText('71.0 小时', { exact: true }).waitFor()
+  assert.match(await dialog.locator('.annual-card').innerText(), /奖杯 0/)
+  await click('录入新版', dialog)
+  assert.equal(await field('psnWrapRev').inputValue(), '2')
+  assert.equal(await field('psnWrapTitles').inputValue(), '')
+  await fill('psnWrapViewed', '2026-01-02')
+  await fill('psnWrapHours', '70.5')
+  await click('生成内存预览', dialog)
+  await commit()
+  await enter(true)
+  const libraryWithCards = await host.read('read_library')
+  assert.deepEqual(libraryWithCards.psnCards.map(c => c.duration.value), ['70.5', '71.0'])
+  assert.deepEqual(libraryWithCards.snapshot.sources.find(s => s.platform === 'psn').games, priorGames)
+  assert(!JSON.stringify(libraryWithCards.snapshot).includes('仅年度卡标题'))
+  await click('PSN 年度卡')
+  await dialog.getByText('70.5 小时', { exact: true }).waitFor()
+  await dialog.locator('.annual-card summary').click()
+  await dialog.getByText('仅年度卡标题', { exact: true }).waitFor()
+  await dialog.locator('button.round.close').click()
+  await dialog.waitFor({ state: 'hidden' })
+  console.log('PSN 年度回顾两次修订、跨年查看、重启和逐作数据隔离通过。')
+  assert.equal(libraryWithCards.switchCards[0].displayPlaytimeText, '至少 50 小时')
+  await click('Switch 约数卡')
+  await dialog.locator('.switch-notes').getByText('果林浮岛', { exact: true }).waitFor()
+  await click('更新原文', dialog)
+  assert.equal(await field('nswTitle').inputValue(), '果林浮岛')
+  assert.equal(await field('nswDevice').inputValue(), 'Switch 2')
+  assert.equal(await field('nswApproxText').inputValue(), '至少 50 小时')
+  await fill('nswApproxText', '至少 55 小时')
+  await click('生成内存预览', dialog)
+  await dialog.getByText(/替换「至少 50 小时」/).waitFor()
+  await commit()
+  await click('平台与导入')
+  await click('Switch / Switch 2', dialog)
+  await fill('nswTitle', '原文岛')
+  await field('nswDevice').selectOption('Switch')
+  await fill('nswApproxText', '至少 25 小时')
+  await click('生成内存预览', dialog)
+  await dialog.getByText(/新增约数卡「至少 25 小时」/).waitFor()
+  await commit()
+  await enter(true)
+  const afterSwitch = await host.read('read_library')
+  assert.deepEqual(afterSwitch.switchCards.map(card => card.displayPlaytimeText).sort(), ['至少 25 小时', '至少 55 小时'])
+  assert(!JSON.stringify(afterSwitch.snapshot).includes('原文岛'))
+  assert.deepEqual(afterSwitch.snapshot.sources.find(s => s.platform === 'nintendo').games,
+    libraryWithCards.snapshot.sources.find(s => s.platform === 'nintendo').games)
+  assert.deepEqual(afterSwitch.psnCards, libraryWithCards.psnCards)
+  console.log('Switch 约数卡批量与单独录入、保留足迹、更新原文、重启和跨来源隔离通过。')
+  await click('平台与导入')
+  await click('Xbox', dialog)
+  await fill('xboxTitle', '仅日期的清晨')
+  await fill('xboxAchId', '越过山巅')
+  await fill('xboxAchTime', '2024-08-15')
+  await click('生成内存预览', dialog)
+  await button('放弃预览', dialog).waitFor()
+  const dateOnly = await dialog.locator('.platform-game-list li').filter({hasText: '仅日期的清晨'}).innerText()
+  assert.match(dateOnly, /仅记日期解锁 1 项/)
+  assert.doesNotMatch(dateOnly, /仅计生涯|小时|分钟/)
+  await commit()
+  await enter(true)
+  await range.selectOption('2024')
+  await page.locator('.personal-strip button').filter({hasText: '08 月'}).click()
+  assert.match(await page.locator('.chronicle').innerText(), /仅日期的清晨/)
+  assert.equal(await page.locator('.chronicle .duration').count(), 0)
+  const onlyDay = (await snapshot()).sources.find(s => s.platform === 'xbox').games.find(g => g.title === '仅日期的清晨')
+  assert.equal(onlyDay.unlocks[0].events[0].at ?? null, null)
+  assert.equal(onlyDay.lifetimeSeconds, undefined)
+  await click('年度总览')
+  console.log('Xbox 仅日期成就预览、确认、跨年重启并按月展示通过。没有伪造时刻或时长。')
+  const reviewFile = async rows => field('psnXlsxFile').setInputFiles({
+    name: 'review.synthetic.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await buildSyntheticXlsx([{name:'Gameplay Online', rows:[
+      ['Name','Date Of Play','Session Duration'], ...rows
+    ]}]))
+  })
+  await click('平台与导入')
+  await click('PSN', dialog)
+  const beforeReview = await snapshot()
+  await reviewFile([['原始日期','2026-02-30T15:00','00:03:00']])
+  await dialog.getByText(/原表第 2 行/).waitFor()
+  assert.equal(await button('按上述方式重新预览', dialog).count(), 0)
+  await click('清空待核对数据', dialog)
+  const mixed = [
+    ['合成桥','2025-10-02T13:00','01:00:00'],
+    ['只留日期','2025-10-03','00:10:00'],
+    [shared,'2026-01-01','00:50:00'],
+    ['只留日期','2025-10-03 12:00:00.000','00:05:00']
+  ]
+  await reviewFile(mixed)
+  await button('按上述方式重新预览', dialog).waitFor()
+  assert.match(await dialog.innerText(), /原表行号 3、5/)
+  assert.match(await dialog.innerText(), /原表行号 4/)
+  assert.equal((await host.read('platform_status')).hasStagedPreview, false)
+  assert.deepEqual(await snapshot(), beforeReview)
+  await click('按上述方式重新预览', dialog)
+  await button('放弃预览', dialog).waitFor()
+  assert.match(await dialog.innerText(), /2 条只记日期.*跳过 1 条/)
+  await click('放弃预览', dialog)
+  assert.deepEqual(await snapshot(), beforeReview)
+  await reviewFile(mixed)
+  await click('按上述方式重新预览', dialog)
+  await commit()
+  const psnGames = async () => (await snapshot()).sources.find(s => s.platform === 'psn').games
+  const reviewed = await psnGames()
+  assert.deepEqual(reviewed.find(g => g.title === shared), beforeReview.sources.find(s => s.platform === 'psn').games.find(g => g.title === shared))
+  assert.equal(reviewed.find(g => g.title === '合成桥').play[0].seconds, 3600)
+  assert.equal(reviewed.find(g => g.title === '只留日期').play[0].seconds, undefined)
+  assert.deepEqual(reviewed.find(g => g.title === '只留日期').play[0].activeDates, ['2025-10-03'])
+  await click('平台与导入')
+  await click('PSN', dialog)
+  await click('2026 年度回顾与分版奖杯', dialog)
+  await fill('psnWrapViewed', '2026-01-04')
+  await fill('psnTitle', '合成桥')
+  await field('psnEdition').selectOption('ps5')
+  await fill('psnDurationVal', '10')
+  await click('生成内存预览', dialog)
+  await dialog.getByText(/生涯只计分版累计/).waitFor()
+  await commit()
+  await enter(true)
+  await range.selectOption('all')
+  await page.getByText(/生涯只计分版累计/).waitFor()
+  // Xbox 4 小时 + 本作累计 10 小时 + 原年界表 15 分钟。其余记录只提供日期或明确零。
+  assert.match(await page.locator('.period-time').innerText(), /14\s*小时\s*15\s*分钟/)
+  await range.selectOption('2025')
+  await page.locator('.personal-strip button').filter({hasText: '10 月'}).click()
+  assert.match(await page.locator('.chronicle').innerText(), /合成桥/)
+  assert.match(await page.locator('.chronicle .duration').first().innerText(), /1\s*小时/)
+  await click('年度总览')
+  console.log('PSN 原表行号、只保留冲突日期、保留旧值、导入普通行、同名累计与月度分账通过。')
+  assert.deepEqual(reviews, [
+    {code:'gameplayDate',row:1},
+    {code:'gameplayReview',dates:[2,4],skip:[3]},
+    {code:'gameplayReview',dates:[2,4],skip:[3]}
+  ])
   await click('切回演示')
   await checkOverview(page)
-  assert.doesNotMatch(await text(), /年界站|月面来信|纸舟夜游|果林浮岛|晚风山谷/)
+  assert.doesNotMatch(await text(), /年界站|月面来信|纸舟夜游|果林浮岛|晚风山谷|海风邮局|仅年度卡标题|仅日期的清晨|原文岛|合成桥|只留日期/)
   assert.deepEqual(errors, [])
   console.log('固定恢复、回到恢复前、跨年撤销手填、两次重开、演示隔离通过。四源快照逐字段不变。')
+
+  await page.goto('about:blank')
+  await host.close()
+  host = syntheticHost()
+  steamScenario = true
+  // 新进程与新档案。测试入口必须拒绝外部直连命令和向合成请求夹带的账号字段。
+  for (const [cmd, args] of [
+    ['platform_steam_login', {}], ['platform_steam_key', {action:'status'}], ['platform_open', {target:'steamKey'}],
+    ['platform_preview', {kind:'steamOfficialLive'}], ['__steamSample', {
+      scope:{mode:'singleOwned',appId:980001}, jobId:'1'.repeat(64), steamId:'forbidden'
+    }]
+  ]) assert.equal((await host.command(cmd, args)).ok, false)
+
+  const readSteam = async () => {
+    await fill('steamApiKey', sampleKey)
+    await click('只读拉取并预览', dialog)
+    await button('放弃预览', dialog).waitFor()
+    assert.doesNotMatch(await dialog.innerText(), new RegExp(sampleId + '|' + sampleKey))
+  }
+  const connectSteam = async first => {
+    if (first) await click('Steam 官方直连')
+    else {
+      await click('平台与导入')
+      await click('官方 Web API 直连（个人版）', dialog)
+    }
+    await click('用 Steam 登录', dialog)
+    await button('换个 Steam 账号', dialog).waitFor()
+    assert.equal(await field('steamId').inputValue(), sampleId)
+    assert.equal(await field('steamApiKey').inputValue(), '')
+    assert.equal(await field('steamScope').inputValue(), 'single')
+    await fill('steamAppId', 'https://store.steampowered.com/app/980001/synthetic/')
+  }
+  await enter()
+  await connectSteam(true)
+  await readSteam()
+  assert.match(await dialog.innerText(), /合成灯塔 01/)
+  assert.match(await dialog.innerText(), /生涯 2\s*小时\s*30\s*分钟/)
+  assert.equal(await snapshot(), null)
+  await click('放弃预览', dialog)
+  await field('steamApiKey').waitFor()
+  assert.equal(await field('steamApiKey').inputValue(), '')
+  assert.equal(await snapshot(), null)
+  await readSteam()
+  await commit()
+  await enter(true)
+  await page.locator('.career-title').waitFor()
+  assert.equal(await range.count(), 0)
+  assert.match(await page.locator('.period-time').innerText(), /2\s*小时\s*30\s*分钟/)
+  const ownedOnly = await snapshot()
+  assert.equal(ownedOnly.sources[0].games.length, 1)
+  assert.equal(ownedOnly.sources[0].games[0].lifetimeSeconds, 9000)
+  assert.doesNotMatch(JSON.stringify(ownedOnly), new RegExp(sampleId + '|' + sampleKey, 'i'))
+  await connectSteam(false)
+  await readSteam()
+  await button('确认（无新增变更）', dialog).waitFor()
+  await click('放弃预览', dialog)
+  await dialog.getByRole('checkbox', {name:/同读已解锁/}).check()
+  await readSteam()
+  await commit()
+  await enter(true)
+  assert.equal(await range.inputValue(), '2026')
+  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.match(await text(), /有解锁记录/)
+  assert.equal((await snapshot()).sources[0].games[0].unlocks.length, 1)
+  await connectSteam(false)
+  await field('steamScope').selectOption('full')
+  await dialog.getByRole('checkbox', {name:/同读已解锁/}).check()
+  await readSteam()
+  await click('确认并准备第 2 批', dialog)
+  await field('steamPage').waitFor()
+  assert.equal(await field('steamPage').inputValue(), '2')
+  assert.equal(await field('steamApiKey').inputValue(), '')
+  const countUnlocks = s => s.sources[0].games.reduce((n,g) => n + (g.unlocks?.length ?? 0), 0)
+  assert.equal(countUnlocks(await snapshot()), 40)
+  await readSteam()
+  assert.equal(await button('确认并准备第 3 批', dialog).count(), 0)
+  await commit()
+  await enter(true)
+  const whole = await snapshot()
+  assert.equal(whole.sources[0].games.length, 42)
+  assert.equal(countUnlocks(whole), 41)
+  assert.equal(whole.sources[0].games.filter(g => g.lifetimeSeconds === 0).length, 1)
+  assert.doesNotMatch(JSON.stringify(whole), new RegExp(sampleId + '|' + sampleKey, 'i'))
+  assert.equal(await page.locator('.personal-strip button').count(), 2)
+  assert.equal(await page.locator('.period-time').count(), 0)
+  await range.selectOption('all')
+  assert.match(await page.locator('.period-time').innerText(), /3\s*小时\s*10\s*分钟/)
+  await click('切回演示')
+  await checkOverview(page)
+  assert.doesNotMatch(await text(), /合成灯塔/)
+  assert.deepEqual(errors, [])
+  console.log('Steam 合成身份与固定传输 → 正式直连 IPC → SQLite。单作放弃、150 分钟生涯、重复、单作成就、全库 42 款、40+1 成就、跨月与三次重开通过。')
 } finally {
   try { await browser?.close() } finally { await host.close() }
 }

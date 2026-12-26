@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'platforms', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'platforms', 'connect', 'a11y' }
     if ($Journey) { $suites += 'journey' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
@@ -47,10 +47,11 @@ function Invoke-QuietBrowserChecks {
             $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $copy))
             [IO.File]::Copy($artifact.FullName, $copy)
         }
-        if ($Journey -or $ReleaseUI) { $files += 'app/src-tauri/tauri.conf.json' }
+        if ($Journey -or $ReleaseUI -or $UI) { $files += 'app/src-tauri/tauri.conf.json' }
         if ($ReleaseUI) {
             # 只复制刚构建的主程序用于比对，不启动它，也不访问同目录下任何数据。
-            $files += 'app/src-tauri/target/release/godyssey-demo.exe'
+            $files += 'app/src-tauri/target/release/godyssey-demo.exe', 'app/scripts/check-outputs.mjs',
+                'app/src-tauri/gen/schemas/acl-manifests.json', 'app/src-tauri/review/tauri.conf.json'
         }
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
         foreach ($dir in 'app/src','app/tests','app/demo-art') {
@@ -74,6 +75,10 @@ function Invoke-QuietBrowserChecks {
         try {
             node scripts/build.mjs desktop
             if ($UI) { foreach ($kind in 'preview','manual-test') { node scripts/build.mjs $kind } }
+            if ($ReleaseUI) {
+                if (-not $UI) { node scripts/build.mjs preview }
+                node scripts/check-outputs.mjs --release
+            }
             foreach ($suite in $suites) {
                 $script = "scripts/check-$suite.mjs"
                 $body = Get-Content -LiteralPath $script -Raw
