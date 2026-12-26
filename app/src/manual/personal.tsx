@@ -32,6 +32,29 @@ function panelTitle(panel: Panel, view: ReturnType<typeof current>) {
   return view.lifetime ? '生涯明细' : view.chapter ? view.month!.key + ' 月度足迹' : view.year.key + ' 年度明细'
 }
 
+function FirstReport({ add, fromPlatform, busy, temporary }: {
+  add: () => void, fromPlatform?: () => void, busy: boolean, temporary?: boolean
+}) {
+  return <main class="intro first-report">
+    <div class="chapter-copy">
+      <p class="eyebrow">暂无个人记录</p>
+      <h1 tabIndex={-1}>从一款游戏开始</h1>
+      <div class="first-choices">
+        <button type="button" class="action" onClick={add} disabled={busy}
+          aria-haspopup="dialog" aria-describedby="first-manual">手动补录<Icon name="next" /></button>
+        <p id="first-manual">无需登录，时长可以后补。</p>
+        {fromPlatform && <>
+          <button type="button" class="secondary" onClick={fromPlatform} disabled={busy}
+            aria-haspopup="dialog" aria-describedby="first-import">平台与导入<Icon name="next" /></button>
+          <p id="first-import">预览平台资料，确认后导入。</p>
+        </>}
+      </div>
+      <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
+        : '保存后自动生成报告。记录只存本机，与演示分开。'}</p>
+    </div>
+  </main>
+}
+
 export function Personal({ client, demo, initialMonth, initialTheme }: {
   client: Client, demo: () => void, initialMonth?: string, initialTheme: Annual
 }) {
@@ -49,6 +72,10 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const sequence = useRef(0)
   const sending = useRef(false)
   const view = data && current(data.report, cursor)
+  // 根据有无记录判断。生涯累计、零分钟、未知时长和纯平台占比都能独立生成报告。
+  const hasStats = !!(view?.year || view?.stats.rows.length || view?.stats.sourceShares.length)
+  const noRecords = !!data && !hasStats && !data.list.entries.length
+  const firstReport = noRecords && !data.alert && !data.list.works.length
   const month = view?.month
   const chapter = !!view?.chapter
   const months = view?.months ?? []
@@ -234,11 +261,13 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
 
   useLayoutEffect(() => {
     if (!panel && !archive && !platformOpen && data) {
+      // 取消操作时保留入口焦点。若从演示预填直接打开表单，取消后聚焦首次引导标题。
+      if (firstReport && document.activeElement?.closest('.first-choices')) return
       window.scrollTo(0, 0)
       const target = reader.raw ? '.personal .raw-back' : '.personal h1'
       document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
     }
-  }, [chapter, !!data, view?.lifetime, reader.raw, reader.done, archive, platformOpen])
+  }, [chapter, !!data, view?.lifetime, reader.raw, reader.done, archive, platformOpen, firstReport, firstReport && !!panel])
 
   const back = <button class="return" onClick={demo}><Icon name="back" />切回演示</button>
   if (archive && client.archive) return <Book scene={annual} chapter={false} motion={motion} personal>
@@ -279,7 +308,6 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const reviews = list.entries.filter(e => e.counting === 'review').length
   const cancel = () => changePanel(panel?.kind === 'delete' || (panel?.kind === 'edit' && panel.entry)
     ? { kind: 'manage' } : undefined)
-  const hasStats = !!(view.year || view.stats.rows.length)
 
   if (reader.done && view.year) return <Book scene={annual} chapter motion={motion} personal>
     <Ending reader={reader} eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
@@ -320,13 +348,15 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
         {report.years.map(y => <option key={y.key} value={y.key}>{y.key} 年</option>)}
         <option value="all">生涯</option>
       </select>}
-      {hasStats && <button class="action" onClick={add} disabled={busy}>手动补录</button>}
-      <button class="secondary" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
-        管理记录{reviews > 0 && ` · ${reviews} 待核对`}
-      </button>
-      {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
-        平台与导入
-      </button>}
+      {!firstReport && <>
+        {(hasStats || noRecords) && <button class="action" onClick={add} disabled={busy}>手动补录</button>}
+        <button class="secondary" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
+          管理记录{reviews > 0 && ` · ${reviews} 待核对`}
+        </button>
+        {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
+          平台与导入
+        </button>}
+      </>}
       {client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />}
       {list.canUndo && <button class="secondary" onClick={undo} disabled={busy}>撤销上一步</button>}
       {!panel && respond}
@@ -334,8 +364,15 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
     {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
     {health && ['outdated', 'unavailable'].includes(health.automatic) &&
       <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
-    <Timeline list={list} view={view} go={visit} rank={() => changePanel({ kind: 'rank' })} add={add}
-      brief={reader.view==='short'} play={() => reader.open(0,true)} />
+    {firstReport ? <FirstReport add={add} fromPlatform={client.platform && openPlatform}
+      temporary={client.temporary} busy={busy} />
+      : noRecords ? <main class="intro"><div class="chapter-copy">
+        <h1 tabIndex={-1}>暂无统计</h1>
+        {data.alert ? <button class="enter" disabled={busy} onClick={() => void reload()}>重新读取</button>
+          : <p class="story">手动补录时可以关联已有作品。</p>}
+      </div></main>
+      : <Timeline list={list} view={view} go={visit} rank={() => changePanel({ kind: 'rank' })} add={add}
+        brief={reader.view==='short'} play={() => reader.open(0,true)} />}
     {reader.controls}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}

@@ -23,6 +23,14 @@
   font-size: clamp(2.5rem, 4.2vw, 6rem); line-height: 1.35; max-height: 2.7em; overflow: hidden;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
+.first-report .chapter-copy { width: fit-content; }
+.first-choices {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center;
+  gap: 1em 1.2em; margin-block: 1.6em; line-height: 1.6;
+}
+.first-choices button { justify-content: space-between; gap: .9em; min-height: 46px; }
+.first-choices p, .first-note { text-wrap: balance; }
+.first-note { border-top: 1px solid var(--line); padding-top: 1em; line-height: 1.7; }
 .personal .year-copy h1.career-title { font: 600 clamp(3rem, 4.4vw, 6rem)/1.25 var(--serif); margin-bottom: .4em; }
 .personal .statistics { gap: 1.3em; }
 .personal .numbers .statistics { row-gap: .85em; }
@@ -184,6 +192,9 @@
   .personal .art::after { background: linear-gradient(0deg, var(--paper), rgb(var(--surface) / .84) 30%, transparent 74%, var(--paper)); }
   .personal .intro { padding-top: 28vh; }
   .personal .year-copy, .personal .chapter-copy { max-width: 100%; }
+  .personal .first-report { padding-top: min(28vh, 12rem); }
+  .first-choices { gap: .8em; margin-block: 1.15em; }
+  .first-choices button { padding-inline: 1em; gap: .55em; }
   .fields { grid-template-columns: minmax(0,1fr); gap: .75rem; }
   .fields label.wide { grid-column: span 1; }
   .entry-list > li { align-items: start; flex-direction: column; }

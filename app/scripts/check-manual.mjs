@@ -1,9 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { annualTime, checkOverview, openMonth } from './check-annual.mjs'
+import { sample } from '../tests/manual-data.ts'
 
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
@@ -43,6 +44,109 @@ try {
   const trace = modal.getByRole('checkbox', { name: '时长未知', exact: true })
   const focusIs = loc => loc.evaluate(el => document.activeElement === el)
   const noDuration = async () => assert.doesNotMatch(await body(), /分钟|小时|已知时长小计|环星假日/)
+  const first = page.locator('.first-report')
+  const notFirst = async () => assert.equal(await first.count(), 0)
+  const checkStart = async name => {
+    await first.waitFor()
+    await shot(name)
+    const actions = page.locator('.first-choices button, .personal .settings .return')
+    assert.equal(await actions.count(), 3)
+    assert.ok(await actions.evaluateAll(buttons => buttons.every(button => {
+      const r = button.getBoundingClientRect()
+      return r.width > 0 && r.height >= 36 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+    })), name + ' 两个起步入口与切回演示都应直接可见')
+  }
+  await launch('platform-hub')
+  await checkStart('first')
+  assert.ok(await focusIs(first.locator('h1')))
+  assert.equal(await page.locator('.record-tools button, .personal-strip, .portal-entry, dialog').count(), 0)
+  assert.match(await body(), /临时预览 · 刷新清空/)
+  assert.doesNotMatch(await body(), /记录只存本机|环星假日/)
+  for (const label of ['手动补录', '平台与导入']) {
+    assert.equal(await btn(label).count(), 1)
+    await page.keyboard.press('Tab')
+    assert.ok(await focusIs(btn(label)))
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog', { name: label, exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await modal.waitFor({ state: 'hidden' })
+    assert.ok(await focusIs(btn(label)), '取消后应回到' + label)
+  }
+  await page.keyboard.press('2')
+  await page.locator('.personal.collector').waitFor()
+  await page.setViewportSize({ width: 960, height: 600 })
+  await checkStart('first-collector')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await checkStart('first-compact')
+  await click('切回演示')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await checkOverview(page)
+  await click('我的报告')
+  await click('平台与导入', first)
+  await fill('replayYear', '2026')
+  await fill('replayCutoff', '2026-12-14')
+  await fill('replayShares', '2026-08: 100%')
+  await click('生成内存预览', modal)
+  await click('确认写入本机档案', modal)
+  await btn('进入 08 月').waitFor()
+  await notFirst()
+  assert.match(await body(), /平台占比 100%/)
+  await noDuration()
+
+  // 无导入能力的宿主只提供手填。首笔仅累计直接进入生涯，撤销后重新提供起步入口。
+  await launch()
+  await first.waitFor()
+  assert.equal(await btn('平台与导入').count(), 0)
+  await click('手动补录', first)
+  await details('没有日期的航线')
+  await click('仅累计', modal)
+  await submit()
+  await btn('查看生涯明细').waitFor()
+  await notFirst()
+  assert.ok(await focusIs(page.locator('.career-title')))
+  assert.match(await body(), /没有日期的航线/)
+  assert.equal(await page.locator('.personal-strip, [aria-label="报告范围"]').count(), 0)
+  await click('撤销上一步')
+  await first.waitFor()
+  assert.doesNotMatch(await body(), /没有日期的航线/)
+  await launch('zero-fixture-only')
+  await btn('进入 08 月').waitFor()
+  await notFirst()
+  assert.match(await body(), /0\s*分钟/)
+
+  // 同一份空列表依次模拟档案读取失败、平台快照读取失败和两端均可用。
+  const { initialized } = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8'))
+  await page.addInitScript(({ blank, initialized }) => {
+    if (location.hash !== '#backup-fixture-only') return
+    let reads = 0
+    window.__archiveHarness = {
+      async list() {
+        if (++reads === 1) throw { code: 'unavailable' }
+        return blank
+      },
+      async library() {
+        if (reads === 2) throw new Error('synthetic read failure')
+        return { status: { state: 'unbound', failures: [] }, snapshot: null }
+      },
+      archive: { async status() { return initialized } }
+    }
+  }, { blank: sample([]), initialized })
+  await launch('backup-fixture-only')
+  await page.locator('.archive-rescue [role=alert]').waitFor()
+  await notFirst()
+  assert.equal(await btn('手动补录').count(), 0)
+  await btn('备份与恢复').waitFor()
+  await click('重新读取')
+  await page.getByText(/未能读取平台快照/).waitFor()
+  await notFirst()
+  await btn('备份与恢复').waitFor()
+  await click('重新读取')
+  await first.waitFor()
+  await click('备份与恢复')
+  await modal.locator('.archive-health').waitFor()
+  await page.keyboard.press('Escape')
+  await first.waitFor()
+  console.log('PASS 首次报告 · 两种入口、键盘与窄窗、演示往返、纯占比、仅累计、零分钟、读取失败和恢复入口')
   await launch()
   await click('手动补录')
   await details()
@@ -71,6 +175,7 @@ try {
   await shot('unknown-form')
   await submit()
   await btn('进入 08 月').waitFor()
+  await notFirst()
   await noDuration()
   await click('管理记录')
   assert.match(await modal.innerText(), /2026-08 · 仅记足迹/)
@@ -274,6 +379,7 @@ try {
   await btn('进入 11 月').waitFor()
   await launch('large')
   assert.match(await body(), /暂时无法计算统计/)
+  await notFirst()
   await click('管理记录')
   await btn('删除', modal).first().click()
   await click('确认删除', modal)
@@ -298,6 +404,8 @@ try {
   await checkOverview(page)
   assert.equal(await page.locator('.personal').count(), 0)
   await launch('review')
+  await btn('管理记录 · 1 待核对').waitFor()
+  await notFirst()
   await click('管理记录 · 1 待核对')
   await click('核对', modal)
   await page.setViewportSize({ width: 960, height: 600 })
