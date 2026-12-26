@@ -66,5 +66,81 @@
   "OFL.txt": {
     "source": "annual-overview-v3/licenses",
     "sha256": "570337419921d55451f401daca6aef7870763edeea30ef878258e9a646c45580"
+  },
+  "cover-orbit.webp": {
+    "source": "covers-2026/orbit.jpg",
+    "sha256": "658c608ee45031d83b3ba939735f3ecd44efcd4a5d58d66a4f5d9d12ac77a162"
+  },
+  "cover-rain.webp": {
+    "source": "covers-2026/rain.jpg",
+    "sha256": "7e047a3da646df8ee7812a9f38f0295d22ceeab90a17c06a3e821fa7fcad01c6"
+  },
+  "cover-deck.webp": {
+    "source": "covers-2026/deck.jpg",
+    "sha256": "c2ecf1148d3a40f4920405ae35c52b6b4d45772e96e4f643e1c9d7f3c7a40de6"
+  },
+  "cover-lens.webp": {
+    "source": "covers-2026/lens.jpg",
+    "sha256": "6cc28ac02648801ba884112860f112f16d862b053bd4fbc82f7f5ce840ae1f80"
+  },
+  "cover-ridge.webp": {
+    "source": "covers-2026/ridge.jpg",
+    "sha256": "71a16f2a169c58a0d89b838ee46fb1f83cb1dbafc572474706ec57a0d00a641b"
+  },
+  "cover-pier.webp": {
+    "source": "covers-2026/pier.jpg",
+    "sha256": "3d91bcb74033c13f2897293d1ab271cee8ad49c6ea1ea5f42c3c5186cb9ae4e5"
+  },
+  "cover-sail.webp": {
+    "source": "covers-2026/sail.jpg",
+    "sha256": "9862d5407e55d0966d526e1e72263667e5970d0f2bfbf3858a3f83b971761d66"
+  },
+  "cover-bridge.webp": {
+    "source": "covers-2026/bridge.jpg",
+    "sha256": "73fcdc2294746330403176ce72c7094d58c1317fb277139f4095fc1cb9dcf15a"
+  },
+  "cover-late.webp": {
+    "source": "covers-2026/late.jpg",
+    "sha256": "ed9ac36aafc6d1528ef26b95c6f8fa65ec0542471ba991e130d121fefbc3a239"
+  },
+  "cover-dinner.webp": {
+    "source": "covers-2026/dinner.jpg",
+    "sha256": "38f6518171977a6ed7df20ce72c95071761099d83c556a49d01ab0e3143013cf"
+  },
+  "cover-soup.webp": {
+    "source": "covers-2026/soup.jpg",
+    "sha256": "816d5dd7e5d0204ad0702cc622a60e9981a1729e7e807be600f1397f639f8815"
+  },
+  "cover-post.webp": {
+    "source": "covers-2026/post.jpg",
+    "sha256": "87d7185683c4fc4bcf0b181894f94ae03136cb58a9e76ebd2c5edb68ba51a6ff"
+  },
+  "cover-parry.webp": {
+    "source": "covers-2026/parry.jpg",
+    "sha256": "41922e041bde90a8f97d7c6c94d66fedd689ada06e8db07aaa0e1ae8f55915d9"
+  },
+  "cover-flat.webp": {
+    "source": "covers-2026/flat.jpg",
+    "sha256": "26fa90c0a61a44bf731177b7513a915558724aa3af2aac5a6bfa2afac20ea101"
+  },
+  "cover-stars.webp": {
+    "source": "covers-2026/stars.jpg",
+    "sha256": "7377cb5be2302279867069f0e86b62e9564a0da2a0aa1a83fd0d992c23e04d03"
+  },
+  "cover-mini.webp": {
+    "source": "covers-2026/mini.jpg",
+    "sha256": "822be50dfa6b97738ef5df5f51295591bf1759999bfa74e34c4c1377cf1a3a17"
+  },
+  "cover-dusk.webp": {
+    "source": "covers-2026/dusk.jpg",
+    "sha256": "88da840cbd4824fad57d94a9fa1ae1beae677e60705a2257bf36cb3fdbce91bd"
+  },
+  "cover-card.webp": {
+    "source": "covers-2026/card.jpg",
+    "sha256": "2ff9a943dca2f5b3e00266e4e945200d36ca727c760ce4d3a29a9c4a25063e29"
+  },
+  "cover-snow.webp": {
+    "source": "covers-2026/snow.jpg",
+    "sha256": "8b99da244a91af5fe61b7d5b56e1124776308652da1c235bbf764d3387a87fcf"
   }
 }
