@@ -66,7 +66,7 @@ Unlocked on: 2026-09-21
 
 ## 合作方回应后如何推进
 
-- [Xbox 英文稿](XBOX_APP_BRIEF.en.md)、[PSN 英文稿](PSN_APP_BRIEF.en.md)与 [Nintendo 英文稿](NINTENDO_APP_BRIEF.en.md)均为未发送草稿。未申请资格、提交资料、请求个人导出或使用玩家凭据。
+- [Xbox 英文稿](XBOX_APP_BRIEF.en.md)、[PSN 英文稿](PSN_APP_BRIEF.en.md)与 [Nintendo 英文稿](NINTENDO_APP_BRIEF.en.md)均为未发送草稿。未申请资格、提交资料、请求个人导出或使用玩家凭据。合成截图只供内部检查。初次咨询仅提资格与公开说明，遵守 [SIE 关于主动提案的条款](https://sonyinteractive.com/en/terms-of-service/)，不发送产品方案、截图、代码或其他作品。
 - 先取得适用渠道、允许的数据范围、地区、保留与撤销要求，再确认原生回调和权限。仅有身份登录时明确显示身份核对，不显示已同步。
 - 优先核对正式字段说明与无个人资料的官方样例。验证空值、精度、去重、拒绝授权、换号、取消和撤销。真实账号首验由玩家另行逐项决定，先只读一款，用户确认前不写入。
 - 对个人文件和网页登录的复核范围见[桌面首验卡](FIRST_CHECK.md)，网页分享见[网页授权边界](WEB_LINKING.md)。
