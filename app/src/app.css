@@ -107,6 +107,7 @@ dialog:focus { outline: none; }
   mask-composite: intersect;
 }
 .collector .art::after { content: none; }
+.collector-aura { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* 顶栏 */
 header, .settings, .crumb, .switcher, .line, .selected, .identity, .frames, .arrows {
@@ -131,7 +132,7 @@ header { gap: clamp(1.3rem, 2.4vw, 3.5rem); }
   box-shadow: inset 0 0 0 25px var(--hover);
 }
 .return, .badge { min-height: 38px; padding-inline: 1.1em; }
-.badge { border-color: transparent; }
+.badge { border-color: color-mix(in srgb, var(--line) 62%, transparent); }
 .round { width: 40px; height: 40px; }
 .skin { position: relative; }
 .skin select { appearance: none; border-radius: var(--radius); min-height: 38px; padding: 0 2.6em 0 2.2em; }
@@ -251,7 +252,10 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
   [data-motion=on] .chapter-copy, [data-motion=on] .year-copy { animation: enter 260ms ease-out; }
   [data-motion=on] button { transition: transform 160ms, background 160ms, box-shadow 160ms; }
   [data-motion=on] .frames img { transition: opacity 200ms; }
+  [data-motion=on] .collector-ring { transform-origin: 468px 368px; animation: collector-orbit 26s ease-in-out infinite alternate; }
+  [data-motion=on] .collector-ring.inner { animation-duration: 18s; animation-direction: alternate-reverse; }
 }
+@keyframes collector-orbit { from { transform: rotate(-7deg) scale(.985); opacity: .16; } to { transform: rotate(9deg) scale(1.015); opacity: .3; } }
 @keyframes appear { from { opacity: .45; } }
 @keyframes enter { from { opacity: .35; transform: translateY(5px); } }
 [data-motion=off] .enter:hover { transform: none; }

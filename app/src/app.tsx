@@ -1,9 +1,10 @@
-import { render, type ComponentType } from 'preact'
+import { render, type ComponentChildren, type ComponentType } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Chapter } from './chapter.tsx'
 import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
 import { Book, Edition, MotionButton } from './book.tsx'
 import { TopicPicker, useTopics } from './topics/picker.tsx'
+import type { TopicId } from './topics.ts'
 import { Listening, useListening } from './topics/listening.tsx'
 import { reportSound } from './scene-events.ts'
 import { Ending, useReader } from './experience/reader.tsx'
@@ -21,8 +22,17 @@ export type Exhibition = {
   Page: ComponentType<{ exit: () => void, motion: ReturnType<typeof useMotion> }>
 }
 
-function Yearbook({ report, source, openPersonal, exhibition }: {
-  report: Report, source: string, openPersonal?: (annual: Annual, month?: string) => void, exhibition?: Exhibition
+export function Yearbook({
+  report, source, badgeLabel = '合成演示', explainLead, extraAction, initialTopics, openPersonal, exhibition
+}: {
+  report: Report,
+  source: string,
+  badgeLabel?: string,
+  explainLead?: string,
+  extraAction?: ComponentChildren,
+  initialTopics?: ReadonlyMap<string, TopicId>,
+  openPersonal?: (annual: Annual, month?: string) => void,
+  exhibition?: Exhibition
 }) {
   const [annual, setAnnual] = useState<Annual>('horizon')
   const [chapter, setChapter] = useState(false)
@@ -31,7 +41,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
   const first = useRef(true)
   const motion = useMotion(!!exhibition)
   const month = report.months[index]
-  const topics = useTopics(report.months, month.key)
+  const topics = useTopics(report.months, month.key, initialTopics)
   const count = report.months.length
   const reader = useReader({
     chapter, index, count, enabled: motion.enabled, blocked: show,
@@ -109,11 +119,11 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
         <div class="settings">
           {!chapter && <Edition annual={annual} setAnnual={setAnnual} />}
           {chapter && <ModePicker mode={view} choose={choose} />}
-          <Modal title="合成演示" trigger={<>合成演示</>} className="badge">
+          <Modal title={badgeLabel} trigger={<>{badgeLabel}</>} className="badge">
             <div class="explain">
-              <p>{source}使用虚构玩家的游戏记录。{report.annual
+              <p>{explainLead ?? (`${source}使用虚构玩家的游戏记录。` + (report.annual
                 ? '十二个月的手记串起了一整年。点「年度足迹」可按游戏追溯玩过的月份。'
-                : `${report.year} 年仅展示${report.range}，统计只涵盖这些月份。`}</p>
+                : `${report.year} 年仅展示${report.range}，统计只涵盖这些月份。`))}</p>
               <p>用 ← 和 → 选择月份，点击胶片进入章节。按 Esc 返回总览，按 1、2 切换沉浸和典藏。</p>
               {report.annual && <p>沉浸总览里，把鼠标移到石门中央可看清月景，点击门心即可进入选中的月份。</p>}
               <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
@@ -126,6 +136,7 @@ function Yearbook({ report, source, openPersonal, exhibition }: {
             choose={id => transition('fade', () => topics.choose(id))} />}
           <Listening sound={sound} />
           <MotionButton motion={motion} />
+          {extraAction}
           {openPersonal && <button class="action my-report" onClick={() => openPersonal(annual)}>我的报告</button>}
         </div>
       </header>

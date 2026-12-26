@@ -7,6 +7,7 @@ import { stageBeats } from './stage-beats.ts'
 const crossing = 1.15
 type Part = { fade: () => void, dispose: () => void }
 const ink = (key: string) => topicMedia.get('theme.ink-rain.' + key)
+const sceneTrack = (scene: SceneId) => topicMedia.get('theme.' + scene + '.bgm')
 
 function fade(node: GainNode, to: number) {
   const now = node.context.currentTime
@@ -39,12 +40,27 @@ function perform(ctx: AudioContext, scene: Exclude<SceneId,'ink-rain'>): Part {
 }
 
 // 使用内嵌的同源媒体路径，file 预览与 WebView 均不需要 fetch 或外部解码器。
-function voice(id: string, failed: () => void) {
-  const url = ink(id)
-  if (!url) throw Error('缺失音轨')
+function voiceUrl(url: string, failed: () => void, getClock?: () => AudioContext) {
   const audio = new Audio()
   audio.loop = true
   audio.volume = 0
+  // iOS Safari 锁定 HTMLMediaElement.volume 为只读 1；同源 http(s) 下改走 GainNode 保持交叉淡化与混音比。
+  const canRouteGain = typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')
+  let gainNode: GainNode | undefined
+  let mediaNode: MediaElementAudioSourceNode | undefined
+  let currentLevel = 0
+  if (audio.volume !== 0 && canRouteGain && getClock) {
+    try {
+      const ctx = getClock()
+      mediaNode = ctx.createMediaElementSource(audio)
+      gainNode = ctx.createGain()
+      gainNode.gain.value = 0
+      mediaNode.connect(gainNode).connect(ctx.destination)
+    } catch {
+      gainNode = undefined
+      mediaNode = undefined
+    }
+  }
   let done = false
   let disposed = false
   const error = () => {
@@ -52,10 +68,20 @@ function voice(id: string, failed: () => void) {
     done = true
     failed()
   }
+  const preferAac = typeof window !== 'undefined' &&
+    (window as Window & { __GO_PREFER_AAC__?: boolean }).__GO_PREFER_AAC__ === true
+  const resolvedUrl = preferAac && url.endsWith('.ogg') ? url.slice(0, -4) + '.m4a' : url
   audio.onerror = error
-  audio.src = url
+  audio.src = resolvedUrl
   return {
     audio,
+    getLevel() { return currentLevel },
+    setLevel(level: number) {
+      const clamped = Math.max(0, Math.min(1, level))
+      currentLevel = clamped
+      if (gainNode) gainNode.gain.value = clamped
+      else audio.volume = clamped
+    },
     play() { if (!done) void audio.play().catch(error) },
     dispose() {
       if (disposed) return
@@ -66,34 +92,44 @@ function voice(id: string, failed: () => void) {
       audio.pause()
       audio.removeAttribute('src')
       audio.load()
+      mediaNode?.disconnect()
+      gainNode?.disconnect()
     }
   }
 }
 
-function rainScore(failed: () => void): Part {
-  const score = voice('bgm',failed)
-  const rain = voice('sfx-rain',() => rain.dispose())
+function recordedScore(
+  bgmUrl: string,
+  rainUrl: string | undefined,
+  failed: () => void,
+  getClock?: () => AudioContext
+): Part {
+  const score = voiceUrl(bgmUrl, failed, getClock)
+  let rain: ReturnType<typeof voiceUrl> | undefined
+  if (rainUrl) rain = voiceUrl(rainUrl, () => rain?.dispose(), getClock)
   const start = performance.now()
   let frame = 0
+  let mixLevel = 0
   function blend(from: number, to: number, begin: number) {
     const t = Math.min(1, (performance.now() - begin) / (1000 * crossing))
-    const level = from + (to-from) * t
-    score.audio.volume = level * .53
-    rain.audio.volume = level * .26
-    if (t < 1) frame = requestAnimationFrame(() => blend(from,to,begin))
+    const level = from + (to - from) * t
+    mixLevel = level
+    score.setLevel(level * .53)
+    rain?.setLevel(level * .26)
+    if (t < 1) frame = requestAnimationFrame(() => blend(from, to, begin))
   }
   score.play()
-  rain.play()
-  blend(0,1,start)
+  rain?.play()
+  blend(0, 1, start)
   return {
     fade() {
       cancelAnimationFrame(frame)
-      blend(score.audio.volume/.53,0,performance.now())
+      blend(mixLevel, 0, performance.now())
     },
     dispose() {
       cancelAnimationFrame(frame)
       score.dispose()
-      rain.dispose()
+      rain?.dispose()
     }
   }
 }
@@ -128,10 +164,18 @@ export class Soundtrack {
         this.timer = window.setTimeout(() => this.clearTail(), crossing * 1000 + 50)
       }
       if (document.hidden) return reject()
-      if (scene === 'ink-rain') {
-        this.current = rainScore(reject)
+      const bgmUrl = sceneTrack(scene)
+      if (bgmUrl) {
+        const rainUrl = scene === 'ink-rain' ? ink('sfx-rain') : undefined
+        if (scene === 'ink-rain' && !rainUrl) throw Error('缺失雨声')
+        this.current = recordedScore(bgmUrl, rainUrl, reject, () => {
+          const ctx = this.clock ??= new AudioContext({ latencyHint: 'playback' })
+          if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+          return ctx
+        })
         return
       }
+      if (scene === 'ink-rain') throw Error('缺失音轨')
       const ctx = this.clock ??= new AudioContext({ latencyHint: 'playback' })
       if (ctx.state !== 'running') await ctx.resume()
       if (request !== this.serial) return
@@ -161,17 +205,26 @@ export const bladeTracks = [
 ] as const
 
 declare const __DUEL_OPUS__: readonly string[]
+declare const __DUEL_AAC__: readonly string[] | undefined
 export type BladeBuffers = readonly Promise<AudioBufferLike | undefined>[]
 
-// 由构建器按顺序取三段已批准的 Opus 原始字节。默认静音时不创建解码器。
+// 由构建器按顺序取三段已批准的 Opus 原始字节（网页端可附带 AAC 后备字节以兼容 iOS Safari）。默认静音时不创建解码器。
 export function prepareBlades(ctx: AudioContextLike): BladeBuffers {
-  const bytes = typeof __DUEL_OPUS__ === 'undefined' ? [] : __DUEL_OPUS__
+  const opus = typeof __DUEL_OPUS__ === 'undefined' ? [] : __DUEL_OPUS__
+  const aac = typeof __DUEL_AAC__ === 'undefined' || !__DUEL_AAC__ ? [] : __DUEL_AAC__
+  const preferAac = typeof window !== 'undefined' &&
+    (window as Window & { __GO_PREFER_AAC__?: boolean }).__GO_PREFER_AAC__ === true
   return bladeTracks.map(async (_, index) => {
-    try {
-      if (!ctx.decodeAudioData || !bytes[index]) return
-      const data = Uint8Array.from(atob(bytes[index]), c => c.charCodeAt(0))
-      return await ctx.decodeAudioData(data.buffer)
-    } catch { return }
+    if (!ctx.decodeAudioData) return
+    const candidates = preferAac ? [aac[index], opus[index]] : [opus[index], aac[index]]
+    for (const encoded of candidates) {
+      if (!encoded) continue
+      try {
+        const data = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
+        return await ctx.decodeAudioData(data.buffer.slice(0))
+      } catch { /* 继续尝试后备编码 */ }
+    }
+    return
   })
 }
 

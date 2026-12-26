@@ -52,12 +52,15 @@ function SealRing({ index }: { index: number }) {
             <ellipse rx="36" ry="20" fill="url(#sun-on-stone)" opacity=".7"/>
             <path d="M-17 14Q0 12 17 14" stroke="#f2cea1" stroke-width=".82" opacity=".72"/>
             <path class="dial-ray" d="M0 10l1.9 4L0 29l-1.9-15Z" fill="#ffdfa0"/>
+            <line class="solstice-thread" x1="0" y1="26" x2="0" y2="68" stroke="#ffeab5"
+              stroke-width=".9" stroke-dasharray="2 3.5" opacity=".45"/>
           </g>
         </g>}
         <g transform={`rotate(${tilt}) scale(${scale} .94)`}>
-          {/* 石槽的下沿受光，上沿压暗，底图纹理从两层之间透出。 */}
-          <path d={path} transform="translate(-.55 1)" stroke="#efe0b8" stroke-width="2.2" opacity={lit ? .65 : .4}/>
-          <path d={path} stroke="#0b1918" stroke-width={lit ? 3.4 : 2.2} opacity={lit ? .92 : sunward ? .4 : .62}/>
+          {/* 石槽的下沿受光，上沿压暗；向阳侧（09–12）加深石刻底衬以保持高光雾区可读性。 */}
+          {sunward && <path d={path} stroke="#051011" stroke-width={lit ? 4.4 : 3.4} opacity={lit ? .72 : .48}/>}
+          <path d={path} transform="translate(-.55 1)" stroke="#f5e6be" stroke-width="2.2" opacity={lit ? .72 : sunward ? .56 : .4}/>
+          <path d={path} stroke="#0b1918" stroke-width={lit ? 3.4 : 2.2} opacity={lit ? .94 : sunward ? .64 : .62}/>
           {lit && <path d={path} stroke="#fff0c6" stroke-width="1.76"/>}
         </g>
       </g>

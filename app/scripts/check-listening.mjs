@@ -64,10 +64,9 @@ try {
   await btn('开启背景音乐').waitFor()
   assert.deepEqual(await page.evaluate(() => [window.liveContexts(),window.tracks.length]),[0,0])
   await press('开启背景音乐')
-  await page.waitForFunction(() => window.peak() > .001)
+  await page.waitForFunction(() => window.tracks.some(n =>
+    n.src.endsWith('/topic-annual-bgm.ogg') && n.loop && !n.paused && n.currentTime > .15 && n.volume > 0))
   assert.equal(await btn('开启触点音效').getAttribute('aria-pressed'),'false')
-  const peak = await page.evaluate(() => window.peak())
-  assert(peak > 0 && peak < .9)
   await press('开启触点音效')
   await filmFrame(page,'12').hover()
   await page.locator('.portal-entry').click()
@@ -100,15 +99,17 @@ try {
   await page.locator('.midnight').waitFor()
   await press('关闭背景音乐')
   assert.equal(await btn('关闭触点音效').getAttribute('aria-pressed'),'true')
+  await page.waitForFunction(() => window.tracks.every(n => n.paused))
   await motionDone()
   await jump(10)
   await page.waitForFunction(() => {
     const video = document.querySelector('video')
     return video?.muted && video.loop && video.currentTime > .12 && video.videoWidth === 1920
   })
-  assert.deepEqual(await page.evaluate(() => [window.tracks.length,window.duelMeter.clips.length]),[0,0])
+  assert.equal(await page.evaluate(() => window.duelMeter.clips.length), 0)
   await press('开启背景音乐')
-  await page.waitForFunction(() => window.tracks.filter(n => n.loop && !n.paused && n.currentTime > .15 && n.volume > 0).length === 2)
+  await page.waitForFunction(() => window.tracks.filter(n =>
+    /\/topic-ink-rain-(?:bgm|sfx-rain)\.ogg$/.test(n.src) && n.loop && !n.paused && n.currentTime > .15 && n.volume > 0).length === 2)
   await press('水下拼刀')
   const reflection = page.locator('.duel-canvas[data-plate=ready]')
   await reflection.waitFor()
@@ -127,10 +128,13 @@ try {
     [getComputedStyle(el).opacity,el.getAnimations({subtree:true}).length]),['1',0])
   await press('跳过')
   await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(() => window.tracks.some(n => n.loop && !n.paused && n.volume > 0) && window.peak() > .001)
+  await page.waitForFunction(() =>
+    window.tracks.some(n => n.src.endsWith('/topic-ink-rain-bgm.ogg') && n.loop && !n.paused && n.volume > 0) &&
+    window.tracks.some(n => n.src.endsWith('/topic-sunset-radio-bgm.ogg') && n.loop && !n.paused && n.volume > 0))
   await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(() => window.tracks.every(n => n.paused))
-  await page.waitForFunction(() => window.peak() > .001)
+  await page.waitForFunction(() =>
+    window.tracks.every(n => !/\/topic-ink-rain-(?:bgm|sfx-rain)\.ogg$/.test(n.src) || n.paused) &&
+    window.tracks.some(n => n.src.endsWith('/topic-twelve-chimes-bgm.ogg') && n.loop && !n.paused && n.currentTime > .15 && n.volume > 0))
   await press('开启触点音效')
   await page.evaluate(() => {
     Object.defineProperty(document,'hidden',{value:true,configurable:true})

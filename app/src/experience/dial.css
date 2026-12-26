@@ -21,9 +21,12 @@
 .book:has(.portal-entry:is(:hover,:focus-visible)) .portal-reveal { opacity: .97; }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .near-mist { opacity: .15; }
 .sun-dial .dial-ray { transform-origin: 0 13px; opacity: .72; transform: scaleY(.6); }
+.sun-dial .solstice-thread { opacity: .28; }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .dial-ray { opacity: 1; transform: scaleY(1.15); }
+.book:has(.portal-entry:is(:hover,:focus-visible)) .solstice-thread { opacity: .85; }
 @media (prefers-reduced-motion:no-preference) {
   [data-motion=on] .dial-ray { transition: transform .72s ease, opacity .72s ease; }
+  [data-motion=on] .solstice-thread { transition: opacity .72s ease; }
   [data-motion=on] :is(.portal-reveal,.near-mist) { transition: opacity .92s ease-in-out; }
   [data-motion=on]:has(.portal-entry:is(:hover,:focus-visible)) :is(.portal-reveal,.near-mist) {
     transition-duration: .78s;

@@ -198,6 +198,10 @@
 .stage-caption > .stage-jump {
   padding: 0 .7em; border-radius: 1rem; border: 1px solid var(--accent); font-size: .86em;
 }
+.stage-caption > .stage-easter {
+  padding: .15em .68em; border-radius: 1rem; border: 1px solid var(--line);
+  font-size: .8em; letter-spacing: .05em; white-space: nowrap;
+}
 .stage-channels { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35em; }
 .stage-channels button {
   min-height: 30px; padding: 0 .65em; font-size: .84em; border-radius: 1rem;

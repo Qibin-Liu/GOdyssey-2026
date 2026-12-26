@@ -13,7 +13,9 @@ export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event:
   const [music] = useState(() => new Soundtrack())
   const [enabled,setEnabled] = useState(false)
   const [failed,setFailed] = useState(false)
-  const previous = useRef(scene)
+  const pageKey = !scene ? undefined : scene === 'annual' ? 'annual' : (stageKey?.split(':')[0] || scene)
+  const previousScene = useRef(scene)
+  const previousPage = useRef(pageKey)
 
   function mute() {
     setEnabled(false)
@@ -40,11 +42,13 @@ export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event:
   }, [enabled,scene,music])
 
   useLayoutEffect(() => {
-    const from = previous.current
-    previous.current = scene
-    if (from !== scene) setFailed(false)
-    if (effects.enabled && scene && from && scene !== from) {
-      effects.cue(from === 'annual' ? 'gate-in' : scene === 'annual' ? 'gate-out' : 'chapter-turn')
+    const fromScene = previousScene.current
+    const fromPage = previousPage.current
+    previousScene.current = scene
+    previousPage.current = pageKey
+    if (fromScene !== scene) setFailed(false)
+    if (effects.enabled && pageKey && fromPage && pageKey !== fromPage) {
+      effects.cue(fromPage === 'annual' ? 'gate-in' : pageKey === 'annual' ? 'gate-out' : 'chapter-turn')
     }
     if (effects.enabled && scene && scene !== 'annual') {
       if (scene === 'ink-rain') effects.primeDuel()
@@ -53,7 +57,7 @@ export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event:
       const timer = window.setTimeout(() => effects.prepare(scene, initial), 60)
       return () => clearTimeout(timer)
     }
-  }, [scene,stageKey,effects.enabled])
+  }, [scene,pageKey,stageKey,effects.enabled])
 
   function cue(id: TopicId, step: number) {
     if (effects.enabled && id === scene) effects.cue(id,step)

@@ -70,6 +70,13 @@ async function loadStageFxHarness() {
         this.namespaceURI = ns || 'http://www.w3.org/1999/xhtml'
         this.attributes = new Map()
         this.style = {}
+        Object.defineProperty(this.style, 'setProperty', {
+          value: (k, v) => {
+            if (v == null || v === '') delete this.style[k]
+            else this.style[k] = String(v)
+          },
+          enumerable: false
+        })
       }
       setAttribute(k, v) { this.attributes.set(k, String(v)) }
       setAttributeNS(_ns, k, v) { this.attributes.set(k, String(v)) }

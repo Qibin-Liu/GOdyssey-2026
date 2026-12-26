@@ -14,13 +14,14 @@ const topicIds = [
 // 仅在这里绑定通过正式发行清单（manifests/assets.json）与构建白名单核验的月景 ID，不从快照、手填或审阅路径取文件。
 // 音效的前端键与文件名使用 sfx-，对应清单里的 sfx.<key>。此处只绑定地址，不加载或播放。
 export const topicMedia: ReadonlyMap<string, string> = new Map<string, string>([
+  ['theme.annual.bgm', './media/topic-annual-bgm.ogg'],
   ...topicIds.flatMap(id => [
     [`theme.${id}.background`, `./media/topic-${id}.webp`],
-    [`theme.${id}.thumbnail`, `./media/topic-${id}-thumb.webp`]
+    [`theme.${id}.thumbnail`, `./media/topic-${id}-thumb.webp`],
+    [`theme.${id}.bgm`, `./media/topic-${id}-bgm.ogg`]
   ] as const),
   ['theme.ink-rain.plate', './media/topic-ink-rain-plate.webp'],
   ['theme.ink-rain.loop', './media/topic-ink-rain-motion.mp4'],
-  ['theme.ink-rain.bgm', './media/topic-ink-rain-bgm.ogg'],
   ...['clash', 'draw', 'drop', 'rain'].map(key =>
     [`theme.ink-rain.sfx-${key}`, `./media/topic-ink-rain-sfx-${key}.ogg`] as const)
 ])
@@ -33,20 +34,13 @@ export const inkRainSlots = {
   bgm: 'theme.ink-rain.bgm'
 } as const
 
-// 用白名单映射演示缩略图，不能将快照中的字符串直接当作 URL。
-const covers = new Map(['tides', 'sand', 'harbor', 'clouds', 'moss', 'garden', 'frost', 'sunken', 'castle', 'prairie']
-  .map(id => [id, `./media/cover-${id}.webp`]))
-
-// 全年演示新增作品用已获批的缩略图。只按虚构作品 ID 查表，手动换景不换封面。
-const illustrations = new Map<string, typeof topicIds[number]>([
-  ['orbit', 'arcadia-open'], ['rain', 'auto-save'], ['deck', 'one-more-floor'],
-  ['lens', 'lunar-studio'], ['ridge', 'snow-turn'], ['pier', 'seventh-window'],
-  ['sail', 'full-sail'], ['bridge', 'ink-rain'], ['late', 'sunset-radio'], ['dinner', 'twelve-chimes']
-])
-for (const [game, topic] of illustrations) {
-  const thumbnail = topicMedia.get(`theme.${topic}.thumbnail`)
-  if (thumbnail) covers.set(game, thumbnail)
-}
+// 全年 29 款虚构演示作品均绑定独立专属封面缩略图，不与月度舞台底图重复，也不将快照字符串直接当作 URL。
+const allDemoCoverIds = [
+  'tides', 'sand', 'harbor', 'clouds', 'moss', 'garden', 'frost', 'sunken', 'castle', 'prairie',
+  'orbit', 'rain', 'deck', 'lens', 'ridge', 'pier', 'sail', 'bridge', 'late', 'dinner',
+  'soup', 'post', 'parry', 'flat', 'stars', 'mini', 'dusk', 'card', 'snow'
+] as const
+const covers = new Map<string, string>(allDemoCoverIds.map(id => [id, `./media/cover-${id}.webp`]))
 
 // 支线作品使用小幅原创线稿，颜色、图形与路径均为编译期常量。
 export const emblems = new Map<string, [string, string, string]>([

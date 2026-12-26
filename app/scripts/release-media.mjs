@@ -7,7 +7,6 @@ const lfsHeader = 'version https://git-lfs.github.com/spec/v1'
 // 正式清单的音效 ID 使用 sfx.<key>，静态文件使用 sfx-<key>。
 const inkRainTracks = [
   ['loop', undefined, 'loop.mp4'],
-  ['bgm', 'score', 'bgm.ogg'],
   ...['clash', 'draw', 'drop', 'rain'].map(key => ['sfx', key, `sfx-${key}.ogg`])
 ]
 
@@ -29,13 +28,34 @@ export function selectReleaseTopicMedia(manifest) {
   assert.equal(byId.size, manifest.assets.length, '重复正式资产 ID')
   const images = manifest.assets.filter(a => a.role === 'background' || a.role === 'thumbnail')
   assert.equal(images.length, 24, '正式月景静帧与缩略图必须齐全（24 项）')
-  assert.equal(new Set(images.map(a => a.topicId)).size, 12, '必须有 12 组月景')
+  const topicMonthMap = new Map()
+  for (const img of images) {
+    if (img.role === 'background') topicMonthMap.set(img.topicId, img.month)
+  }
+  assert.equal(topicMonthMap.size, 12, '必须有 12 组月景')
   const items = images.map(entry => {
     const { topicId, role } = entry
     assert.match(topicId, /^[a-z0-9-]+$/, '非法 topicId')
     assert.equal(entry.id, `theme.${topicId}.${role}`, '月景 ID 与角色不符')
     return approved(entry, role + '.webp', topicId + (role === 'background' ? '.webp' : '-thumb.webp'))
   })
+  // 年度总览与全部 12 章正式配乐均须逐项校验。
+  const annualBgm = byId.get('theme.annual.bgm')
+  assert(annualBgm && annualBgm.topicId === 'annual' && annualBgm.month === undefined &&
+    annualBgm.role === 'bgm' && annualBgm.key === 'score' && annualBgm.codec === 'opus',
+    '缺少或非法的年度总览正式配乐: theme.annual.bgm')
+  items.push(approved(annualBgm, 'bgm.ogg', 'annual-bgm.ogg'))
+  for (const [topicId, expectedMonth] of topicMonthMap.entries()) {
+    const bgmId = `theme.${topicId}.bgm`
+    const bgm = byId.get(bgmId)
+    assert(bgm, '缺少正式月度配乐: ' + bgmId)
+    assert.equal(bgm.topicId, topicId, bgmId)
+    assert.equal(bgm.month, expectedMonth, bgmId)
+    assert.equal(bgm.role, 'bgm', bgmId)
+    assert.equal(bgm.key, 'score', bgmId)
+    assert.equal(bgm.codec, 'opus', bgmId)
+    items.push(approved(bgm, 'bgm.ogg', `${topicId}-bgm.ogg`))
+  }
   // 拼刀用无倒影的正式底板。不能用目录扫描带入试演或未批准的修订。
   const plate = byId.get('theme.ink-rain.plate')
   assert(plate && plate.role === 'plate' && plate.topicId === 'ink-rain' && plate.month === 10 &&

@@ -4,8 +4,12 @@ import { chooseTopic, monthCodes, topicRegistry, topics, type TopicChoices, type
 import { TopicThumbnail, warmNeighbours } from './stage.tsx'
 
 type Resolved = ReturnType<typeof topicRegistry.resolve>
-export function useTopics(months: readonly { key: string }[], active?: string) {
-  const [choices, save] = useState<TopicChoices>(new Map())
+export function useTopics(
+  months: readonly { key: string }[],
+  active?: string,
+  initialChoices?: ReadonlyMap<string, TopicId>
+) {
+  const [choices, save] = useState<TopicChoices>(() => initialChoices ? new Map(initialChoices) : new Map())
   const resolved = active ? topicRegistry.resolve(active, choices) : undefined
   const i = months.findIndex(m => m.key === active)
   const prev = i > 0 ? months[i-1].key : undefined
@@ -16,7 +20,7 @@ export function useTopics(months: readonly { key: string }[], active?: string) {
     choose: (id: TopicId | 'auto') => {
       if (active) save(current => chooseTopic(current, active, id))
     },
-    reset: () => save(new Map())
+    reset: () => save(initialChoices ? new Map(initialChoices) : new Map())
   }
 }
 

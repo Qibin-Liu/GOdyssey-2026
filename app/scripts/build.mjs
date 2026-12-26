@@ -43,8 +43,8 @@ const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.c
 if (kind !== 'preview') styles.push('src/manual/archive.css')
 files.set('app.css', styles.map(path => readFileSync(path, 'utf8')).join('\n'))
 files.set('index.html', readFileSync('src/index.html'))
-// 3 个入口文件、17 个演示文件、24 幅月景、1 张拼刀底板与 6 项十月音视频。
-assert.equal(files.size, topics.size === 0 ? 20 : 51, '前端白名单数量不符')
+// 3 个入口文件、36 个演示文件（含 29 幅专属游戏封面）、24 幅月景、13 首正式原声、1 张拼刀底板与 5 项十月音视频。
+assert.equal(files.size, topics.size === 0 ? 39 : 82, '前端白名单数量不符')
 mkdirSync(dir + '/media', { recursive: true })
 for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
   const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/').slice(dir.length + 1)

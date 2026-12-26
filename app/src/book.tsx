@@ -34,6 +34,12 @@ export function Book({ scene, chapter, motion, children, personal = false, view 
       cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing.includes(scene) && <img key={scene} alt="" src={stills[scene]}
         onError={() => setMissing(current => [...current, scene])} />}
+      {!chapter && scene === 'collector' && <svg class="collector-aura" viewBox="0 0 800 800" aria-hidden="true">
+        <circle class="collector-ring" cx="468" cy="368" r="248" fill="none" stroke="#c3270f"
+          stroke-width="1.2" stroke-dasharray="6 11" opacity=".22" />
+        <circle class="collector-ring inner" cx="468" cy="368" r="186" fill="none" stroke="#9a6b28"
+          stroke-width=".9" opacity=".18" />
+      </svg>}
       {dial && <YearWindow {...dial} />}
     </div>}
     {dial && <PortalEntry {...dial} />}

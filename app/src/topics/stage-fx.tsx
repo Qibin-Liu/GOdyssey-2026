@@ -113,7 +113,7 @@ export function StageFx({ stage, stillSrc, playing, step, strike = 0 }: StageFxP
       const shadowId = `${uid}-m03-shadow`
       return <svg class={`${rootClass('stage-fx-one-more-floor')} sword-layer`}
         data-fx="one-more-floor" data-bleed={bleed ? 'true' : undefined}
-        style={'--land:' + stageBeats.cards.land + 'ms'}
+        style={{ '--land': stageBeats.cards.land + 'ms' } as Record<string, string>}
         data-tucked={playing ? 'true' : 'false'}
         viewBox="0 0 2720 1530" preserveAspectRatio="xMidYMid meet"
         aria-hidden="true" focusable="false">

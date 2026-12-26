@@ -75,6 +75,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
   const [strike, setStrike] = useState(0)
+  const [tastedMask, setTastedMask] = useState(0)
   const gestureAt = useRef(0)
   const [step, setStep] = useState(() =>
     stage.touch?.dishes ? stage.touch.dishes.length - 1 : stage.touch?.cards ? 3 : 0
@@ -252,6 +253,19 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     button.current?.focus({ preventScroll: true })
   }
 
+  useEffect(() => {
+    if (!playing) return
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+          document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      closeAndFocus()
+    }
+    document.addEventListener('keydown', onEscape, true)
+    return () => document.removeEventListener('keydown', onEscape, true)
+  }, [playing, stage.id])
+
   const selectStep = (idx: number) => {
     if (sceneEvents.report) {
       gestureAt.current = performance.now()
@@ -262,6 +276,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     setStrike(n => n + 1)
     setPlaying(true)
     setStep(idx)
+    if (dishes?.length) setTastedMask(mask => mask | (1 << (idx % dishes.length)))
     cue?.(stage.id, idx)
   }
 
@@ -271,11 +286,17 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     selectStep(playing && total ? (step + 1) % total : step)
   }
 
-  const stepGroup = (total: number, key: string) => {
+  const stepGroup = (total: number, key: string, container?: HTMLElement | null) => {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
-    selectStep(((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total)
+    const next = ((step % total) + (key === 'ArrowRight' ? 1 : total - 1)) % total
+    selectStep(next)
+    const target = container?.querySelectorAll<HTMLButtonElement>('button')[next]
+    if (target && !target.hidden) target.focus({ preventScroll: true })
     return true
   }
+
+  const fullFeast = !!dishes && dishes.length === 12 && tastedMask === 0xfff
+  const archiveComplete = stage.id === 'auto-save' && !!lines && strike >= lines.length
 
   const stillSrc = still ? files.get(still) : undefined
   return <>
@@ -288,7 +309,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           onPlaying={e => { e.currentTarget.dataset.ready = 'true' }}
           onError={() => fail(ids => [...ids, loop])} />}
         {dishes
-          ? <Midnight motion={motion} active={playing ? activeDish : undefined} strike={strike} />
+          ? <Midnight motion={motion} active={playing ? activeDish : undefined} strike={strike} feastComplete={fullFeast} />
           : <>
             {stillSrc && <AmbientLayer stage={stage} motion={motion} playing={playing} />}
             {stage.id === 'ink-rain'
@@ -303,7 +324,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           e.preventDefault()
           e.stopPropagation()
           closeAndFocus()
-        } else if (stepGroup(dishes.length, e.key)) {
+        } else if (stepGroup(dishes.length, e.key, e.currentTarget)) {
           e.preventDefault()
           e.stopPropagation()
         }
@@ -337,15 +358,20 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
         }
       }}>
       <span role="status">{captionText}</span>
+      {fullFeast && <small class="stage-easter" data-easter="full-feast" aria-hidden="true">十二味俱全 · 团圆开席</small>}
+      {archiveComplete && <small class="stage-easter" data-easter="archive-sealed" aria-hidden="true">墨带归档 · 三行已存妥</small>}
       {activeDish && chooseTopic && <button type="button" class="stage-jump"
         disabled={activeDish.targetTopicId === stage.id}
         onClick={() => chooseTopic(activeDish.targetTopicId as TopicId)}>
         {activeDish.targetTopicId === stage.id ? '当前画境' : `切至 ${activeDish.month} 月画境`}
       </button>}
       <button type="button" onClick={closeAndFocus}>跳过</button>
+      {lines && lines.length > 1 && <button type="button" class="stage-jump" onClick={trigger}>
+        {touch.activeLabel ?? '续写一行'}
+      </button>}
       {channels && <div class="stage-channels" role="group" aria-label="电台频道"
         onKeyDown={e => {
-          if (stepGroup(channels.length, e.key)) {
+          if (stepGroup(channels.length, e.key, e.currentTarget)) {
             e.preventDefault()
             e.stopPropagation()
           }
@@ -356,7 +382,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       </div>}
       {cards && <div class="stage-channels" role="group" aria-label="五张底牌"
         onKeyDown={e => {
-          if (stepGroup(cards.length, e.key)) {
+          if (stepGroup(cards.length, e.key, e.currentTarget)) {
             e.preventDefault()
             e.stopPropagation()
           }
@@ -367,12 +393,13 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       </div>}
       {dishes && <div class="stage-channels" data-compact="true" role="group" aria-label="十二道小食"
         onKeyDown={e => {
-          if (stepGroup(dishes.length, e.key)) {
+          if (stepGroup(dishes.length, e.key, e.currentTarget)) {
             e.preventDefault()
             e.stopPropagation()
           }
         }}>
         {dishes.map((dish, idx) => <button type="button" key={dish.month}
+          title={`${dish.month} 月 · ${dish.snack}`}
           aria-pressed={(step % dishes.length) === idx}
           onClick={() => selectStep(idx)}>{dish.month}</button>)}
       </div>}

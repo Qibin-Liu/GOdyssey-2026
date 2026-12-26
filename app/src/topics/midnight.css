@@ -3,6 +3,7 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-motion=on] .chime-motion { display: inline; }
   [data-motion=on] .candle-wick { animation: wick 2.1s ease-in-out infinite alternate; transform-origin: 0 11px; }
+  [data-motion=on] .feast-garland { animation: feast-crown 9s ease-in-out infinite alternate; }
   [data-motion=on] .plate-glint { animation: glint 6.3s ease-in-out infinite; }
   [data-motion=on] .village-light { animation: window-light 5.8s ease-in-out infinite both; }
   .chime-icing, .chime-trail, .chime-petal { stroke-dasharray: 1; }
@@ -34,6 +35,7 @@
     10% { opacity: 1; transform: scale(1.15) rotate(4deg); }
   }
   @keyframes window-light { 0%, 92%, 100% { opacity: .06; } 26%, 62% { opacity: 1; } }
+  @keyframes feast-crown { from { opacity: .68; } to { opacity: 1; } }
   @keyframes plate-ring {
     0% { opacity: 0; transform: scale(.82); }
     6% { opacity: 1; transform: scale(.91); }

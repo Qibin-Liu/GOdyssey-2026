@@ -42,7 +42,7 @@ for (const path of paths) {
   assert(exe.includes('/' + path), '缺少本地资源键 ' + path)
   files.set('/' + path, embedded(path, path === 'index.html' ? renderedHTML(bytes) : bytes))
 }
-assert.equal(files.size, 51)
+assert.equal(files.size, 82)
 const annual = embedded('annual.synthetic.json', readFileSync('../docs/contracts/annual.synthetic.json'))
 assert(!exe.includes(readFileSync('../docs/contracts/example.synthetic.json')), '普通版误打入双月演示')
 const demo = JSON.parse(annual.toString('utf8'))

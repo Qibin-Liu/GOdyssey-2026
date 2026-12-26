@@ -16,7 +16,7 @@ const origin = 'https://annual.example.invalid'
 // Workers Static Assets 默认忽略 Range 并返回整件。可另测将来为媒体单独提供 206 的路径。
 const ranges = process.argv.includes('--byte-ranges')
 const policy = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "default-src 'none'", "script-src 'self'", "style-src 'self'",
   "img-src 'self'", "font-src 'self'", "media-src 'self'", "connect-src 'none'",
   "frame-ancestors 'none'", "form-action 'none'", "base-uri 'none'"
 ].join('; ')
@@ -54,7 +54,7 @@ function snapshot() {
     entries.set('media/' + name, item)
   }
   for (const item of topics) entries.set(item.mediaPath, item)
-  assert.equal(entries.size, 51, '普通版应有 3 个入口、17 项演示文件、31 项获批月景及音视频')
+  assert.equal(entries.size, 82, '普通版应有 3 个入口、36 项演示文件、43 项获批月景及原声音视频')
   const names = [...entries.keys()]
   assert.deepEqual(readdirSync(preview).sort(), ['app.css', 'app.js', 'index.html', 'media'])
   assert.deepEqual(readdirSync(join(preview, 'media')).sort(), names.filter(n => n.startsWith('media/')).map(n => n.slice(6)).sort())

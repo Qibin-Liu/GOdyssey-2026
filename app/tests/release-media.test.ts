@@ -10,12 +10,15 @@ const { selectReleaseTopicMedia, loadReleaseTopicMedia, verifyReleaseTopicBytes,
   await import(new URL('../scripts/release-media.mjs', import.meta.url).href)
 const tracks = ['plate.webp', 'loop.mp4', 'bgm.ogg', 'sfx-clash.ogg', 'sfx-draw.ogg', 'sfx-drop.ogg', 'sfx-rain.ogg']
 
-test('普通构建共 51 个文件，正式月景与十月拼刀底板逐项对应前端键', () => {
+test('普通构建共 82 个文件，正式月景、全场景原声与十月拼刀底板逐项对应前端键', () => {
   const files: Map<string, Buffer> = loadReleaseTopicMedia(root)
-  assert.equal(files.size + Object.keys(demo).length + 3, 51)
-  assert.equal(topicMedia.size, 31)
+  assert.equal(files.size + Object.keys(demo).length + 3, 82)
+  assert.equal(topicMedia.size, 43)
   assert.deepEqual(new Set([...topicMedia.values()].map(url => url.slice(2))), new Set(files.keys()))
   assert.equal([...files.keys()].filter(path => path.endsWith('.webp')).length, 25)
+  assert.equal([...files.keys()].filter(path => path.endsWith('-bgm.ogg')).length, 13)
+  assert.equal(topicMedia.get('theme.annual.bgm'), './media/topic-annual-bgm.ogg')
+  assert(files.has('media/topic-annual-bgm.ogg'))
   for (const name of tracks) {
     const key = name.split('.')[0]
     const path = 'media/topic-ink-rain-' + (key === 'loop' ? 'motion.mp4' : name)

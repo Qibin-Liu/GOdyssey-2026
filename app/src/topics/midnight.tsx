@@ -210,7 +210,9 @@ function Hour({ dish, moving, glow }: { dish: StageDish, moving: boolean, glow: 
   </g>
 }
 
-export function Midnight({ motion, active, strike }: { motion: boolean, active?: StageDish, strike: number }) {
+export function Midnight({ motion, active, strike, feastComplete = false }: {
+  motion: boolean, active?: StageDish, strike: number, feastComplete?: boolean
+}) {
   const glow = 'candle-' + useId().replace(/[^\w-]/g, '')
   const still = useRef<string>()
   const strikeId = active && (active.month+'-'+strike)
@@ -219,6 +221,13 @@ export function Midnight({ motion, active, strike }: { motion: boolean, active?:
   return <svg class="plate-art midnight" data-fx={active ? 'twelve-chimes' : undefined}
     aria-hidden="true" focusable="false" viewBox="0 0 1600 900">
     <ArcadiaTart />
+    {feastComplete && <g class="feast-garland" data-feast="complete" transform={`translate(${hub[0]} ${hub[1]})`}>
+      <circle r="356" fill="none" stroke="#ffdf8a" stroke-width="2.2" stroke-dasharray="10 14" opacity=".62"/>
+      <circle r="168" fill="none" stroke="#f5c663" stroke-width="1.6" stroke-dasharray="4 10" opacity=".52"/>
+      {Array.from({ length: 12 }, (_, i) => <g key={i} transform={`rotate(${i * 30}) translate(0 -356) scale(.62)`}>
+        <path d={point} fill="#fff3b0" stroke="#b6711e" stroke-width="1.1"/>
+      </g>)}
+    </g>}
     {motion && <g>
       <defs>
         <radialGradient id={glow}>

@@ -8,7 +8,7 @@ const topics = new Map(readReleaseTopicManifest().map(entry => [entry.mediaPath,
 const expected = ['app.js', 'index.html', 'app.css',
   ...Object.keys(media).map(name => 'media/' + name),
   ...topics.keys()].sort()
-assert.equal(expected.length, topics.size === 0 ? 20 : 51, '前端白名单数量不符')
+assert.equal(expected.length, topics.size === 0 ? 39 : 82, '前端白名单数量不符')
 const markers = ['纸月航行', '自定义甲', '虚构备注', 'fixture-only', 'isolated-test-data', 'test-token',
   'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe',
   '__steamSample', '合成灯塔', '明灯试作', 'a1'.repeat(16), 'A1'.repeat(16), '76561199000000001']

@@ -295,7 +295,10 @@ export function RadioDial({ uid, replay, tuning }: Take & {
             stroke-width={i%5 === 0 ? 4.5 : 2.7} />)}
       </g>
       <g class="stage-fx-m11-needle" data-slot={String(slot)}
-        style={'--lock:' + b.lock + 'ms;transform:translate(' + tuning.dx*1.6 + 'px,' + tuning.dy*1.6 + 'px)'}>
+        style={{
+          '--lock': b.lock + 'ms',
+          transform: `translate(${tuning.dx * 1.6}px, ${tuning.dy * 1.6}px)`
+        } as Record<string, string>}>
         <g transform={'translate(2222 1180) rotate(' + tuning.angleDeg + ')'}>
           <ellipse rx="66" ry="95" fill={'url(#' + uid + 'am)'} />
           <path d="M-8-45H7V48H-8Z" fill="#381b18" opacity=".69"/>

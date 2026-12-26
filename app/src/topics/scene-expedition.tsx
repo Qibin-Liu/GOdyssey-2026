@@ -212,7 +212,11 @@ export function FullSail({ uid, replay }: Take) {
           stroke-width="3" stroke="#ecd8a7" pathLength="1"/>
       </g>
       {luffs.map(([slack,full],i) => <path key={slack} class="ship-luff" d={slack}
-        style={'--slack:path("' + slack + '");--full:path("' + full + '");animation-delay:' + b.sails[i] + 'ms'}
+        style={{
+          '--slack': `path("${slack}")`,
+          '--full': `path("${full}")`,
+          animationDelay: b.sails[i] + 'ms'
+        } as Record<string, string>}
         fill="#f4deb4" stroke="#282321" stroke-width="4" />)}
       {sails.map(([,seam,folds], i) =>
         <g key={seam} clip-path={'url(#' + uid + 'canvas' + i + ')'} data-sail={i}>

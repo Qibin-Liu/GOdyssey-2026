@@ -73,6 +73,12 @@ export function ensemble(ctx: BaseAudioContext, out: AudioNode) {
     env.gain.exponentialRampToValueAtTime(volume * (pad ? .54 : bass ? .24 : .085),time + sustain * .67)
     env.gain.linearRampToValueAtTime(0,end)
     source.connect(env).connect(seat).connect(shade)
+    source.onended = () => {
+      source.onended = null
+      source.disconnect()
+      env.disconnect()
+      seat.disconnect()
+    }
     source.start(time)
     source.stop(end + .012)
   }
