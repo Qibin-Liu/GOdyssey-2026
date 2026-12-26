@@ -322,6 +322,8 @@ function classifyFormatCode(formatCode: string): StyleFormatKind {
     .replace(/"[^"]*"/g, '')
     .replace(/\\./g, '')
     .replace(/[_*]./g, '')
+  // 条件格式可能让不同正数分别显示成时钟或普通数字，不能统一沿用第一段。
+  if (/\[\s*[<>=]/.test(stripped)) return 'general'
   const firstSection = (stripped.split(';')[0] ?? '').trim()
   if (!firstSection || /^general$/i.test(firstSection)) return 'general'
   const hasElapsedTime = /\[\s*(?:h+|m+|s+)\s*\]/i.test(firstSection)
@@ -330,7 +332,8 @@ function classifyFormatCode(formatCode: string): StyleFormatKind {
     .replace(/e[+-]/gi, '')
   if (clean.includes('@') && !/[0#?ydhms]/i.test(clean)) return 'text'
   if (/[yd]/i.test(clean) || /m{3,}/i.test(clean)) return 'date'
-  if (hasElapsedTime || /[hms]/i.test(clean)) return 'time'
+  // 单独的 m / mm 可能只表示月份。时、秒或显式的 [m] 才能证明是时间样式。
+  if (hasElapsedTime || /[hs]/i.test(clean)) return 'time'
   return 'general'
 }
 
@@ -352,18 +355,22 @@ function classifyNumFmt(numFmtId: number, customFmts: Map<number, string>): Styl
   return 'general'
 }
 
+function xmlIndex(raw: string | undefined): number | undefined {
+  const text = raw?.trim()
+  if (!text || !/^\d+$/.test(text)) return
+  const index = Number(text)
+  return Number.isSafeInteger(index) ? index : undefined
+}
+
 function parseStyles(stylesXml: string): StyleFormatKind[] {
   const customFmts = new Map<number, string>()
   const numFmtRe = createTagRe('numFmt')
   let nm: RegExpExecArray | null
   while ((nm = numFmtRe.exec(stylesXml)) !== null) {
     const attrs = parseAttrs(nm[1]!)
-    const idRaw = attrs.get('numFmtId')
+    const id = xmlIndex(attrs.get('numFmtId'))
     const code = attrs.get('formatCode')
-    if (idRaw !== undefined && code !== undefined) {
-      const id = Number.parseInt(idRaw.trim(), 10)
-      if (Number.isFinite(id)) customFmts.set(id, code)
-    }
+    if (id !== undefined && code !== undefined) customFmts.set(id, code)
   }
 
   const styleXfFmtIds: number[] = []
@@ -374,8 +381,7 @@ function parseStyles(stylesXml: string): StyleFormatKind[] {
     let xm: RegExpExecArray | null
     while ((xm = xfRe.exec(csm[2])) !== null) {
       const attrs = parseAttrs(xm[1]!)
-      const id = attrs.has('numFmtId') ? Number.parseInt(attrs.get('numFmtId')!.trim(), 10) : 0
-      styleXfFmtIds.push(Number.isFinite(id) ? id : 0)
+      styleXfFmtIds.push(xmlIndex(attrs.get('numFmtId')) ?? 0)
     }
   }
 
@@ -389,14 +395,11 @@ function parseStyles(stylesXml: string): StyleFormatKind[] {
       const attrs = parseAttrs(xm[1]!)
       const applyNumFmt = attrs.get('applyNumberFormat')?.trim().toLowerCase()
       const rawFmt = attrs.get('numFmtId')
-      const parsedFmt = rawFmt !== undefined ? Number.parseInt(rawFmt.trim(), 10) : NaN
-      const xfId = attrs.has('xfId') ? Number.parseInt(attrs.get('xfId')!.trim(), 10) : NaN
-      const inheritedFmt = Number.isFinite(xfId) && xfId >= 0 ? styleXfFmtIds[xfId] : undefined
-      let fmtId = Number.isFinite(parsedFmt) ? parsedFmt : (inheritedFmt ?? 0)
-      if (fmtId === 0 && (applyNumFmt === '0' || applyNumFmt === 'false') && inheritedFmt !== undefined) {
-        fmtId = inheritedFmt
-      }
-      cellXfKinds.push(classifyNumFmt(fmtId, customFmts))
+      const xfId = xmlIndex(attrs.get('xfId'))
+      const inheritedFmt = xfId !== undefined ? styleXfFmtIds[xfId] : undefined
+      const disabled = applyNumFmt === '0' || applyNumFmt === 'false'
+      const fmtId = disabled || rawFmt === undefined ? inheritedFmt : xmlIndex(rawFmt)
+      cellXfKinds.push(fmtId === undefined ? 'general' : classifyNumFmt(fmtId, customFmts))
     }
   }
   return cellXfKinds
@@ -476,12 +479,13 @@ function parseSheetCells(
   let rm: RegExpExecArray | null
   while ((rm = rowRe.exec(xml)) !== null) {
     const rAttrs = parseAttrs(rm[1]!)
-    const parsedR = rAttrs.has('r') ? Number.parseInt(rAttrs.get('r')!, 10) : NaN
-    const rowNum = Number.isFinite(parsedR) && parsedR >= 1 ? parsedR : seqRow + 1
-    seqRow = rowNum
+    const rowRef = rAttrs.get('r')?.trim()
+    if (rowRef !== undefined && !/^[1-9]\d{0,6}$/.test(rowRef)) {
+      throw new XlsxError('INVALID_CELL_REF', 'Gameplay Online 行号无效，请核对原表。')
+    }
+    let rowNum = rowRef === undefined ? undefined : Number(rowRef)
     const body = rm[2]
-    if (!body) continue
-    if (rows.has(rowNum)) throw new XlsxError('DUPLICATE_ROW', `Gameplay Online 第 ${rowNum} 行重复，请核对原表。`)
+    if (!body) { seqRow = rowNum ?? seqRow + 1; continue }
     const map = new Map<string, Cell>()
     cellRe.lastIndex = 0
     let nextCol = 0
@@ -491,23 +495,25 @@ function parseSheetCells(
       const ref = cAttrs.get('r')
       let col: string
       if (ref) {
-        const match = /^([A-Za-z]+)\d+$/.exec(ref.trim())
+        const match = /^([A-Za-z]{1,3})([1-9]\d{0,6})$/.exec(ref.trim())
         if (!match) throw new XlsxError('INVALID_CELL_REF', '单元格坐标无效')
+        // Excel 允许省略行属性。显式单元格坐标仍能还原原表行号，混行则拒绝。
+        rowNum ??= Number(match[2])
+        if (rowNum !== Number(match[2])) throw new XlsxError('INVALID_CELL_REF', `Gameplay Online 第 ${rowNum} 行有错位单元格，请核对原表。`)
         col = match[1]!.toUpperCase()
         nextCol = colToIndex(col) + 1
       } else {
         col = indexToCol(nextCol++)
       }
-      const type = cAttrs.get('t') ?? 'n'
-      const sRaw = cAttrs.get('s')
-      const styleIdx = sRaw !== undefined ? Number.parseInt(sRaw.trim(), 10) : -1
-      const numFmt: StyleFormatKind =
-        Number.isFinite(styleIdx) && styleIdx >= 0 && styleIdx < styles.length
-          ? styles[styleIdx]!
-          : 'general'
+      if (nextCol > 16_384) throw new XlsxError('INVALID_CELL_REF', '单元格列号无效')
       const cBody = cm[2]
+      // 即使有缓存值也不能将公式引用的交易、账户等数据识别为游戏记录。
+      const formula = cBody && /<(?:[A-Za-z_][\w.-]*:)?f(?=[\s/>])/.test(cBody)
+      const type = formula ? 'formula' : cAttrs.get('t') ?? 'n'
+      const styleIdx = xmlIndex(cAttrs.get('s'))
+      const numFmt = styleIdx === undefined ? 'general' : styles[styleIdx] ?? 'general'
       let text = ''
-      if (cBody) {
+      if (cBody && !formula) {
         if (type === 'inlineStr') {
           isRe.lastIndex = 0
           const im = isRe.exec(cBody)
@@ -516,9 +522,9 @@ function parseSheetCells(
           vRe.lastIndex = 0
           const vm = vRe.exec(cBody)
           if (vm && vm[2] !== undefined) {
-            const idx = Number.parseInt(unescapeXml(vm[2]).trim(), 10)
-            if (!Number.isFinite(idx) || idx < 0 || idx >= shared.length) {
-              throw new XlsxError('INVALID_SHARED_STRING', '共享字符串索引越界')
+            const idx = xmlIndex(unescapeXml(vm[2]))
+            if (idx === undefined || idx >= shared.length) {
+              throw new XlsxError('INVALID_SHARED_STRING', '共享字符串索引无效，请核对原表。')
             }
             text = shared[idx]!
           }
@@ -528,9 +534,13 @@ function parseSheetCells(
           if (vm && vm[2] !== undefined) text = unescapeXml(vm[2])
         }
       }
-      if (map.has(col)) throw new XlsxError('DUPLICATE_CELL', `Gameplay Online 第 ${rowNum} 行有重复单元格，请核对原表。`)
+      if (map.has(col)) throw new XlsxError('DUPLICATE_CELL', `Gameplay Online 第 ${rowNum ?? seqRow + 1} 行有重复单元格，请核对原表。`)
       map.set(col, { text, type, numFmt })
     }
+    rowNum ??= seqRow + 1
+    if (rowNum > 1_048_576) throw new XlsxError('INVALID_CELL_REF', 'Gameplay Online 行号超出范围，请核对原表。')
+    if (rows.has(rowNum)) throw new XlsxError('DUPLICATE_ROW', `Gameplay Online 第 ${rowNum} 行重复，请核对原表。`)
+    seqRow = rowNum
     rows.set(rowNum, map)
   }
   return rows
@@ -705,6 +715,13 @@ export function parseGameplayOnlineCsv(
   return finishGameplay(rows, [], options)
 }
 
+// 只匹配已识别游玩表头同一行中的专用栏目，不扫描标题、自由文本或其他工作表。
+const NON_GAMEPLAY_HEADERS = new Set([
+  'transactiondetail', 'transactionid', 'transactiondate', 'transactions', 'orderid', 'ordernumber',
+  'purchasedate', 'purchases', 'playstationstars', 'starspoints', 'stars'
+])
+const PLAIN_CELL_TYPES = new Set(['s', 'str', 'inlineStr', 'n'])
+
 export async function parseGameplayOnlineXlsx(
   buffer: ArrayBuffer | Uint8Array, options: GameplayDurationOptions = {}
 ): Promise<ParseGameplayOnlineResult> {
@@ -729,12 +746,15 @@ export async function parseGameplayOnlineXlsx(
   }
 
   const rels = new Map<string, string>()
+  const invalidRels = new Set<string>()
   const relRe = createTagRe('Relationship')
   let rm: RegExpExecArray | null
   while ((rm = relRe.exec(relsXml)) !== null) {
     const attrs = parseAttrs(rm[1]!)
     const id = attrs.get('Id'), target = attrs.get('Target')
     if (id && target) {
+      if (rels.has(id) || (attrs.get('TargetMode') ?? 'Internal') !== 'Internal' ||
+        !/(?:^|\/)worksheet$/.test(attrs.get('Type') ?? 'worksheet')) invalidRels.add(id)
       if (target.startsWith('/')) {
         rels.set(id, normalizeZipPath(target))
       } else {
@@ -758,6 +778,10 @@ export async function parseGameplayOnlineXlsx(
   }
   const sheetPath = rels.get(target.relId)
   if (!sheetPath) throw new XlsxError('MISSING_WORKSHEET_REL', 'Gameplay Online 工作表映射缺失')
+  // 两张表共用内容时无法判定数据来源。在解压任何工作表前阻止导入。
+  if (invalidRels.has(target.relId) || sheets.some(s => s !== target && rels.get(s.relId) === sheetPath)) {
+    throw new XlsxError('AMBIGUOUS_WORKSHEET', 'Gameplay Online 工作表指向不明，请使用原始工作簿或重新导出独立的游玩表。')
+  }
 
   const [shared, styles, sheetXml] = await Promise.all([
     zip.has('xl/sharedStrings.xml') ? zip.extractText('xl/sharedStrings.xml').then(parseSharedStrings) : Promise.resolve([]),
@@ -774,7 +798,7 @@ export async function parseGameplayOnlineXlsx(
     const rowMap = cellsByRow.get(r)
     if (!rowMap) continue
     let cName: string | undefined, cDate: string | undefined, cDur: string | undefined, cTotal: string | undefined
-    let duplicate = false
+    let duplicate = false, mixed = false
     for (const [col, cell] of rowMap.entries()) {
       const key = cell.text.trim().replace(/\s+/g, ' ').toLowerCase()
       if (!key) continue
@@ -783,8 +807,10 @@ export async function parseGameplayOnlineXlsx(
       else if (key === 'date of play') { duplicate ||= !!cDate; cDate = col }
       else if (key === 'session duration') { duplicate ||= !!cDur; cDur = col }
       else if (key === 'total session' || key === 'total sessions') { duplicate ||= !!cTotal; cTotal = col }
+      else if (NON_GAMEPLAY_HEADERS.has(key.replace(/[ _-]/g, ''))) mixed = true
     }
     if (cName && cDate && cDur) {
+      if (mixed) throw new XlsxError('FORBIDDEN_SECTION', `Gameplay Online 第 ${r} 行混有交易或 Stars 栏目，请核对来源并仅使用独立的游玩表。`)
       if (duplicate) throw new XlsxError('DUPLICATE_COLUMN', `Gameplay Online 第 ${r} 行存在重复表头，请在本机副本中核对并保留每项一列。`)
       headerRowNum = r
       nameCol = cName
@@ -810,6 +836,12 @@ export async function parseGameplayOnlineXlsx(
     const dateCell = map.get(dateCol)
     const durCell = map.get(durCol)
     const totalCell = totalCol ? map.get(totalCol) : undefined
+
+    if ([nameCell, dateCell, durCell, totalCell].some(cell =>
+      cell && !PLAIN_CELL_TYPES.has(cell.type) && !(cell === dateCell && cell.type === 'd')
+    )) {
+      throw new XlsxError('INVALID_GAMEPLAY_CELL', `Gameplay Online 第 ${r} 行有公式、错误或不支持的单元格类型，请核对原表并仅保留已确认的游玩值。`)
+    }
 
     const title = nameCell?.text.trim() ?? ''
     const durRaw = durCell?.text.trim() ?? ''

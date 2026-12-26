@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 import {
   formatExcelDateSerial,
+  gameplaySheetRow,
   parseDurationText,
   parseGameplayOnlineXlsx,
   XlsxDurationChoice,
@@ -135,6 +136,128 @@ async function packDeflateZip(entries: RawZipEntry[]): Promise<Uint8Array> {
   view.setUint32(pos + 16, cdStart, true)
   return out
 }
+
+// 只提供合成的工作簿索引、目标表及公共字符串。第二张表 CRC 故意无效，误打开就会失败。
+function gameplayBook(rows: string, options: { styles?: string, links?: string, sheet?: string } = {}) {
+  const links = options.links ?? '<Relationship Id="game" Type="worksheet" Target="/xl/worksheets/game.xml"/>'
+  const sheet = options.sheet ?? '  GaMEPLAY   ONLINE '
+  return packDeflateZip([
+    { path: 'xl/workbook.xml', text: `<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+      <sheets><sheet name="${sheet}" r:id="game"/><sheet name="Transaction Detail" r:id="orders"/></sheets></workbook>` },
+    { path: 'xl/_rels/workbook.xml.rels', text: `<Relationships>${links}
+      <Relationship Id="orders" Type="worksheet" Target="worksheets/orders.xml"/></Relationships>` },
+    { path: 'xl/sharedStrings.xml', text: '<sst><si><t>Name</t></si><si><t>Date Of Play</t></si><si><t>Session Duration</t></si><si><r><t>Sea of </t></r><r><t>Stars</t></r></si></sst>' },
+    { path: 'xl/styles.xml', text: options.styles ?? '<styleSheet/>' },
+    { path: 'xl/worksheets/game.xml', text: `<worksheet><sheetData>${rows}</sheetData></worksheet>` },
+    { path: 'xl/worksheets/orders.xml', text: '<worksheet>SYNTHETIC_PRIVATE_ORDER</worksheet>', corruptCrc: true }
+  ])
+}
+
+const gameplayHeader = (extra = '') => `<row r="3">
+  <c r="B3" t="s"><v>2</v></c><c r="Z3" t="s"><v>1</v></c><c r="AA3" t="s"><v>0</v></c>${extra}
+</row>`
+
+const gameplayEntry = (r: number, duration = 't="n"><v>0</v>', title = 't="s"><v>3</v>', date = '2026-08-31') =>
+  `<row r="${r}"><c r="B${r}" ${duration}</c>
+    <c r="Z${r}" t="d"><v>${date}</v></c><c r="AA${r}" ${title}</c></row>`
+
+describe('PSN 游玩表的来源、列和计时证据', () => {
+  it('兼容列换序、AA 列、共享富文本、空白行与 ISO 日期，原样保留时区及明确午夜', async () => {
+    const times = ['2026-08-31', '2026-08-31T00:00:00', '2026-08-31T16:00:00.125Z', '2026-09-01T01:15:00+10:00']
+    const xml = gameplayHeader() + '<row r="4"><c r="AA4" s="0"/></row><row r="5" />' +
+      times.map((value, i) => gameplayEntry(i + 7, undefined, undefined, value)).join('')
+    const result = await parseGameplayOnlineXlsx(await gameplayBook(xml))
+    assert.deepEqual(result.rows, times.map(playedAt => ({ title: 'Sea of Stars', playedAt, durationSeconds: 0 })))
+    assert.deepEqual(result.rows.map(gameplaySheetRow), [7, 8, 9, 10])
+    assert.deepEqual(result.ignoredSheets, ['Transaction Detail'])
+    await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(xml, { sheet: 'Gameplay Online Backup' })),
+      { code: 'MISSING_GAMEPLAY_ONLINE_SHEET' })
+  })
+
+  it('单独的月份格式或明确禁用的数字格式不把非零数字擅自换成 Excel 天数', async () => {
+    const styles = `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="mm"/>
+      <numFmt numFmtId="165" formatCode="[mm]:ss"/></numFmts>
+      <cellStyleXfs><xf numFmtId="0"/></cellStyleXfs><cellXfs>
+      <xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="46" applyNumberFormat="0" xfId="0"/>
+      <xf numFmtId="165"/></cellXfs></styleSheet>`
+    const book = await gameplayBook(gameplayHeader() +
+      [1, 2, 3].map(s => gameplayEntry(s + 4, `s="${s}"><v>0.5</v>`)).join(''), { styles })
+    const choice = await parseGameplayOnlineXlsx(book).catch(error => error as unknown)
+    assert.ok(choice instanceof XlsxDurationChoice)
+    assert.equal(choice.numericCount, 2)
+    assert.deepEqual(choice.resolve({ numericUnit: 'unknown' }).rows.map(g => g.durationSeconds), [null, null, 43200])
+  })
+
+  it('样式编号必须完整匹配，条件格式与不能核实的编号保留单位选择', async () => {
+    const styles = `<styleSheet><numFmts>
+      <numFmt numFmtId="164" formatCode="[&lt;0.25]h:mm;0.00"/>
+      </numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="46"/><xf numFmtId="46.2"/><xf numFmtId="164"/></cellXfs></styleSheet>`
+    const book = await gameplayBook(gameplayHeader() +
+      ['1.5', '2', '3'].map((s, i) => gameplayEntry(i + 5, `s="${s}"><v>0.5</v>`)).join(''), { styles })
+    const choice = await parseGameplayOnlineXlsx(book).catch(error => error as unknown)
+    assert.ok(choice instanceof XlsxDurationChoice)
+    assert.equal(choice.numericCount, 3)
+    assert.deepEqual(choice.resolve({ numericUnit: 'unknown' }).rows.map(g => g.durationSeconds), [null, null, null])
+  })
+
+  it('游玩表头同一行混有订单字段时阻止预览，说明行提到交易表不误报', async () => {
+    const note = '<row r="1"><c r="A1" t="inlineStr"><is><t>Sections: Transaction Detail, Gameplay Online</t></is></c></row>'
+    const row = gameplayEntry(5, undefined, 't="str"><v>SYNTHETIC_PRIVATE_ORDER</v>')
+    const mixed = row.replace('</row>', '<c r="AD5" t="str"><v>SYNTHETIC_PRIVATE_ID</v></c></row>')
+    for (const column of ['Order ID', 'Transaction Detail', 'PlayStation Stars', 'OrderID', 'StarsPoints', 'Transactions']) {
+      const header = gameplayHeader(`<c r="AD3" t="inlineStr"><is><t>${column}</t></is></c>`)
+      await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(note + header + mixed)), (error: unknown) =>
+        error instanceof XlsxError && error.code === 'FORBIDDEN_SECTION' && /第 3 行/.test(error.message) && !/PRIVATE/.test(error.message))
+    }
+    assert.equal((await parseGameplayOnlineXlsx(await gameplayBook(note + gameplayHeader() + gameplayEntry(5)))).rows.length, 1)
+  })
+
+  it('列外备注不写入记录，不把未知表头猜成日期和时长', async () => {
+    const xml = gameplayHeader('<c r="AD3" t="str"><v>Memo</v></c>') +
+      gameplayEntry(7).replace('</row>', '<c r="AD7" t="str"><v>SYNTHETIC_PRIVATE_NOTE</v></c></row>')
+    assert.doesNotMatch(JSON.stringify(await parseGameplayOnlineXlsx(await gameplayBook(xml))), /PRIVATE/)
+    for (const header of ['<c r="B3" t="str"><v>Duration</v></c>', '<c r="B3" t="str"><v>Session Duration (m)</v></c>']) {
+      const alternate = xml.replace('<c r="B3" t="s"><v>2</v></c>', header)
+      await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(alternate)), { code: 'MISSING_REQUIRED_COLUMNS' })
+    }
+  })
+
+  for (const [name, row] of [
+    ['跨表公式缓存', gameplayEntry(9, undefined, `t="str"><f>'Transaction Detail'!B2</f><v>SYNTHETIC_PRIVATE_TITLE</v>`)],
+    ['布尔型时长', gameplayEntry(9, 't="b"><v>0</v>')],
+    ['错误型标题', gameplayEntry(9, undefined, 't="e"><v>#N/A</v>')]
+  ] as const) {
+    it(name + '不能充当游戏记录，错误只显示原表行号和处理提示', async () => {
+      await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(gameplayHeader() + row)), (error: unknown) =>
+        error instanceof XlsxError && /第 9 行/.test(error.message) && !/PRIVATE|Transaction|#N\/A/.test(error.message))
+    })
+  }
+
+  it('共享字符串索引不得截断取值', async () => {
+    const invalidIndex = gameplayEntry(7, undefined, 't="s"><v>3.5</v>')
+    await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(gameplayHeader() + invalidIndex)), { code: 'INVALID_SHARED_STRING' })
+  })
+
+  it('行号不一致的单元格不能合并，省略行号时从单元格坐标恢复真实行号', async () => {
+    const implicit = gameplayEntry(7).replace('<row r="7">', '<row>')
+    const parsed = await parseGameplayOnlineXlsx(await gameplayBook(gameplayHeader() + implicit))
+    assert.deepEqual(parsed.rows.map(gameplaySheetRow), [7])
+    const shifted = gameplayEntry(7).replace('Z7', 'Z8')
+    await assert.rejects(parseGameplayOnlineXlsx(await gameplayBook(gameplayHeader() + shifted)), { code: 'INVALID_CELL_REF' })
+  })
+
+  const shared = '<Relationship Id="game" Target="/xl/worksheets/orders.xml"/>'
+  for (const [name, links] of [
+    ['多表共用一个 XML', shared],
+    ['目标关系重复', shared + '<Relationship Id="game" Target="worksheets/game.xml"/>'],
+    ['目标关系标为外部', '<Relationship Id="game" TargetMode="External" Target="worksheets/game.xml"/>']
+  ] as const) {
+    it(name + '时在解压前拒绝读取', async () => {
+      const book = await gameplayBook(gameplayHeader() + gameplayEntry(7), { links })
+      await assert.rejects(parseGameplayOnlineXlsx(book), { code: 'AMBIGUOUS_WORKSHEET' })
+    })
+  }
+})
 
 describe('XLSX 加固：Sony GDPR 多表工作簿与 Excel 二次保存兼容', () => {
   it('解析多表工作簿、样式、富文本与科学计数法，区分明确时长与待选单位，并跳过 Transaction Detail 与 Stars', async () => {
