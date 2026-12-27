@@ -1,7 +1,7 @@
 import type { Scene } from './theme.ts'
 
 export const stills: Record<Scene, string> = {
-  horizon: './media/horizon.webp', collector: './media/collector.webp',
+  horizon: './media/horizon.webp',
   ruins: './media/ruins.webp', field: './media/field.webp'
 }
 

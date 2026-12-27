@@ -1,3 +1,5 @@
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -6,7 +8,9 @@ import { checkOverview } from './check-annual.mjs'
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
 import { example, platform, sample } from '../tests/manual-data.ts'
 
-const browser = await chromium.launch({
+process.chdir(import.meta.dirname + '/..')
+
+const browser = await launchQuiet(chromium, {
   channel: process.env.BROWSER_CHANNEL || 'msedge',
   headless: true,
   chromiumSandbox: true,
@@ -26,7 +30,7 @@ try {
 
   await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#platform-hub')
   await page.getByRole('button', { name: '我的报告', exact: true }).click()
-  await page.getByRole('button', { name: '平台与导入', exact: true }).click()
+  await readerClick(page, '平台与导入')
 
   const modal = page.getByRole('dialog')
   const field = name => modal.locator('[name="' + name + '"]')
@@ -145,7 +149,7 @@ try {
   assert.match(await page.locator('body').innerText(), /Steam Replay[\s\S]*已写入本机档案/)
 
   // 2. PSN 年度卡不预填日期、版号或奖杯。文件不借用表单日期。
-  await page.getByRole('button', { name: '平台与导入', exact: true }).click()
+  await readerClick(page, '平台与导入')
   await modal.getByRole('button', { name: 'PSN', exact: true }).click()
   // PSN 同组同代号分版计数。只有日期的奖杯也归月，完全相同的重复行只算一次。
   await modal.getByRole('button', { name: '2026 年度回顾与分版奖杯' }).click()
@@ -171,6 +175,8 @@ try {
   await field('psnWrapYear').fill('2024')
   await blank(...wrapFields.slice(1))
   await field('psnWrapViewed').fill('2024-12-18')
+  await modal.locator('.advanced-file-box summary').click()
+  assert.ok(await field('psnWrapFile').isVisible())
   await field('psnWrapFile').setInputFiles({
     name: 'undated.txt', mimeType: 'text/plain', buffer: Buffer.from('试验湾 | ps5 | 0m')
   })
@@ -229,7 +235,7 @@ try {
   assert.match(await page.locator('body').innerText(), /PSN[\s\S]*已写入本机档案/)
 
   // 3. Xbox（含 SCID 与 360 离线无时刻成就仅归生涯）
-  await page.getByRole('button', { name: '平台与导入', exact: true }).click()
+  await readerClick(page, '平台与导入')
   await modal.getByRole('button', { name: 'Xbox', exact: true }).click()
   await blank('xboxTitle', 'xboxDevice', 'xboxMinutes', 'xboxSessionDate')
   await rejectManual(/游戏名称/)
@@ -242,7 +248,7 @@ try {
   await modal.getByRole('button', { name: '确认写入本机档案', exact: true }).click()
 
   // 4. Switch / Switch 2 多行批量粘贴（含「至少 50 小时」约数不虚构秒数、精确分钟与零成就）
-  await page.getByRole('button', { name: '平台与导入', exact: true }).click()
+  await readerClick(page, '平台与导入')
   await modal.getByRole('button', { name: 'Switch / Switch 2', exact: true }).click()
   await blank('nswTitle', 'nswDevice', 'nswMinutes', 'nswDailyDate')
   await field('nswTitle').fill('零点岛')
@@ -252,7 +258,7 @@ try {
   await preview.click()
   assert.match(await modal.locator('.platform-game-list').innerText(), /Switch · 生涯 0 分钟/)
   await discard.click()
-  await modal.locator('.batch-paste-box summary').click()
+  await modal.locator('.batch-paste-box:not(.advanced-file-box) summary').click()
   await modal.locator('textarea[name="batchPasteText"]').fill(
     'Clockwork Orchard | Switch 2 | 2026-09-03, 2026-09-05 | 至少 50 小时\nInk Meadow | Switch | 2026-09-08 | 少于 1 小时'
   )
@@ -268,8 +274,10 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.getByLabel('报告范围').selectOption('all')
   const careerText = await page.locator('body').innerText()
-  assert.match(careerText, /4\s*个来源/)
-  assert.match(careerText, /已知解锁 1 项/)
+  assert.match(careerText, /已知解锁\s*1 项/)
+  await readerClick(page, '查看生涯明细')
+  assert.match(await modal.locator('.save-hint').innerText(), /4\s*个来源/)
+  await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: '切回演示', exact: true }).click()
   const demoText = await page.locator('body').innerText()
@@ -322,11 +330,11 @@ try {
   })
   await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
   await page.getByRole('button', { name: '我的报告', exact: true }).click()
-  const openHub = page.getByRole('button', { name: '平台与导入', exact: true })
+  const openHub = () => readerClick(page, '平台与导入')
   const calls = () => page.evaluate(() => window.platformProbe.calls)
   const reads = ['manual_list', 'read_library']
   const expected = [...reads]
-  await openHub.click()
+  await openHub()
   await field('steamReplayFile').setInputFiles(replayFile)
   assert.match(await error.innerText(), /占比合计超过/)
   await field('steamReplayFile').setInputFiles(replayFile)
@@ -334,7 +342,7 @@ try {
   assert.deepEqual(await calls(), expected, '预览失败和放弃均留在表单，不提交或重读')
   const messages = [/未能确认平台写入结果.*核对/, /版本已变化.*核对/, /预览已失效.*核对/, /已写入本机档案/]
   for (const [i, message] of messages.entries()) {
-    if (i) await openHub.click()
+    if (i) await openHub()
     await field('steamReplayFile').setInputFiles(replayFile)
     await confirm.evaluate(el => { el.click(); el.click() })
     if (!i) {
@@ -344,13 +352,13 @@ try {
       assert.deepEqual(await calls(), [...expected, ['p3', 'v1'], 'manual_list'])
       await page.evaluate(() => window.platformProbe.release())
     }
-    const notice = await page.locator('.record-tools .result').innerText()
+    const notice = await page.locator('.reader-body > .result').innerText()
     assert.match(notice, message)
     assert.doesNotMatch(notice, /保持不变|未作修改/)
     expected.push(['p' + (i + 3), 'v' + (i + 1)], ...reads)
     assert.deepEqual(await calls(), expected, '仅一次提交，顺序重读，并使用新票据和最新手填版本')
     assert.equal(await page.getByLabel('报告范围').inputValue(), '2026')
-    assert.match(await page.locator('.personal .numbers').innerText(), /3\s*小时/)
+    assert.match(await page.locator('.personal .gi-kpis').innerText(), /3\s*小时/)
   }
   assert.deepEqual(errors, [])
   console.log('PASS: headless offline 4-platform hub preview, cancel, xlsx filter, apply, career & demo isolation.')

@@ -273,7 +273,6 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
           if (shareHome) location.assign(shareHome)
           else handleSample()
         }}
-        initialTheme="horizon"
       />
       {exportOpen && (
         <ExportShareDialog

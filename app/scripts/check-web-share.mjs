@@ -1,4 +1,5 @@
 // 仅验收已生成的只读预览。HTTPS 响应来自内存，不监听端口、不解析域名、不连接部署服务。
+import { launchQuiet } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -212,8 +213,7 @@ async function exercise(page) {
   await page.keyboard.press('ArrowLeft')
   await still('08')
   await back('08')
-  await button('典藏').click()
-  await page.locator('.collector.overview .art > img').evaluate(img => img.decode())
+  await page.evaluate(() => Object.defineProperty(document, 'startViewTransition', { value: undefined, configurable: true }))
   await checkOverview(page)
   await openMonth(page, '10')
   await still('10')
@@ -227,7 +227,7 @@ async function exercise(page) {
   const expected = ['dial-enter', 'forward', 'backward', 'dial-return', 'film-expand', 'film-land']
   const missing = expected.filter(name => !events.includes(name))
 
-  await button('沉浸').click()
+  await page.evaluate(() => { delete document.startViewTransition })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('.horizon.overview[data-motion=off]').waitFor()
   for (const code of months) {
@@ -238,7 +238,7 @@ async function exercise(page) {
     await still(code)
     assert.equal(await page.locator('.chapter').getAttribute('data-topic'), topic)
     assert.equal(await page.locator('.chapter-copy h1').textContent(), title)
-    assert.equal(await page.locator('.pager [aria-current=true]').innerText(), code + ' 月')
+    assert.equal(await page.locator('.frames button[aria-current=true] .frame-code').innerText(), code + ' 月')
     assert.equal(await page.locator('video').count(), 0)
     await back(code)
   }
@@ -249,7 +249,7 @@ async function exercise(page) {
   await openMonth(page, '08')
   await still('08')
   await back('08', true)
-  console.log('合成首页、日晷进入、双向翻页、典藏导航、十二章及返回、390×844 小屏通过')
+  console.log('合成首页、日晷进入、双向翻页、胶片回退、十二章及返回、390×844 小屏通过')
   assert.deepEqual(missing, [], '缺少预期动效')
 }
 
@@ -266,7 +266,7 @@ urls.set(origin + '/', 'index.html')
 const faults = []
 const served = new Set()
 let ranged = 0
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--no-first-run', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND']
@@ -299,7 +299,8 @@ try {
   try {
     await exercise(page)
     assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
-    for (const file of ['app.js', 'app.css', 'media/outfit.woff2', 'media/bebas-neue.woff2']) assert(served.has(file), file)
+    for (const file of ['app.js', 'app.css', 'media/outfit.woff2']) assert(served.has(file), file)
+    assert(!served.has('media/collector.webp') && !served.has('media/bebas-neue.woff2'))
     assert(![...served].some(name => name.endsWith('.ogg')), '未开启声音时不应请求音轨')
   } finally {
     const probe = await page.evaluate(() => window.shareProbe).catch(() => null)

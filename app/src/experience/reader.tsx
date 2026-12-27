@@ -1,105 +1,141 @@
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { Icon } from '../common.tsx'
-import {
-  cycleReading, RawBar, TourControls, useIdle, usePassage, useSwipes, useTour, type Reading
-} from './viewer.tsx'
+import { cycleReading, RawBar, useIdle, usePassage, useSwipes, useTour, type Reading } from './viewer.tsx'
 
 type ReaderOptions = {
-  chapter:boolean, index:number, count:number, enabled:boolean, blocked?:boolean,
-  navigate:(index:number, chapter:boolean)=>void
+  chapter: boolean, index: number, months: readonly { key: string }[], enabled: boolean, blocked?: boolean,
+  navigate: (index: number, chapter: boolean) => void
 }
 
-// 只处理已有章节的位置与显隐。演示、个人报告各自决定章节来源和可显示的统计。
-export function useReader({chapter,index,count,enabled,blocked=false,navigate}:ReaderOptions) {
-  const [view,setView]=useState<Reading>('full')
-  const previous=useRef<Reading>('full')
-  const transition=usePassage(enabled&&!blocked)
-  const valid=(i:number)=>i>=0&&i<count
-  const turn=(i:number)=>{
-    if(!valid(i)||i===index||blocked) return
-    if(!chapter) { navigate(i,false);return }
-    transition(i>index?'forward':'backward',()=>navigate(i,true))
+export type Reader = ReturnType<typeof useReader>
+
+// 已确认的年月只由导航改变。总览保留最后一次预览，章节预览只能改变摘要。
+export function useReader({ chapter, index, months, enabled, blocked = false, navigate }: ReaderOptions) {
+  const [view, setView] = useState<Reading>('full')
+  const [previewKey, preview] = useState<string>()
+  const previous = useRef<Reading>('full')
+  const frames = useRef(new Map<string, HTMLButtonElement>())
+  const primary = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<() => void>(null)
+  const transition = usePassage(enabled && !blocked)
+  const count = months.length
+  const currentKey = months[index]?.key
+  const candidate = months.findIndex(m => m.key === previewKey)
+  const summaryIndex = candidate >= 0 ? candidate : index
+  const selected = chapter ? index : summaryIndex
+  const valid = (i: number) => i >= 0 && i < count
+  const turn = (i: number) => {
+    if (!valid(i) || blocked) return
+    preview(undefined)
+    if (!chapter) { navigate(i, false); return }
+    if (done) tour.stop()
+    if (i !== index) transition(i > index ? 'forward' : 'backward', () => navigate(i, true))
   }
-  const tour=useTour(index,count-1,turn)
-  const done=chapter&&tour.state==='complete'
-  const raw=chapter&&!done&&view==='raw'
-  const idle=useIdle(raw,tour.active)
-  const open=(i:number, play=false)=>{
-    if(!valid(i)||blocked) return
-    transition(chapter?'backward':'enter',()=>{
-      previous.current=play?'short':'full'
+  const tour = useTour(index, count - 1, turn)
+  const done = chapter && tour.state === 'complete'
+  const raw = chapter && !done && view === 'raw'
+  const idle = useIdle(raw)
+  const open = (i: number, play = false) => {
+    if (!valid(i) || blocked) return
+    transition(chapter ? 'backward' : 'enter', () => {
+      preview(undefined)
+      previous.current = play ? 'short' : 'full'
       setView(previous.current)
-      navigate(i,true)
-      if(play) tour.start()
-    },i)
+      navigate(i, true)
+      if (play) tour.start()
+    }, months[i].key)
   }
-  const close=()=>transition('return',()=>{
-    tour.stop()
-    navigate(index,false)
-    setView('full')
-  })
-  const choose=(mode:Reading)=>{
-    if(mode===view) return
-    if(mode==='raw') previous.current=view
-    transition('fade',()=>setView(mode))
-  }
-  const restore=()=>choose(previous.current)
-  useSwipes(chapter&&!blocked&&!done,step=>turn(index+step))
-  useLayoutEffect(()=>{
-    if(!chapter) {
-      if(tour.state!=='idle') tour.stop()
+  const close = () => {
+    if (!chapter || blocked) return
+    transition('return', () => {
+      preview(undefined)
+      tour.stop()
+      navigate(index, false)
       setView('full')
-    } else if(blocked) tour.pause()
-  },[blocked,chapter])
-  useLayoutEffect(()=>{
-    if(!chapter || blocked) return
-    const key=(e:KeyboardEvent)=>{
-      if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||
-        document.querySelector('dialog[open]')||e.target instanceof HTMLSelectElement||
-        e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement) return
-      if(e.key==='Escape') {
+    }, currentKey)
+  }
+  const choose = (mode: Reading) => {
+    if (mode === view || !chapter || done || blocked) return
+    if (mode === 'raw') {
+      previous.current = view
+      tour.pause()
+    }
+    transition('fade', () => setView(mode))
+  }
+  const restore = () => choose(previous.current)
+  useSwipes(chapter && !blocked && !done, step => turn(index + step))
+  useLayoutEffect(() => {
+    preview(undefined)
+    if (!chapter) {
+      if (tour.state !== 'idle') tour.stop()
+      setView('full')
+    } else if (blocked) tour.pause()
+  }, [blocked, chapter, currentKey, raw, done])
+
+  const lastPage = useRef({ chapter, raw, done })
+  useLayoutEffect(() => {
+    const last = lastPage.current
+    lastPage.current = { chapter, raw, done }
+    if (blocked || !currentKey || document.querySelector('dialog[open]')) return
+    if (last.chapter === chapter && last.raw === raw && last.done === done) return
+    if (document.activeElement instanceof HTMLSelectElement) return
+    const target = !chapter ? frames.current.get(currentKey)
+      : document.querySelector<HTMLElement>(raw ? '.raw-back' : '.reader-content h1')
+    target?.focus({ preventScroll: true })
+  }, [chapter, raw, done, blocked, currentKey])
+
+  useLayoutEffect(() => {
+    if (!currentKey || blocked) return
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey ||
+          document.querySelector('dialog[open]') ||
+          (e.target instanceof Element && e.target.closest('select,textarea,input,[contenteditable]'))) return
+      const focused = document.activeElement
+      const onRail = focused?.matches('.frames button[data-month-key]')
+      if (e.key === 'Escape') {
         e.preventDefault()
-        if(raw) restore()
-        else close()
-      } else if(done) return
-      else if(e.key.toLowerCase()==='m'&&!e.repeat) choose(cycleReading(view))
-      else if(tour.active && e.key===' ' && !e.repeat && !document.activeElement?.matches('button')) {
+        if (raw) restore()
+        else if (chapter) close()
+        else preview(undefined)
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        const target = selected + (e.key === 'ArrowRight' ? 1 : -1)
+        if (!valid(target)) return
+        turn(target)
+        if (onRail) frames.current.get(months[target].key)?.focus({ preventScroll: true })
+      } else if (onRail && (e.key === 'Home' || e.key === 'End')) {
+        e.preventDefault()
+        const target = e.key === 'Home' ? 0 : count - 1
+        frames.current.get(months[target].key)?.focus({ preventScroll: true })
+      } else if (!chapter && e.key === 'Enter' && !focused?.matches('button,a,summary')) {
+        e.preventDefault()
+        open(selected)
+      } else if (chapter && !done && e.key.toLowerCase() === 'm' && !e.repeat) {
+        choose(cycleReading(view))
+      } else if (tour.active && !raw && e.key === ' ' && !e.repeat && !focused?.matches('button')) {
         e.preventDefault()
         tour.toggle()
-      } else if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
-        e.preventDefault()
-        const target=index+(e.key==='ArrowRight'?1:-1)
-        turn(target)
-        if(valid(target)&&document.activeElement?.matches('.pager > button')) {
-          document.querySelectorAll<HTMLElement>('.pager > button')[target]?.focus()
-        }
       }
     }
-    document.addEventListener('keydown',key)
-    return ()=>document.removeEventListener('keydown',key)
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
   })
-  const controls=<>
-    {raw && <RawBar restore={restore}
-      prev={index>0 ? ()=>turn(index-1) : undefined} next={index<count-1 ? ()=>turn(index+1) : undefined}/>}
-    {chapter&&tour.active&&<TourControls tour={tour} index={index} count={count} skip={()=>turn(index+1)}/>}
-  </>
-  return {view:done?'full' as const:view,choose,turn,open,close,tour,raw,idle,done,controls,transition}
+  const controls = raw && <RawBar restore={restore}
+    prev={index > 0 ? () => turn(index - 1) : undefined} next={index < count - 1 ? () => turn(index + 1) : undefined} />
+  return {
+    chapter, blocked, index, count, currentKey, selected, summaryIndex, previewKey, preview, frames,
+    view: done ? 'full' as const : view, choose, turn, open, close, tour, raw, idle, done,
+    controls, transition, action: { primary, trigger }
+  }
 }
 
-export function Ending({reader,eyebrow,summary,children}:{
-  reader:ReturnType<typeof useReader>,eyebrow:string,summary:string,children:ComponentChildren
+export function Ending({ eyebrow, summary, children }: {
+  eyebrow: string, summary: string, children: ComponentChildren
 }) {
-  return <main class="intro end-note">
-    <div>
-      <p class="eyebrow">{eyebrow}</p>
-      <h1 tabIndex={-1}>回顾至此</h1>
-      <p class="story">{summary}</p>
-      <div class="statistics">{children}</div>
-      <div class="begin-trip">
-        <button class="enter" onClick={reader.close}><Icon name="back" />年度总览</button>
-        <button class="watch" onClick={()=>reader.open(0,true)}><Icon name="play" />再看一次</button>
-      </div>
-    </div>
-  </main>
+  return <div class="end-note">
+    <p class="eyebrow">{eyebrow}</p>
+    <h1 tabIndex={-1}>回顾至此</h1>
+    <p class="story">{summary}</p>
+    <div class="statistics">{children}</div>
+  </div>
 }

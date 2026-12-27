@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { project } from '../experience/layout.ts'
 import { prewarm } from '../experience/passage.ts'
 import { topicMedia as files } from '../media.ts'
+import type { Reader } from '../experience/reader.tsx'
 import type { Reading } from '../experience/viewer.tsx'
 import { stageLayers, topicRegistry, type TopicId, type TopicStage, type TopicChoices } from '../topics.ts'
 import { stackedWidth, stageBox } from './geometry.ts'
@@ -56,6 +57,7 @@ export function stageStyle(stage: TopicStage) {
 }
 
 type Props = {
+  action: Reader['action']
   stage: TopicStage
   mode: Reading
   motion: boolean
@@ -65,7 +67,7 @@ type Props = {
   stopCue?: () => void
 }
 
-export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }: Props) {
+export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, stopCue }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const control = useRef<HTMLDivElement>(null)
@@ -98,20 +100,23 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
         ? `${activeDish.month} 月 · ${activeDish.snack}（${activeDish.targetTitle}）：${activeDish.story}`
         : lines?.length ? lines[step % lines.length] : touch?.caption ?? ''
 
+  const focusControl = () => (raw ? button : action.primary).current?.focus({ preventScroll: true })
+
   useLayoutEffect(() => {
-    const el = root.current!, book = el.parentElement!, panel = book.querySelector<HTMLElement>('.intro')!
-    book.dataset.hasTouch = touch ? 'true' : undefined
-    book.dataset.touchActive = playing && touch ? 'true' : undefined
+    const book = root.current!.parentElement!
+    const panel = book.querySelector<HTMLElement>('.reader-content')!
+    const header = book.querySelector<HTMLElement>('.reader-header')!
+    const actions = book.querySelector<HTMLElement>('.reader-actions')!
+    const rail = book.querySelector<HTMLElement>('.reader-rail')!
+    if (touch) book.dataset.hasTouch = 'true'
+    if (playing && touch) book.dataset.touchActive = 'true'
     const update = () => {
       const rect = book.getBoundingClientRect()
       const area = panel.getBoundingClientRect()
-      const copy = panel.querySelector<HTMLElement>('.chapter-copy')?.getBoundingClientRect()
-      const head = book.querySelector<HTMLElement>('header')?.getBoundingClientRect()
-      const foot = book.querySelector<HTMLElement>('.footprints')?.getBoundingClientRect()
-      const tour = book.querySelector<HTMLElement>('.tour-controls')?.getBoundingClientRect()
-      const top = Math.max(head ? head.bottom - rect.y : 0, area.y - rect.y)
-      let bottom = foot ? foot.top - rect.y : area.y - rect.y + area.height
-      if (tour && tour.width > 0 && tour.top - rect.y < bottom) bottom = tour.top - rect.y
+      const copy = panel.querySelector<HTMLElement>('.reader-body')?.getBoundingClientRect()
+      const top = raw ? 0 : Math.max(header.getBoundingClientRect().bottom, area.top) - rect.top
+      const bottom = raw ? rect.height : Math.min(area.bottom,
+        actions.getBoundingClientRect().top, rail.getBoundingClientRect().top) - rect.top
       const copyBottom = copy && !raw ? copy.bottom - rect.y : undefined
       const dockEl = dock.current
       const stacked = !raw && rect.width <= stackedWidth
@@ -123,7 +128,8 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
       const { image, anchor, separate } = stageBox(
         stage.layout, raw, rect.width, rect.height,
         { x: area.x - rect.x, y: area.y - rect.y, width: area.width, height: area.height },
-        touch?.anchor, { top, bottom, dockReserve, shortCap: mode === 'short', copyBottom }
+        touch?.anchor, { top, bottom, dockReserve, shortCap: mode === 'short', copyBottom,
+          overlayInset: dishes ? 24 : 0 }
       )
       Object.assign(frame.current!.style, {
         left: image.x + 'px', top: image.y + 'px', width: image.width + 'px', height: image.height + 'px'
@@ -143,59 +149,43 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           const item = children[idx]
           if (!item) return
           const [dx, dy] = project(image, dish.uv)
-          const size = Math.max(30, Math.min(115, image.width * .073))
-          const clear = !stacked && dx > size / 2 && dx < rect.width - size / 2 &&
-            dy >= (raw ? 72 : top + 14) && dy <= (raw ? rect.height - 52 : bottom - 14)
+          const size = Math.round(Math.max(30, Math.min(115, image.width * .073)))
+          const radius = size / 2, clearance = 8
+          const clear = !stacked && dx - radius >= clearance && dx + radius <= rect.width - clearance &&
+            dy - radius >= (raw ? 72 : top) + clearance && dy + radius <= (raw ? rect.height - 52 : bottom) - clearance
           item.hidden = !clear
           if (clear) {
-            item.style.width = item.style.height = Math.round(size) + 'px'
-            item.style.left = Math.round(dx) + 'px'
-            item.style.top = Math.round(dy) + 'px'
+            item.style.width = item.style.height = size + 'px'
+            item.style.left = dx + 'px'
+            item.style.top = dy + 'px'
           }
         })
       }
+      // 短横屏优先留出完整热区和字幕。只有正文内部滚动，字幕不改变固定栏或舞台的边界。
+      let before = stacked ? image.height + (touch ? 60 : 8) : 0
+      // 三月底牌位于左下角。只有手牌真正延伸到文字列下方时，才把字幕和正文一并抬到牌面上沿。
+      const cardsBelow = cards && !raw && !stacked && copy && image.x < copy.right - rect.left
+      const floor = cardsBelow ? Math.min(bottom, image.y + image.height * .69) : bottom
+      let after = bottom - floor
       if (dockEl) {
-        if (raw) {
-          dockEl.dataset.dock = 'raw'
-          Object.assign(dockEl.style, { left: '', right: '', top: '8.4rem', bottom: '', maxWidth: '' })
-        } else if (stacked) {
-          const btnH = node?.offsetHeight || 44
-          dockEl.dataset.dock = 'stacked'
-          Object.assign(dockEl.style, {
-            left: '', right: '', top: Math.round(image.y + image.height + btnH + 14) + 'px',
-            bottom: '', maxWidth: ''
-          })
-        } else if (split) {
-          dockEl.dataset.dock = 'split'
-          Object.assign(dockEl.style, {
-            left: Math.round(image.x) + 'px', right: '',
-            top: Math.round(image.y + image.height + 6) + 'px', bottom: '',
-            maxWidth: Math.round(Math.max(260, image.width)) + 'px'
-          })
-        } else if (stage.layout.align === 'top' && copyBottom !== undefined) {
-          dockEl.dataset.dock = 'overlay'
-          const copyLeft = copy ? copy.left - rect.x : area.x - rect.x
-          const dockTop = Math.round(copyBottom + 8)
-          const lowObstacle = image.y + image.height * .69
-          const corridor = Math.round(image.x - copyLeft - 12)
-          const narrowCorridor = dockTop + (dockEl.offsetHeight || 64) > lowObstacle && corridor >= 210
-          Object.assign(dockEl.style, {
-            left: '', right: '', top: dockTop + 'px', bottom: '',
-            maxWidth: narrowCorridor ? corridor + 'px' : ''
-          })
-        } else {
-          dockEl.dataset.dock = 'overlay'
-          Object.assign(dockEl.style, {
-            left: '', right: '', top: '',
-            bottom: Math.round(Math.max(12, rect.height - bottom + 10)) + 'px', maxWidth: ''
-          })
-        }
+        const kind = raw ? 'raw' : stacked ? 'stacked' : split ? 'split' : 'overlay'
+        dockEl.dataset.dock = kind
+        const dockTop = raw ? 134 : stacked ? top + before : image.y + image.height + 6
+        const overlay = kind === 'overlay'
+        const side = kind === 'split'
+        const limit = overlay || side ? (floor - top) * .5 : bottom - dockTop - 8
+        Object.assign(dockEl.style, {
+          left: side ? image.x + 'px' : '',
+          top: overlay ? '' : dockTop + 'px',
+          bottom: overlay ? rect.height - floor + 10 + 'px' : '',
+          maxWidth: side ? image.width + 'px' : '',
+          maxHeight: Math.max(0, limit) + 'px'
+        })
+        if (stacked) before += dockEl.offsetHeight + 8
+        if (overlay) after += dockEl.offsetHeight + 18
       }
-      if (playing && dockEl && stacked) {
-        book.style.setProperty('--touch-dock-h', Math.ceil(dockEl.offsetHeight) + 'px')
-      } else {
-        book.style.removeProperty('--touch-dock-h')
-      }
+      panel.style.setProperty('--stage-before', before + 'px')
+      panel.style.setProperty('--stage-after', after + 'px')
     }
     const preventFling = (e: TouchEvent) => {
       if (e.cancelable) e.preventDefault()
@@ -203,19 +193,18 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     const touchNode = control.current
     touchNode?.addEventListener('touchmove', preventFling, { passive: false })
     const observer = new ResizeObserver(update)
-    observer.observe(book)
-    observer.observe(panel)
-    if (dock.current) observer.observe(dock.current)
-    for (const node of book.querySelectorAll('header,.chapter-copy,.record-tools,.footprints,.alert-box,.tour-controls')) {
+    for (const node of [book, panel, header, actions, rail, ...panel.querySelectorAll('.reader-body,.chapter-copy')]) {
       observer.observe(node)
     }
+    if (dock.current) observer.observe(dock.current)
     update()
     return () => {
       touchNode?.removeEventListener('touchmove', preventFling)
       observer.disconnect()
       delete book.dataset.hasTouch
       delete book.dataset.touchActive
-      book.style.removeProperty('--touch-dock-h')
+      panel.style.removeProperty('--stage-before')
+      panel.style.removeProperty('--stage-after')
     }
   }, [stage, raw, mode, touch, playing, step, dishes])
 
@@ -224,7 +213,7 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     const finish = () => {
       const activeEl = document.activeElement
       if (control.current?.contains(activeEl) || dock.current?.contains(activeEl) || dishesRef.current?.contains(activeEl)) {
-        button.current?.focus({ preventScroll: true })
+        focusControl()
       }
       setPlaying(false)
     }
@@ -246,14 +235,28 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     return () => cancelAnimationFrame(frame)
   }, [stage.id, playing, strike])
 
+  // 主操作移到底栏后，字幕坞在 DOM 中位于它之前。保持键盘从触发点直接进入字幕坞。
+  const skip = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const primary = action.primary.current
+    if (!playing || raw || !primary) return
+    const enterDock = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.shiftKey || !skip.current) return
+      event.preventDefault()
+      skip.current.focus()
+    }
+    primary.addEventListener('keydown', enterDock)
+    return () => primary.removeEventListener('keydown', enterDock)
+  }, [playing, raw, action.primary])
+
   const closeAndFocus = () => {
     sceneEvents.report?.({ event: 'touch', result: 'skip', cue: stage.id })
     stopCue?.()
     setPlaying(false)
-    button.current?.focus({ preventScroll: true })
+    focusControl()
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!playing) return
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
@@ -285,6 +288,9 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
     const total = channels?.length || lines?.length || dishes?.length
     selectStep(playing && total ? (step + 1) % total : step)
   }
+
+  // A4 和画内快捷入口使用同一个手势处理函数。音效只在 selectStep 中发起一次。
+  useImperativeHandle(action.trigger, () => trigger)
 
   const stepGroup = (total: number, key: string, container?: HTMLElement | null) => {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false
@@ -344,7 +350,8 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
           closeAndFocus()
         }
       }}>
-      <button type="button" ref={button} aria-label={touch.label} aria-pressed={playing} onClick={trigger}>
+      <button type="button" ref={button} tabIndex={raw ? 0 : -1}
+        aria-label={raw ? touch.label : '画内 · ' + touch.label} aria-pressed={playing} onClick={trigger}>
         <span class="touch-core" aria-hidden="true" />
         <span class="touch-label">{playing && touch.activeLabel ? touch.activeLabel : touch.label}</span>
       </button>
@@ -365,7 +372,12 @@ export function Stage({ stage, mode, motion, pause, chooseTopic, cue, stopCue }:
         onClick={() => chooseTopic(activeDish.targetTopicId as TopicId)}>
         {activeDish.targetTopicId === stage.id ? '当前画境' : `切至 ${activeDish.month} 月画境`}
       </button>}
-      <button type="button" onClick={closeAndFocus}>跳过</button>
+      <button type="button" ref={skip} onClick={closeAndFocus} onKeyDown={e => {
+        if (!raw && e.key === 'Tab' && e.shiftKey) {
+          e.preventDefault()
+          focusControl()
+        }
+      }}>跳过</button>
       {lines && lines.length > 1 && <button type="button" class="stage-jump" onClick={trigger}>
         {touch.activeLabel ?? '续写一行'}
       </button>}

@@ -52,20 +52,29 @@
 html[data-crossing] { --span: 840ms; }
 html[data-crossing] .book > .art { view-transition-name: scenery; background-color: var(--paper); }
 html[data-crossing] .book > .intro { view-transition-name: type; }
-html[data-crossing] .book > footer { view-transition-name: trail; }
+html[data-crossing] .reader-rail { view-transition-name: trail; }
+html[data-crossing] .reader-actions { view-transition-name: reader-actions; }
 html[data-crossing] .book > header { view-transition-name: controls; }
 html[data-crossing]::view-transition { pointer-events: none; }
 html[data-crossing]::view-transition-group(*) { animation-duration: var(--span); }
-html[data-crossing]::view-transition-group(scenery) { z-index: 1; }
-html[data-crossing]::view-transition-group(type),
-html[data-crossing]::view-transition-group(trail),
-html[data-crossing]::view-transition-group(controls) { z-index: 2; animation-name: none; }
+html[data-crossing]::view-transition-group(scenery) { z-index: 1; overflow: hidden; }
+html[data-crossing]::view-transition-group(type) { z-index: 2; animation-name: none; }
 html[data-crossing]::view-transition-old(*),
 html[data-crossing]::view-transition-new(*) {
   animation: gate-off var(--span) linear both;
   mix-blend-mode: normal; height: auto; width: 100%;
 }
 html[data-crossing]::view-transition-new(*) { animation-name: gate-on; }
+/* 通配符的淡入淡出只保留在正文和画面上，固定栏直接显示新快照。 */
+html[data-crossing]::view-transition-group(controls),
+html[data-crossing]::view-transition-group(reader-actions),
+html[data-crossing]::view-transition-group(trail) { animation: none; z-index: 5; }
+html[data-crossing]::view-transition-old(controls),
+html[data-crossing]::view-transition-old(reader-actions),
+html[data-crossing]::view-transition-old(trail) { animation: none; opacity: 0; }
+html[data-crossing]::view-transition-new(controls),
+html[data-crossing]::view-transition-new(reader-actions),
+html[data-crossing]::view-transition-new(trail) { animation: none; opacity: 1; }
 html[data-crossing]::view-transition-old(root),
 html[data-crossing]::view-transition-new(root) { animation: none; }
 html[data-crossing]::view-transition-old(scenery),

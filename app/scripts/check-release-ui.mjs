@@ -1,5 +1,7 @@
 // 只读比对本项目的未压缩 Tauri Release。绝不运行 EXE，不连接本机服务或玩家档案。
 // 在隔离目录内重新构建 dist 后再运行，见 tools/check-quiet.ps1 -ReleaseUI。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -11,6 +13,8 @@ import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes 
 import { checkOverview, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
 import { example, sample } from '../tests/manual-data.ts'
 import { topics } from '../src/topics.ts'
+
+process.chdir(import.meta.dirname + '/..')
 
 const exe = readFileSync('src-tauri/target/release/godyssey-demo.exe')
 const digest = createHash('sha256').update(exe).digest('hex')
@@ -68,7 +72,7 @@ const replies = new Map([
 ])
 const calls = []
 const errors = []
-const browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true,
+const browser = await launchQuiet(chromium, { channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run'] })
 try {
   const page = await browser.newPage({ offline: true, serviceWorkers: 'block', reducedMotion: 'reduce',
@@ -106,7 +110,7 @@ try {
     document.addEventListener('securitypolicyviolation', e => window.cspErrors.push(e.effectiveDirective))
   })
   const button = name => page.getByRole('button', { name, exact: true })
-  const click = name => button(name).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const text = () => page.locator('body').innerText()
   const waitStill = async index => {
     const stage = topics[index]
@@ -280,7 +284,7 @@ try {
     await page.locator('.chapter[data-period="2026-' + month + '"]').waitFor({ timeout: 18000 })
     await waitStill(i)
     await stop()
-    const progress = await page.locator('.tour-controls > span').innerText()
+    const progress = await page.locator('[data-slot=tour] .tour-controls button span').innerText()
     assert.equal(progress.replace(/\s/g, ''), (i + 1) + '/12')
     assert.equal(await button('开启触点音效').getAttribute('aria-pressed'), 'false')
     assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 &&

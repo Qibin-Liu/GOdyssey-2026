@@ -1,17 +1,21 @@
-// 全站无头离线静音 WCAG 2.2 AA 对比度与 DOM 无障碍巡检（A1/A2 总览、12 个月景、动态字幕坞、四大核心弹窗）。
+// 全站无头离线静音 WCAG 2.2 AA 对比度与 DOM 无障碍巡检（年度 总览、12 个月景、动态字幕坞、四大核心弹窗）。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
-import { openMonth } from './check-annual.mjs'
+import { filmFrame, openMonth } from './check-annual.mjs'
 import { monthCodes, topics } from '../src/topics.ts'
 import { sample } from '../tests/manual-data.ts'
 import { auditDocumentAccessibility } from './a11y-dom-auditor.mjs'
 
+process.chdir(import.meta.dirname + '/..')
+
 const backupFixtures = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8'))
 
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: process.env.BROWSER_CHANNEL || 'msedge',
   headless: true,
   chromiumSandbox: true,
@@ -41,7 +45,7 @@ try {
     return report
   }
 
-  // 1. 只读离线预览：A1 沉浸总览、A2 典藏总览
+  // 1. 只读离线预览：年度总览与足迹
   await page.goto(pathToFileURL(resolve('preview/index.html')).href)
   await assertAccessible('preview:annual-horizon')
   await page.getByRole('button', { name: '年度足迹', exact: true }).click()
@@ -50,8 +54,10 @@ try {
   await assertAccessible('preview:annual-index-dialog')
   await page.keyboard.press('Escape')
   await yearPanel.waitFor({ state: 'hidden' })
-  await page.getByRole('button', { name: '典藏', exact: true }).click()
-  await assertAccessible('preview:annual-collector')
+  for (const label of ['作品', '解锁', '游玩日', '时长']) {
+    await page.locator('.gi-tabs').getByRole('button', { name: label, exact: true }).click()
+    await assertAccessible('preview:rhythm-' + label)
+  }
 
   // 2. 进入月度章节：月度主题选择器弹窗 + 全 12 个月景（8 暗 + 4 浅 + 分栏）+ 代表性触点字幕坞
   await openMonth(page, '08')
@@ -60,13 +66,13 @@ try {
   await page.keyboard.press('Escape')
 
   for (const [i, t] of topics.entries()) {
-    await page.getByRole('button', { name: monthCodes[i] + ' 月', exact: true }).click()
+    await filmFrame(page, monthCodes[i]).click()
     await page.locator(`.chapter[data-period="2026-${monthCodes[i]}"][data-topic="${t.id}"]`).waitFor()
     await assertAccessible(`preview:monthly-${monthCodes[i]}`)
   }
 
   // 同一份八月报告换遍各景，保持原有长文案和触点字幕回归。
-  await page.getByRole('button', { name: '08 月', exact: true }).click()
+  await filmFrame(page, '08').click()
   for (const [i, t] of topics.entries()) {
     await page.getByRole('button', { name: '月度主题', exact: true }).click()
     await page.getByRole('button', { name: `${monthCodes[i]} 月 · ${t.title}`, exact: true }).click()
@@ -112,15 +118,41 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'PSN', exact: true }).click()
   await assertAccessible('personal:platform-hub-psn-xlsx')
   await page.getByRole('dialog').getByRole('button', { name: '2026 年度回顾与分版奖杯', exact: true }).click()
-  await page.getByRole('dialog').locator('.batch-paste-box summary').click()
+  await page.getByRole('dialog').locator('.batch-paste-box:not(.advanced-file-box) summary').click()
   await assertAccessible('personal:platform-hub-psn-wrapup-batch')
+  await steam.locator('.advanced-file-box summary').click()
+  assert.ok(await steam.locator('.advanced-file-box input[type=file]').isVisible())
+  await assertAccessible('personal:advanced-' + await steam.locator('.advanced-file-box input').getAttribute('name'))
   await page.getByRole('dialog').getByRole('button', { name: 'Xbox', exact: true }).click()
-  await page.getByRole('dialog').locator('.batch-paste-box summary').click()
+  await page.getByRole('dialog').locator('.batch-paste-box:not(.advanced-file-box) summary').click()
   await assertAccessible('personal:platform-hub-xbox-batch')
+  await steam.locator('.advanced-file-box summary').click()
+  assert.ok(await steam.locator('.advanced-file-box input[type=file]').isVisible())
+  await assertAccessible('personal:advanced-' + await steam.locator('.advanced-file-box input').getAttribute('name'))
   await page.getByRole('dialog').getByRole('button', { name: 'Switch / Switch 2', exact: true }).click()
-  await page.getByRole('dialog').locator('.batch-paste-box summary').click()
+  await page.getByRole('dialog').locator('.batch-paste-box:not(.advanced-file-box) summary').click()
   await assertAccessible('personal:platform-hub-nintendo-batch')
+  await steam.locator('.advanced-file-box summary').click()
+  assert.ok(await steam.locator('.advanced-file-box input[type=file]').isVisible())
+  await assertAccessible('personal:advanced-' + await steam.locator('.advanced-file-box input').getAttribute('name'))
   await page.keyboard.press('Escape')
+
+  await page.goto('about:blank')
+  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#monthly-fixture-only')
+  await readerClick(page, '我的报告')
+  await page.locator('.gi-year').waitFor()
+  await assertAccessible('personal:annual')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await readerClick(page, '更多')
+  await assertAccessible('personal:compact-header')
+  await readerClick(page, '档案工具')
+  await page.getByRole('dialog', { name: '档案工具' }).waitFor()
+  await assertAccessible('personal:archive-tools')
+  await readerClick(page, '手动补录')
+  await assertAccessible('personal:compact-editor')
+  await page.keyboard.press('Escape')
+  await page.getByLabel('报告范围').selectOption('all')
+  await assertAccessible('personal:career')
 
   // 4. 备份与恢复（ArchiveCenter）模态弹窗
   const archivePage = await browser.newPage({
@@ -155,7 +187,7 @@ try {
   await archivePage.close()
 
   assert.deepEqual(errors, [])
-  console.log('PASS: headless offline WCAG 2.2 AA & ARIA audit across A1/A2, 12 topics, active docks, and 4 dialogs.')
+  console.log('PASS 年度总览、足迹、12 个画境、互动字幕、窄窗档案工具、补录、四平台和恢复弹窗的 WCAG AA 对比度及 ARIA 检查')
 } finally {
   await browser.close()
 }

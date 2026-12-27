@@ -3,6 +3,7 @@
 // - 离线沙盒（offline: true, --mute-audio, MAP * ~NOTFOUND），零端口监听、零外网请求、零屏幕抢焦
 // - 覆盖：100 文件白名单核验、A1/A2 双版本总览、十月 206 视频流、二月/十二月彩蛋、Safari .m4a 后备回放、
 //   零参数跳转 Studio、纯内存补录+脱敏裁剪预览+JSON 导出下载、双用户一键清空零残留隔离、390×844 移动端适配。
+import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -89,7 +90,7 @@ const faults = []
 let range206Count = 0
 const requestedPaths = []
 
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: 'msedge',
   headless: true,
   chromiumSandbox: true,
@@ -169,17 +170,15 @@ try {
   assert.equal(await page.locator('.personal,.my-report,form,input[type=file],iframe,a[href]').count(), 0)
   assert.equal(await page.getByRole('button', { name: '生成我的报告', exact: true }).count(), 1)
 
-  // 切换典藏版 (A2 Collector) 再切回沉浸版
-  await page.getByRole('button', { name: '典藏', exact: true }).click()
-  await page.locator('.collector.overview').waitFor()
-  await page.getByRole('button', { name: '沉浸', exact: true }).click()
-  await page.locator('.horizon.overview').waitFor()
+  assert.equal(await page.locator('.gi-bars button').count(), 12)
+  await page.locator('.gi-bars button').nth(1).hover()
+  await page.locator('.frames [data-month-key="2026-02"][aria-current=true]').waitFor()
 
   // 进入 02 月测试触点开启 ->「续写一行」显式步进按钮 -> 三行归档印章彩蛋 -> Esc 收起
   await page.locator('.frames button').nth(1).click()
   await page.locator('.chapter[data-period="2026-02"]').waitFor()
   await page.locator('.stage-touch button').click()
-  const stepBtn = page.getByRole('button', { name: '续写一行', exact: true })
+  const stepBtn = page.locator('.stage-caption').getByRole('button', { name: '续写一行', exact: true })
   await stepBtn.waitFor()
   await stepBtn.click()
   await stepBtn.click()
@@ -190,7 +189,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('.stage-caption'))
 
   // 进入 10 月验证 mp4 视频经 Worker Range 206 播放
-  await page.locator('.pager button').nth(9).click()
+  await page.locator('.frames button').nth(9).click()
   await page.locator('.chapter[data-period="2026-10"]').waitFor()
   await page.waitForFunction(() => {
     const v = document.querySelector('video')
@@ -223,23 +222,25 @@ try {
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
 
   // 用户 A：手动录入两款 2026 作品（含私人备注金丝雀）
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '保存记录' }) })
   await page.getByRole('button', { name: /手动补录/ }).click()
-  await page.getByLabel('游戏名').fill('公开远航记')
-  await page.getByLabel('设备').fill('Steam Deck')
-  await page.getByLabel('来源').fill('Steam')
-  await page.getByLabel('小时').fill('12')
-  await page.getByLabel('分钟').fill('30')
-  await page.getByLabel('备注').fill('CANARY_SECRET_NOTE_USER_A_2026')
-  await page.getByRole('button', { name: '保存记录' }).click()
+  await form.getByLabel('游戏名').fill('公开远航记')
+  await form.getByLabel('设备').fill('Steam Deck')
+  await form.getByLabel('来源').fill('Steam')
+  await form.getByLabel('小时').fill('12')
+  await form.getByLabel('分钟').fill('30')
+  await form.getByLabel('备注').fill('CANARY_SECRET_NOTE_USER_A_2026')
+  await form.getByRole('button', { name: '保存记录' }).click()
   await page.locator('.personal').waitFor()
 
-  await page.getByRole('button', { name: '手动补录', exact: true }).click()
-  await page.getByLabel('游戏名').fill('不想公开的私密游戏')
-  await page.getByLabel('设备').fill('PS5')
-  await page.getByLabel('来源').fill('PSN')
-  await page.getByLabel('小时').fill('5')
-  await page.getByLabel('分钟').fill('0')
-  await page.getByRole('button', { name: '保存记录' }).click()
+  await page.getByRole('button', { name: '档案工具', exact: true }).click()
+  await page.getByRole('dialog', { name: '档案工具' }).getByRole('button', { name: '手动补录', exact: true }).click()
+  await form.getByLabel('游戏名').fill('不想公开的私密游戏')
+  await form.getByLabel('设备').fill('PS5')
+  await form.getByLabel('来源').fill('PSN')
+  await form.getByLabel('小时').fill('5')
+  await form.getByLabel('分钟').fill('0')
+  await form.getByRole('button', { name: '保存记录' }).click()
 
   // 打开「导出脱敏分享」，隐藏《不想公开的私密游戏》，预览脱敏分享页并验证下载 JSON
   await page.getByRole('button', { name: '导出脱敏分享', exact: true }).click()

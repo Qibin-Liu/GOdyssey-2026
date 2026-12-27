@@ -119,7 +119,7 @@ function Assert-DemoText([string[]] $expected, [string[]] $absent = @()) {
 $annualDuration = '594小时'
 function Assert-AnnualOverview([string[]] $extra = @(), [string[]] $absent = @()) {
     $months = 1..12 | ForEach-Object { '打开{0:00}月·' -f $_ }
-    Assert-DemoText (@('全年', '29款游戏', '177项已知解锁', '年度足迹', $annualDuration) + $months + $extra) (@('8月、9月小计') + $absent)
+    Assert-DemoText (@('全年', '29款', '已知解锁', '177项', '276天', '22款', '年度足迹', $annualDuration) + $months + $extra) (@('8月、9月小计') + $absent)
 }
 
 function Save-DemoWindow([string] $name) {
@@ -205,14 +205,15 @@ function Test-ManualFlow {
     Set-ManualField '游戏状态（选填）' '通关'
     Save-DemoWindow 'native-entry'
     Invoke-DemoButton '保存记录'
-    [void](Find-DemoElement '管理记录' $true)
-    Assert-DemoText @('纸月航行','2小时15分钟','1款游戏') @('潮汐之外')
+    [void](Find-DemoElement '档案工具' $true)
+    Assert-DemoText @('纸月航行','2小时15分钟','已证实游玩1款') @('潮汐之外')
     Save-DemoWindow 'native-created'
     Write-Output 'PASS: created a synthetic 135-minute entry in WebView2'
     Restart-TestHost
     Invoke-DemoButton '我的报告'
     [void](Find-DemoElement '进入 08 月' $true)
     Assert-DemoText @('纸月航行','2小时15分钟')
+    Invoke-DemoButton '档案工具'
     Invoke-DemoButton '管理记录'
     Assert-DemoText @('2026-08','自定义甲','通关','3天')
     Invoke-DemoButton '编辑'
@@ -235,15 +236,17 @@ function Test-ManualFlow {
     Invoke-DemoButton '仅留作备查'
     Assert-DemoText @('2条记录','仅备查')
     Invoke-DemoButton '关闭'
-    Assert-DemoText @('1小时30分钟','1款游戏') @('3小时45分钟')
+    Assert-DemoText @('1小时30分钟','已证实游玩1款') @('3小时45分钟')
     Invoke-DemoButton '切回演示'
     Assert-AnnualOverview -absent @('纸月航行','自定义甲')
     Write-Output 'PASS: overlap, reference-only, demo isolation'
     Restart-TestHost '--fixture'
     Invoke-DemoButton '我的报告'
-    [void](Find-DemoElement '管理记录 · 1 待核对' $true)
-    Assert-DemoText @('1款游戏','3小时','1个来源') @('4小时30分钟')
-    Invoke-DemoButton '管理记录 · 1 待核对'
+    [void](Find-DemoElement '档案工具' $true)
+    Assert-DemoText @('已证实游玩1款','3小时','平台1个') @('4小时30分钟')
+    Invoke-DemoButton '档案工具'
+    Assert-DemoText @('1待核对')
+    Invoke-DemoButton '管理记录'
     Assert-DemoText @('与平台记录可能重叠','Steam','已知3小时')
     Invoke-DemoButton '核对'
     Invoke-DemoButton '关联平台作品'
@@ -253,7 +256,7 @@ function Test-ManualFlow {
     Save-DemoWindow 'native-link-confirm'
     Invoke-DemoButton '确认时长互不重叠'
     Invoke-DemoButton '关闭'
-    Assert-DemoText @('1款游戏','4小时30分钟','2个来源')
+    Assert-DemoText @('已证实游玩1款','4小时30分钟','来源2个')
     Invoke-DemoButton '进入 08 月'
     Assert-DemoText @('纸月航行','含手填','4小时30分钟')
     Invoke-DemoButton '简版'
@@ -285,16 +288,18 @@ function Test-ManualFlow {
     Write-Output 'PASS: confirmed link, one work, two sources, 270 minutes'
     Restart-TestHost '--refresh'
     Invoke-DemoButton '我的报告'
-    [void](Find-DemoElement '管理记录 · 1 待核对' $true)
-    Assert-DemoText @('1款游戏','4小时','1个来源') @('5小时30分钟')
-    Invoke-DemoButton '管理记录 · 1 待核对'
+    [void](Find-DemoElement '档案工具' $true)
+    Assert-DemoText @('已证实游玩1款','4小时','平台1个') @('5小时30分钟')
+    Invoke-DemoButton '档案工具'
+    Assert-DemoText @('1待核对')
+    Invoke-DemoButton '管理记录'
     Assert-DemoText @('1小时30分钟','待核对','已知4小时','仅备查')
     Save-DemoWindow 'native-refresh'
     Invoke-DemoButton '核对'
     Invoke-DemoButton '保存记录'
     Invoke-DemoButton '确认时长互不重叠'
     Invoke-DemoButton '关闭'
-    Assert-DemoText @('1款游戏','5小时30分钟','2个来源')
+    Assert-DemoText @('已证实游玩1款','5小时30分钟','来源2个')
     Invoke-DemoButton '切回演示'
     Assert-AnnualOverview -absent @('纸月航行','自定义甲')
     Write-Output 'PASS: refresh held previous 90 minutes for review, confirmed to 330 minutes, demo isolated'
@@ -302,7 +307,7 @@ function Test-ManualFlow {
 
 function Test-ExperienceFlow {
     [void](Find-DemoElement '墨雨试演' $true)
-    Assert-DemoText @('8月、9月小计','127小时','10款游戏') @('我的报告','纸月航行')
+    Assert-DemoText @('8月、9月小计','127小时','10款') @('我的报告','纸月航行')
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,'本次开启动效')
     $reduced = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
@@ -368,6 +373,9 @@ function Test-PlatformsFlow {
     Assert-DemoText @('平台与导入','Steam','PSN','Xbox','Switch/Switch2','未接入')
 
     # 1. 默认 Steam Replay 页签：预览 -> 放弃预览（核验零落盘） -> 再次预览并确认写入本机档案
+    Set-ManualField '回顾年份（改年会清空本页手填）' '2026'
+    Set-ManualField '回顾实际统计截止日（含当日）' '2026-12-14'
+    Set-ManualField '月度时间占比（每行如 2026-08: 1%，不带百分号的 1 代表 100%）' "2026-08: 60%`n2026-12: 40%"
     Invoke-DemoButton '生成内存预览'
     Assert-DemoText @('核对平台预览差异','占比2条','与现有手填无时长冲突')
     Invoke-DemoButton '放弃预览'
@@ -379,23 +387,24 @@ function Test-PlatformsFlow {
     }
     Invoke-DemoButton '生成内存预览'
     Invoke-DemoButton '确认写入本机档案'
-    Assert-DemoText @('Steam','已写入本机档案','1个来源')
+    Assert-DemoText @('Steam','已写入本机档案','来源1个')
     if (!(Test-Path -LiteralPath (Join-Path $profileDir 'library_snapshot.json'))) {
         throw 'Expected library_snapshot.json after confirming Steam Replay apply.'
     }
     Write-Output 'PASS: WebView2 Steam Replay preview, cancel zero-write verified, confirmed apply'
 
+    Invoke-DemoButton '档案工具'
     # 2. Switch / Switch 2 页签：填入合成作品与活动日 -> 验证按契约隐藏且不写入系统成就 -> 确认写入本机档案
     Invoke-DemoButton '平台与导入'
     Assert-DemoText @('0款·2项占比')
     Invoke-DemoButton 'Switch / Switch 2'
     Set-ManualField '游戏名称' 'Clockwork Orchard'
-    Set-ManualField '官方约数/门槛提示（选填，如「至少 50 小时」，不会折算为秒数）' '至少 50 小时'
-    Set-ManualField '活跃打卡日期（逗号分隔 YYYY-MM-DD）' '2026-09-03'
+    Set-ManualField '主机显示的约数（可单独保存为本机卡片，不计入总时长）' '至少 50 小时'
+    Set-ManualField '实际游玩日期（逗号分隔 YYYY-MM-DD）' '2026-09-03'
     Invoke-DemoButton '生成内存预览'
     Assert-DemoText @('核对平台预览差异','Nintendo来源按契约隐藏且不写入系统成就','ClockworkOrchard','至少50小时','未折算为精确秒数')
     Invoke-DemoButton '确认写入本机档案'
-    Assert-DemoText @('Switch/Switch2','已写入本机档案','已记录3个月','1款游戏','2个来源','ClockworkOrchard') @($annualDuration,'解锁','成就')
+    Assert-DemoText @('Switch/Switch2','已写入本机档案','已记录3个月','已证实游玩1款','来源2个','ClockworkOrchard') @($annualDuration,'解锁','成就')
     Write-Output 'PASS: WebView2 Switch / Switch 2 activity preview, zero-unlock contract verified, confirmed apply'
 
     # 3. 在同一 $run 目录冷重启 isolated.exe，验证平台快照持久化可读与全年演示隔离
@@ -407,7 +416,8 @@ function Test-PlatformsFlow {
     [void](Find-DemoElement '我的报告' $true)
     Assert-AnnualOverview -absent @('ClockworkOrchard','已写入本机档案')
     Invoke-DemoButton '我的报告'
-    Assert-DemoText @('已记录3个月','1款游戏','2个来源','ClockworkOrchard') @($annualDuration,'潮汐之外','解锁','成就')
+    Assert-DemoText @('已记录3个月','已证实游玩1款','来源2个','ClockworkOrchard') @($annualDuration,'潮汐之外','解锁','成就')
+    Invoke-DemoButton '档案工具'
     Invoke-DemoButton '平台与导入'
     Assert-DemoText @('0款·2项占比','1款')
     Invoke-DemoButton '关闭'
@@ -438,9 +448,9 @@ try {
     Assert-AnnualOverview
     Save-DemoWindow 'desktop-A1'
     Invoke-DemoButton '进入 01 月'
-    Assert-DemoText @('环星假日','本月足迹')
-    Invoke-DemoButton '12 月'
-    Assert-DemoText @('小镇团圆饭','本月足迹')
+    Assert-DemoText @('环星假日','时长贡献')
+    Invoke-DemoButton '打开 12 月 · 终于满座'
+    Assert-DemoText @('小镇团圆饭','时长贡献')
     Invoke-DemoButton '年度总览'
     [void](Find-DemoElement '进入 12 月' $true)
     Invoke-DemoButton '打开 08 月 · 重返深蓝'
@@ -452,16 +462,15 @@ try {
     Assert-DemoText @('潮汐之外', '38小时', '16项成就', '时隔94天', '86小时')
     Invoke-DemoButton '月度主题'
     Invoke-DemoButton '恢复本月默认'
-    Invoke-DemoButton '09 月'
+    Invoke-DemoButton '打开 09 月 · 风起原野'
     [void](Find-DemoElement '风起原野')
     Assert-DemoText @('长风原野', '19小时', '12天', '9月3日', '41小时') @('成就', '解锁')
     Save-DemoWindow 'desktop-09'
     Invoke-DemoButton '年度总览'
-    Invoke-DemoButton '典藏'
     [void](Find-DemoElement '进入 09 月' $true)
     Assert-AnnualOverview -extra @('长风原野')
-    Save-DemoWindow 'desktop-A2'
-    Write-Output 'PASS: isolated EXE, WebView2, 12 chapters, January, December, August, September, preserved selection, collector.'
+    Save-DemoWindow 'desktop-overview-return'
+    Write-Output 'PASS: isolated EXE, WebView2, 12 chapters, January, December, August, September, preserved selection.'
 } catch {
     $testFailed = $true
     Write-Warning ("Test step failed at line {0}: {1}" -f $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message)

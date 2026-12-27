@@ -1,18 +1,20 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { Book, Edition, MotionButton } from '../book.tsx'
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { computeCareerInsights, computeYearInsights } from '../insights/compute.ts'
+import { Book } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
-import { TopicPicker, useTopics } from '../topics/picker.tsx'
-import { Listening, useListening } from '../topics/listening.tsx'
+import { useTopics } from '../topics/picker.tsx'
+import { useListening } from '../topics/listening.tsx'
 import { reportSound } from '../scene-events.ts'
 import { JournalLink } from '../diagnostics.tsx'
 import { Ending, useReader } from '../experience/reader.tsx'
-import { ModePicker } from '../experience/viewer.tsx'
+import { ReaderHeader } from '../reader/header.tsx'
+import { DetailLabel, ReaderActionRow } from '../reader/action-row.tsx'
+import { MonthRail, railMonth } from '../reader/month-rail.tsx'
 import { useMotion } from '../motion.ts'
-import type { Annual } from '../theme.ts'
 import { Deletion, Dialog, Editor, Entries, Review, UndoManual, type Issue, type Panel } from './editor.tsx'
 import { stamp, type Action, type Client, type ManualList, type Request } from './model.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
-import { current, moveMonth, Timeline, type Cursor } from './timeline.tsx'
+import { current, Timeline, type Cursor } from './timeline.tsx'
 import { PeriodFigures, Ranking } from './chronicle.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
 import { ArchiveCenter, ArchiveLink } from './archive-view.tsx'
@@ -41,7 +43,7 @@ function panelTitle(panel: Panel, view: ReturnType<typeof current>) {
 function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
   add: () => void, fromPlatform?: () => void, fromSteam?: () => void, busy: boolean, temporary?: boolean
 }) {
-  return <main class="intro first-report">
+  return <div class="first-report">
     <div class="chapter-copy">
       <p class="eyebrow">暂无个人记录</p>
       <h1 tabIndex={-1}>从一款游戏开始</h1>
@@ -63,15 +65,15 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
       <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
         : '保存后自动生成报告。记录只存本机，与演示分开。'}</p>
     </div>
-  </main>
+  </div>
 }
 
-export function Personal({ client, demo, initialMonth, initialTheme }: {
-  client: Client, demo: () => void, initialMonth?: string, initialTheme: Annual
+export function Personal({ client, demo, initialMonth }: {
+  client: Client, demo: () => void, initialMonth?: string
 }) {
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
-  const [annual, setAnnual] = useState<Annual>(initialTheme)
+  const [toolsOpen, showTools] = useState(false)
   const motion = useMotion()
   const [panel, setPanel] = useState<Panel | undefined>(initialMonth ? { kind: 'edit', month: initialMonth } : undefined)
   const [issue, setIssue] = useState<Issue>()
@@ -92,12 +94,19 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const month = view?.month
   const chapter = !!view?.chapter
   const months = view?.months ?? []
-  const topics = useTopics(months, month?.key)
+  const annual = !!month && !view?.lifetime
+  const rail = useMemo(() => months.map(m => railMonth(m, m.hero?.title ?? m.story.title, true)), [months])
   const reader = useReader({
-    index: month ? months.indexOf(month) : -1, count: months.length, chapter,
-    enabled: motion.enabled, blocked: !!panel || !!archive || platformOpen || busy,
+    index: month && annual ? months.indexOf(month) : -1, months: annual ? rail : [], chapter,
+    enabled: motion.enabled, blocked: !!panel || !!archive || platformOpen || busy || toolsOpen,
     navigate: (i, next) => go({ key: months[i]?.key, chapter: next })
   })
+  const selected = rail[reader.selected]
+  const year = view?.year
+  const insights = useMemo(() => year && computeYearInsights(year.key, year.months, year), [year])
+  const career = data?.report.career
+  const careerInsights = useMemo(() => career && computeCareerInsights(career), [career])
+  const topics = useTopics(months, selected?.key)
   const listening = view && !panel && !archive && !platformOpen && !busy
   const sound = useListening(
     !listening ? undefined : chapter && !reader.done ? topics.resolved?.stage.id : 'annual',
@@ -105,12 +114,6 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
       ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined,
     reportSound
   )
-  function visit(next: Cursor) {
-    if (!next.chapter) { go(next); return }
-    const i = months.findIndex(item => item.key === next.key)
-    if (chapter) reader.turn(i)
-    else reader.open(i)
-  }
 
   function changePanel(next?: Panel) {
     setIssue(undefined)
@@ -119,6 +122,7 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   }
 
   function discard() {
+    showTools(false)
     setData(undefined)
     setPanel(undefined)
     setPlatformOpen(false)
@@ -268,44 +272,17 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   }
 
   useLayoutEffect(() => {
-    if (!view || panel || archive || platformOpen || chapter || busy) return
-    const keydown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey ||
-          e.target instanceof HTMLSelectElement || document.querySelector('dialog[open]')) return
-      if (e.key === '1' || e.key === '2') setAnnual(e.key === '1' ? 'horizon' : 'collector')
-      if (view.lifetime || !month) return
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        const key = moveMonth(view.months, month.key, e.key === 'ArrowLeft' ? -1 : 1)
-        go({ key, chapter })
-        if (document.activeElement?.matches('.personal-strip button')) {
-          const buttons = document.querySelectorAll<HTMLElement>('.personal-strip button')
-          buttons[view.months.findIndex(m => m.key === key)]?.focus()
-        }
-      }
-      if (e.key === 'Enter' && !document.activeElement?.matches('button')) visit({ key: month.key, chapter: true })
-    }
-    document.addEventListener('keydown', keydown)
-    return () => document.removeEventListener('keydown', keydown)
-  })
-
-  useLayoutEffect(() => {
-    if (!panel && !archive && !platformOpen && data) {
-      // 取消操作时保留入口焦点。若从演示预填直接打开表单，取消后聚焦首次引导标题。
-      if (firstReport && document.activeElement?.closest('.first-choices')) return
-      window.scrollTo(0, 0)
-      const target = reader.raw ? '.personal .raw-back' : '.personal h1'
-      document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
-    }
-  }, [chapter, !!data, view?.lifetime, reader.raw, reader.done, archive, platformOpen, firstReport, firstReport && !!panel])
+    if (panel || archive || platformOpen || !data || document.activeElement?.closest('button,select')) return
+    document.querySelector<HTMLElement>('.personal .reader-content h1')?.focus({ preventScroll: true })
+  }, [!!data, firstReport, firstReport && !!panel, archive, platformOpen])
 
   const back = <button class="return" onClick={demo}><Icon name="back" />切回演示</button>
-  if (archive && client.archive) return <Book scene={annual} chapter={false} motion={motion} personal>
+  if (archive && client.archive) return <Book chapter={false} motion={motion} personal>
     <header><Mark /><span class="crumb">我的报告</span></header>
     <ArchiveCenter client={client.archive} temporary={!!client.temporary} update={archiveStatus}
       close={closeArchive} restored={restored} />
   </Book>
-  if (!view || !data) return <Book scene={annual} chapter={false} motion={motion} personal>
+  if (!view || !data) return <Book chapter={false} motion={motion} personal>
     <header><Mark />{back}</header>
     <main class="intro"><div class="archive-rescue">
       {busy ? <p role="status">正在读取本机个人档案…</p> : <>
@@ -340,95 +317,103 @@ export function Personal({ client, demo, initialMonth, initialTheme }: {
   const cancel = () => changePanel(panel?.kind === 'delete' || (panel?.kind === 'edit' && panel.entry)
     ? { kind: 'manage' } : undefined)
 
-  if (reader.done && view.year) return <Book scene={annual} chapter motion={motion} personal>
-    <Ending reader={reader} eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
-      summary="这一年的个人足迹">
-      <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
-      <Listening sound={sound} />
-    </Ending>
-  </Book>
-  return <Book scene={annual} chapter={chapter} motion={motion} personal view={reader.view} idle={reader.idle}
-    preview={!chapter && !view.lifetime && month && topics.resolved
-      ? { period: month.key, stage: topics.resolved.stage, enter: () => visit({ key: month.key, chapter: true }) } : undefined}
-    topic={chapter && month && topics.resolved ? {
-      period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause,
+  const rank = () => changePanel({ kind: 'rank' })
+  const range = report.years.length ? <select aria-label="报告范围" value={view.lifetime ? 'all' : view.year.key}
+    disabled={busy} onChange={e => {
+      const year = report.years.find(y => y.key === e.currentTarget.value)
+      reader.tour.stop()
+      go({ key: year?.months.at(-1)?.key, lifetime: !year })
+    }}>
+    {report.years.map(y => <option key={y.key} value={y.key}>{y.key} 年</option>)}
+    <option value="all">生涯</option>
+  </select> : hasStats ? '游戏生涯' : '我的报告'
+  const backup = client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />
+  const tools = firstReport ? backup : <button class="badge archive-trigger" aria-haspopup="dialog"
+    aria-label="档案工具" disabled={busy} title={reviews ? `管理记录 · ${reviews} 待核对` : '档案工具'}
+    onClick={e => {
+      e.currentTarget.closest('dialog')?.close()
+      showTools(true)
+    }}>
+    档案{reviews > 0 && <span class="review-count">{reviews}</span>}
+  </button>
+  return <Book reader={annual ? 'year' : 'standalone'} chapter={chapter} motion={motion} personal
+    view={reader.view} idle={reader.idle}
+    preview={!chapter && annual && selected && topics.resolved
+      ? { period: selected.key, stage: topics.resolved.stage, enter: () => reader.open(reader.selected) } : undefined}
+    topic={chapter && !reader.done && month && topics.resolved ? {
+      period: month.key, stage: topics.resolved.stage, pause: reader.tour.pause, action: reader.action,
       chooseTopic: id => reader.transition('fade', () => topics.choose(id)),
       cue: sound.cue, stopCue: sound.stop
     } : undefined}>
-    <header>
-      <Mark />
-      {chapter ? <button class="return" onClick={reader.close}><Icon name="back" />年度总览</button>
-        : <span class="crumb">我的报告</span>}
-      <div class="settings">
-        {chapter && <ModePicker mode={reader.view} choose={reader.choose} />}
-        {chapter && topics.resolved ? <TopicPicker current={topics.resolved} pause={reader.tour.pause}
-          choose={id => reader.transition('fade', () => topics.choose(id))} />
-          : <Edition annual={annual} setAnnual={setAnnual} />}
-        <Listening sound={sound} />
-        <MotionButton motion={motion} />
-        {back}
+    <ReaderHeader reader={reader} range={range} topics={topics} sound={sound} motion={motion} info={tools} host={back} />
+    <main class="intro reader-content">
+      <div class="reader-body" key={reader.done ? 'ending' : chapter ? month?.key : view.lifetime ? 'all' : view.year.key}>
+        {client.temporary && <span class="preview-label">临时预览 · 刷新清空</span>}
+        {!panel && respond}
+        {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
+        {view.lifetime && report.coveredPsnTitles > 0 &&
+          <p class="alert-box">{coverageHint(report.coveredPsnTitles)}</p>}
+        {health && ['outdated', 'unavailable'].includes(health.automatic) &&
+          <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
+        {reader.done && view.year ? <Ending eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
+          summary="这一年的个人足迹">
+          <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
+        </Ending> : firstReport ? <FirstReport add={add} fromPlatform={client.platform && openPlatform}
+          fromSteam={!client.temporary && client.platform?.steamLogin ? () => openHub('steam') : undefined}
+          temporary={client.temporary} busy={busy} />
+          : noRecords && data.psnCards?.length ? <div class="chapter-copy only-annual">
+            <p class="eyebrow">PlayStation · 年度回顾</p>
+            <h1 tabIndex={-1}>{data.psnCards[0].year} 年度卡</h1>
+            <AnnualCardDetail card={data.psnCards[0]} short />
+            <p class="story">年度总数单独留存。导入有日期的记录后，就能回看每月足迹。</p>
+            <button class="enter" onClick={openCards} disabled={busy}>查看 PSN 年度卡<Icon name="next" /></button>
+          </div>
+          : noRecords && data.switchCards?.length ? <div class="chapter-copy only-annual">
+            <p class="eyebrow">{switchLabel(data.switchCards[0].device)} · 游玩记录</p>
+            <h1 tabIndex={-1}>我的约数卡</h1>
+            <div class="annual-card-detail">
+              <div class="annual-card-facts"><strong>{data.switchCards[0].displayPlaytimeText}</strong></div>
+              <p class="card-titles">{data.switchCards[0].title}</p>
+            </div>
+            <p class="story">主机显示的约数按原文保留。补充真实游玩日期后，就能回看当月足迹。</p>
+            <button class="enter" onClick={openSwitchCards} disabled={busy}>查看 Switch 约数卡<Icon name="next" /></button>
+          </div>
+          : noRecords ? <div class="chapter-copy">
+            <h1 tabIndex={-1}>暂无统计</h1>
+            {data.alert ? <button class="enter" disabled={busy} onClick={() => void reload()}>重新读取</button>
+              : <p class="story">手动补录时可以关联已有作品。</p>}
+          </div>
+          : <Timeline list={list} view={view} rank={rank} add={add}
+            brief={reader.view === 'short'} insights={insights} career={careerInsights}
+            selectedMonthKey={selected?.key} onSelectMonth={reader.preview}
+            onEnterMonth={key => reader.open(months.findIndex(m => m.key === key))} />}
       </div>
-    </header>
-    <nav class="record-tools" aria-label="个人档案">
-      {client.temporary && <span class="preview-label">临时预览 · 刷新清空</span>}
-      {!chapter && report.years.length > 0 && <select aria-label="报告范围" value={view.lifetime ? 'all' : view.year.key}
-        onChange={e => {
-          const year = report.years.find(y => y.key === e.currentTarget.value)
-          go({ key: year?.months.at(-1)?.key, lifetime: !year })
-        }}>
-        {report.years.map(y => <option key={y.key} value={y.key}>{y.key} 年</option>)}
-        <option value="all">生涯</option>
-      </select>}
-      {!firstReport && <>
-        {(hasStats || noRecords) && <button class="action" onClick={add} disabled={busy}>手动补录</button>}
-        <button class="secondary" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
+    </main>
+    {annual && <ReaderActionRow reader={reader} month={rail[reader.summaryIndex]} stage={topics.resolved?.stage}
+      detail={<button class="more" aria-haspopup="dialog" onClick={rank} disabled={busy}>
+        <DetailLabel chapter={chapter} personal />
+      </button>} />}
+    {annual && <MonthRail reader={reader} months={rail} personal />}
+    {reader.controls}
+    {toolsOpen && <Dialog title="档案工具" close={() => showTools(false)}>
+      <nav class="record-tools" aria-label="个人档案" onClickCapture={e => {
+        if (e.target instanceof Element && e.target.closest('button')) showTools(false)
+      }}>
+        <button class="action" onClick={add} disabled={busy}>手动补录</button>
+        <button class="secondary" aria-label="管理记录" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
           管理记录{reviews > 0 && ` · ${reviews} 待核对`}
         </button>
         {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
           平台与导入
         </button>}
-        {client.platform && !!data.psnCards?.length && !chapter && !noRecords &&
+        {client.platform && !!data.psnCards?.length &&
           <button type="button" class="secondary" disabled={busy} onClick={openCards}>PSN 年度卡</button>}
-        {client.platform && !!data.switchCards?.length && !chapter && (!noRecords || !!data.psnCards?.length) &&
+        {client.platform && !!data.switchCards?.length &&
           <button type="button" class="secondary" disabled={busy} onClick={openSwitchCards}>Switch 约数卡</button>}
-      </>}
-      {client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />}
-      {list.canUndo && <UndoManual busy={busy} undo={undo} />}
-      {!panel && respond}
-    </nav>
-    {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
-    {view.lifetime && report.coveredPsnTitles > 0 &&
-      <p class="alert-box">{coverageHint(report.coveredPsnTitles)}</p>}
-    {health && ['outdated', 'unavailable'].includes(health.automatic) &&
-      <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
-    {firstReport ? <FirstReport add={add} fromPlatform={client.platform && openPlatform}
-      fromSteam={!client.temporary && client.platform?.steamLogin ? () => openHub('steam') : undefined}
-      temporary={client.temporary} busy={busy} />
-      : noRecords && data.psnCards?.length ? <main class="intro"><div class="chapter-copy only-annual">
-        <p class="eyebrow">PlayStation · 年度回顾</p>
-        <h1 tabIndex={-1}>{data.psnCards[0].year} 年度卡</h1>
-        <AnnualCardDetail card={data.psnCards[0]} short />
-        <p class="story">年度总数单独留存。导入有日期的记录后，就能回看每月足迹。</p>
-        <button class="enter" onClick={openCards} disabled={busy}>查看 PSN 年度卡<Icon name="next" /></button>
-      </div></main>
-      : noRecords && data.switchCards?.length ? <main class="intro"><div class="chapter-copy only-annual">
-        <p class="eyebrow">{switchLabel(data.switchCards[0].device)} · 游玩记录</p>
-        <h1 tabIndex={-1}>我的约数卡</h1>
-        <div class="annual-card-detail">
-          <div class="annual-card-facts"><strong>{data.switchCards[0].displayPlaytimeText}</strong></div>
-          <p class="card-titles">{data.switchCards[0].title}</p>
-        </div>
-        <p class="story">主机显示的约数按原文保留。补充真实游玩日期后，就能回看当月足迹。</p>
-        <button class="enter" onClick={openSwitchCards} disabled={busy}>查看 Switch 约数卡<Icon name="next" /></button>
-      </div></main>
-      : noRecords ? <main class="intro"><div class="chapter-copy">
-        <h1 tabIndex={-1}>暂无统计</h1>
-        {data.alert ? <button class="enter" disabled={busy} onClick={() => void reload()}>重新读取</button>
-          : <p class="story">手动补录时可以关联已有作品。</p>}
-      </div></main>
-      : <Timeline list={list} view={view} go={visit} rank={() => changePanel({ kind: 'rank' })} add={add}
-        brief={reader.view==='short'} play={() => reader.open(0,true)} />}
-    {reader.controls}
+        {backup}
+        {list.canUndo && <UndoManual busy={busy} undo={undo} />}
+      </nav>
+    </Dialog>}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
       cards={data.psnCards} switchCards={data.switchCards} startAt={landing}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}

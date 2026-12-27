@@ -49,7 +49,7 @@ export function Duel({ motion, active, strike }: Props) {
     if (!motion) stillStrike.current = strike
     // 已在减少动效模式下收住的这一刀，不会因切换偏好而脱离声音重新起手。
     const moving = motion && stillStrike.current !== strike
-    let raf = 0, cancelled = false, paintedAt = -Infinity
+    let raf = 0, cancelled = false, paintedAt = -Infinity, reportedLocked = false, reportedSplash = false
     const clear = () => {
       cancelled = true
       cancelAnimationFrame(raf)
@@ -77,10 +77,15 @@ export function Duel({ motion, active, strike }: Props) {
         c.setTransform(node.width/world[0],0,0,node.height/world[1],0,0)
       }
       paintedAt=t
+      if (moving && !reportedLocked && t >= beats.clash) {
+        reportedLocked = true
+        sceneEvents.report?.({ event: 'frame', result: 'locked', cue: 'ink-rain', ms: t })
+      }
       if (node.dataset.phase !== phase) {
         node.dataset.phase = phase
-        if (phase === 'locked' || phase === 'splash') {
-          sceneEvents.report?.({ event: 'frame', result: phase, cue: 'ink-rain', ms: t })
+        if (phase === 'splash' && !reportedSplash) {
+          reportedSplash = true
+          sceneEvents.report?.({ event: 'frame', result: 'splash', cue: 'ink-rain', ms: t })
         }
       }
       const ready = img?.complete && img.naturalWidth === 2560 && img.naturalHeight === 1440

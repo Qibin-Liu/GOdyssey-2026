@@ -4,7 +4,7 @@ import { Book as Base } from '../../book.tsx'
 import { topicMedia } from '../../media.ts'
 import { topics, type TopicStage } from '../../topics.ts'
 import { glazes, seals } from '../../experience/dial.tsx'
-export { Edition, MotionButton } from '../../book.tsx'
+export { MotionButton } from '../../book.tsx'
 
 const editions = { film: '原版', solid: '日晷初稿', dial: '日晷', tide: '潮汐' } as const
 type EditionKey = keyof typeof editions
@@ -103,7 +103,7 @@ export function Book(props: Parameters<typeof Base>[0]) {
   const [mode, pick] = useState<EditionKey>(() => keys.find(k => '#' + k === location.hash) ?? 'dial')
   const [anchor, setAnchor] = useState<Element | null>(null)
   const index = Number(props.preview?.period.slice(-2)) - 1
-  const show = props.scene === 'horizon' && !props.chapter && !!props.preview
+  const show = !props.chapter && !!props.preview
   useLayoutEffect(() => {
     const target = show ? document.querySelector('.horizon .art') : null
     setAnchor(target)
@@ -111,7 +111,9 @@ export function Book(props: Parameters<typeof Base>[0]) {
   const current = topics.findIndex(t => t.id === props.preview?.stage.id)
   return <Base {...props} preview={mode === 'dial' ? props.preview : undefined}>
     {props.children}
-    {show && <div class="gate-choices" role="group" aria-label="美术对比" data-gate={mode}>
+    {show && <div class="gate-choices" role="group" aria-label="美术对比" data-gate={mode}
+      style={{ position: 'absolute', top: 'calc(var(--header-h) + var(--top-inset) + 8px)',
+        margin: 0, transform: 'translateX(-50%)' }}>
       {keys.map(k => <button key={k} aria-pressed={mode === k} onClick={() => pick(k)}>{editions[k]}</button>)}
     </div>}
     {show && anchor && props.preview && current >= 0 && mode !== 'dial' && createPortal(<>

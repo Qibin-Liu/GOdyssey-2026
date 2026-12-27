@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // 普通版的独立验收基线。十月独立试演仍用原双月样本。
 export const annualTime = /\b594\s*小时/
-const annualGames = /\b29\s*款游戏/
+const annualGames = /\b29\s*款/
 export const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 export async function checkOverview(page) {
@@ -10,10 +10,21 @@ export async function checkOverview(page) {
   assert.match(summary, /全年/)
   assert.match(summary, annualTime)
   assert.match(summary, annualGames)
-  assert.match(summary, /\b177\s*项(?:已知)?解锁/)
+  assert.match(summary, /\b177\s*项/)
   assert.doesNotMatch(summary, /8\s*月、9\s*月小计/)
-  const breakdown = await page.locator('.overview .distribution li').allTextContents()
-  assert.deepEqual(breakdown.map(row => row.replace(/\s/g, '')), ['Steam219h', 'Switch118h', 'PSN140h', 'Xbox117h'])
+  const year = page.locator('.gi-year')
+  const metrics = await year.locator('.gi-kpis > div').evaluateAll(items =>
+    items.map(item => item.textContent.replace(/\s/g, '')))
+  for (const expected of [/已证实游玩29款/, /已知解锁.*177项/, /已知游玩日276天/, /跨月相伴22款/]) {
+    assert.ok(metrics.some(m => expected.test(m)), metrics.join(' / '))
+  }
+  assert.equal(await year.locator('.gi-bars button').count(), 12)
+  assert.match(await year.locator('.gi-peaks').innerText(), /8 月最高\s*86h/)
+  const platforms = await year.locator('.gi-platforms tbody tr').evaluateAll(rows =>
+    Object.fromEntries(rows.map(row => [row.cells[0].textContent.trim(),
+      row.querySelector('.gi-platform-time').firstChild.textContent.trim()])))
+  assert.deepEqual(platforms, { Steam: '219h', PSN: '140h', Switch: '118h', Xbox: '117h' })
+  assert.equal(await year.locator('.gi-platforms thead th').count(), 4)
   const labels = await page.locator('.frames button').evaluateAll(nodes =>
     nodes.map(node => node.getAttribute('aria-label')?.match(/^打开 (\d{2}) 月 · .+/)?.[1]))
   assert.deepEqual(labels, months, '总览胶片按自然月顺序排列，全年无缺月或重复')
@@ -39,6 +50,11 @@ export async function visitFromIndex(page, game, code, shot) {
     unlocks: Number(node.querySelector('small').textContent.match(/解锁\s*(\d+)\s*项/)?.[1] ?? 0),
     visits: [...node.querySelectorAll('.visits button')].map(el => el.textContent.trim()),
   })))
+  assert.equal(await panel.locator('.gi-matrix tbody tr').count(), 29)
+  assert.equal(await panel.locator('.gi-matrix button').count(), 77)
+  assert.equal(await panel.locator('.gi-calendar rect').count(), 276)
+  assert.equal(await panel.locator('.gi-quarters > div').count(), 4)
+  assert.ok(await panel.locator('.gi-ladder').isVisible())
   assert.equal(rows.length, 29)
   assert.equal(new Set(rows.map(row => row.title)).size, 29)
   assert.equal(rows.reduce((sum, row) => sum + row.unlocks, 0), 177)

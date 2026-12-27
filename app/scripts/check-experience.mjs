@@ -1,4 +1,5 @@
 // 在静音且断网的独立 Edge 中操作实际 file: 入口。所有副本、截图均限于 app/.checks。
+import { launchQuiet } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -12,7 +13,7 @@ mkdirSync(out,{recursive:true})
 const scratch=new Set()
 const source=resolve('experience')
 const {review}=readReview()
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,chromiumSandbox:true,
+const browser=await launchQuiet(chromium, {channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,chromiumSandbox:true,
   args:['--mute-audio','--disable-background-networking','--no-first-run']})
 const errors=[], network=[], eventLog=[]
 const results={browser:browser.version(),summary:[],checks:[]}
@@ -75,7 +76,6 @@ async function chapters({page,button,click,key,expect,shot,text,starts}) {
   await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity)
     .map(a=>a.finished.catch(()=>{}))))
   await shot('01-annual')
-  await click('典藏')
   await key('ArrowRight')
   await click('进入 09 月')
   await expect('[data-passage=enter]')
@@ -102,7 +102,7 @@ async function chapters({page,button,click,key,expect,shot,text,starts}) {
   assert.equal((await starts()).length,0)
   await key('m')
   await expect('.chapter[data-view=short]')
-  assert.equal(await page.locator('.games').count(),0)
+  assert.equal(await page.locator('.games,.gi-contributions').count(),0)
   await click('纯画面')
   await expect('.book[data-view=raw]')
   await noPassage(page)
@@ -118,9 +118,9 @@ async function chapters({page,button,click,key,expect,shot,text,starts}) {
   await key('Escape')
   await expect('[data-passage=return]')
   await noPassage(page)
-  await expect('.overview.collector')
+  await expect('.overview.horizon')
   await button('进入 08 月').waitFor()
-  log('A1/A2、八九月事实、20 次快速换章、换台、静音、三模式、空闲隐藏与转场通过')
+  log('双月总览、八九月事实、20 次快速换章、换台、静音、三模式、空闲隐藏与转场通过')
 }
 async function continuous({page,click,button,key,expect,shot,text}) {
   await click('连续回顾')

@@ -1,4 +1,6 @@
 // 正式桌面页面 + 内存 IPC 替身。只核对请求和交互，不连接任何账号、凭据库或真实浏览器。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
@@ -7,6 +9,8 @@ import media from '../demo-art.json' with { type: 'json' }
 import { sample } from '../tests/manual-data.ts'
 import { checkOverview } from './check-annual.mjs'
 import { readReleaseTopicManifest } from './release-media.mjs'
+
+process.chdir(import.meta.dirname + '/..')
 
 const origin = 'http://tauri.localhost'
 const csp = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.security.csp
@@ -40,7 +44,7 @@ function wait(id, state) {
     current = { id, state, done }
   })
 }
-const browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true,
+const browser = await launchQuiet(chromium, { channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run'] })
 try {
   const page = await browser.newPage({ offline: true, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -140,7 +144,7 @@ try {
   })
   const dialog = page.getByRole('dialog')
   const button = (name, scope = dialog) => scope.getByRole('button', { name, exact: true })
-  const click = (name, scope) => button(name, scope).click()
+  const click = (name, scope = dialog) => readerClick(page, name, scope)
   const field = name => dialog.locator('[name="' + name + '"]')
   const fill = (name, value) => field(name).fill(value)
   const capture = async name => {
@@ -272,7 +276,8 @@ try {
   }
   await assistFrame('narrow')
   await inject()
-  assert(await field('batchPasteText').isVisible())
+  await field('batchPasteText').waitFor({ state: 'visible' })
+  assert(await field('batchPasteText').evaluate(el => el === document.activeElement && el.closest('details').open))
   assert.match(await field('batchPasteText').inputValue(), /纸岛 \| Switch 2 \| 2026-10-13=0m/)
   assert.deepEqual(calls, beforeDay)
   await page.setViewportSize({ width: 1280, height: 720 })

@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import media from '../demo-art.json' with { type: 'json' }
 import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
 
+process.chdir(import.meta.dirname + '/..')
+
 const topics = new Map(readReleaseTopicManifest().map(entry => [entry.mediaPath, entry]))
 const expected = ['app.js', 'index.html', 'app.css',
   ...Object.keys(media).map(name => 'media/' + name),

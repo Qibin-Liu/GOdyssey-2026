@@ -6,6 +6,7 @@ export type StageBounds = {
   top?: number
   bottom?: number
   dockReserve?: number
+  overlayInset?: number
   shortCap?: boolean
   copyBottom?: number
 }
@@ -22,25 +23,28 @@ export function stageBox(
   const topBound = bounds?.top ?? body.y
   const bottomBound = bounds?.bottom ?? (body.y + body.height)
   const dock = !raw && !stacked && split ? (bounds?.dockReserve ?? 0) : 0
-  const overlayHeight = Math.max(0, Math.min(height, bottomBound - 4))
-  // 简版（无底栏）下对 overlay 施加 0.82 * width 上限，防止画幅过度左扩侵入 05 雪峰、06 金弧与 08 岬角。
+  const available = bottomBound - topBound
+  const stackedHeight = Math.min(width * 9 / 16, Math.max(0, available - 120))
+  const inset = bounds?.overlayInset ?? 0
+  const overlayHeight = Math.max(0, Math.min(height, bottomBound - 4) - inset)
+  // 简版限制画幅左缘，避开 05 雪峰、06 金弧与 08 岬角。
   const overlayWidth = bounds?.shortCap ? Math.min(width, Math.round(width * .82)) : width
   const region = raw ? { x: 0, y: 0, width, height }
-    : stacked ? { x: 0, y: body.y, width, height: width * 9 / 16 }
+    : stacked ? { x: 0, y: topBound, width, height: stackedHeight }
     : split ? {
         x: left,
         y: body.y + 8,
         width: Math.max(0, width - left - body.x),
         height: Math.max(0, Math.min(body.height - 16, bottomBound - (body.y + 8) - 8) - dock)
       }
-    : { x: width - overlayWidth, y: 0, width: overlayWidth, height: overlayHeight }
+    : { x: width - overlayWidth, y: inset, width: overlayWidth, height: overlayHeight }
 
   // 以完整画面为先，热区无法安全投影时让独立按钮接手，避免为凑热区裁切插画。
   const fitted = fitScene({ width: region.width, height: region.height, mode: 'raw', anchor: [.5, .5] })
   const image = { ...fitted.image, x: region.x + fitted.image.x, y: region.y + fitted.image.y }
   if (!raw && !split && !stacked) {
     image.x = width - image.width
-    image.y = Math.max(0, (overlayHeight - image.height) / 2)
+    image.y = inset + Math.max(0, (overlayHeight - image.height) / 2)
   }
   if (!touch) return { image, separate: false }
   const [x, y] = project(image, touch)

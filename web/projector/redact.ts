@@ -2,7 +2,8 @@
 // 1. 仅从选定的年份、月份、作品与允许公开的指标维度提取事实
 // 2. 彻底剥离账号 ID、来源 ID、精确日期（YYYY-MM-DD）、时间戳、个人备注、文件路径与确认令牌
 // 3. 任何被排除的作品或月份都会在聚合前移除，并自动降级完整度（complete -> subtotal）与来源占比（防差额反推）
-import { fullMonth, pair, platformLedger, total, type Duration, type Fact, type Ledger, type Platform, type Snapshot } from '../../app/src/evidence.ts'
+import { compareKey, fullMonth, group, pair, platformLedger, platforms, total,
+  type Duration, type Fact, type Ledger, type Platform, type ShareEvidence, type Snapshot } from '../../app/src/evidence.ts'
 import type { Entry, ManualList, Work } from '../../app/src/manual/model.ts'
 import { guardCareer } from '../../app/src/manual/psn-career.ts'
 import { monthEvidence, storyFor, yearEvidence } from '../../app/src/monthly.ts'
@@ -52,13 +53,18 @@ function deterministicCoverId(rawId: string | undefined, title: string): string 
   return EMBLEM_KEYS[(h >>> 0) % EMBLEM_KEYS.length]!
 }
 
-function guessPlatform(source: string, device: string, explicit?: Platform): Platform {
-  if (explicit) return explicit
-  const joined = `${source} ${device}`.toLowerCase()
-  if (/psn|playstation|ps4|ps5/.test(joined)) return 'psn'
-  if (/xbox|xcloud/.test(joined)) return 'xbox'
-  if (/switch|nintendo/.test(joined)) return 'nintendo'
-  return 'steam'
+// v1 必须提供四选一的平台。只认可明确的来源或硬件名，不公开自定义设备文本。
+function manualPlatform(name: string): Platform | undefined {
+  const label = normalizeTitleKey(name)
+  if (/^steam(?: deck)?$/.test(label)) return 'steam'
+  if (/^(?:psn|ps[345]|playstation(?: [345])?)$/.test(label)) return 'psn'
+  if (/^(?:xbox(?: (?:one|360|series [xs]))?|xcloud)$/.test(label)) return 'xbox'
+  if (/^(?:nintendo|(?:nintendo )?switch(?: 2)?|任天堂)$/.test(label)) return 'nintendo'
+}
+
+function publicDevice(fact: Fact) {
+  const name = fact.device.trim().replace(/\s+/gu, ' ')
+  return manualPlatform(name) === fact.platform && fact.platform ? name : platforms[fact.platform!]
 }
 
 function manualDuration(e: Entry): Duration {
@@ -85,84 +91,26 @@ export function projectSyntheticDemoShare(
   if (snapshot.mode !== 'synthetic') {
     throw new Error('projectSyntheticDemoShare only accepts mode="synthetic"')
   }
-  const hasFilter = !!(options.includedMonths || options.excludedTitles || options.includedTitles ||
+  const filtered = options.includedMonths || options.excludedTitles || options.includedTitles ||
     options.includeDuration === false || options.includeDays === false ||
-    options.includeUnlocks === false || options.includeShares === false)
-  if (hasFilter) {
-    return projectShareReport({ snapshot, mode: 'synthetic' }, {
-      year: options.year ?? '2026',
-      ...options
-    })
-  }
-
-  const demo = derive(snapshot)
-  const keyMap = new Map<string, string>()
-  let seq = 0
-  const opaqueKey = (workKey: string) => {
-    let found = keyMap.get(workKey)
-    if (!found) {
-      found = 'g-' + String(++seq).padStart(2, '0')
-      keyMap.set(workKey, found)
-    }
-    return found
-  }
-
-  for (const row of demo.rows) opaqueKey(row.key)
-
-  const months: ShareMonthV1[] = demo.months.map(m => {
-    const override = options.topicOverrides?.[m.key]
-    const topicId = override && ALLOWED_TOPIC_IDS.has(override)
-      ? override
-      : topicRegistry.resolve(m.key).monthly.id
-    const games: ShareGameV1[] = m.games.map(g => ({
-      key: opaqueKey(g.key),
-      coverId: deterministicCoverId(g.id, g.title),
-      title: g.title,
-      platform: g.platform,
-      device: g.device,
-      tags: g.tags,
-      confirmed: g.confirmed,
-      duration: toShareDuration(g.duration, true),
-      ...(g.days !== undefined ? { days: g.days } : {}),
-      daysPartial: g.daysPartial,
-      ...(g.unlocks !== undefined ? { unlocks: g.unlocks } : {}),
-      partialUnlocks: g.partialUnlocks,
-      hasPlatinum: hasPlatinum(g),
-      shares: []
-    }))
-    return {
-      key: m.key,
-      number: m.number,
-      topicId,
-      story: m.story,
-      duration: toShareDuration(m.duration, true),
-      footprintCount: m.footprintCount,
-      played: m.played,
-      sources: m.sources,
-      ...(m.unlocks !== undefined ? { unlocks: m.unlocks } : {}),
-      sourceShares: [],
-      ...(m.hero ? { heroKey: opaqueKey(m.hero.key) } : {}),
-      ...(m.heroBasis ? { heroBasis: m.heroBasis } : {}),
-      games
-    }
+    options.includeUnlocks === false || options.includeShares === false
+  const demo = filtered ? undefined : derive(snapshot)
+  const result = projectShareReport({ snapshot, mode: 'synthetic' }, {
+    ...options,
+    year: options.year ?? demo?.year ?? '2026',
+    badgeLabel: options.badgeLabel ?? (filtered ? '年度分享' : '合成演示'),
+    includedMonths: options.includedMonths ?? (demo && new Set(demo.months.map(m => m.key)))
   })
-
-  const out: ShareReportV1 = {
-    schemaVersion: SHARE_SCHEMA_VERSION,
-    year: demo.year,
-    badgeLabel: options.badgeLabel ?? '合成演示',
-    ...(options.studioPath ? { studioPath: options.studioPath } : {}),
-    annual: demo.annual,
-    range: demo.range,
-    duration: toShareDuration(demo.duration, true),
-    footprintCount: demo.footprintCount,
-    played: demo.played,
-    sources: demo.sources,
-    ...(demo.unlocks !== undefined ? { unlocks: demo.unlocks } : {}),
-    breakdown: options.includePlatformBreakdown === false ? [] : demo.breakdown,
-    months
+  // 策展手记仅用于未筛选的合成演示。跳过依赖具体首玩日期或重返间隔的故事。
+  if (demo) for (const month of result.months) {
+    const page = demo.months.find(m => m.key === month.key)
+    const hero = month.games.find(game => game.key === month.heroKey)
+    if (page?.hero && hero && month.heroBasis === 'seconds' && page.hero.id === hero.coverId &&
+        page.hero.title === hero.title && !page.story.text.startsWith(storyFor(page, true).text)) {
+      month.story = page.story
+    }
   }
-  return validateShareReportV1(out)
+  return validateShareReportV1(result)
 }
 
 /**
@@ -206,7 +154,8 @@ export function projectShareReport(
   for (const e of input.list?.entries ?? []) {
     if (e.counting !== 'include') continue
     const confirmed = e.minutes === null || e.minutes > 0 || !!e.days
-    const platform = guessPlatform(e.source, e.device)
+    // 设备不能代替来源，例如 Steam Deck 上也能运行其他商店的游戏。
+    const platform = manualPlatform(e.source)
     rawLedger.facts.push({
       work: 'work:' + e.workId,
       title: works.get(e.workId)?.title ?? e.title,
@@ -245,191 +194,129 @@ export function projectShareReport(
   }
   const keepMonth = (period: string) => !options.includedMonths || options.includedMonths.has(period)
 
+  // 第一遍只决定可见集合。一个来源的分母可能覆盖后面才遇到的作品和月份。
   const maskedMonths = new Set<string>()
   const maskedChannels = new Set<string>()
-  let anyYearMonthExcluded = false
-  for (const m of allYearMonths) {
-    if (!keepMonth(m)) anyYearMonthExcluded = true
-  }
-
-  const prunedFacts: Fact[] = []
-  for (const fact of allYearFacts) {
-    const period = fact.period!
-    if (!keepMonth(period)) {
-      maskedChannels.add(fact.channel)
-      continue
+  const anyYearMonthExcluded = [...allYearMonths].some(key => !keepMonth(key))
+  const retained = allYearFacts.filter(f => {
+    const visible = keepMonth(f.period!) && keepTitle(f.title) && f.platform !== undefined
+    if (!visible) {
+      maskedChannels.add(f.channel)
+      if (keepMonth(f.period!)) maskedMonths.add(f.period!)
     }
-    if (!keepTitle(fact.title)) {
-      maskedMonths.add(period)
-      maskedChannels.add(fact.channel)
-      continue
-    }
-    // 剥离重返日期区间与首次游玩具体日历日，避免故事句暴露精确 YYYY-MM-DD 日期，以及消除被遮罩来源的横向占比
-    const cleanShares = !includeShares
-      ? []
-      : fact.shares.filter(s => s.denominator === 'game' ? !anyYearMonthExcluded : !maskedChannels.has(fact.channel))
-    prunedFacts.push({
-      ...fact,
-      platform: guessPlatform(fact.source, fact.device, fact.platform),
-      first: undefined,
-      returning: undefined,
-      manualDate: undefined,
-      shares: cleanShares,
-      events: includeUnlocks ? fact.events : undefined,
-      unlockCoverage: includeUnlocks ? fact.unlockCoverage : false
-    })
-  }
-
-  // 若某个来源在某月有作品被隐藏，不能再声明该来源在该月拥有 complete 覆盖（否则总时长仍会被标为 complete）
-  const prunedChannels = new Map<string, Set<string>>()
-  for (const [ch, coveredSet] of rawLedger.channels.entries()) {
-    const next = new Set<string>()
-    for (const m of coveredSet) {
-      if (m.startsWith(yearPrefix) && keepMonth(m) && !maskedMonths.has(m) && !maskedChannels.has(ch)) {
-        next.add(m)
-      }
-    }
-    prunedChannels.set(ch, next)
-  }
-
-  // 若某来源存在任何被隐藏作品或被排除月份，剔除该来源的月度总占比（防止通过 100% - 可见占比 反推隐藏月份）
-  const prunedSourceShares = !includeShares
-    ? []
-    : rawLedger.sourceShares.filter(s =>
-        s.period.startsWith(yearPrefix) &&
-        keepMonth(s.period) &&
-        !anyYearMonthExcluded &&
-        !maskedChannels.has('platform:' + s.sourceId) &&
-        !maskedMonths.has(s.period)
-      )
-
-  const prunedLedger: Ledger = {
-    facts: prunedFacts,
-    sourceShares: prunedSourceShares,
-    channels: prunedChannels,
-    tags: rawLedger.tags
-  }
-
-  const evidenceMonths = monthEvidence(prunedLedger)
-  if (evidenceMonths.length === 0) {
-    throw new Error(`No exportable records remain in year ${year} after applying privacy selection`)
-  }
-  const yearStats = yearEvidence(prunedLedger, evidenceMonths)
-
-  // 生成稳定的不透明作品键 g-01..g-NN，彻底切断内部 workId / appId / sourceId
-  const opaqueMap = new Map<string, string>()
-  let seq = 0
-  const getOpaqueKey = (workKey: string) => {
-    let k = opaqueMap.get(workKey)
-    if (!k) {
-      k = 'g-' + String(++seq).padStart(2, '0')
-      opaqueMap.set(workKey, k)
-    }
-    return k
-  }
-  for (const row of yearStats.rows) getOpaqueKey(row.key)
-
-  const toFractionV1 = (s: Fact['shares'][number], platformFallback: Platform): ShareFractionV1 => ({
-    platform: guessPlatform(s.source, '', platformFallback),
+    return visible
+  })
+  const yearStart = year + '-01-01'
+  const yearEnd = String(Number(year) + 1).padStart(4, '0') + '-01-01'
+  const sourcePlatforms = new Map(input.snapshot?.sources.map(s => [s.id, s.platform]))
+  // 即使未选月份没有逐作记录，它仍可能包含在回顾的分母里。
+  const omitted = Array.from({ length: 12 }, (_, i) => yearPrefix + String(i + 1).padStart(2, '0'))
+    .filter(key => !keepMonth(key))
+  const keepShare = (s: ShareEvidence) =>
+    includeShares && !anyYearMonthExcluded && keepMonth(s.period) && s.period.startsWith(yearPrefix) &&
+    s.whole.from >= yearStart && s.whole.until <= yearEnd &&
+    !omitted.some(key => key >= s.whole.from.slice(0, 7) && key + '-01' < s.whole.until) &&
+    !maskedChannels.has('platform:' + s.sourceId) && sourcePlatforms.has(s.sourceId)
+  const toFractionV1 = (s: ShareEvidence): ShareFractionV1 => ({
+    platform: sourcePlatforms.get(s.sourceId)!,
     period: s.period,
     denominator: s.denominator,
     fraction: s.fraction,
     monthComplete: fullMonth(s.part, s.period),
-    yearComplete: s.whole.coverage === 'complete' && !anyYearMonthExcluded
+    yearComplete: s.whole.coverage === 'complete' && s.whole.from === yearStart && s.whole.until === yearEnd
   })
+  const shareOrder = (a: ShareEvidence, b: ShareEvidence) =>
+    compareKey(JSON.stringify(toFractionV1(a)), JSON.stringify(toFractionV1(b)))
 
+  // 第二遍在选择主角之前移除关闭的指标。精确日期仅在获准计算单作天数时内部去重。
+  const prunedFacts = retained.map((fact): Fact => {
+    const shares = fact.shares.filter(keepShare).sort(shareOrder)
+    const duration: Duration = includeDuration ? fact.duration : { kind: 'unknown' }
+    const dates = includeDays ? fact.dates : []
+    const days = includeDays ? fact.days : undefined
+    const confirmed = !!duration.seconds || dates.length > 0 || !!days || shares.some(s => s.fraction > 0) ||
+      (includeDuration && fact.manual && fact.confirmed && duration.kind === 'unknown')
+    return {
+      ...fact, device: publicDevice(fact), duration, confirmed, dates, days, shares,
+      dateCoverage: includeDays && fact.dateCoverage,
+      first: undefined, returning: undefined, manualDate: undefined, timed: [], windows: [],
+      events: includeUnlocks ? fact.events : undefined,
+      unlockCoverage: includeUnlocks && fact.unlockCoverage, careerEvents: undefined
+    }
+  })
+  const prunedChannels = new Map<string, Set<string>>()
+  for (const [channel, covered] of rawLedger.channels) {
+    prunedChannels.set(channel, new Set([...covered].filter(key =>
+      key.startsWith(yearPrefix) && keepMonth(key) && !maskedMonths.has(key))))
+  }
+
+  // 标题决定中性编号和同分顺序。内部标识只用来保持同名作品彼此独立。
+  // 先固定来源顺序，保证关联作品的展示平台、封面及标签不随遍历顺序变化。
+  prunedFacts.sort((a, b) => compareKey(a.title, b.title) || compareKey(a.platform!, b.platform!) ||
+    compareKey(a.device, b.device) || compareKey(a.channel, b.channel) || compareKey(a.gameId ?? '', b.gameId ?? ''))
+  const worksByTitle = [...group(prunedFacts, f => f.work)].sort(([a, left], [b, right]) =>
+    compareKey(left[0].title, right[0].title) || compareKey(a, b))
+  const tags = new Map<string, string[]>()
+  for (const [i, [, facts]] of worksByTitle.entries()) {
+    const key = 'g-' + String(i + 1).padStart(Math.max(2, String(worksByTitle.length).length), '0')
+    for (const fact of facts) fact.work = key
+    tags.set(key, [...new Set(facts.flatMap(f => f.tags))].sort(compareKey).slice(0, 8))
+  }
+  const prunedLedger: Ledger = {
+    facts: prunedFacts, channels: prunedChannels, tags,
+    sourceShares: rawLedger.sourceShares.filter(keepShare).sort(shareOrder)
+  }
+  const evidenceMonths = monthEvidence(prunedLedger)
+  if (!evidenceMonths.length) {
+    throw new Error(`No exportable records remain in year ${year} after applying privacy selection`)
+  }
+  const yearStats = yearEvidence(prunedLedger, evidenceMonths)
   const months: ShareMonthV1[] = evidenceMonths.map(m => {
-    const monthMasked = maskedMonths.has(m.key)
     const override = options.topicOverrides?.[m.key]
     const topicId = override && ALLOWED_TOPIC_IDS.has(override)
       ? override
       : topicRegistry.resolve(m.key).monthly.id
-
-    const games: ShareGameV1[] = m.rows.map(row => {
-      const firstFact = row.sources[0]!.evidence[0]!
-      const platform = guessPlatform(firstFact.source, firstFact.device, firstFact.platform)
-      const device = [...new Set(row.sources.map(s => s.device).filter(Boolean))].join('、') || row.sources[0]!.source
-      const shares = includeShares
-        ? row.shares
-            .filter(s => s.denominator === 'game' ? !anyYearMonthExcluded : (!monthMasked && !anyYearMonthExcluded))
-            .map(s => toFractionV1(s, platform))
-        : []
+    const rows = m.hero ? m.rows : [...m.rows].sort((a, b) => compareKey(a.title, b.title) || compareKey(a.key, b.key))
+    const games: ShareGameV1[] = rows.map(row => {
+      const facts = row.sources.flatMap(s => s.evidence)
+      // v1 作品只容纳一个展示平台。保留 PSN 白金标记，绝不用该字段分摊时长。
+      const display = facts.find(f => f.platform === 'psn') ?? facts[0]
       return {
-        key: getOpaqueKey(row.key),
-        coverId: deterministicCoverId(mode === 'synthetic' ? firstFact.gameId : undefined, row.title),
-        title: row.title,
-        platform,
-        device,
-        tags: row.tags.slice(0, 8),
-        confirmed: row.confirmed,
-        duration: toShareDuration(row.duration, includeDuration),
-        ...(includeDays && row.days !== undefined ? { days: row.days } : {}),
-        daysPartial: includeDays ? row.daysPartial : true,
-        ...(includeUnlocks && row.unlocks !== undefined ? { unlocks: row.unlocks } : {}),
-        partialUnlocks: includeUnlocks ? row.partialUnlocks : true,
-        hasPlatinum: includeUnlocks && hasPlatinum(row),
-        shares
+        key: row.key,
+        coverId: deterministicCoverId(mode === 'synthetic' ? display.gameId : undefined, row.title),
+        title: row.title, platform: display.platform!,
+        device: [...new Set(facts.map(f => f.device))].join('、'),
+        tags: row.tags, confirmed: row.confirmed, duration: row.duration,
+        ...(row.days !== undefined ? { days: row.days } : {}),
+        daysPartial: !includeDays || row.daysPartial,
+        ...(row.unlocks !== undefined ? { unlocks: row.unlocks } : {}),
+        partialUnlocks: !includeUnlocks || row.partialUnlocks,
+        hasPlatinum: hasPlatinum(row),
+        shares: row.shares.map(toFractionV1)
       }
     })
-
-    // 基于脱敏后的可见指标重建月度故事句，确保不引用已隐藏指标或具体日期
-    const sanitizedForStory = {
-      ...m,
-      hero: m.hero ? {
-        ...m.hero,
-        first: undefined,
-        returning: undefined,
-        days: includeDays ? m.hero.days : undefined,
-        unlocks: includeUnlocks ? m.hero.unlocks : undefined
-      } : undefined,
-      heroBasis: (!includeDuration && m.heroBasis === 'seconds') ||
-        (!includeShares && m.heroBasis === 'share') ||
-        (!includeDays && m.heroBasis === 'days') ||
-        (!includeUnlocks && m.heroBasis === 'unlocks')
-        ? undefined
-        : m.heroBasis,
-      sourceShares: includeShares ? m.sourceShares : []
+    const story = storyFor(m)
+    if (m.hero?.daysPartial && m.hero.days && m.heroBasis !== 'unlocks') {
+      story.text = '已知有 ' + m.hero.days + ' 天留下了《' + m.hero.title + '》的游玩记录。'
     }
-    const story = storyFor(sanitizedForStory, false)
-    const mDuration = toShareDuration(m.duration, includeDuration, monthMasked)
-
+    if (story.title.length > 80) story.title = '本月足迹'
     return {
-      key: m.key,
-      number: Number(m.key.slice(5)),
-      topicId,
-      story,
-      duration: mDuration,
-      footprintCount: games.length,
-      played: games.filter(g => g.confirmed).length,
-      sources: m.sources,
-      ...(includeUnlocks && m.unlocks !== undefined ? { unlocks: m.unlocks } : {}),
-      sourceShares: includeShares
-        ? m.sourceShares.map(s => toFractionV1(s, guessPlatform(s.source, '')))
-        : [],
-      ...(m.hero && sanitizedForStory.heroBasis ? {
-        heroKey: getOpaqueKey(m.hero.key),
-        heroBasis: sanitizedForStory.heroBasis
-      } : {}),
+      key: m.key, number: Number(m.key.slice(5)), topicId,
+      story, duration: toShareDuration(m.duration, includeDuration, maskedMonths.has(m.key)),
+      footprintCount: games.length, played: m.played, sources: m.sources,
+      ...(m.unlocks !== undefined ? { unlocks: m.unlocks } : {}),
+      sourceShares: m.sourceShares.map(toFractionV1),
+      ...(m.hero ? { heroKey: m.hero.key, heroBasis: m.heroBasis } : {}),
       games
     }
   })
 
-  const isFullAnnual = months.length === 12 && !anyYearMonthExcluded && maskedMonths.size === 0
-  const yearDurRaw = total(
-    months.map(m => m.duration.kind === 'unknown' ? { kind: 'unknown' } : { kind: m.duration.kind, seconds: m.duration.seconds }),
-    isFullAnnual
-  )
-  const yearDuration = toShareDuration(yearDurRaw, includeDuration, !isFullAnnual && yearDurRaw.kind === 'complete')
-
-  // 平台分布严格由存活的可见月度游戏秒数重聚合，绝不读取原始未裁剪快照
+  const annual = months.length === 12 && !anyYearMonthExcluded
+  const yearDuration = total(months.map(m => m.duration), annual && !maskedMonths.size)
   const breakdownMap = new Map<Platform, number>()
-  if (includeBreakdown) {
-    for (const m of months) {
-      for (const g of m.games) {
-        if (g.duration.kind !== 'unknown') {
-          breakdownMap.set(g.platform, (breakdownMap.get(g.platform) ?? 0) + g.duration.seconds)
-        }
-      }
+  if (includeBreakdown) for (const { platform, duration } of prunedFacts) {
+    if (platform && duration.seconds !== undefined) {
+      breakdownMap.set(platform, (breakdownMap.get(platform) ?? 0) + duration.seconds)
     }
   }
   const breakdown = (['steam', 'nintendo', 'psn', 'xbox'] as const)
@@ -441,8 +328,8 @@ export function projectShareReport(
     year,
     badgeLabel: options.badgeLabel ?? '年度分享',
     ...(options.studioPath ? { studioPath: options.studioPath } : {}),
-    annual: months.length === 12 && !anyYearMonthExcluded,
-    range: months.length === 12 && !anyYearMonthExcluded
+    annual,
+    range: annual
       ? '全年'
       : months.map(m => `${m.number} 月`).join('、'),
     duration: yearDuration,

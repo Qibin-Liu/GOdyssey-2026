@@ -10,15 +10,17 @@ export function usePassage(enabled: boolean) {
   const [passage] = useState(createPassage)
   useLayoutEffect(() => () => passage.dispose(), [passage])
   useLayoutEffect(() => { if (!enabled) passage.cancel() }, [passage, enabled])
-  return useCallback((kind: Parameters<typeof passage.run>[0], change: () => void, frameIndex?:number) =>
-    passage.run(kind, change, enabled, frameIndex), [passage, enabled])
+  return useCallback((kind: Parameters<typeof passage.run>[0], change: () => void, monthKey?: string) =>
+    passage.run(kind, change, enabled, monthKey), [passage, enabled])
 }
 
-export function ModePicker({ mode, choose }: { mode: Reading, choose: (m: Reading) => void }) {
+export function ModePicker({ mode, choose, disabled = false }: {
+  mode: Reading, choose: (m: Reading) => void, disabled?: boolean
+}) {
   return <div class="switcher read-modes" role="group" aria-label="观赏模式">
     {(['full', 'short', 'raw'] as const).map(m =>
-      <button key={m} aria-pressed={mode === m} onClick={() => choose(m)}
-        title={labels[m] + ' · 按 M 切换'}>{labels[m]}</button>)}
+      <button key={m} disabled={disabled} aria-pressed={!disabled && mode === m} onClick={() => choose(m)}
+        title={disabled ? '进入月份章节后可切换' : labels[m] + ' · 按 M 切换'}>{labels[m]}</button>)}
   </div>
 }
 
@@ -68,7 +70,7 @@ export function useSwipes(active: boolean, go: (step: number) => void) {
     const down = (e: PointerEvent) => {
       start = undefined
       if (!e.isPrimary || e.pointerType === 'mouse' || e.button !== 0 ||
-          (e.target instanceof Element && e.target.closest('button,select,input,dialog,nav,textarea,summary'))) return
+          (e.target instanceof Element && e.target.closest('button,select,input,dialog,nav,textarea,summary,.stage-caption,.stage-touch,.reader-header,.reader-actions,.reader-rail'))) return
       start = { id:e.pointerId, x:e.clientX, y:e.clientY }
     }
     // Edge 会把快速横移视作惯性滚动，下一次轻点可能只用于刹停。
@@ -141,16 +143,17 @@ export function useTour(index: number, last: number, turn: (next: number) => voi
   return {state, progress, active, stop, toggle, start, pause}
 }
 
-export function TourControls({ tour, index, count, skip }: {
-  tour: ReturnType<typeof useTour>, index: number, count: number, skip: () => void
+// 翻章直接用常驻时间轴的前后箭头，末章保留禁用的下一章按钮。
+export function TourControls({ tour, index, count }: {
+  tour: ReturnType<typeof useTour>, index: number, count: number
 }) {
   const playing = tour.state === 'playing'
   return <div class="tour-controls" role="group" aria-label="连续回顾控制">
-    <button onClick={tour.toggle} title="空格" aria-label={playing ? '暂停回顾' : '继续回顾'}>
-      <Icon name={playing ? 'still' : 'play'} />{playing ? '暂停' : '继续'}</button>
-    <span>{index + 1} / {count}</span>
+    <button onClick={tour.toggle} title={playing ? '暂停回顾 · 空格' : '继续回顾 · 空格'}
+      aria-label={playing ? '暂停回顾' : '继续回顾'}>
+      <Icon name={playing ? 'still' : 'play'} /><span>{index + 1}/{count}</span>
+    </button>
+    <button onClick={tour.stop} title="结束连续回顾" aria-label="结束连续回顾"><Icon name="close" /></button>
     <progress value={tour.progress} max="1" aria-label="本章进度" />
-    {index < count-1 && <button class="tour-next" onClick={skip}>下一章<Icon name="next" /></button>}
-    <button onClick={tour.stop} aria-label="结束连续回顾"><Icon name="close" /></button>
   </div>
 }

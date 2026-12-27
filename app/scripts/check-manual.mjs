@@ -1,3 +1,5 @@
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -6,9 +8,11 @@ import { chromium } from 'playwright-core'
 import { annualTime, checkOverview, openMonth } from './check-annual.mjs'
 import { sample } from '../tests/manual-data.ts'
 
+process.chdir(import.meta.dirname + '/..')
+
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run']
 })
@@ -19,7 +23,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('unexpected network') })
   const btn = (name, scope = page) => scope.getByRole('button', { name, exact: true })
-  const click = (name, scope) => btn(name, scope).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const modal = page.getByRole('dialog')
   const fill = (name, value) => modal.locator(`[name="${name}"]`).fill(value)
   const body = () => page.locator('body').innerText()
@@ -49,12 +53,12 @@ try {
   const checkStart = async name => {
     await first.waitFor()
     await shot(name)
-    const actions = page.locator('.first-choices button, .personal .settings .return')
+    const actions = page.locator('.first-choices button, .reader-header:not([data-compact]) .return, .reader-header[data-compact] [data-slot=more] > .header-menu')
     assert.equal(await actions.count(), 3)
     assert.ok(await actions.evaluateAll(buttons => buttons.every(button => {
       const r = button.getBoundingClientRect()
       return r.width > 0 && r.height >= 36 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
-    })), name + ' 两个起步入口与切回演示都应直接可见')
+    })), name + ' 两个起步入口与返回菜单都应直接可见')
   }
   await launch('platform-hub')
   await checkStart('first')
@@ -72,10 +76,8 @@ try {
     await modal.waitFor({ state: 'hidden' })
     assert.ok(await focusIs(btn(label)), '取消后应回到' + label)
   }
-  await page.keyboard.press('2')
-  await page.locator('.personal.collector').waitFor()
   await page.setViewportSize({ width: 960, height: 600 })
-  await checkStart('first-collector')
+  await checkStart('first-minimum')
   await page.setViewportSize({ width: 390, height: 844 })
   await checkStart('first-compact')
   await click('切回演示')
@@ -91,6 +93,7 @@ try {
   await btn('进入 08 月').waitFor()
   await notFirst()
   assert.match(await body(), /平台占比 100%/)
+  assert.doesNotMatch(await body(), /款游戏|已证实游玩|月度主角|\d\s*秒/)
   await noDuration()
 
   // 无导入能力的宿主只提供手填。首笔仅累计直接进入生涯，撤销后重新提供起步入口。
@@ -139,7 +142,9 @@ try {
   await click('重新读取')
   await page.getByText(/未能读取平台快照/).waitFor()
   await notFirst()
+  await click('档案工具')
   await btn('备份与恢复').waitFor()
+  await page.keyboard.press('Escape')
   await click('重新读取')
   await first.waitFor()
   await click('备份与恢复')
@@ -335,7 +340,6 @@ try {
   assert.match(await modal.innerText(), /Steam/)
   await shot('sources')
   await launch('covered')
-  await click('典藏')
   await click('手动补录')
   await details()
   await modal.locator('select[name="workId"]').selectOption('manual-1')
@@ -404,9 +408,9 @@ try {
   await checkOverview(page)
   assert.equal(await page.locator('.personal').count(), 0)
   await launch('review')
-  await btn('管理记录 · 1 待核对').waitFor()
+  await page.locator('.archive-trigger[title="管理记录 · 1 待核对"]').waitFor()
   await notFirst()
-  await click('管理记录 · 1 待核对')
+  await click('管理记录')
   await click('核对', modal)
   await page.setViewportSize({ width: 960, height: 600 })
   await shot('minimum')

@@ -1,4 +1,6 @@
 // 只运行隔离测试页。合成状态由测试器临时传入，不生成文件适配器或持久存储。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,12 +12,14 @@ import {
   automaticNames, blocked, canPin, checkedArchive, orderedPoints, primaryNames, slotNames
 } from '../src/manual/archive.ts'
 
+process.chdir(import.meta.dirname + '/..')
+
 const fixtures = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8'))
 assert.equal(Object.keys(fixtures).length, 11)
 const out = resolve('.checks/backup')
 mkdirSync(out, { recursive: true })
 const url = pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only'
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel:process.env.BROWSER_CHANNEL || 'msedge', headless:true, chromiumSandbox:true,
   args:['--mute-audio','--disable-background-networking','--no-first-run']
 })
@@ -135,7 +139,7 @@ async function open(name, mode = '') {
   const dialog = page.getByRole('dialog')
   const body = () => page.locator('body').innerText()
   const button = (name, scope=page) => scope.getByRole('button',{name, exact:true})
-  const click = (name, scope) => button(name,scope).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const ui = selector => page.locator(selector).first().waitFor({state:'visible'})
   const ledger = () => page.evaluate(()=>window.calls)
   const shot = async label => {
@@ -149,7 +153,7 @@ async function open(name, mode = '') {
   assert.deepEqual(await ledger(),[])
   assert.equal(await button('备份与恢复').count(),0)
   await click('我的报告')
-  if(mode!=='lateList')await button('备份与恢复').waitFor()
+  if(mode!=='lateList') await page.locator('.personal .reader-body,.archive-rescue button').first().waitFor()
   return { page, dialog, body, button, click, ui, ledger, shot, panel, dismiss }
 }
 const restores = ledger => ledger.filter(x => x.method === 'restore')
@@ -176,7 +180,6 @@ async function allSamples() {
       assert.doesNotMatch(await body(), /纸月航行|0 条/)
       assert.doesNotMatch(await body(), annualTime)
     }
-    if (name==='returned') await click('典藏')
     await panel()
     const meta=await dialog.innerText()
     assert(meta.includes(primaryNames[state.primary]), name)
@@ -237,7 +240,7 @@ async function allSamples() {
     assert.equal(backups(await ledger()).length,0)
     await page.close()
   }
-  log('11 份后端状态与每个可用槽位逐项比对，检查 0 条与未知、不可用副本、默认取消焦点、Esc、两套主题和四档窗口')
+  log('11 份后端状态与每个可用槽位逐项比对，检查 0 条与未知、不可用副本、默认取消焦点、Esc、档案工具和四档窗口')
 }
 
 async function refusal() {
@@ -365,11 +368,11 @@ async function lifecycle() {
     await panel()
     await click('恢复固定还原点')
     await click('确认整库恢复')
-    await button('管理记录 · 1 待核对').waitFor()
+    await page.locator('.archive-trigger[title="管理记录 · 1 待核对"]').waitFor()
     assert.deepEqual((await ledger()).slice(-4).map(c=>c.method),['restore','list','library','status'])
     assert.match(await body(),/3\s*小时/)
     assert.doesNotMatch(await body(),/5\s*小时|虚构备注/)
-    await click('管理记录 · 1 待核对')
+    await click('管理记录')
     assert.match(await dialog.innerText(),/已知 3 小时/)
     await click('关闭')
     const before=await ledger()

@@ -1,4 +1,5 @@
 // 只读现有全年演示。所有输入均发往临时无头页面，不构建、不保存截图或用户配置。
+import { launchQuiet } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { checkOverview, checkSelection, filmFrame } from './check-annual.mjs'
@@ -124,6 +125,38 @@ async function checkDesktop(page, width, height, code) {
   console.log(width + '×' + height, code + ' 月', '门心偏差', drift.toFixed(2), 'px，渐清和复雾', clear, fog, 'ms')
 }
 
+async function checkWindowResize(page) {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(new URL('index.html', preview).href)
+  await filmFrame(page, '10').hover()
+  await selected(page, '10')
+  // 在视频挂载的同一帧发出两个同名事件。只有窗口缩放可以取消穿门。
+  const probe = await page.evaluateHandle(() => {
+    const result = {}
+    const observer = new MutationObserver(() => {
+      const video = document.querySelector('.chapter[data-period="2026-10"] video')
+      if (!video) return
+      observer.disconnect()
+      const root = document.documentElement
+      result.before = root.dataset.crossing
+      video.dispatchEvent(new Event('resize'))
+      result.afterVideo = root.dataset.crossing
+      window.dispatchEvent(new Event('resize'))
+      result.afterWindow = root.hasAttribute('data-crossing')
+    })
+    observer.observe(document.querySelector('.book'), { childList: true, subtree: true })
+    return result
+  })
+  try {
+    await page.locator(entry).click()
+    await page.locator('.chapter[data-period="2026-10"] video').waitFor({ state: 'attached' })
+    assert.deepEqual(await probe.jsonValue(), { before: 'enter', afterVideo: 'enter', afterWindow: false })
+  } finally {
+    await probe.dispose()
+  }
+  console.log('十月视频尺寸变化保留穿门，窗口缩放立即取消转场')
+}
+
 async function checkFilmFallback(page) {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto(new URL('index.html', preview).href)
@@ -184,20 +217,14 @@ async function checkReduced(page) {
 }
 
 async function checkHidden(page) {
-  await page.getByRole('button', { name: '典藏', exact: true }).click()
-  await page.locator('.collector.overview').waitFor()
-  await checkSelection(page, '08')
-  assert.equal(await page.locator('.sun-dial:visible, button.portal-entry:visible').count(), 0, '典藏不应显示门心')
-  await page.getByRole('button', { name: '沉浸', exact: true }).click()
-  await page.locator('.horizon.overview button.portal-entry').waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await checkSelection(page, '08')
   assert.equal(await page.locator('.sun-dial:visible, button.portal-entry:visible').count(), 0, '窄窗不应显示门心')
-  console.log('典藏和 390px 沉浸版隐藏门心，选月保持通过')
+  console.log('390px 窄窗隐藏门心，选月保持通过')
 }
 
 assert.ok(!process.env.PWDEBUG, '仅允许静默无头模式')
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run']
 })
@@ -212,6 +239,7 @@ try {
   await checkDesktop(page, 1280, 720, '03')
   await checkDesktop(page, 960, 600, '09')
   await checkDesktop(page, 2560, 1080, '12')
+  await checkWindowResize(page)
   await checkFilmFallback(page)
   await checkReduced(page)
   await checkHidden(page)

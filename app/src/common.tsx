@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { duration, two, type Month } from './report.ts'
 import { countText, formatTime } from './metric-text.ts'
 
@@ -66,19 +66,25 @@ export function Arrows({ index, months, select }: {
 }
 
 export function Modal({ title, trigger, className, children }: {
-  title: string, trigger: ComponentChildren, className: string, children: ComponentChildren
+  title: string, trigger: ComponentChildren, className: string
+  children: ComponentChildren | ((close: () => void) => ComponentChildren)
 }) {
   const panel = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
+  const close = () => panel.current?.close()
+  useLayoutEffect(() => {
+    if (open) panel.current?.showModal()
+  }, [open])
   return <>
-    <button class={className} aria-haspopup="dialog" onClick={() => panel.current?.showModal()}>{trigger}</button>
-    <dialog ref={panel} aria-label={title}
-      onClick={e => { if (e.target === e.currentTarget) panel.current?.close() }}>
+    <button class={className} aria-haspopup="dialog" onClick={() => setOpen(true)}>{trigger}</button>
+    {open && <dialog ref={panel} aria-label={title} onClose={() => setOpen(false)}
+      onClick={e => { if (e.target === e.currentTarget) close() }}>
       <div class="sheet">
-        <button class="round close" aria-label="关闭" onClick={() => panel.current?.close()}><Icon name="close" /></button>
+        <button class="round close" aria-label="关闭" onClick={close}><Icon name="close" /></button>
         <h2>{title}</h2>
-        {children}
+        {typeof children === 'function' ? children(close) : children}
       </div>
-    </dialog>
+    </dialog>}
   </>
 }
 

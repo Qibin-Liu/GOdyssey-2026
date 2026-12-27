@@ -1,16 +1,8 @@
-/* 音符控制配乐，扬声器控制操作音。小窗口只收起文字，保留两个按钮。 */
+/* 音符控制配乐，扬声器控制操作音。全年与月度保持同宽。 */
 .listening { display: inline-flex; gap: 3px; align-items: center; flex-shrink: 0; }
 .listening button[aria-pressed=true] { color: var(--paper); background: var(--ink); }
 .listening .score-switch { display: inline-flex; align-items: center; justify-content: center; gap: .3em; }
 .listening .score-switch span { display: none; }
-.end-note .listening { position: absolute; top: 2rem; right: 3rem; }
-@media (min-width: 1180px) {
-  .overview .listening .score-switch { width: auto; padding-inline: .9em; }
-  .overview .listening .score-switch span { display: inline; }
-}
-@media (max-width: 1100px) {
-  .settings .listening .round { width: 34px; height: 34px; min-height: 34px; }
-}
 /* 报告与画面分层，年度样式只用于总览和胶片。 */
 .topic-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .frames .topic-thumb, .topic-grid .topic-thumb { position: absolute; inset: 0; z-index: 0; display: block; overflow: hidden; }
@@ -18,7 +10,6 @@
 .topic-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .topic-thumb[data-thumb=autumn-rise] img { transform: scale(1.05); }
 .frames button:not([aria-current]) .topic-thumb { opacity: .8; }
-.frames button::before { background: linear-gradient(90deg, #020813c9, #050b175c 65%, transparent); }
 .topic-picker { padding: 0 2.55em 0 2.15em; white-space: nowrap; }
 .topic-picker:hover, .topic-grid button:hover { border-color: var(--accent); }
 .topic-dialog { width: min(790px, 93vw); }
@@ -87,7 +78,7 @@
 .monthly-stage[data-layout=split]:not([data-view=raw]) .topic-image { border-radius: 5px; box-shadow: 0 0 0 1px #ffdaa02e; }
 .monthly-stage[data-tone=light][data-layout=split]:not([data-view=raw]) .topic-image { box-shadow: 0 0 0 1px #1c181424; }
 .book.monthly-stage[data-view=raw] { background-color: #070910; }
-.book.monthly-stage .chapter-copy {
+.book.monthly-stage .reader-body {
   margin-left: max(0px, var(--safe-x) - var(--pad));
   width: calc(var(--safe-width) - max(0px, var(--pad) - var(--safe-x)));
   max-width: none; min-width: 0; overflow-wrap: anywhere;
@@ -100,10 +91,8 @@
 .monthly-stage .star { min-width: min(19.5rem,100%); max-width: 100%; }
 .monthly-stage .star .statistics { gap: .75em 1.35em; }
 .monthly-stage .star .stat { gap: .4em; }
-.monthly-stage .record-tools select { background: var(--paper); }
-.monthly-stage .record-tools option, .monthly-stage .records option { background: var(--panel); }
+.monthly-stage .records option { background: var(--panel); }
 .book.monthly-stage:not([data-view=raw]) .star .stat strong { font-size: 2.05em; }
-.monthly-stage .footprints { position: relative; }
 .monthly-stage .intro { min-width: 0; }
 .monthly-stage .topic-dialog { background: var(--paper); }
 
@@ -174,7 +163,7 @@
 
 /* 画外安全字幕坞，绝不压盖画面主体或与左侧月报混排 */
 .stage-caption {
-  position: absolute; z-index: 3; border-radius: .5rem; line-height: 1.55;
+  position: absolute; z-index: 3; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: .5rem; line-height: 1.55;
   background: #090a19ee; color: #fff7e9; border: 1px solid #fff4; padding: .45em .85em .45em 1.05em;
   display: flex; align-items: center; flex-wrap: wrap; gap: .55em .85em;
 }
@@ -188,7 +177,7 @@
 }
 .stage-caption[data-dock=overlay] {
   left: max(var(--pad), var(--safe-x));
-  max-width: min(28rem, calc(100vw - 2 * var(--pad)));
+  max-width: min(28rem, var(--safe-width));
 }
 .stage-caption[data-dock=stacked] {
   left: var(--pad); right: var(--pad);
@@ -224,22 +213,9 @@
 [data-idle=true] .stage-touch:not([data-active]):not(:focus-within) { opacity: 0; pointer-events: none; }
 
 @media (min-width:901px) {
-  .book.monthly-stage .intro { padding-block: clamp(1.3rem, 3.4vh, 3.7rem); }
-  .book.monthly-stage:not([data-view=raw]) .intro { pointer-events: none; }
-  .book.monthly-stage:not([data-view=raw]) .intro > * { pointer-events: auto; }
-  .book.monthly-stage[data-align=top]:not([data-view=raw]) .intro {
-    align-items: flex-start; padding-top: clamp(.85rem, 2.2vh, 2rem);
-  }
-  .monthly-stage[data-layout=split] .intro { min-height: min(34vw, 51vh); }
-  .book.monthly-stage:not([data-view=raw]) .tour-controls {
-    position: relative; inset: auto; transform: none; align-self: center; margin-top: .75rem; flex: none;
-  }
+  .book.monthly-stage[data-align=top] .reader-body { margin-top: 0; }
 }
 @media (min-width:901px) and (max-width:1090px) {
-  .monthly-stage header { gap: .9em; }
-  .monthly-stage .mark { font-size: 1.05em; }
-  .monthly-stage .read-modes button { padding-inline: .7em; }
-  .monthly-stage .return, .monthly-stage .badge, .monthly-stage .my-report { padding-inline: .8em; }
   .monthly-stage .story { font-size: 1.06em; }
   .monthly-stage .identity { column-gap: .7em; }
   .monthly-stage .star .stat strong { font-size: 2em; }
@@ -247,31 +223,11 @@
 }
 @media (max-height:730px) {
   .topic-grid { gap: .6rem; margin-block: .85rem; }
-  .book.monthly-stage .intro { padding-block: 1rem; }
   .monthly-stage .star { margin-top: 1em; padding-top: .8em; }
 }
-@media (min-width:901px) and (max-height:680px) {
-  .book.monthly-stage[data-layout=overlay][data-touch-active=true]:not([data-view=raw]) .intro {
-    align-items: flex-start; padding-top: .55rem;
-  }
-  .book.monthly-stage[data-layout=overlay][data-touch-active=true]:not([data-view=raw]) .star {
-    margin-top: .65em; padding-top: .55em;
-  }
-}
 @media (max-width:900px) {
-  .book.monthly-stage:not([data-view=raw]) .intro { padding-block: calc(56.25vw + 2rem) 2rem; }
-  .book.monthly-stage[data-has-touch=true]:not([data-view=raw]) .intro { padding-top: calc(56.25vw + 4.35rem); }
-  .book.monthly-stage[data-touch-active=true]:not([data-view=raw]) .intro {
-    padding-top: calc(56.25vw + 4.75rem + var(--touch-dock-h, 5.5rem));
-  }
   .book.monthly-stage[data-layout=overlay]:not([data-view=raw]) .topic-image::after { content: none; }
-  .book.monthly-stage .chapter-copy { width: 100%; max-width: 100%; margin-left: 0; }
-  .book.monthly-stage header, .book.monthly-stage .settings { flex-wrap: wrap; gap: .66rem; }
-  .book.monthly-stage header { justify-content: space-between; }
-  .book.monthly-stage .settings { width: 100%; margin-left: 0; justify-content: flex-start; }
-  .book.monthly-stage .intro { margin-top: 1.05rem; }
-  .book.monthly-stage:has(.tour-controls) { padding-bottom: 4.8rem; }
-  .book.monthly-stage .tour-controls { position: fixed; bottom: .72rem; }
+  .book.monthly-stage .reader-body { width: 100%; margin: 0; max-width: 100%; }
   .topic-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:600px) {
@@ -279,9 +235,6 @@
   .topic-grid button > span:last-child { padding: 1.5em .5em .38em; font-size: .88em; }
   .topic-grid small { margin-right: .42em; }
   .topic-reset button { flex: 1; min-width: 10em; }
-  .monthly-stage .read-modes button { padding-inline: .68em; }
   .book.monthly-stage .chapter-copy h1 { font-size: 2.25rem; }
-  .monthly-stage .skin { padding-inline: 1.9em 2.2em; }
-  .monthly-stage .skin svg { right: .78em; }
   .monthly-stage .topic-dialog .close { height: 34px; width: 34px; min-height: 34px; }
 }

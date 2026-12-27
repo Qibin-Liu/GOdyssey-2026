@@ -36,7 +36,7 @@ files.set('review/sound.js','globalThis.localSound = '+JSON.stringify(tracks)+';
 // 进入主稿再取无刃底图和纯绘制代码。浏览器和 WebView2 均不执行审阅页。
 const actorModule=await transform(drawing,{format:'iife',target:'chrome105',minify:true,legalComments:'none'})
 files.set('review/drawing.js',actorModule.code)
-files.set('app.css',['src/app.css','src/manual/manual.css','src/experience/viewer.css','src/topics/stage.css','src/topics/stage-fx.css','src/topics/ambient.css','src/topics/midnight.css','src/review/review.css']
+files.set('app.css',['src/app.css','src/manual/manual.css','src/experience/viewer.css','src/topics/stage.css','src/topics/stage-fx.css','src/topics/ambient.css','src/topics/midnight.css', 'src/insights/insights.css','src/review/review.css']
   .map(p=>readFileSync(p,'utf8')).join('\n'))
 let html=readFileSync('src/index.html','utf8').replace('离线演示','本机声画体验')
   .replace('<script src="./app.js"', '<script src="./review/preview.js" defer></script>\n    <script src="./app.js"')

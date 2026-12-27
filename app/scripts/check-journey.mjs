@@ -1,5 +1,7 @@
 // 桌面前端 → Tauri MockRuntime 的真实命令 → 隔离 SQLite。无原生窗口、无网络、无玩家档案。
 // 由 tools/check-quiet.ps1 -Journey 在临时目录执行。测试驱动没有档案路径或平台登录参数。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -10,6 +12,8 @@ import media from '../demo-art.json' with { type: 'json' }
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
 import { readReleaseTopicManifest } from './release-media.mjs'
 import { checkOverview, openMonth } from './check-annual.mjs'
+
+process.chdir(import.meta.dirname + '/..')
 
 function syntheticHost() {
   const child = spawn(resolve('../target/debug/examples/synthetic_journey.exe'), ['--synthetic-only'],
@@ -85,7 +89,7 @@ const sampleId = '76561199000000001', sampleKey = 'a1'.repeat(16)
 let dropConfirmation = false
 let browser
 try {
-  browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true,
+  browser = await launchQuiet(chromium, { channel: 'msedge', headless: true, chromiumSandbox: true,
     args: ['--mute-audio', '--disable-background-networking', '--no-first-run'] })
   const page = await browser.newPage({ offline: true, serviceWorkers: 'block', reducedMotion: 'reduce',
     viewport: { width: 1280, height: 720 } })
@@ -163,7 +167,7 @@ try {
 
   const dialog = page.getByRole('dialog')
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
-  const click = (name, scope) => button(name, scope).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const field = name => dialog.locator('[name="' + name + '"]')
   const fill = (name, value) => field(name).fill(value)
   const assist = async (text, scope) => {
@@ -191,7 +195,7 @@ try {
     await checkOverview(page)
     assert.deepEqual(calls.slice(from), ['read_demo'])
     await click('我的报告')
-    await button('平台与导入').waitFor()
+    await button('平台与导入').or(button('档案工具')).waitFor()
     assert.deepEqual(calls.slice(from + 1), refresh)
     assert.doesNotMatch(await text(), /环星假日/)
   }
@@ -217,10 +221,10 @@ try {
     const before = attempts()
     dropConfirmation = loseResponse
     await click('确认写入本机档案', dialog)
-    await page.locator('.record-tools .result').waitFor()
+    await page.locator('.reader-body > .result').waitFor()
     assert.equal(attempts(), before + 1)
     assert.equal(dropConfirmation, false)
-    const notice = await page.locator('.record-tools .result').innerText()
+    const notice = await page.locator('.reader-body > .result').innerText()
     assert.match(notice, loseResponse ? /未能确认平台写入结果.*核对/ : /已写入本机档案/)
     if (loseResponse) assert.doesNotMatch(notice, /保持不变|已写入本机档案/)
     const order = ['platform_apply', ...(loseResponse ? ['platform_discard'] : []), ...refresh]
@@ -230,7 +234,7 @@ try {
     await click('备份与恢复')
     await click(returning ? '回到恢复前' : '恢复固定还原点', dialog)
     await click(returning ? '确认回到恢复前' : '确认整库恢复', dialog)
-    await page.locator('.record-tools .result').waitFor()
+    await page.locator('.reader-body > .result').waitFor()
     assert.match(await text(), returning ? /已回到恢复前/ : /已恢复全部手填记录。撤回请用「备份与恢复 → 回到恢复前」/)
     assert.deepEqual(calls.slice(-4), ['manual_restore', ...refresh])
   }
@@ -240,13 +244,13 @@ try {
   await enter()
   await page.locator('.first-report').waitFor()
   await record(shared, '2026-01-01', null)
-  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.equal(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').count(), 0)
   await click('进入 01 月')
   await page.locator('.chronicle').waitFor()
   assert.equal(await page.locator('.chronicle .duration').count(), 0)
   await click('年度总览')
   await record(zero, '2026-04', 0)
-  assert.match(await page.locator('.period-time').innerText(), /已知时长小计\s*0\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /已知时长小计\s*0\s*分钟/)
   await click('进入 04 月')
   assert.match(await page.locator('.chronicle').innerText(), /0\s*分钟/)
   await click('年度总览')
@@ -287,11 +291,11 @@ try {
   assert.equal(psn.sources[0].games.length, 1)
   assert.deepEqual(psn.sources[0].games[0].play.map(p => p.seconds).sort((a, b) => a - b), [300, 600])
   assert.doesNotMatch(JSON.stringify(psn), /绝不导入/)
-  await button('管理记录 · 1 待核对').waitFor()
+  await page.locator('.archive-trigger[title="管理记录 · 1 待核对"]').waitFor()
   await range.selectOption('2025')
-  assert.match(await page.locator('.period-time').innerText(), /1\s*小时\s*35\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /1\s*小时\s*35\s*分钟/)
   await range.selectOption('2026')
-  assert.match(await page.locator('.period-time').innerText(), /10\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /10\s*分钟/)
   console.log('PSN 合成 Excel 放弃、重新预览、重叠及跨年分账通过。')
 
   await click('平台与导入')
@@ -302,7 +306,7 @@ try {
   await commit()
   await click('平台与导入')
   await click('Switch / Switch 2', dialog)
-  await dialog.locator('.batch-paste-box summary').click()
+  await dialog.locator('.batch-paste-box:not(.advanced-file-box) summary').click()
   await fill('batchPasteText', '果林浮岛 | Switch 2 | 2026-03-03, 2026-03-05 | 至少 50 小时')
   await click('批量文本预览', dialog)
   await commit()
@@ -320,7 +324,7 @@ try {
   assert.deepEqual(three, before.map(row => row[0] === shared ? [...row.slice(0, 3), 'review'] : row))
   await range.selectOption('2026')
   assert.equal(await page.locator('.personal-strip button').count(), 4)
-  assert.match(await page.locator('.period-time').innerText(), /已知时长小计\s*10\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /已知时长小计\s*10\s*分钟/)
   await page.locator('.personal-strip button').filter({ hasText: '02 月' }).click()
   assert.match(await page.locator('.chronicle').innerText(), /平台占比 100%/)
   assert.equal(await page.locator('.chronicle .duration').count(), 0)
@@ -330,7 +334,7 @@ try {
   assert.equal(await page.locator('.chronicle .duration').count(), 0)
   await click('年度总览')
   await range.selectOption('all')
-  assert.match(await text(), /已知解锁 1 项/)
+  assert.match(await page.locator('.gi-career .gi-kpis > div').filter({ hasText: '已知解锁' }).innerText(), /已知解锁\s*1\s*项/)
   console.log('四个离线来源合并通过。丢失确认后只提交一次，重读可核对。占比、打卡日、无日期成就各自保留。')
 
   // 用同一份档案冷重开两次。恢复仅回退手填，撤销也只能触及最近一笔手填。
@@ -343,7 +347,7 @@ try {
   assert.deepEqual(await snapshot(), all)
   await range.selectOption('2025')
   // PSN 提供的是局部记录。移除 90 分钟手填后只剩 5 分钟，仍应标为已知时长小计。
-  assert.match(await page.locator('.period-time').innerText(), /^已知时长小计\s*5\s*分钟$/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /^已知时长小计\s*5\s*分钟$/)
   await restore(true)
   assert.deepEqual(await ledger(), three)
   assert.deepEqual(await snapshot(), all)
@@ -355,8 +359,10 @@ try {
   await enter(true)
   assert.deepEqual(await ledger(), two)
   assert.deepEqual(await snapshot(), all)
-  await button('管理记录 · 1 待核对').waitFor()
+  await page.locator('.archive-trigger[title="管理记录 · 1 待核对"]').waitFor()
+  await click('档案工具')
   assert.equal(await button('撤销上次手填').count(), 0)
+  await page.keyboard.press('Escape')
   // 选择表格时不能在单位未确认前发出预览。重选后不得借用旧的单位或行。
   await click('平台与导入')
   await click('PSN', dialog)
@@ -555,7 +561,7 @@ try {
   await range.selectOption('all')
   await page.getByText(/生涯只计分版累计/).waitFor()
   // Xbox 4 小时 + 本作累计 10 小时 + 原年界表 15 分钟。其余记录只提供日期或明确零。
-  assert.match(await page.locator('.period-time').innerText(), /14\s*小时\s*15\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /14\s*小时\s*15\s*分钟/)
   await range.selectOption('2025')
   await page.locator('.personal-strip button').filter({hasText: '10 月'}).click()
   assert.match(await page.locator('.chronicle').innerText(), /合成桥/)
@@ -577,7 +583,8 @@ try {
   await fill('readoutText', '起风的小镇\n1 小时 15 分\n沙漏站\n0 分钟\n指北山\n仅日期')
   await click('识别并核对', dialog)
   await click('填到表单', dialog)
-  assert(await field('batchPasteText').isVisible())
+  await field('batchPasteText').waitFor({ state: 'visible' })
+  assert(await field('batchPasteText').evaluate(el => el === document.activeElement && el.closest('details').open))
   await click('批量文本预览', dialog)
   await button('放弃预览', dialog).waitFor()
   assert.deepEqual(await snapshot(), beforeDay)
@@ -646,7 +653,7 @@ try {
   await enter(true)
   await page.locator('.career-title').waitFor()
   assert.equal(await range.count(), 0)
-  assert.match(await page.locator('.period-time').innerText(), /2\s*小时\s*30\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /2\s*小时\s*30\s*分钟/)
   const ownedOnly = await snapshot()
   assert.equal(ownedOnly.sources[0].games.length, 1)
   assert.equal(ownedOnly.sources[0].games[0].lifetimeSeconds, 9000)
@@ -660,8 +667,12 @@ try {
   await commit()
   await enter(true)
   assert.equal(await range.inputValue(), '2026')
-  assert.equal(await page.locator('.period-time').count(), 0)
-  assert.match(await text(), /有解锁记录/)
+  assert.equal(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').count(), 0)
+  assert.match(await text(), /已证实游玩 0 款/)
+  await page.locator('.personal-strip button[aria-current=true]').click()
+  assert.match(await page.locator('.chronicle').innerText(), /有解锁记录/)
+  assert.doesNotMatch(await text(), /月度主角|小时|分钟|秒/)
+  await click('年度总览')
   assert.equal((await snapshot()).sources[0].games[0].unlocks.length, 1)
   await connectSteam(false)
   await field('steamScope').selectOption('full')
@@ -683,9 +694,9 @@ try {
   assert.equal(whole.sources[0].games.filter(g => g.lifetimeSeconds === 0).length, 1)
   assert.doesNotMatch(JSON.stringify(whole), new RegExp(sampleId + '|' + sampleKey, 'i'))
   assert.equal(await page.locator('.personal-strip button').count(), 2)
-  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.equal(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').count(), 0)
   await range.selectOption('all')
-  assert.match(await page.locator('.period-time').innerText(), /3\s*小时\s*10\s*分钟/)
+  assert.match(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').innerText(), /3\s*小时\s*10\s*分钟/)
   await click('切回演示')
   await checkOverview(page)
   assert.doesNotMatch(await text(), /合成灯塔/)
@@ -704,7 +715,7 @@ try {
     { name: '"Gameplay Online"', rows: [['Name', 'Date Of Play', 'Session Duration'],
       ['合成月台', '2025-12-09', '00:30:00'], ['合成车票', '2026-01-13', '90']] }
   ])
-  const shownTime = async () => (await page.locator('.period-time .duration').innerText()).replace(/\s/g, '')
+  const shownTime = async () => (await page.locator('.year-copy .gi-kpis [data-unit=seconds] dd').innerText()).replace(/\s/g, '')
   async function discardAndClose() {
     await click('放弃预览', dialog)
     await dialog.getByText('关闭', { exact: true }).click()
@@ -738,7 +749,7 @@ try {
   assert.doesNotMatch(JSON.stringify(firstPsn), /忽略封面|忽略交易|忽略积分|fourth\.synthetic/)
   assert.equal(firstPsn.sources[0].games.length, 2)
   assert.equal(await range.inputValue(), '2026')
-  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.equal(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').count(), 0)
   assert.equal(await button('Steam 官方直连').count(), 0)
   assert.equal(calls.slice(start).some(cmd => cmd.startsWith('platform_steam')), false)
   await connectSteam(false)
@@ -753,7 +764,7 @@ try {
   assert.deepEqual(paired.sources.find(s => s.platform === 'psn'), firstPsn.sources[0])
   const steamOnly = paired.sources.find(s => s.platform === 'steam')
   assert.equal(steamOnly.games[0].lifetimeSeconds, 9000)
-  assert.equal(await page.locator('.period-time').count(), 0)
+  assert.equal(await page.locator('.year-copy .gi-kpis [data-unit=seconds]').count(), 0)
   await range.selectOption('all')
   assert.equal(await shownTime(), '3小时')
   // 事后确认模拟表中的 90 是分钟。重选相同工作簿只补未知值，不能翻倍或挤掉 Steam。

@@ -1,16 +1,20 @@
 // 只使用构建后的离线预览和合成内存适配器。独立临时上下文中进行静音无头检查。
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { topics, monthCodes } from '../src/topics.ts'
-import { checkMonths } from './check-topic-layout.mjs'
-import { annualTime, checkSelection, months, openMonth } from './check-annual.mjs'
+import { checkAllStages, checkMonths } from './check-topic-layout.mjs'
+import { annualTime, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
+
+process.chdir(import.meta.dirname + '/..')
 
 const out=resolve('.checks/screens')
 mkdirSync(out,{recursive:true})
-const browser=await chromium.launch({ channel:process.env.BROWSER_CHANNEL || 'msedge',
+const browser=await launchQuiet(chromium, { channel:process.env.BROWSER_CHANNEL || 'msedge',
   headless:true, chromiumSandbox:true, args:['--mute-audio','--disable-background-networking','--no-first-run'] })
 try {
   const page=await browser.newPage({ offline:true, hasTouch:true, reducedMotion:'reduce',viewport:{width:1280,height:720} })
@@ -27,7 +31,7 @@ try {
     await page.goto(pathToFileURL(resolve(file)).href+(scenario?'#'+scenario+'-fixture-only':''))
   }
   const button=name=>page.getByRole('button',{name,exact:true})
-  const click=name=>button(name).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const key=k=>page.keyboard.press(k)
   const expect=selector=>page.waitForFunction(s=>!!document.querySelector(s),selector,{polling:'raf'})
   const ready=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
@@ -57,7 +61,7 @@ try {
   const checkCopy=async()=>{
     const data=await page.evaluate(bounds=>{
       const b=document.querySelector('.book'),copy=b.querySelector('.chapter-copy').getBoundingClientRect()
-      const head=b.querySelector('header').getBoundingClientRect(),foot=b.querySelector('.footprints').getBoundingClientRect()
+      const head=b.querySelector('header').getBoundingClientRect(),foot=b.querySelector('.reader-actions').getBoundingClientRect()
       const art=b.querySelector('.topic-image').getBoundingClientRect()
       const split=b.dataset.layout==='split', id=b.dataset.topic
       return {id,right:copy.right,bound:split?art.left:innerWidth*(bounds[id]??.44),
@@ -70,8 +74,9 @@ try {
     await ready()
     assert.ok(await page.evaluate(()=>{
       const controls=document.querySelector('.tour-controls').getBoundingClientRect()
-      const footer=document.querySelector('.footprints').getBoundingClientRect()
-      return controls.top>=footer.bottom&&controls.bottom<=innerHeight
+      const slot=document.querySelector('[data-slot=tour]').getBoundingClientRect()
+      return controls.top>=slot.top&&controls.bottom<=slot.bottom&&controls.left>=slot.left&&controls.right<=slot.right&&
+        slot.bottom<=document.querySelector('.reader-rail').getBoundingClientRect().top
     }),'连续回顾控件必须能看见，不能遮住足迹和翻页')
   }
   const all=async label=>{
@@ -101,9 +106,8 @@ try {
   }
   await launch()
   await checkMonths({page,click,key,ready,expect,results:{},log:console.log})
+  await checkAllStages(page, topics)
   await launch()
-  assert.deepEqual(await film(),fullFilm)
-  await click('典藏')
   assert.deepEqual(await film(),fullFilm)
   await openMonth(page,'08')
   await at('five-towers')
@@ -172,7 +176,7 @@ try {
   await at('sunset-radio')
   await restore()
   await at('five-towers')
-  await click('09 月')
+  await filmFrame(page,'09').click()
   await at('one-more-floor','2026-09')
   await restore()
   await click('年度总览')
@@ -181,7 +185,7 @@ try {
   await click('暂停回顾')
   const tourAt=async i=>{
     await at(topics[i].id,'2026-'+months[i])
-    assert.equal((await page.locator('.tour-controls > span').innerText()).replace(/\s/g,''), (i+1)+'/12')
+    assert.equal((await page.locator('[data-slot=tour] .tour-controls button span').innerText()).replace(/\s/g,''), (i+1)+'/12')
   }
   await tourAt(0)
   for(let i=1;i<=7;i++) {
@@ -201,7 +205,7 @@ try {
     await click('下一章')
     await tourAt(i)
   }
-  assert.equal(await button('下一章').count(),0)
+  assert.ok(await button('下一章').isDisabled())
   await click('继续回顾')
   await page.locator('.end-note').waitFor({timeout:14000})
   assert.match(await page.locator('.end-note').innerText(),annualTime)
@@ -209,7 +213,7 @@ try {
   await tourAt(0)
   await click('结束连续回顾')
   assert.equal(await page.locator('.stage-caption').count(),0)
-  console.log('演示两套胶片、12 个主题逐字比对、十二章连续回顾和结尾、键盘、跳过、暂停、跨月手选和仅重置本月通过')
+  console.log('演示胶片、12 个主题逐字比对、十二章连续回顾和结尾、键盘、跳过、暂停、跨月手选和仅重置本月通过')
   await launch('monthly')
   await openMonth(page,'08')
   await pick(9)
@@ -246,9 +250,7 @@ try {
   await launch('topics')
   await click('我的报告')
   assert.deepEqual(await film(),['one-more-floor','five-towers','sunset-radio'])
-  await click('典藏')
-  assert.deepEqual(await film(),['one-more-floor','five-towers','sunset-radio'])
-  await shot('collector')
+  await shot('sparse')
   await page.locator('.frames button').first().click()
   await at('one-more-floor','2026-03')
   assert.doesNotMatch((await facts()).join(''),/小时|分钟|月度主角/)
@@ -265,7 +267,7 @@ try {
   await at('ink-rain','2026-03')
   await restore()
   await at('one-more-floor','2026-03')
-  await click('11 月')
+  await filmFrame(page,'11').click()
   await at('sunset-radio','2026-11')
   assert.match((await facts()).join(''),/0 分钟/)
   await click('年度总览')
@@ -277,8 +279,8 @@ try {
   console.log('个人同报告切换 12 个主题、无标签、跨年、稀疏月份、零与未知、演示隔离通过')
   await page.emulateMedia({reducedMotion:'no-preference'})
   await launch()
-  // 典藏继续使用胶片起落，沉浸从日晷进入。两条路径都保留实测。
-  await click('典藏')
+  // 在窄窗验证胶片回退，恢复宽窗后复核日晷转场。
+  await page.setViewportSize({width:800,height:670})
   await page.locator('.frames button .topic-thumb[data-thumb="five-towers"] img').evaluate(el=>el.decode())
   await openMonth(page,'08')
   await expect('[data-passage=enter] [data-film=expand]')
@@ -288,7 +290,7 @@ try {
   await expect('[data-passage=return] [data-film=land]')
   await page.locator('[data-passage]').waitFor({state:'detached'})
   await checkSelection(page,'08')
-  await click('沉浸')
+  await page.setViewportSize({width:1280,height:720})
   await expect('.sun-dial[data-seal="8"] .seal-light')
   await click('进入 08 月')
   await expect('[data-crossing=enter][data-gate=dial] .chapter')
@@ -303,7 +305,10 @@ try {
   await page.locator('[data-passage],[data-crossing]').waitFor({state:'detached'})
   await pick(10)
   await at('sunset-radio')
-  assert.equal(await page.evaluate(()=>document.getAnimations().length),0)
+  await ready()
+  assert.deepEqual(await page.evaluate(() => document.getAnimations().map(a => ({
+    name: a.animationName || a.transitionProperty, target: a.effect?.target?.className
+  }))), [])
   const input=await page.context().newCDPSession(page)
   const touch=(type,x,y)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y,id:1}]})
   const swipe=async(x,y,dx,dy)=>{

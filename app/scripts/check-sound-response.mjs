@@ -1,4 +1,5 @@
 // 使用已有的只读合成预览。仅在隔离的无头页面里测量 WebAudio 缓冲与已批准的三段触点录音。
+import { launchQuiet } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { topics, monthCodes } from '../src/topics.ts'
@@ -7,7 +8,7 @@ import { openMonth } from './check-annual.mjs'
 import { installDuelMeter } from './duel-meter.mjs'
 
 delete process.env.PWDEBUG
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run']
 })

@@ -6,7 +6,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **网页路线**　[Cloudflare 双站点部署与朋友分享手册](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线设计](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。已完成「看我的 2026（Prune-First 脱敏分享站 `web/dist/share`，100 文件）」与「生成我的报告（纯前端零上传自助工作台 `web/dist/studio`，100 文件，含 Safari `.m4a` 与 Worker `206 Range`）」全套本机离线验收（[`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1)），随时可按手册执行 `cf deploy` 发布。个人原始档案和凭据始终仅留本机。
 
-**2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
+**2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
 **首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，在官网完成 Steam Guard 后再独立选择读取范围（已兼容 Windows 系统代理网络回跳验签）。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 可在「平台与导入」主动选择资料或「粘贴官方记录」，先核对候选与预览，再确认保存。官网登录不会自动回传这三家的游戏记录。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)和[授权复核与识别示例](docs/platforms/ASSIST.md)。
 
@@ -18,7 +18,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 **导入与排查**　PSN 官方 Excel 的 `Gameplay Online` 表名带一对英文双引号也可识别。时长单位未注明时可选「不确定的行只记日期」。桌面版按 **F8** 打开[本地诊断](docs/LOCAL_DIAGNOSTICS.md)，查看最近事件、暂停或清空。默认仅在本机保留最多四份日志，合计不超过 512 KiB。详见[交付记录和校验值](docs/WINDOWS_DELIVERY.md)。
 
-沉浸版从一月开场。悬停胶片或按左右键选月，对应的石刻会亮起。把鼠标移入石门，雾散开后能看清月景。移开会复雾，单击门心即可进入，无需等雾散完。按 Esc 回到刚才选中的月份。也可以直接点胶片，典藏版沿用胶片转场。「年度足迹」可按作品跳转，「连续回顾」可从头看完十二章。个人报告只显示有记录的月份。
+总览与分月共用底部常驻胶片时间轴，默认从一月开场。悬停胶片、悬停左侧 12 月趋势柱或按左右键选月，日晷对应的石刻会同步亮起。把鼠标移入石门，雾散开后能看清月景；移开会复雾，单击门心即可进入，无需等雾散完。点左下「总览」芯片或按 Esc 回到刚才选中的月份，也可以直接点任意胶片切月。「年度足迹」可查看作品×12 月出勤点阵并跳转，「连续回顾」可从头看完十二章。个人报告在桌面端保留 12 月自然刻度位并仅点亮有记录的月份。
 
 **2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
 

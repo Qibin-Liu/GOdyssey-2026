@@ -1,4 +1,5 @@
 // 仅使用离线只读演示。分析器在页面内读取应用自己的数字输出，浏览器始终禁用外放。
+import { launchQuiet } from './quiet-edge.mjs'
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { topics } from '../src/topics.ts'
@@ -6,7 +7,7 @@ import { filmFrame } from './check-annual.mjs'
 import { installDuelMeter } from './duel-meter.mjs'
 
 delete process.env.PWDEBUG
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio','--disable-background-networking','--no-first-run']
 })

@@ -66,25 +66,20 @@ export function filmFlight(frame: Box, image: Box, viewport: Box) {
   }
 }
 
-function filmStrip(book: Element, frameIndex?: number) {
+function filmStrip(book: Element, monthKey?: string) {
   const nav = book.querySelector('.frames')
   if (!nav) return
-  const buttons = Array.from(nav.querySelectorAll('button'))
-  const active = frameIndex === undefined
-    ? buttons.find(el => el.getAttribute('aria-current') === 'true')
-    : buttons[frameIndex]
+  const active = nav.querySelector<HTMLButtonElement>(monthKey
+    ? `button[data-month-key="${CSS.escape(monthKey)}"]`
+    : 'button[data-month-key][aria-current="true"]')
   if (!active) return
   const clip = nav.getBoundingClientRect()
   const x = Math.max(clip.left, 0), y = Math.max(clip.top, 0)
   const viewport = { x, y, width: Math.min(clip.right, innerWidth) - x, height: Math.min(clip.bottom, innerHeight) - y }
-  const frames = buttons.flatMap(button => {
-    const thumb = button.querySelector<HTMLImageElement>('.topic-thumb img')
-    const src = artwork(thumb?.getAttribute('src') ?? null)
-    if (!src || !thumb?.naturalWidth) return []
-    const box = button.getBoundingClientRect()
-    return [{ src, box, plate: plateStill(thumb), active: button === active }]
-  })
-  return { viewport, frame: active.getBoundingClientRect(), frames }
+  const thumb = active.querySelector<HTMLImageElement>('.topic-thumb img')
+  const src = artwork(thumb?.getAttribute('src') ?? null)
+  const selected = src && thumb?.naturalWidth ? { src, plate: plateStill(thumb) } : undefined
+  return { viewport, frame: active.getBoundingClientRect(), selected }
 }
 
 let nextCopy = 0
@@ -149,7 +144,7 @@ function filmImage({ src, plate }: { src: string, plate?: SVGSVGElement }) {
   return wrap
 }
 
-function readArt(book: Element, frameIndex?: number) {
+function readArt(book: Element, monthKey?: string) {
   const art = book.querySelector<HTMLElement>('.art')
   const img = art?.querySelector('img')
   const src = artwork(img?.getAttribute('src') ?? null)
@@ -163,7 +158,7 @@ function readArt(book: Element, frameIndex?: number) {
   const { objectFit, objectPosition, maskImage, maskComposite } = getComputedStyle(target)
   const after = getComputedStyle(clipParent ?? art, '::after')
   const shade = after.content === 'none' || after.display === 'none' ? 'none' : after.backgroundImage
-  const strip = filmStrip(book, frameIndex)
+  const strip = filmStrip(book, monthKey)
   const portal = art.querySelector<SVGSVGElement>(':scope > svg.year-window')
   const windowArt = portal?.getClientRects().length && { svg: copyVector(portal),
     box: portal.getBoundingClientRect(), opacity: getComputedStyle(portal).opacity }
@@ -178,21 +173,6 @@ function readArt(book: Element, frameIndex?: number) {
 type Art = NonNullable<ReturnType<typeof readArt>>
 function position({ x, y, width, height }: Box) {
   return { position: 'absolute', left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' }
-}
-
-// 只保留可见相邻画格的静帧轮廓。离开时先让手选画格抬起，再收起其余胶片。
-function neighbouringFrames({ viewport, frames }: NonNullable<Art['strip']>) {
-  const rail = document.createElement('div')
-  Object.assign(rail.style, position(viewport), { overflow: 'hidden' })
-  for (const { src, box, active, plate } of frames) {
-    if (active || box.right <= viewport.x || box.left >= viewport.x + viewport.width ||
-        box.bottom <= viewport.y || box.top >= viewport.y + viewport.height) continue
-    const still = filmImage({ src, plate })
-    Object.assign(still.style, position({ x: box.x - viewport.x, y: box.y - viewport.y,
-      width: box.width, height: box.height }), { objectFit: 'cover', opacity: '.42', borderRadius: '4px' })
-    rail.append(still)
-  }
-  return rail
 }
 
 // 仅创建不可交互的底图与遮罩。真实 DOM 完成切换后始终可点击、聚焦、朗读。
@@ -248,6 +228,9 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
     position: 'fixed', inset: '0', overflow: 'hidden', zIndex: '1000', pointerEvents: 'none',
     contain: 'strict', isolation: 'isolate'
   })
+  // 画面和起飞位置使用视口坐标，仅裁切合成层。固定栏及工作台宿主始终由真实控件绘制。
+  const area = book.querySelector('.reader-content')?.getBoundingClientRect()
+  if (area?.height) layer.style.clipPath = `inset(${area.top}px 0 ${Math.max(0, innerHeight - area.bottom)}px 0)`
   const tracks: Animation[] = []
   const animate = (element: Element, frames: Keyframe[], duration: number, easing = 'ease-out') => {
     const track = element.animate(frames, { duration, easing, fill: 'both' })
@@ -281,9 +264,6 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
       photograph(outgoing, before)
       const art = book.querySelector('.topic-image')
       if (art) animate(art, [{ opacity: 0 }, { opacity: 0, offset: .72 }, { opacity: 1, offset: .85 }, { opacity: 1 }], duration, 'linear')
-      const rail = neighbouringFrames(strip)
-      outgoing.append(rail)
-      animate(rail, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(12px)' }], duration * .35)
     }
     animate(outgoing, [
       { opacity: 1 }, { opacity: 1, offset: entering ? .12 : .04 },
@@ -292,7 +272,7 @@ function play(kind: PassageKind, before: Art, after: Art, book: Element, signal:
 
     const card = photograph(layer, page)
     card.dataset.film = entering ? 'expand' : 'land'
-    const selected = strip.frames.find(f => f.active)
+    const { selected } = strip
     if (selected && page.src) {
       // 2K 图还在解码时由已解码的本机胶片垫底。手选不同主题时把缩略图平滑交给实景。
       const face = filmImage(selected)
@@ -352,11 +332,11 @@ export function createPassage() {
     current?.abort()
     current = undefined
   }
-  function run(kind: PassageKind, change: () => void, enabled: boolean, frameIndex?: number) {
+  function run(kind: PassageKind, change: () => void, enabled: boolean, monthKey?: string) {
     cancel()
     const root = !disposed && enabled && typeof document !== 'undefined' && !document.hidden &&
       typeof Element.prototype.animate === 'function' && document.querySelector('.book')
-    const before = root && readArt(root, frameIndex)
+    const before = root && readArt(root, monthKey)
     if (!before) return change()
     const job = new AbortController()
     const { signal } = job
@@ -376,7 +356,7 @@ export function createPassage() {
     const frame = requestAnimationFrame(() => {
       const book = document.querySelector('.book')
       if (!book || document.hidden || book.getAttribute('data-motion') === 'off') return end()
-      const after = readArt(book)
+      const after = readArt(book, monthKey)
       if (!after) return end()
       try { play(kind, before, after, book, signal, end) } catch { end() }
     })

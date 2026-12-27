@@ -1,13 +1,17 @@
+import { launchQuiet } from './quiet-edge.mjs'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { mkdirSync, copyFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { checkReaderLayout } from './check-reader-layout.mjs'
 import { annualTime, checkOverview, checkSelection, filmFrame, months, openMonth, visitFromIndex } from './check-annual.mjs'
+
+process.chdir(import.meta.dirname + '/..')
 
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run']
 })
@@ -55,10 +59,9 @@ try {
     await page.keyboard.press('ArrowRight')
     await checkSelection(page, code)
   }
-  await button('典藏').click()
   await checkOverview(page)
   await checkSelection(page, '09')
-  await shot('A2')
+  await shot('overview-09')
   await button('进入 09 月').click()
   await page.locator('[data-topic=autumn-rise]').waitFor()
   assert.match(await text(), /9 月 3 日/)
@@ -72,8 +75,8 @@ try {
   await button('03 月 · 再贪一层').click()
   await page.locator('[data-topic=one-more-floor]').waitFor()
   assert.equal(await page.locator('.chapter-copy').innerText(), original)
-  await button('08 月').click()
-  assert.equal(await skin.innerText(), '五塔传声')
+  await filmFrame(page, '08').click()
+  assert.equal(await skin.locator('span').textContent(), '五塔传声')
   assert.match(await text(), /94 天/)
   assert.match(await text(), /38\s*小时/)
   assert.match(await text(), /16\s*项成就/)
@@ -86,7 +89,7 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('dialog[open]').waitFor({ state: 'hidden' })
   await page.keyboard.press('ArrowRight')
-  assert.equal(await skin.innerText(), '再贪一层')
+  assert.equal(await skin.locator('span').textContent(), '再贪一层')
   await skin.click()
   await button('恢复本月默认').click()
   await page.locator('[data-topic=autumn-rise]').waitFor()
@@ -94,9 +97,8 @@ try {
   assert.equal(await page.locator('dialog[open] li').count(), 6)
   await button('关闭').click()
   await page.keyboard.press('Escape')
-  await page.locator('.collector.overview').waitFor()
+  await page.locator('.horizon.overview').waitFor()
   await checkSelection(page, '09')
-  await page.keyboard.press('1')
   await button('减少动效').click()
   await page.locator('[data-motion="off"]').waitFor()
   await button('开启动效').click()
@@ -112,7 +114,7 @@ try {
     const title = (await filmFrame(page, code).getAttribute('aria-label')).split(' · ')[1]
     await openMonth(page, code)
     assert.equal((await page.locator('.chapter-copy h1').textContent()).trim(), title)
-    assert.equal((await page.locator('.pager button[aria-current="true"]').innerText()).trim(), code + ' 月')
+    assert.equal((await page.locator('.frames button[aria-current="true"] .frame-code').innerText()).trim(), code + ' 月')
     assert.equal(await button('上一个月').isDisabled(), code === '01')
     assert.equal(await button('下一个月').isDisabled(), code === '12')
     assert.equal(await page.locator('[data-passage]').count(), 0)
@@ -152,6 +154,12 @@ try {
     await button('年度总览').click()
     await checkSelection(page, '12')
   }
+  await checkReaderLayout(page)
+  await button('年度足迹').click()
+  await page.locator('.gi-matrix').getByRole('button', { name: '潮汐之外，回看 8 月游玩', exact: true }).click()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await page.locator('.chapter[data-period="2026-08"]').waitFor()
+  assert.equal(await page.locator('.chapter-copy .identity strong').textContent(), '《潮汐之外》')
   // 缺图、缺字体的离线副本只用来检验静态回退，不改正常构建目录。
   mkdirSync('.checks/no-art', { recursive: true })
   for (const file of ['app.js', 'app.css', 'index.html']) {
@@ -162,7 +170,7 @@ try {
   await page.locator('[data-topic=five-towers] .topic-art svg[data-vector=five-towers]').waitFor()
   await page.locator('.art img').waitFor({ state: 'detached' })
   assert.match(await text(), /16\s*项成就/)
-  await button('09 月').click()
+  await filmFrame(page, '09').click()
   assert.match(await text(), /游玩\s*12\s*天/)
   await visit('dist')
   await page.getByRole('alert').waitFor()

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { Stat } from '../common.tsx'
 import { compactMetric, dayText, formatTime, shareText, spanText, summaryText, timeText, unlockText } from '../metric-text.ts'
 import type { ShareEvidence } from '../evidence.ts'
@@ -120,7 +121,7 @@ function HeroFacts({ game }: { game: Ranked }) {
 }
 
 // 玩家信息层只依赖已算好的月报和阅读状态。场景 ID、选题、触点字幕均不进入这里。
-export function PlayerChronicleOverlay({ month, brief }: { month: Period, brief: boolean }) {
+export function PlayerChronicleOverlay({ month, brief, children }: { month: Period, brief: boolean, children: ComponentChildren }) {
   const game = month.hero
   const share = month.sourceShares[0]
   const badge = game ? (month.heroBasis === 'unlocks' && !game.confirmed ? '有解锁记录' : '月度主角') : '月度回顾'
@@ -130,7 +131,7 @@ export function PlayerChronicleOverlay({ month, brief }: { month: Period, brief:
     <p class="eyebrow">{month.key.slice(0, 4)} 年 {month.key.slice(5)} 月　·　{badge}</p>
     <h1 tabIndex={-1} title={game?.title}>{game?.title ?? (month.rows.length ? '本月足迹' : '平台时间占比')}</h1>
     {game && <p class="story">{story || sourceText(game)}</p>}
-    {!game && month.rows.length > 0 && <div class="trace-names">
+    {!game && month.rows.length > 0 && brief && <div class="trace-names">
       {month.rows.slice(0, 2).map(row => <p key={row.key} title={row.title}>{row.title} · {compactMetric(row)}</p>)}
     </div>}
     {(game || share || brief) && <div class="star">
@@ -139,5 +140,6 @@ export function PlayerChronicleOverlay({ month, brief }: { month: Period, brief:
       {share && <Shares values={[share]} />}
       {brief && month.rows.length > 0 && <p class="brief-totals">本月{summaryText(month)}</p>}
     </div>}
+    {children}
   </article>
 }

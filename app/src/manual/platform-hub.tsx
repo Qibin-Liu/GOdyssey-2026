@@ -584,10 +584,10 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         {steamMode === 'replay' ? <>
           <OfficialLinks open={open} targets={['steamReplay']} login={login} verified={verified}
             hint={(verified ? 'Steam 身份已核对 · 尾号 ' + steamId.slice(-4) + '。'
-              : '按回顾填写或选兼容的离线网页。') + '登录无法核验文件，请确认回顾和本档案属于同一账号。'} />
+              : '直接在下方填月度占比，或导入浏览器 Ctrl+S 另存的回顾网页（.html）。') + '登录无法核验文件，请确认回顾和本档案属于同一账号。'} />
           <div class="fields">
-            <label class="wide">选择 Steam Replay 离线网页或兼容 JSON
-              <input name="steamReplayFile" type="file" accept=".json,.html,.htm" disabled={busy} onChange={handleFileSelect} />
+            <label class="wide">方式一：导入浏览器另存的 Steam 年度回顾网页（Ctrl+S 保存的 .html，免手填）
+              <input name="steamReplayFile" type="file" accept=".html,.htm,.json" disabled={busy} onChange={handleFileSelect} />
             </label>
             <label>回顾年份（改年会清空本页手填）<input {...field('replayYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
             <label>回顾实际统计截止日（含当日）<input {...field('replayCutoff')} type="date" /></label>
@@ -701,7 +701,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           <OfficialLinks open={open} assist={assist} targets={['psnAccount', 'psnExport', 'psnWrap']}
             hint="已有港服 Excel 可直接选择。新副本需在索尼账号申请，可能等待 7 天。仅读取 Gameplay Online，跳过交易和 Stars。" />
           <div class="fields">
-            <label class="wide">选择 PSN 官方导出文件（`.xlsx` / `.csv` / `.json`）
+            <label class="wide">选择 PSN 官方个人导出表格（Gameplay Online `.xlsx` / `.csv`）
               <input name="psnXlsxFile" type="file" accept=".xlsx,.csv,.json" disabled={busy}
                 onChange={handleFileSelect} />
             </label>
@@ -735,9 +735,6 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
             requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.platform-hub [name=psnWrapViewed]')?.focus())
           }} />
           <div class="fields">
-            <label class="wide">或从本机导入 PSN Wrap-Up 文件（`.json` / `.txt`，选填）
-              <input name="psnWrapFile" type="file" accept=".json,.txt" disabled={busy} onChange={handleFileSelect} />
-            </label>
             <label>年度回顾年份（改年清空本页手填）<input {...field('psnWrapYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
             <label>年度卡修订号<input {...field('psnWrapRev')} inputMode="numeric" placeholder="如 1" /></label>
             <label>官方页面查看日<input {...field('psnWrapViewed')} type="date" /></label>
@@ -787,6 +784,14 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
               <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
             </div>
           </details>
+          <details class="batch-paste-box advanced-file-box">
+            <summary>高级：从本机导入已整理的文本或兼容文件（选填，普通录入无需文件）</summary>
+            <div class="batch-paste-body">
+              <label class="wide">选择本机已整理的 PSN Wrap-Up 文本或兼容文件（`.txt` / `.json`）
+                <input name="psnWrapFile" type="file" accept=".txt,.json" disabled={busy} onChange={handleFileSelect} />
+              </label>
+            </div>
+          </details>
           <div class="actions">
             <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
             <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
@@ -798,9 +803,6 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         <OfficialLinks open={open} assist={assist} targets={['xboxAccount', 'xboxStats', 'xboxPlayHistory', 'xboxPrivacy']}
           hint="在 Xbox 电脑应用的「我的库 → 游玩历史」找作品，进入成就页核对统计。官网登录不会回传记录。隐私面板的接收日期不能当成游玩日。" />
         <div class="fields">
-          <label class="wide">选兼容的 Xbox 记录（JSON / CSV / TXT，选填，勿选隐私整包）
-            <input name="xboxFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
-          </label>
           <label>游戏名称<input {...field('xboxTitle')} placeholder="输入作品名" /></label>
           <label>Play Anywhere SCID（选填）<input {...field('xboxScid')} placeholder="同 SCID 自动防双计" /></label>
           <label>设备名称（选填）<input {...field('xboxDevice')} placeholder="如 Xbox Series X" /></label>
@@ -820,6 +822,14 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
             <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
           </div>
         </details>
+        <details class="batch-paste-box advanced-file-box">
+          <summary>高级：从本机导入已整理的表格或文本文件（选填，勿选微软隐私整包）</summary>
+          <div class="batch-paste-body">
+            <label class="wide">选择本机已整理的 Xbox 记录文件（`.csv` / `.txt` / `.json`）
+              <input name="xboxFile" type="file" accept=".csv,.txt,.json" disabled={busy} onChange={handleFileSelect} />
+            </label>
+          </div>
+        </details>
         <div class="actions">
           <button type="button" class="secondary" onClick={close} disabled={busy}>关闭</button>
           <button type="button" class="action" onClick={submitManual} disabled={busy}>生成内存预览</button>
@@ -836,9 +846,6 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           switchText.current?.focus()
         }} />
         <div class="fields">
-          <label class="wide">从本机选择 Nintendo 活动文件（`.json` / `.csv` / `.txt`，选填）
-            <input name="nintendoFile" type="file" accept=".json,.csv,.txt" disabled={busy} onChange={handleFileSelect} />
-          </label>
           <label>游戏名称<input {...field('nswTitle')} placeholder="输入作品名" /></label>
           <label>TitleID（选填，用于双机消重）<input {...field('nswTitleId')} placeholder="如 0100999000001000" /></label>
           <label>游玩设备
@@ -870,6 +877,14 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
             </label>
             <p class="subtle">跨机约数的设备写 Switch / Switch 2，第三列留空。只填实际游玩日期，跳过活动签到。</p>
             <button type="button" class="secondary" onClick={submitBatchPaste} disabled={busy}>批量文本预览</button>
+          </div>
+        </details>
+        <details class="batch-paste-box advanced-file-box">
+          <summary>高级：从本机导入已整理的表格或文本文件（选填，普通录入无需文件）</summary>
+          <div class="batch-paste-body">
+            <label class="wide">选择本机已整理的 Nintendo 游玩活动文件（`.csv` / `.txt` / `.json`）
+              <input name="nintendoFile" type="file" accept=".csv,.txt,.json" disabled={busy} onChange={handleFileSelect} />
+            </label>
           </div>
         </details>
         <div class="actions">

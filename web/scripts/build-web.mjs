@@ -205,7 +205,8 @@ export async function buildWebSites(options = {}) {
     'src/topics/stage-fx.css',
     'src/topics/ambient.css',
     'src/topics/duel.css',
-    'src/topics/midnight.css'
+    'src/topics/midnight.css',
+    'src/insights/insights.css'
   ].map(p => join(appDir, p))
   const webExtraCss = readFileSync(join(webDir, 'src', 'web.css'), 'utf8')
 

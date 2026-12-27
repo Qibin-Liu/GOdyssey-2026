@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { computeYearInsights } from '../../app/src/insights/compute.ts'
 import type { Snapshot } from '../../app/src/report.ts'
 import type { ManualList } from '../../app/src/manual/model.ts'
 import {
@@ -415,4 +416,240 @@ test('createBrowserStudioClient isolates in-memory state, enforces 4-platform co
   assert.equal(libB.snapshot, null)
   assert.equal(libB.switchCards, undefined)
   assert.equal(libB.psnCards, undefined)
+})
+
+function projectionFixture(): Snapshot {
+  const base = { zone: 'UTC', origin: 'user-import', coverage: 'complete', grain: 'month' }
+  return {
+    schemaVersion: 2, mode: 'personal', reportZone: 'UTC',
+    windows: {
+      aug: { ...base, from: '2026-08-01', until: '2026-09-01' },
+      sep: { ...base, from: '2026-09-01', until: '2026-10-01' },
+      full: { ...base, grain: 'year', from: '2026-01-01', until: '2027-01-01' },
+      cut: { ...base, grain: 'range', from: '2026-01-01', until: '2026-12-10' }
+    },
+    sources: [{
+      id: 'steam-local-8', platform: 'steam', completePlayWindows: ['aug', 'sep'],
+      games: [
+        { id: '01', title: 'C', play: [{ window: 'aug', seconds: 10800, activeDates: ['2026-08-13'] }] },
+        { id: '02', title: 'A', play: [{ window: 'aug', seconds: 120, activeDates: ['2026-08-03', '2026-08-08'] }] },
+        { id: '03', title: 'B', play: [{ window: 'aug', seconds: 2400 }], unlocks: [{ window: 'aug', events: [{ id: 'secret-event' }] }] }
+      ]
+    }]
+  }
+}
+
+test('关闭时长先重选主角，关闭全部数值后按公开标题中性排列，编号不依赖隐藏时长', () => {
+  const snapshot = projectionFixture()
+  const run = (flags = {}) => projectShareReport({ snapshot }, { year: '2026', ...flags })
+  const original = run().months[0]
+  assert.equal(original.games[0].title, 'C')
+  assert.equal(original.heroBasis, 'seconds')
+  const byDays = run({ includeDuration: false })
+  const m = byDays.months[0]
+  assert.equal(m.heroBasis, 'days')
+  assert.equal(m.games.find(g => g.key === m.heroKey)?.title, 'A')
+  assert.match(m.story.text, /《A》/)
+  const byUnlocks = run({ includeDuration: false, includeDays: false }).months[0]
+  assert.equal(byUnlocks.heroBasis, 'unlocks')
+  assert.equal(byUnlocks.games[0].title, 'B')
+  const flags = { includeDuration: false, includeDays: false, includeShares: false, includeUnlocks: false }
+  const neutral = run(flags)
+  assert.deepEqual(neutral.months[0].games.map(g => [g.title, g.key]), [['A', 'g-01'], ['B', 'g-02'], ['C', 'g-03']])
+  assert.equal(neutral.months[0].heroKey, undefined)
+  assert.equal(neutral.months[0].heroBasis, undefined)
+  assert.deepEqual(neutral.months[0].story, { title: '本月足迹', text: '' })
+  assertNoPrivacyCanaries(JSON.stringify(neutral), ['secret-event', '10800', '2400'])
+  for (const [i, g] of snapshot.sources[0].games.entries()) g.play![0].seconds = [1, 72000, 900][i]
+  snapshot.sources[0].games.reverse()
+  assert.deepEqual(run(flags), neutral)
+  assert.deepEqual(run({ includeDuration: false }), byDays)
+})
+
+test('完整遍历遮罩后才保留占比，置换作品、来源与占比输入顺序得到一致的公开对象', () => {
+  const snapshot = projectionFixture()
+  const source = snapshot.sources[0]
+  const share = { window: 'aug', ofWindow: 'full', denominator: 'source' as const, fraction: .31 }
+  source.timeShares = [share, { ...share, gameId: '01', fraction: .21 },
+    { ...share, gameId: '03', denominator: 'game', fraction: .64 }]
+  const hidden = source.games[1]
+  hidden.title = '裁剪标签哨兵'
+  hidden.tags = ['内部标签']
+  hidden.play = [{ window: 'sep', seconds: 22222 }]
+  snapshot.sources.push({
+    id: 'xbox-local-3', platform: 'xbox', completePlayWindows: ['aug', 'sep'],
+    games: [{ id: 'alpha', title: 'D', play: [{ window: 'aug', seconds: 120 }] }],
+    timeShares: [{ ...share, fraction: .27 }]
+  })
+  const run = () => projectShareReport({ snapshot }, { year: '2026', excludedTitles: new Set([hidden.title]) })
+  const before = run()
+  assert.equal(before.months.length, 1)
+  assert.deepEqual(before.months[0].sourceShares.map(s => s.fraction), [.27])
+  assert.deepEqual(before.months[0].games.flatMap(g => g.shares), [])
+  assertNoPrivacyCanaries(JSON.stringify(before), [hidden.title, '内部标签', '22222'])
+  source.games.reverse()
+  source.timeShares.reverse()
+  snapshot.sources.reverse()
+  assert.deepEqual(run(), before)
+  const subset = projectShareReport({ snapshot }, { year: '2026', includedMonths: new Set(['2026-08']) })
+  assert.deepEqual(subset.months[0].sourceShares, [])
+  assert.deepEqual(subset.months[0].games.flatMap(g => g.shares), [])
+})
+
+test('跨平台同作只归并作品，平台时长按各自事实分摊，分享适配器不会由展示平台反推矩阵', () => {
+  const snapshot = projectionFixture()
+  const source = snapshot.sources[0]
+  source.games = [{ ...source.games[0], workId: 'same', tags: ['合作'] }]
+  snapshot.sources.push({
+    id: 'psn-local-2', platform: 'psn', completePlayWindows: ['aug'],
+    games: [{ id: 'other', title: 'C', workId: 'same', tags: ['叙事', '合作'], device: 'CUSTOM_PRIVATE_DEVICE',
+      play: [{ window: 'aug', seconds: 10800 }], unlocks: [{ window: 'aug', events: [{ id: 'p', kind: 'platinum' }] }] }]
+  })
+  const project = (includePlatformBreakdown = true) =>
+    projectShareReport({ snapshot }, { year: '2026', includePlatformBreakdown })
+  const share = project()
+  assert.equal(share.footprintCount, 1)
+  assert.deepEqual(share.months[0].games[0].duration, { kind: 'complete', seconds: 21600 })
+  assert.deepEqual(share.breakdown, [{ platform: 'steam', seconds: 10800 }, { platform: 'psn', seconds: 10800 }])
+  assert.deepEqual(share.months[0].games[0].tags, ['叙事', '合作'])
+  assertNoPrivacyCanaries(JSON.stringify(share), ['CUSTOM_PRIVATE_DEVICE'])
+  snapshot.sources.reverse()
+  assert.deepEqual(project(), share)
+  for (const enabled of [true, false]) {
+    const { report } = shareReportToView(project(enabled))
+    const y = computeYearInsights(report.year, report.months, report, report.breakdown)
+    assert.equal(y.sanitizedShare, true)
+    assert.equal(y.metrics.platinum?.value, 1)
+    assert.equal(y.achievements.grades, undefined)
+    assert.deepEqual(y.platforms.map(p => [p.platform, p.duration?.value, p.share?.value]), enabled ?
+      [['steam', 10800, .5], ['psn', 10800, .5]] : [])
+    assert.ok(y.platforms.every(p => p.played === undefined && p.unlocks === undefined))
+  }
+})
+
+test('跨来源同作的隐藏月份和生涯标签不进入公开作品，自定义手填不伪装成 Steam', () => {
+  const snapshot = projectionFixture()
+  const source = snapshot.sources[0]
+  source.games = [{ ...source.games[0], workId: 'same', tags: ['合作'] },
+    { id: 'private', title: 'C', workId: 'same', tags: ['仅生涯'], lifetimeSeconds: 1078 }]
+  snapshot.sources.push({ id: 'psn-local-2', platform: 'psn', games: [
+    { id: 'other', title: 'C', workId: 'same', tags: ['仅隐藏月份'], play: [{ window: 'sep', seconds: 500 }] }
+  ] })
+  const list: ManualList = {
+    version: 'v1', canUndo: false, works: [{ id: 'manual', title: '手填哨兵', platformGames: [] }],
+    entries: [{ id: 'e', workId: 'manual', title: '手填哨兵', minutes: 550, date: '2026-08',
+      device: 'PRIVATE_DEVICE', source: '自定义', counting: 'include', includeLifetime: true, precision: 'month', conflicts: [] }]
+  }
+  const selection = { year: '2026', includedMonths: new Set(['2026-08']) }
+  const share = projectShareReport({ snapshot, list }, selection)
+  assert.deepEqual(share.breakdown, [{ platform: 'steam', seconds: 10800 }])
+  assert.deepEqual(share.months[0].games[0].tags, ['合作'])
+  assertNoPrivacyCanaries(JSON.stringify(share), ['仅隐藏月份', '仅生涯', 'PRIVATE_DEVICE', '手填哨兵'])
+  assert.throws(() => projectShareReport({ list }, selection), /No exportable records/)
+  list.entries[0].device = 'Steam Deck'
+  assert.deepEqual(projectShareReport({ snapshot, list }, selection), share)
+})
+
+test('截断的回顾窗口不能标成完整自然年，分享占比不根据适配 UTC 窗口重新排名', () => {
+  const snapshot = projectionFixture()
+  const source = snapshot.sources[0]
+  source.games = []
+  source.timeShares = [
+    { window: 'aug', ofWindow: 'cut', denominator: 'source', fraction: .23 },
+    { window: 'sep', ofWindow: 'full', denominator: 'source', fraction: .38 }
+  ]
+  const share = projectShareReport({ snapshot }, { year: '2026' })
+  assert.deepEqual(share.months.map(m => m.sourceShares[0].yearComplete), [false, true])
+  const { report } = shareReportToView(share)
+  const data = computeYearInsights(report.year, report.months, report)
+  assert.equal(data.sanitizedShare, true)
+  assert.equal(data.capabilities.comparableShares, false)
+  assert.deepEqual(data.months.map(m => m.replay[0].value), [.23, .38])
+  assertNoPrivacyCanaries(JSON.stringify(data))
+})
+
+test('隐藏潮汐之外后年度、八月、平台、主角与洞察只引用保留的作品，无差额残留', () => {
+  const options = { year: '2026', excludedTitles: new Set(['潮汐之外']) }
+  const snapshot = structuredClone(syntheticFixture)
+  const run = () => projectSyntheticDemoShare(snapshot, options)
+  const share = run()
+  assert.equal(share.annual, true)
+  assert.deepEqual(share.duration, { kind: 'subtotal', seconds: (554 * 60 + 35) * 60 })
+  assert.equal(share.footprintCount, 28)
+  assert.equal(share.unlocks, 161)
+  assert.equal(share.breakdown.reduce((n, p) => n + p.seconds, 0), share.duration.seconds)
+  assert.equal(share.breakdown.find(p => p.platform === 'steam')?.seconds, (179 * 60 + 35) * 60)
+  const aug = share.months[7]
+  assert.deepEqual(aug.duration, { kind: 'subtotal', seconds: 48 * 3600 })
+  assert.equal(aug.footprintCount, 8)
+  assert.equal(aug.unlocks, undefined)
+  assert.equal(aug.games.find(g => g.key === aug.heroKey)?.title, '赤砂纪事')
+  const { report } = shareReportToView(share)
+  const data = computeYearInsights(report.year, report.months, report, report.breakdown)
+  assert.equal(data.metrics.duration?.coverage, 'subtotal')
+  assert.equal(data.metrics.unlocks?.value, 161)
+  assert.equal(data.months[7].position.share?.denominatorLabel, '已知小计')
+  assert.equal(data.months[7].contributions[0].share?.value, 14 / 48)
+  assert.equal(data.months[7].metrics.unlocks, undefined)
+  assert.equal(data.activity, undefined)
+  assert.equal(data.longestReturn, undefined)
+  assert.equal(data.achievements.grades, undefined)
+  assert.notEqual(data.concentration.top3?.value, (163 * 60 + 36) / (594 * 60))
+  assertNoPrivacyCanaries(JSON.stringify([share, data]), ['潮汐之外', 'tides', '94 天', '2138400', '309600'])
+  const hidden = snapshot.sources.flatMap(s => s.games).find(g => g.id === 'tides')!
+  for (const p of hidden.play!) if (p.seconds !== undefined) p.seconds += 781
+  hidden.tags = ['差额金丝雀']
+  hidden.unlocks = []
+  for (const s of snapshot.sources) s.games.reverse()
+  assert.deepEqual(run(), share)
+})
+
+test('五个公开开关与三种裁剪范围的 96 种组合保持总量闭合和分享边界', () => {
+  const selections = [{}, { excludedTitles: new Set(['潮汐之外']) }, { includedMonths: new Set(['2026-08', '2026-09']) }]
+  for (const selection of selections) for (let flags = 0; flags < 32; flags++) {
+    const includeDuration = !!(flags & 1), includeUnlocks = !!(flags & 2)
+    const includeDays = !!(flags & 4), includeShares = !!(flags & 8), includePlatformBreakdown = !!(flags & 16)
+    const share = projectShareReport({ snapshot: syntheticFixture, mode: 'synthetic' }, {
+      year: '2026', ...selection, includeDuration, includeDays, includeUnlocks, includeShares, includePlatformBreakdown
+    })
+    const games = share.months.flatMap(m => m.games)
+    const publicSeconds = games.reduce((n, g) => n + (g.duration.kind === 'unknown' ? 0 : g.duration.seconds), 0)
+    const publicUnlocks = games.flatMap(g => g.unlocks === undefined ? [] : [g.unlocks])
+    assert.equal(share.footprintCount, new Set(games.map(g => g.key)).size)
+    assert.equal(share.played, new Set(games.filter(g => g.confirmed).map(g => g.key)).size)
+    assert.equal(share.duration.kind === 'unknown' ? undefined : share.duration.seconds, includeDuration ? publicSeconds : undefined)
+    assert.equal(share.unlocks, publicUnlocks.length ? publicUnlocks.reduce((a, b) => a + b, 0) : undefined)
+    if (includeDuration && includePlatformBreakdown) {
+      assert.equal(share.breakdown.reduce((n, b) => n + b.seconds, 0), publicSeconds)
+    } else assert.deepEqual(share.breakdown, [])
+    if (!includeDuration) assert.ok(games.every(g => g.duration.kind === 'unknown'))
+    if (!includeDays) assert.ok(games.every(g => g.days === undefined))
+    if (!includeUnlocks) assert.ok(games.every(g => g.unlocks === undefined && !g.hasPlatinum))
+    if (!includeShares) assert.ok(games.every(g => !g.shares.length))
+    for (const m of share.months) {
+      if (!m.heroBasis) assert.equal(m.heroKey, undefined)
+      else assert.ok({ seconds: includeDuration, days: includeDays, share: includeShares, unlocks: includeUnlocks }[m.heroBasis])
+    }
+    const { report } = shareReportToView(share)
+    const y = computeYearInsights(report.year, report.months, report, report.breakdown)
+    assert.equal(y.sanitizedShare, true)
+    assert.equal(y.metrics.duration?.value, includeDuration ? publicSeconds : undefined)
+    assert.equal(y.metrics.unlocks?.value, share.unlocks)
+    assert.equal(y.platforms.length, share.breakdown.length)
+    assert.equal(y.metrics.activeDays, undefined)
+    assert.equal(y.achievements.grades, undefined)
+    assertNoPrivacyCanaries(JSON.stringify([share, y]), ['demo-a', 'demo-b', 'demo-c', 'demo-d', '94 天',
+      ...('excludedTitles' in selection ? ['潮汐之外', 'tides'] : [])])
+  }
+})
+
+test('被排除的月份即使没有逐作数据，仍可能在 Replay 分母中', () => {
+  const snapshot = projectionFixture()
+  snapshot.sources[0].timeShares = [
+    { window: 'aug', ofWindow: 'full', denominator: 'source', fraction: .23 },
+    { window: 'aug', ofWindow: 'full', denominator: 'source', gameId: '01', fraction: .17 }
+  ]
+  const onlyAugust = projectShareReport({ snapshot }, { year: '2026', includedMonths: new Set(['2026-08']) })
+  assert.deepEqual(onlyAugust.months[0].sourceShares, [])
+  assert.deepEqual(onlyAugust.months[0].games.flatMap(g => g.shares), [])
 })

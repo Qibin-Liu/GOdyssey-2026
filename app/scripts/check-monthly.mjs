@@ -1,3 +1,5 @@
+import { launchQuiet } from './quiet-edge.mjs'
+import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -5,9 +7,11 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { checkOverview } from './check-annual.mjs'
 
+process.chdir(import.meta.dirname + '/..')
+
 const output = resolve('.checks/screens')
 mkdirSync(output, { recursive: true })
-const browser = await chromium.launch({
+const browser = await launchQuiet(chromium, {
   channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true, chromiumSandbox: true,
   args: ['--mute-audio', '--disable-background-networking', '--no-first-run']
 })
@@ -18,10 +22,15 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('unexpected network') })
   const btn = name => page.getByRole('button', { name, exact: true })
-  const click = name => btn(name).click()
+  const click = (name, scope) => readerClick(page, name, scope)
   const modal = page.getByRole('dialog')
   const text = () => page.locator('body').innerText()
   const noTime = async () => assert.doesNotMatch(await text(), /小时|分钟|[0-9]\s*秒|时长小计|环星假日/)
+  const onlyShare = async () => {
+    await noTime()
+    assert.doesNotMatch(await text(), /款游戏|月度主角|已证实游玩|秒|\d\s*[hms]\b/)
+    assert.match(await text(), /平台占比 23%/)
+  }
   const shot = async name => {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: resolve(output, 'monthly-' + name + '.png'), animations: 'disabled', fullPage: true })
@@ -36,24 +45,22 @@ try {
     await btn('进入 08 月').waitFor()
   }
   await launch('ratio')
-  await noTime()
-  assert.match(await text(), /平台占比 23%/)
-  assert.doesNotMatch(await text(), /款游戏|月度主角|已证实游玩/)
+  await onlyShare()
   await click('年度明细')
   assert.match(await modal.innerText(), /2026-12-09 平台游玩时间计算 · Asia\/Shanghai/)
   assert.equal(await page.locator('.ranking li').count(), 0)
   await page.keyboard.press('Escape')
   await click('进入 08 月')
-  await noTime()
+  await onlyShare()
   await shot('share')
   await click('简版')
-  await noTime()
-  assert.match(await text(), /平台占比 23%/)
+  await onlyShare()
   await click('查看全部')
   await noTime()
   await page.keyboard.press('Escape')
   await click('年度总览')
   await page.getByLabel('报告范围').selectOption('all')
+  await onlyShare()
   await click('查看生涯明细')
   assert.match(await modal.innerText(), /2026-08 平台占比 23%/)
   await noTime()
@@ -101,15 +108,28 @@ try {
   for (const [width, height] of [[1280,720],[960,600],[390,844],[320,700]]) {
     await page.setViewportSize({ width, height })
     await launch('monthly')
-    if (width < 1000) await click('典藏')
     await shot('annual-' + width)
     await click('进入 08 月')
     await noTime()
     assert.match(await text(), /23\.0001%/)
     assert.match(await text(), /游玩\s*2\s*天/)
     await shot('full-' + width)
+    const works = page.locator('.chronicle .gi-contributions li')
+    assert.equal(await works.count(), 3)
+    if (width >= 390) {
+      assert.ok(await works.last().evaluate(el => {
+        const bottom = el.getBoundingClientRect().bottom
+        return bottom <= el.closest('article').getBoundingClientRect().bottom + .5 &&
+          bottom <= document.querySelector('.reader-actions').getBoundingClientRect().top
+      }), width + ' 长标题下第三款作品须同屏可读')
+    } else {
+      await works.last().scrollIntoViewIfNeeded()
+      assert.ok(await works.last().evaluate(el => el.getBoundingClientRect().bottom <=
+        document.querySelector('.reader-actions').getBoundingClientRect().top))
+    }
     await click('简版')
     await shot('brief-' + width)
+    assert.equal(await page.locator('.gi-contributions,.games').count(), 0)
     await click('查看全部')
     assert.equal(await modal.locator('li').count(), 3)
     assert.match(await modal.innerText(), /LettersFromTheSeaLettersFromTheSea/)
