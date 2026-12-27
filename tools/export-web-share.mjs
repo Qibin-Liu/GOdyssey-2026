@@ -35,7 +35,8 @@ function parseArgs(argv) {
     includeDuration: true,
     includeDays: true,
     includeUnlocks: true,
-    includeShares: true
+    includeShares: true,
+    workersDev: false
   }
 
   for (let i = 0; i < argv.length; i++) {
@@ -58,6 +59,7 @@ function parseArgs(argv) {
     else if (arg === '--no-days') opts.includeDays = false
     else if (arg === '--no-unlocks') opts.includeUnlocks = false
     else if (arg === '--no-shares') opts.includeShares = false
+    else if (arg === '--workers-dev') opts.workersDev = true
     else if (arg === '--help' || arg === '-h') {
       console.log([
         'Usage: node ./tools/export-web-share.mjs [options]',
@@ -75,6 +77,7 @@ function parseArgs(argv) {
         '  --no-days                      不公开活跃天数',
         '  --no-unlocks                   不公开成就与奖杯计数',
         '  --no-shares                    不公开月度时间占比',
+        '  --workers-dev                  允许分配免费 *.workers.dev 默认域名（未买独立域名时使用）',
         '  --save-json <path>             额外保存生成的脱敏 share-report.v1.json'
       ].join('\n'))
       process.exit(0)
@@ -158,6 +161,7 @@ const built = await buildWebSites({
   shareReport: report,
   studioPath: opts.studioPath,
   shareHomePath: opts.shareHomePath,
+  workersDev: opts.workersDev,
   customCanaries
 })
 

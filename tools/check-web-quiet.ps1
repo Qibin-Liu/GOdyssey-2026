@@ -44,6 +44,19 @@ try {
   & node (Join-Path $repoRoot 'web/scripts/check-web-sites.mjs')
   if ($LASTEXITCODE -ne 0) { throw 'check-web-sites.mjs failed' }
 
+  if (Get-Command cf -ErrorAction SilentlyContinue) {
+    Write-Host '[Bonus] Verifying cf deploy --prebuilt --dry-run on studio & share...'
+    foreach ($sub in @('web/deploy/studio', 'web/deploy/share')) {
+      Push-Location (Join-Path $repoRoot $sub)
+      try {
+        & cf deploy --prebuilt --dry-run
+        if ($LASTEXITCODE -ne 0) { throw "cf deploy --prebuilt --dry-run failed in $sub" }
+      } finally {
+        Pop-Location
+      }
+    }
+  }
+
   Write-Host 'Cloudflare web dual-site silent verification PASSED.'
 } finally {
   Pop-Location

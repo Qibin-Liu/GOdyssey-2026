@@ -133,6 +133,60 @@ function writeCleanSiteDir(siteDir, files) {
   }
 }
 
+// 同步输出官方 Cloudflare Build Output Specification v1 (.cloudflare/output/v1/)，支持 `cf deploy --prebuilt` 零构建器开销直发
+function writeCloudflareBuildOutputV1(deployDir, workerName, files, workersDev = false) {
+  const cfOutRoot = join(deployDir, '.cloudflare', 'output')
+  if (existsSync(cfOutRoot)) {
+    rmSync(cfOutRoot, { recursive: true, force: true })
+  }
+  const v1Dir = join(cfOutRoot, 'v1')
+  const workerDir = join(v1Dir, 'workers', 'default')
+  const bundleDir = join(workerDir, 'bundle')
+  const assetsDir = join(workerDir, 'assets')
+  mkdirSync(bundleDir, { recursive: true })
+  mkdirSync(join(assetsDir, 'media'), { recursive: true })
+
+  const rootConfig = {
+    producer: { name: 'godyssey-web-builder', version: '1.0.0' },
+    buildContext: { isPreview: false }
+  }
+  writeFileSync(join(v1Dir, 'config.json'), JSON.stringify(rootConfig, null, 2) + '\n', 'utf8')
+
+  const workerConfig = {
+    name: workerName,
+    compatibilityDate: '2026-12-27',
+    workersDev: Boolean(workersDev),
+    previewUrls: false,
+    observability: {
+      enabled: true,
+      traces: { enabled: true }
+    },
+    env: {
+      ASSETS: { type: 'assets' }
+    },
+    assets: {
+      htmlHandling: 'auto-trailing-slash',
+      notFoundHandling: 'none',
+      runWorkerFirst: ['/media/*.mp4', '/media/*.m4a', '/media/*.ogg']
+    },
+    manifest: {
+      type: 'complete',
+      mainModule: 'index.mjs',
+      modules: {
+        'index.mjs': { type: 'esm' }
+      }
+    }
+  }
+  writeFileSync(join(workerDir, 'worker.config.json'), JSON.stringify(workerConfig, null, 2) + '\n', 'utf8')
+
+  const workerEntryBytes = readFileSync(join(webDir, 'worker', 'media-range-worker.mjs'))
+  writeFileSync(join(bundleDir, 'index.mjs'), workerEntryBytes)
+
+  for (const [name, data] of files) {
+    writeFileSync(join(assetsDir, name), data)
+  }
+}
+
 export async function buildWebSites(options = {}) {
   const target = options.target ?? 'all'
   const outRoot = resolve(options.outDir ?? join(webDir, 'dist'))
@@ -218,6 +272,7 @@ export async function buildWebSites(options = {}) {
 
     const shareDir = join(outRoot, 'share')
     writeCleanSiteDir(shareDir, shareFiles)
+    writeCloudflareBuildOutputV1(join(webDir, 'deploy', 'share'), 'godyssey-2026-share', shareFiles, options.workersDev)
     const totalBytes = [...shareFiles.values()].reduce((s, b) => s + b.length, 0)
     outputs.share = { dir: shareDir, files: shareFiles.size, bytes: totalBytes }
     console.log(`web-share · ${shareDir} · ${shareFiles.size} 个文件 · ${(totalBytes / 1048576).toFixed(2)} MiB`)
@@ -270,6 +325,7 @@ export async function buildWebSites(options = {}) {
 
     const studioDir = join(outRoot, 'studio')
     writeCleanSiteDir(studioDir, studioFiles)
+    writeCloudflareBuildOutputV1(join(webDir, 'deploy', 'studio'), 'godyssey-2026-studio', studioFiles, options.workersDev)
     const totalBytes = [...studioFiles.values()].reduce((s, b) => s + b.length, 0)
     outputs.studio = { dir: studioDir, files: studioFiles.size, bytes: totalBytes }
     console.log(`web-studio · ${studioDir} · ${studioFiles.size} 个文件 · ${(totalBytes / 1048576).toFixed(2)} MiB`)

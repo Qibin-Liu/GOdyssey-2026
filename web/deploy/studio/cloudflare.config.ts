@@ -4,9 +4,6 @@ import { bindings, defineConfig } from 'cf/config';
 import * as entrypoint from '../../worker/media-range-worker.mjs' with { type: 'cf-worker' };
 
 export default defineConfig({
-  build: {
-    output: '../../dist/studio',
-  },
   worker: {
     name: 'godyssey-2026-studio',
     entrypoint,

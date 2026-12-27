@@ -70,18 +70,19 @@ cf auth login
 cf auth whoami
 ```
 
-### 第二步：先做 `--dry-run` 预检，再部署两个独立 Worker
+### 第二步：先做 `--prebuilt --dry-run` 预检，再部署两个独立 Worker
+`tools/export-web-share.mjs` 构建时已同步在 `web/deploy/studio/.cloudflare/output/v1` 与 `web/deploy/share/.cloudflare/output/v1` 生成符合 Cloudflare Build Output Specification v1 的预编译产物（若选择免费 `*.workers.dev` 免买域名模式，导出时加 `--workers-dev` 即可）：
 ```powershell
 # 1. 部署「生成我的报告」纯前端自助工作台
 Push-Location .\web\deploy\studio
-cf deploy --dry-run
-cf deploy
+cf deploy --prebuilt --dry-run
+cf deploy --prebuilt
 Pop-Location
 
 # 2. 部署「看我的 2026」脱敏年报分享站
 Push-Location .\web\deploy\share
-cf deploy --dry-run
-cf deploy
+cf deploy --prebuilt --dry-run
+cf deploy --prebuilt
 Pop-Location
 ```
 
