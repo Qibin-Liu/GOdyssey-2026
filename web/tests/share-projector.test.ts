@@ -222,8 +222,8 @@ test('projectShareReport enforces Prune-First Re-Aggregate-Second anti-subtracti
 })
 
 test('assertNoPrivacyCanaries detects paths, SteamID64, SQLite filenames, dates, timestamps, and custom secrets', () => {
-  assert.throws(() => assertNoPrivacyCanaries('path C:\\Users\\liuqi\\test.txt'), /WINDOWS_PATH/)
-  assert.throws(() => assertNoPrivacyCanaries('path /Users/andy/Library/test'), /POSIX_HOME_PATH/)
+  assert.throws(() => assertNoPrivacyCanaries('path C:\\Users\\demo\\test.txt'), /WINDOWS_PATH/)
+  assert.throws(() => assertNoPrivacyCanaries('path /Users/demo/Library/test'), /POSIX_HOME_PATH/)
   assert.throws(() => assertNoPrivacyCanaries('id 76561198012345678'), /STEAM_ID64/)
   assert.throws(() => assertNoPrivacyCanaries('db manual.sqlite3'), /SQLITE_DB/)
   assert.throws(() => assertNoPrivacyCanaries('at 2026-08-15T12:30:00Z'), /RFC3339_TIMESTAMP/)
