@@ -2,7 +2,7 @@
 
 **总规划交接**　Antigravity 请从[工程进度、首轮任务与验收清单](ANTIGRAVITY_HANDOFF.md)接手。文档汇总前后端、平台、美术和 Windows 交付的依赖关系。
 
-GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
+GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。普通桌面版先展示合成演示，点「我的报告」进入独立的个人档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案，没有演示入口。
 
 **2026 回顾导入版 · Replay**　[Windows x64 程序](app/.checks/Play-Replay/GOdyssey-2026-Replay/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [导入步骤](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份) · [离线识别范围](docs/platforms/STEAM.md)。在「我的报告 → 档案工具 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入同一玩家的简中 `.mhtml` / `.mht`。可一次选择多个年份，核对 AppID、名称和月份后，只合并缺少的足迹。百分比保存在备注中，时长留为未知。桌面版在合并前保存手填副本，Studio 只保存在当前页面。旧版和已上线网页不会随源码更新。分享给朋友请使用原始空白 ZIP。
 

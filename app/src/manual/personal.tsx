@@ -63,13 +63,13 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
         </>}
       </div>
       <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
-        : '保存后自动生成报告。记录只存本机，与演示分开。'}</p>
+        : '保存后自动生成报告。个人记录只存本机。'}</p>
     </div>
   </div>
 }
 
 export function Personal({ client, demo, initialMonth }: {
-  client: Client, demo: () => void, initialMonth?: string
+  client: Client, demo?: () => void, initialMonth?: string
 }) {
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
@@ -276,7 +276,7 @@ export function Personal({ client, demo, initialMonth }: {
     document.querySelector<HTMLElement>('.personal .reader-content h1')?.focus({ preventScroll: true })
   }, [!!data, firstReport, firstReport && !!panel, archive, platformOpen])
 
-  const back = <button class="return" onClick={demo}><Icon name="back" />切回演示</button>
+  const back = demo && <button class="return" onClick={demo}><Icon name="back" />切回演示</button>
   if (archive && client.archive) return <Book chapter={false} motion={motion} personal>
     <header><Mark /><span class="crumb">我的报告</span></header>
     <ArchiveCenter client={client.archive} temporary={!!client.temporary} update={archiveStatus}

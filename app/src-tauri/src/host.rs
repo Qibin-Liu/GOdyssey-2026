@@ -22,16 +22,20 @@ pub fn launch(
     mut host: DesktopHost, root: Option<&Path>,
     context: tauri::Context<tauri::Wry>, title: &'static str,
 ) {
-    // 只配置宿主控制的目标。没有可信目录时，保留只读演示并让个人命令拒绝访问。
+    // 只配置宿主控制的目标。没有可信目录时个人命令拒绝访问。
     if let Some(path) = root {
         host.configure_manual(path, "local").expect("invalid local profile target");
     }
     let diagnostics = host.diagnostics_enabled();
+    let personal_only = !host.has_demo();
     host.install(tauri::Builder::default())
         .setup(move |app| {
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
             if diagnostics {
                 window = window.initialization_script("window.__GO_LOCAL_DIAGNOSTICS__ = true;");
+            }
+            if personal_only {
+                window = window.initialization_script("window.__GO_PERSONAL_ONLY__ = true;");
             }
             window
                 .title(title)

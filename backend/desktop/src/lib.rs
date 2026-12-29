@@ -159,7 +159,7 @@ impl Library {
 /// 三个读取命令仅使用快照缓存。独立手填服务只能使用宿主已选择的档案。
 #[derive(Clone)]
 struct Cache {
-    demo: Arc<CheckedV2>,
+    demo: Option<Arc<CheckedV2>>,
     library: Arc<RwLock<Arc<Library>>>,
     manual: manual::Service,
     platform: platform::PlatformRuntime,
@@ -196,9 +196,16 @@ impl DesktopHost {
     }
 
     fn from_demo(bytes: &[u8]) -> Result<Self, DataError> {
-        Ok(Self {
+        let mut host = Self::personal_only();
+        host.cache.demo = Some(Arc::new(validate_v2(bytes, Mode::Synthetic)?));
+        Ok(host)
+    }
+
+    /// 独立个人窗口没有演示源。档案不可用时只返回原有的恢复入口。
+    pub fn personal_only() -> Self {
+        Self {
             cache: Cache {
-                demo: Arc::new(validate_v2(bytes, Mode::Synthetic)?),
+                demo: None,
                 library: Arc::new(RwLock::new(Arc::new(Library::without_profile(
                     LibraryState::Unbound,
                 )))),
@@ -208,7 +215,11 @@ impl DesktopHost {
                 diagnostics: None,
             },
             profile: None,
-        })
+        }
+    }
+
+    pub fn has_demo(&self) -> bool {
+        self.cache.demo.is_some()
     }
 
     /// 注入自定义 Steam 传输与凭据实现（供离线测试模拟官方 Web API 与凭据保管，不触碰真实网络或系统凭据库）。
@@ -352,7 +363,7 @@ fn read_demo<R: Runtime>(
     webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
 ) -> Result<Arc<CheckedV2>, IpcError> {
     authorize(&webview, &request)?;
-    Ok(Arc::clone(&cache.demo))
+    cache.demo.clone().ok_or(IpcError::Unavailable)
 }
 
 #[tauri::command]

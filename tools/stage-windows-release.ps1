@@ -12,12 +12,17 @@ GOdyssey Windows x64 便携候选包一键组装与净机白名单自检脚本�
 - GOdyssey-Data/（传入 -PortableDataFolder 时创建空目录，开箱启用便携模式）
 - SHA256SUMS.txt（候选包全文件 SHA-256 校验清单）
 并在组装末尾强制调用 check-release-bundle.ps1 执行 12/12 净机白名单体检。
+
+.PARAMETER PersonalOnly
+使用独立个人窗口，直接进入我的报告。只组装空白便携目录，不接收旧档案。
 #>
 [CmdletBinding()]
 param(
     [string] $OutDir = 'app/.checks/release-win-x64',
 
     [switch] $PortableDataFolder,
+
+    [switch] $PersonalOnly,
 
     [switch] $SkipBuild,
 
@@ -143,6 +148,9 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
     }
     $chain.Reverse()
     foreach ($node in $chain) {
+        if ([IO.Path]::GetFileName($node) -ieq 'GOdyssey-Data') {
+            Fail-Stage '输出目录不能指向玩家数据目录或其内部。'
+        }
         if (Test-Path -LiteralPath $node) {
             $item = Get-Item -LiteralPath $node -Force
             if (Test-IsReparsePoint $item) {
@@ -154,13 +162,19 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
         }
     }
 
-    # 若目标目录已存在，清理前确认其内部不含符号链接或目录联接
+    # 拒绝把已使用的个人副本当作待重建的空包，普通版和独立个人版都适用。
+    if ($PersonalOnly -and (Test-Path -LiteralPath $normOut)) {
+        Fail-Stage '独立个人版只能输出到全新目录。'
+    }
     if (Test-Path -LiteralPath $normOut) {
         $stack = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
         $stack.Push([System.IO.DirectoryInfo]::new($normOut))
         while ($stack.Count -gt 0) {
             $dir = $stack.Pop()
             foreach ($child in $dir.EnumerateFileSystemInfos()) {
+                if ($dir.Name -ieq 'GOdyssey-Data') {
+                    Fail-Stage '输出目录含非空的 GOdyssey-Data，已保留现有档案并停止组装。'
+                }
                 if (Test-IsReparsePoint $child) {
                     Fail-Stage "现有 OutDir 内部包含符号链接或目录联接，已停止自动清理: $($child.FullName)"
                 }
@@ -175,6 +189,36 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
 }
 
 function New-WindowsReadmeText {
+    if ($PersonalOnly) {
+        return @(
+            'GOdyssey · 我的报告'
+            ''
+            '双击 GOdyssey.exe 打开本机个人报告。这个版本没有演示入口。'
+            '请保留程序旁的 GOdyssey-Data 目录。移动时先退出应用，整份文件夹一起移动。'
+            '档案与还原点只在本机保存。不要把用过的文件夹发给别人。'
+            ''
+            '查看 Steam 记录'
+            '在左上角切换年份或「生涯」。游戏库的累计时长只计入生涯。'
+            '回顾可以确认玩过的月份。月卡上的百分比留在备注中，无法据此计算小时数。'
+            '早于回顾的月份可能来自 Steam 成就的解锁日期。解锁日期本身不代表游玩时长。'
+            '在「档案 → 管理记录」查看导入的 Steam Replay 月卡和原始标签。'
+            ''
+            '以后补充回顾'
+            '用 Chrome 或 Edge 打开本人简中回顾，展开各月「显示更多」，按 Ctrl+S 选择「网页，单个文件」。'
+            '在「档案 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入 .mhtml 文件。'
+            '核对游戏名、月份和 AppID，再确认合并。已经存在的月卡会跳过。'
+            '启动时不会主动连接 Steam。离线查看不需要登录或 API Key。'
+            ''
+            '备份与恢复'
+            '「档案 → 备份与恢复」中的固定还原点覆盖所有年份的手填记录和回顾月卡。'
+            '它不包含平台游戏库。保存新固定还原点会替换旧的固定还原点。'
+            '完整备份请退出程序后复制整个 GOdyssey-Data 目录，并妥善保管。'
+            ''
+            '需要 Windows x64 和 Microsoft Edge WebView2 Runtime。'
+            'SHA256SUMS.txt 仅校验程序、许可与说明。字体许可见 OFL.txt。'
+            ''
+        ) -join "`r`n"
+    }
     return @(
         'GOdyssey Windows 离线便携版使用说明'
         '===================================='
@@ -241,6 +285,14 @@ function New-WindowsReadmeText {
 
 $outFull = Assert-SafeOutputDirectory -RawOutDir $OutDir -WasExplicit $PSBoundParameters.ContainsKey('OutDir')
 
+$targetName = if ($PersonalOnly) { 'godyssey-personal' } else { 'godyssey-demo' }
+if ($PersonalOnly) {
+    if (-not $PSBoundParameters.ContainsKey('OutDir')) {
+        Fail-Stage '个人版请明确指定全新的输出目录。不要使用已存在的档案目录。'
+    }
+    $PortableDataFolder = $true
+}
+
 if (-not (Test-Path -LiteralPath $checkScript -PathType Leaf)) {
     Fail-Stage "缺少净机白名单体检脚本: $checkScript"
 }
@@ -275,16 +327,18 @@ if (-not $SkipBuild) {
     }
 
     Write-StageLog '[2/4] 编译 Rust Release 宿主 (cargo build --release --offline --locked -j 2)...'
+    $buildArgs = @('build', '--release', '--offline', '--locked', '--manifest-path', $cargoManifest, '-j', '2', '--bin', $targetName)
+    if ($PersonalOnly) { $buildArgs += @('--features', 'personal-only') }
     Push-Location -LiteralPath $repoRoot
     try {
         if ($Json) {
-            $cargoOut = & cargo build --release --offline --locked --manifest-path $cargoManifest -j 2 2>&1
+            $cargoOut = & cargo @buildArgs 2>&1
             if ($LASTEXITCODE -ne 0) {
                 [Console]::Error.WriteLine(($cargoOut | Out-String))
                 Fail-Stage "cargo build --release 失败 (exit $LASTEXITCODE)" 1
             }
         } else {
-            & cargo build --release --offline --locked --manifest-path $cargoManifest -j 2
+            & cargo @buildArgs
             if ($LASTEXITCODE -ne 0) {
                 Fail-Stage "cargo build --release 失败 (exit $LASTEXITCODE)" 1
             }
@@ -297,7 +351,7 @@ if (-not $SkipBuild) {
 }
 
 $resolvedExe = if ([string]::IsNullOrWhiteSpace($ExeSource)) {
-    Join-Path $repoRoot 'app/src-tauri/target/release/godyssey-demo.exe'
+    Join-Path $repoRoot "app/src-tauri/target/release/$targetName.exe"
 } elseif ([System.IO.Path]::IsPathFullyQualified($ExeSource)) {
     [System.IO.Path]::GetFullPath($ExeSource)
 } else {
@@ -314,12 +368,15 @@ if (Test-IsReparsePoint $exeItem) {
 if ($exeItem.Extension -ine '.exe') {
     Fail-Stage "输入可执行文件扩展名必须为 .exe（严禁拷入 .pdb 或其他中间产物）: $resolvedExe"
 }
+if (($exeItem.Name -ieq 'godyssey-personal.exe') -ne [bool]$PersonalOnly) {
+    Fail-Stage '独立个人入口 godyssey-personal.exe 需要与 -PersonalOnly 一起使用。'
+}
 
 Write-StageLog "[3/4] 重建干净候选目录并组装便携文件 -> $outFull"
-if (Test-Path -LiteralPath $outFull) {
+if (-not $PersonalOnly -and (Test-Path -LiteralPath $outFull)) {
     Remove-Item -LiteralPath $outFull -Recurse -Force
 }
-$null = New-Item -ItemType Directory -Path $outFull -Force
+$null = New-Item -ItemType Directory -Path $outFull -Force:(-not $PersonalOnly)
 
 # 1) 拷入 GOdyssey.exe（重命名自 godyssey-demo.exe，不拷任何 .pdb 调试符号）
 $destExe = Join-Path $outFull 'GOdyssey.exe'

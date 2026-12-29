@@ -30,9 +30,23 @@
 | 验收副本 | 每次将净 ZIP 完整解压到本机可写的全新目录。首次双击前检查 EXE 同级的 `GOdyssey-Data` 确为普通空目录。如果解压工具漏掉空目录，先核对压缩包本身有空目录项，再在新副本补建并记录。遇到非空、链接或联接点就停止，换全新目录。 |
 | 已使用的目录 | 一旦运行就按可能含私人内容处理，不改名冒充净包，不清空、覆盖、回传或重新压缩。即使 EXE 哈希未变，旁边也可能已有数据库、备注及明文备份。再次验收从原 ZIP 重新解压。 |
 
-[启动预检](../app/src-tauri/src/preflight.rs)优先使用 EXE 同级的普通 `GOdyssey-Data/`。个人记录落在该目录的 `profiles\p-local\` 下。**缺少整个便携目录会改用 `%LOCALAPPDATA%\GOdyssey`**，可能读到原有本机档案。检测到不可信的便携目录时禁用个人档案，保留只读演示。不要通过移走、重命名或删除现有玩家目录来测试。
+普通版的[启动预检](../app/src-tauri/src/preflight.rs)优先使用 EXE 同级的普通 `GOdyssey-Data/`。个人记录落在该目录的 `profiles\p-local\` 下。**普通版缺少整个便携目录会改用 `%LOCALAPPDATA%\GOdyssey`**，可能读到原有本机档案。检测到不可信的便携目录时禁用个人档案，保留只读演示。不要通过移走、重命名或删除现有玩家目录来测试。
 
 仅浏览合成演示不应创建个人库。便携版会在 `GOdyssey-Data/diagnostics/` 写入本机事件，按 F8 可暂停或清空，见[保留范围](LOCAL_DIAGNOSTICS.md)。手填保存或确认平台预览后才允许在验收副本内出现个人记录。便携目录隔离的是应用档案，Windows 或 WebView2 可能保留缓存。凭据在 Windows 账户的系统凭据管理器中，换解压目录不会隔离该账户。使用无历史凭据的专用测试账户，全程不用真实登录、Key 或个人导出文件。
+
+#### 独立个人版
+
+[专用宿主](../app/src-tauri/src/personal.rs)启动后直接进入「我的报告」。它只绑定 EXE 同级的普通 `GOdyssey-Data/`，关闭 AppData 回退，不加载合成快照，`read_demo` 返回不可用。缺少该目录时会提示档案无法读取。移动程序前先退出，连同数据目录一起移动。
+
+在仓库根目录运行以下命令可组装空白个人版。请指定尚不存在的新目录。组装只放入运行文件和空的便携目录，不迁移旧档案。两种版本的打包流程都会拒绝清理含有非空 `GOdyssey-Data` 的目录。合成联调和净包体检均通过后，个人资料只在本人授权的独立自用副本中处理。
+
+```powershell
+./tools/stage-windows-release.ps1 -PersonalOnly -OutDir "app/.checks/personal-$([guid]::NewGuid().ToString('N'))"
+cargo test --manifest-path app/src-tauri/Cargo.toml --features personal-only --bin godyssey-personal --frozen -j 2 -- --test-threads=1
+./tools/check-quiet.ps1 -Journey
+```
+
+固定还原点保护手填与回顾月卡。平台游戏库保存在独立的本地库中。要保留两者，请在退出程序后备份整个数据目录。已使用过的个人版不能当作空白包分享。
 
 ### 3. WebView2 缺失时
 

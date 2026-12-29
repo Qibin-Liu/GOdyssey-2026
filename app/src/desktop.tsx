@@ -1,4 +1,5 @@
 import { invoke as callHost, type InvokeArgs } from '@tauri-apps/api/core'
+import { render } from 'preact'
 import { LocalJournal, type Task } from './local-journal.ts'
 import { installJournal, instrument } from './diagnostics.tsx'
 import type { Snapshot } from './report.ts'
@@ -7,7 +8,8 @@ import { Personal } from './manual/personal.tsx'
 import type { Client } from './manual/model.ts'
 
 // 仅可信宿主可启用。独立试演和网页预览不持有日志命令。
-if ((window as Window & { __GO_LOCAL_DIAGNOSTICS__?: boolean }).__GO_LOCAL_DIAGNOSTICS__ === true) {
+const host = window as Window & { __GO_LOCAL_DIAGNOSTICS__?: boolean, __GO_PERSONAL_ONLY__?: boolean }
+if (host.__GO_LOCAL_DIAGNOSTICS__ === true) {
   installJournal(new LocalJournal(request => callHost('local_diagnostics', request)))
 }
 function invoke<T>(event: Task, args: InvokeArgs) {
@@ -37,4 +39,10 @@ const client: Client = {
   }
 }
 
-void start('桌面演示', () => invoke<Snapshot>('read_demo', {}), { Page: Personal, client })
+if (host.__GO_PERSONAL_ONLY__ === true) {
+  const root = document.getElementById('app')!
+  root.replaceChildren()
+  render(<Personal client={client} />, root)
+} else {
+  void start('桌面演示', () => invoke<Snapshot>('read_demo', {}), { Page: Personal, client })
+}

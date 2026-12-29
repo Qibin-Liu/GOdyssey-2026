@@ -200,6 +200,24 @@ try {
     assert.deepEqual(calls.slice(from + 1), refresh)
     assert.doesNotMatch(await text(), /环星假日/)
   }
+  // 独立个人入口由可信宿主直接指定，无需经过演示，也不自动查询凭据。
+  async function enterPersonalOnly() {
+    await page.addInitScript(() => {
+      if (location.protocol !== 'about:' && sessionStorage.getItem('personal-test') === 'once') {
+        sessionStorage.removeItem('personal-test')
+        window.__GO_PERSONAL_ONLY__ = true
+      }
+    })
+    await page.evaluate(() => sessionStorage.setItem('personal-test', 'once'))
+    await host.read('__reopen')
+    const start = calls.length
+    await page.reload()
+    await button('档案工具').waitFor()
+    assert.deepEqual(calls.slice(start), refresh)
+    assert.equal(await page.title(), 'GOdyssey · 我的报告')
+    assert.equal(await button('切回演示').count(), 0)
+    assert.doesNotMatch(await text(), /环星假日|合成演示|切回演示/)
+  }
   async function record(title, date, minutes) {
     await click('手动补录')
     await fill('title', title)
@@ -296,6 +314,12 @@ try {
   await discardAndClose()
   assert.deepEqual(await list(), savedReplay)
   assert.deepEqual(errors, [])
+  await enterPersonalOnly()
+  assert.deepEqual(await list(), savedReplay)
+  await click('管理记录')
+  assert.match(await dialog.innerText(), /合成流星/)
+  await closeDialog()
+  console.log('独立个人窗口只读档案，启动无演示、无凭据请求，重开后月卡一致。')
   console.log('Steam 回顾 MHTML 多年、跨文件查重、放弃、补名、确认、留存空档备份、SQLite 重开及全重复阻止写入通过。')
   await page.goto('about:blank')
   await host.close()

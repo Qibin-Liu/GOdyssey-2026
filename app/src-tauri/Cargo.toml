@@ -6,9 +6,16 @@ name = "godyssey-demo"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "godyssey-demo"
 
 [features]
 local-experience = []
+personal-only = []
+
+[[bin]]
+name = "godyssey-personal"
+path = "src/personal.rs"
+required-features = ["personal-only"]
 
 [[example]]
 name = "experience"
