@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 import { checkOverview } from './check-annual.mjs'
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
 import { example, platform, sample } from '../tests/manual-data.ts'
+import { archiveFile, mhtml, monthGroup, replayHtml as makeReplayPage } from '../tests/replay-fixture.ts'
 
 process.chdir(import.meta.dirname + '/..')
 
@@ -122,6 +123,78 @@ try {
   await field('replayShares').fill('2025-08: 0%')
   await field('replayCutoff').fill('2024-12-10')
   await rejectManual(/月份/)
+
+  // MHTML 路径只用合成归档。包含脚本、远程样式和图片的主部件不得执行或联网。
+  const replayInput = field('steamReplayFile')
+  const syntheticPage = makeReplayPage()
+  for (const [bad, hint] of [
+    [mhtml().slice(0, -7), /归档不完整/],
+    [mhtml(2025, syntheticPage.replace('12 月 14 日', '12 月 32 日')), /截止日/],
+    [mhtml(2025, syntheticPage.replace('shared.fastly.', 'fake.')), /封面原址/],
+    [mhtml(2025, syntheticPage.replace('0%', '130%')), /百分比/],
+    [mhtml(2025, syntheticPage.replace('3 月', '1 月').replace('1 月 1 日第','4 月 1 日第')), /统计截止日/]
+  ]) {
+    await replayInput.setInputFiles(archiveFile('replay.mhtml',bad))
+    await error.filter({ hasText: hint }).waitFor()
+    assert.equal(await modal.locator('.replay-review').count(), 0)
+  }
+  await replayInput.setInputFiles([archiveFile('a.mhtml',mhtml()),
+    archiveFile('b.MHT',mhtml(2025, syntheticPage, '76561199000000002'))])
+  await error.filter({ hasText: /账号/ }).waitFor()
+  await blank(...replayFields)
+  const many = Array.from({ length: 19 }, (_, i) => [930001 + i, '合成时光' + i, i + '%'])
+  const dropBody = makeReplayPage(2025, monthGroup(3, many, true) + monthGroup(5, [[930001,'合成时光0','<1%']]))
+  await modal.locator('.replay-file').evaluate((label, contents) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File([contents], 'replay.synthetic.mhtml'))
+    label.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+  }, mhtml(2025, dropBody))
+  await discard.waitFor()
+  assert.match(await modal.innerText(), /19 款游戏/)
+  assert.match(await modal.innerText(), /年报列出 4 款/)
+  assert.equal(await page.evaluate(() => window.archiveExecuted), undefined)
+  assert.ok(await modal.locator('.replay-heading').evaluate(e => e === document.activeElement))
+  assert.deepEqual(await modal.locator('.replay-counts b').allTextContents(), ['20','0','0','0'])
+  assert.equal(await modal.locator('.replay-games li').count(), 16)
+  await button('下一页').click()
+  assert.equal(await modal.locator('.replay-games li').count(), 3)
+  const search = modal.getByLabel('搜索回顾游戏')
+  await search.fill('930001')
+  assert.equal(await modal.locator('.replay-games li').count(), 1)
+  assert.equal(await modal.locator('.replay-stamps span').count(), 2)
+  await button('修改 AppID 930001 名称').click()
+  const rename = modal.getByLabel('补填 AppID 930001 名称')
+  await rename.fill('https://invalid.invalid/never')
+  await error.filter({ hasText: /名称/ }).waitFor()
+  assert(await button('确认合并 20 条足迹').isDisabled())
+  assert(await button('重新查重（1 款）').isDisabled())
+  await rename.fill('合成改名')
+  await button('重新查重（1 款）').click()
+  await modal.getByText('合成改名', { exact: true }).waitFor()
+  await modal.getByLabel('筛选查重结果').selectOption('overlap')
+  await modal.getByText('未找到符合条件的月卡').waitFor()
+  await modal.getByLabel('筛选查重结果').selectOption('new')
+  for (const [width,height] of [[1280,720], [960,600], [320,568]]) {
+    await page.setViewportSize({ width,height })
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), '月卡预览没有横向溢出 ' + width)
+    for (const el of [search, button('下一页'), discard, button('确认合并 20 条足迹')]) {
+      await el.focus()
+      await inView(el, width + ' 月卡预览键盘操作不被遮挡')
+    }
+  }
+  await discard.click()
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await replayInput.setInputFiles(archiveFile('demo.MHT',mhtml()))
+  await discard.waitFor()
+  assert.deepEqual(await modal.locator('.replay-counts b').allTextContents(), ['1','0','1','0'])
+  assert.equal(await button('从本机 Steam 补名').count(), 0)
+  await modal.getByLabel('补填 AppID 980002 名称').fill('合成临时游戏')
+  await button('重新查重（1 款）').click()
+  await button('确认合并 2 条足迹').waitFor()
+  await discard.click()
+  await blank(...replayFields)
+  assert.deepEqual(errors, [])
+  console.log('MHTML 拖放、账号与来源核验、分页、补名、改名、窄屏键盘、放弃不写入通过。')
 
   // 1. Steam Replay 离线 .html 网页导入（含 HTML 实体转义与 PII 剥离）-> 先放弃预览（验证零写入）-> 再确认入库
   const replayHtml = `<!doctype html><html><body><div id="application_config" data-replay_config="{&quot;year&quot;:2026,&quot;steamid&quot;:&quot;76561198000000001&quot;,&quot;persona_name&quot;:&quot;PrivateHandle&quot;,&quot;cutoff_date&quot;:&quot;2026-12-14&quot;,&quot;monthly_playtime&quot;:[{&quot;month&quot;:8,&quot;relative_playtime_percent&quot;:60},{&quot;month&quot;:12,&quot;relative_playtime_percent&quot;:40}],&quot;games&quot;:[{&quot;appid&quot;:4115450,&quot;name&quot;:&quot;Cobalt Spire&quot;,&quot;months&quot;:[{&quot;month&quot;:8,&quot;active_dates&quot;:[&quot;2026-08-12&quot;]}]}]}"></div></body></html>`

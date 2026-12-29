@@ -59,7 +59,7 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
         {fromPlatform && <>
           <button type="button" class="secondary" onClick={fromPlatform} disabled={busy}
             aria-haspopup="dialog" aria-describedby="first-import">平台与导入<Icon name="next" /></button>
-          <p id="first-import">{temporary ? '预览平台资料，确认后导入。' : '免 Key 回顾、PSN 表格，或粘贴主机记录。'}</p>
+          <p id="first-import">Steam 回顾 MHTML、PSN 表格，或粘贴主机记录。</p>
         </>}
       </div>
       <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
@@ -415,6 +415,7 @@ export function Personal({ client, demo, initialMonth }: {
       </nav>
     </Dialog>}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
+      replayCount={list.entries.filter(e => e.source === 'Steam Replay' && e.counting === 'include' && e.precision === 'month').length}
       cards={data.psnCards} switchCards={data.switchCards} startAt={landing}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}
       refresh={message => {

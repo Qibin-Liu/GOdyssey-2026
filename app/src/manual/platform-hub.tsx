@@ -20,10 +20,14 @@ import { gameplayIssue, type GameplayIssue, type PsnData } from './psn-review.ts
 import { GameplayCheck } from './psn-review.tsx'
 import { ReadoutPanel } from './readout-panel.tsx'
 import type { Suggestion } from './readout.ts'
+import { isReplayArchive, readArchives } from './replay-archive.ts'
+import type { ReplayArchive } from './replay-model.ts'
+import { ReplayPane } from './replay-pane.tsx'
 
 type Props = {
   client: PlatformClient,
   manualVersion: string,
+  replayCount?: number,
   temporary: boolean,
   cards?: LocalAnnualCard[],
   switchCards?: LocalSwitchCard[],
@@ -53,7 +57,7 @@ function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | '
   ].filter(Boolean).join(' · ')
 }
 
-export function PlatformHub({ client, manualVersion, temporary, cards = [], switchCards = [], startAt, close: dismiss, refresh }: Props) {
+export function PlatformHub({ client, manualVersion, replayCount = 0, temporary, cards = [], switchCards = [], startAt, close: dismiss, refresh }: Props) {
   const [tab, setTab] = useState<PlatformKind>(startAt ?? 'steam')
   const [sources, setSources] = useState<ConnectedSource[]>([])
   const [keySaved, setKeySaved] = useState<boolean | null | undefined>(null)
@@ -63,6 +67,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [preview, setPreview] = useState<PlatformPreview>()
+  const [archive, setArchive] = useState<ReplayArchive>()
+  const [dragging, setDragging] = useState(false)
   const connection = useConnection(client)
   const [previewPage, setPreviewPage] = useState(0)
   const [previewFilter, setPreviewFilter] = useState('')
@@ -116,7 +122,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   }, [error, notice, busy])
 
   useLayoutEffect(() => {
-    if (preview) {
+    if (preview && !preview.replay) {
       firstAction.current?.closest('dialog')?.scrollTo(0, 0)
       firstAction.current?.focus({ preventScroll: true })
     }
@@ -162,6 +168,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   }
 
   function resetInput() {
+    setArchive(undefined)
+    setDragging(false)
     setAssisting(false)
     setDraft(blankImport)
     setPsnSheet(undefined)
@@ -310,6 +318,13 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         setSteamApiKey('')
       }
       ticket.current = res.previewToken
+      if (payload.kind === 'steamReplayArchive') {
+        if (!res.replay) {
+          await clearTicket()
+          throw new Error('此版本不支持回顾归档，请使用带 MHTML 导入功能的新版 GOdyssey。')
+        }
+        setArchive(payload)
+      }
       setPreviewFilter('')
       setPreviewPage(0)
       const covered = res.platform === 'psn' ? psnCoverage(res.games) : []
@@ -350,6 +365,8 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
       })
       ticket.current = undefined
       message = preview.summary.unchanged ? '核对完成，本次没有新增记录。'
+        : preview.replay ? '已合并 ' + preview.summary.periodPlayRows + ' 条 Steam 回顾足迹。' +
+            (temporary ? '刷新后清空。' : '可在“档案工具 → 管理记录”查看备注。')
         : `${platformLabels[preview.platform]}（${preview.channelLabel}）已写入本机档案。`
       if (continueBatch && canContinue) {
         // 复用同一面板内的身份。此处只定位到下一批，不发下一轮读取请求。
@@ -396,12 +413,22 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
 
   function handleFileSelect(e: Event) {
     const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    if (!file || busyRef.current) return
+    const files = Array.from(input.files ?? [])
+    if (!files.length || busyRef.current) return
     input.value = ''
+    selectFiles(files)
+  }
+
+  function selectFiles(files: File[]) {
+    if (!files.length || busyRef.current || preview) return
+    const file = files[0]
     // 取消选择不动草稿。真正换文件时先作废旧工作表，即使新文件解析失败也不能复用。
     resetInput()
     void runPreview(async () => {
+      if (tab === 'steam' && steamMode === 'replay' && files.some(f => isReplayArchive(f.name))) {
+        return instrument('file', () => readArchives(files, verified ? steamId : undefined))
+      }
+      if (files.length !== 1) throw new Error('仅 MHTML 年度回顾支持多选。其他文件请一次选择一份。')
       const excel = tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')
       if (file.size > 64 * 1024 * 1024) {
         return instrument(excel ? 'xlsx' : 'file', () => {
@@ -417,6 +444,22 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
       const mode = tab === 'psn' ? psnMode : tab === 'steam' ? steamMode : 'default'
       return instrument('file', async () => filePayload(tab, mode, file.name, await file.text()))
     })
+  }
+
+  function discardPreview() {
+    if (busyRef.current) return
+    void clearTicket()
+    setArchive(undefined)
+    setPreview(undefined)
+    setError('')
+  }
+
+  function recheckArchive(input: ReplayArchive) {
+    if (busyRef.current) return
+    const discarded = clearTicket()
+    setArchive(undefined)
+    setPreview(undefined)
+    void runPreview(async () => { await discarded; return input })
   }
 
   function submitManual() {
@@ -471,9 +514,13 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
   const pageSize = 25
   const pageCount = Math.ceil(matches.length / pageSize)
   const range = matches.slice(previewPage * pageSize, (previewPage + 1) * pageSize)
-  return <Dialog title={preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
+  return <Dialog title={preview?.replay ? '核对回顾足迹' : preview ? '核对平台预览差异' : '平台与导入'} className="archive platform-hub"
     busy={busy} close={() => { if (!busy) assisting ? exitAssistant() : close() }}>
-    {connection.pending ? <ConnectionProgress {...connection} /> : preview ? <div class="platform-preview-pane">
+    {connection.pending ? <ConnectionProgress {...connection} /> : preview?.replay && archive ?
+      <ReplayPane key={preview.previewToken} review={preview.replay} archive={archive}
+        temporary={temporary} localNames={!!client.localSteamCatalog} busy={busy}
+        discard={discardPreview} apply={() => void confirmApply()} recheck={recheckArchive} />
+    : preview ? <div class="platform-preview-pane">
       <p class="subtle">
         <strong>{preview.channelLabel}</strong>{!preview.sourceId.endsWith('-local-1') && ' · ' + preview.sourceId}。
         {preview.platform === 'steam' && steamMode === 'api' && '账号尾号 ' + steamId.slice(-4) + '。'}
@@ -540,7 +587,7 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
       </>}
       {error && <p ref={feedback} class="warning" role="alert">{error}</p>}
       <div class="actions">
-        <button ref={firstAction} type="button" class="secondary" disabled={busy} onClick={() => { clearTicket(); setPreview(undefined); setError('') }}>
+        <button ref={firstAction} type="button" class="secondary" disabled={busy} onClick={discardPreview}>
           放弃预览
         </button>
         {canContinue && <button type="button" class="secondary" disabled={busy} onClick={() => void confirmApply(true)}>
@@ -563,10 +610,12 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
           const matched = sources.filter(s => s.platform === p)
           const count = matched.reduce((n, s) => n + s.gameCount, 0)
           const shares = matched.reduce((n, s) => n + s.timeShares, 0)
+          const stamps = p === 'steam' && replayCount > 0 ? replayCount + ' 条回顾足迹' : ''
+          const stats = [count && count + ' 款', shares && shares + ' 项占比', stamps].filter(Boolean).join(' · ')
           return <button type="button" key={p} disabled={busy} aria-pressed={tab === p} aria-label={platformLabels[p]}
-            onClick={() => switchTab(p)} class={'platform-pill' + (matched.length ? ' connected' : '')}>
+            onClick={() => switchTab(p)} class={'platform-pill' + (matched.length || stamps ? ' connected' : '')}>
             <strong>{platformLabels[p]}</strong>
-            <small>{matched.length ? count || shares ? [count && count + ' 款', shares && shares + ' 项占比'].filter(Boolean).join(' · ') : '已存记录' : entryHint[p]}</small>
+            <small>{stats || (matched.length ? '已存记录' : entryHint[p])}</small>
           </button>
         })}
       </div>
@@ -583,11 +632,19 @@ export function PlatformHub({ client, manualVersion, temporary, cards = [], swit
         </div>
         {steamMode === 'replay' ? <>
           <OfficialLinks open={open} targets={['steamReplay']} login={login} verified={verified}
-            hint={(verified ? 'Steam 身份已核对 · 尾号 ' + steamId.slice(-4) + '。'
-              : '直接在下方填月度占比，或导入浏览器 Ctrl+S 另存的回顾网页（.html）。') + '登录无法核验文件，请确认回顾和本档案属于同一账号。'} />
+            hint={(verified ? 'Steam 身份已核对 · 尾号 ' + steamId.slice(-4) + '。' : '') +
+              '展开各月“显示更多”，用 Chrome 或 Edge 按 Ctrl+S 保存为“网页，单个文件”。请确认回顾属于本档案。'} />
           <div class="fields">
-            <label class="wide">方式一：导入浏览器另存的 Steam 年度回顾网页（Ctrl+S 保存的 .html，免手填）
-              <input name="steamReplayFile" type="file" accept=".html,.htm,.json" disabled={busy} onChange={handleFileSelect} />
+            <label class={'wide replay-file' + (dragging ? ' is-dragging' : '')}
+              onDragOver={e => { e.preventDefault(); if (!busyRef.current) setDragging(true) }}
+              onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
+              onDrop={e => {
+                e.preventDefault()
+                setDragging(false)
+                selectFiles(Array.from(e.dataTransfer?.files ?? []))
+              }}>
+              <span>{busy ? '正在读取并核对…' : '选择或拖入简中回顾 · MHTML 可多选年份，也支持兼容 HTML、JSON'}</span>
+              <input name="steamReplayFile" type="file" accept=".mhtml,.mht,.html,.htm,.json" multiple disabled={busy} onChange={handleFileSelect} />
             </label>
             <label>回顾年份（改年会清空本页手填）<input {...field('replayYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
             <label>回顾实际统计截止日（含当日）<input {...field('replayCutoff')} type="date" /></label>

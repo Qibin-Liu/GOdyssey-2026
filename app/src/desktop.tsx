@@ -25,6 +25,7 @@ const client: Client = {
     restore: ({ expectedVersion, slot, confirm }) => invoke('manual_restore', { expectedVersion, slot, confirm })
   },
   platform: {
+    localSteamCatalog: true,
     status: () => invoke('platform_status', {}),
     open: target => invoke('platform_open', { target }),
     steamLogin: jobId => invoke('platform_steam_login', { jobId }),

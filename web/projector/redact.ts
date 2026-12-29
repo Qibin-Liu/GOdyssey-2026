@@ -155,7 +155,7 @@ export function projectShareReport(
     if (e.counting !== 'include') continue
     const confirmed = e.minutes === null || e.minutes > 0 || !!e.days
     // 设备不能代替来源，例如 Steam Deck 上也能运行其他商店的游戏。
-    const platform = manualPlatform(e.source)
+    const platform = e.source === 'Steam Replay' ? 'steam' : manualPlatform(e.source)
     rawLedger.facts.push({
       work: 'work:' + e.workId,
       title: works.get(e.workId)?.title ?? e.title,

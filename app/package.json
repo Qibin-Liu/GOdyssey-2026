@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",
+    "parse5": "8.0.0",
     "preact": "^10.27.2"
   },
   "devDependencies": {

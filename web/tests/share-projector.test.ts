@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { computeYearInsights } from '../../app/src/insights/compute.ts'
 import type { Snapshot } from '../../app/src/report.ts'
 import type { ManualList } from '../../app/src/manual/model.ts'
+import type { ReplayArchive } from '../../app/src/manual/replay-model.ts'
 import {
   SHARE_SCHEMA_VERSION,
   shareReportToView,
@@ -416,6 +417,60 @@ test('createBrowserStudioClient isolates in-memory state, enforces 4-platform co
   assert.equal(libB.snapshot, null)
   assert.equal(libB.switchCards, undefined)
   assert.equal(libB.psnCards, undefined)
+})
+
+test('Steam MHTML 在 Studio 只暂存选中的月卡，放弃与过期票据无效，脱敏不带备注、AppID 或账号', async () => {
+  const studio = createBrowserStudioClient()
+  const { client } = studio
+  const platform = client.platform!
+  const subject = '76561199000000001'
+  const input: ReplayArchive = { kind: 'steamReplayArchive', subject,
+    reports: [{ year: 2025, cutoffDate: '2025-12-14', folded: true, played: 2, cards: [
+      { appId: 984201, month: '2025-08', labels: ['首次运行时间：2025', '<1%'] },
+      { appId: 984202, month: '2025-08', labels: ['21%'] }
+    ] }],
+    titles: [{ appId: 984201, title: '合成涟漪', source: 'page' }]
+  }
+  const apply = async (previewToken: string) =>
+    platform.apply({ previewToken, expectedManualVersion: (await client.list()).version })
+  const preview = await platform.preview(input)
+  assert.equal(preview.replay!.rows[0].status, 'new')
+  assert.equal(preview.replay!.rows[1].status, 'unresolved')
+  assert.equal((await client.list()).entries.length, 0)
+  assert.equal(await platform.discard!(preview.previewToken), true)
+  await assert.rejects(apply(preview.previewToken), { code: 'stalePreview' })
+  const stale = await platform.preview(input)
+  await client.apply({ action: 'create', expectedVersion: (await client.list()).version, requestId: 'add-synthetic',
+    entry: { device: '合成设备', title: '合成手记', source: '个人', minutes: 0, precision: 'month', date: '2024-01' } })
+  await assert.rejects(apply(stale.previewToken), { code: 'stalePreview' })
+  const plan = await platform.preview(input)
+  plan.replay!.rows[0].title = '外部修改不得生效'
+  plan.summary.unchanged = true
+  const saved = await apply(plan.previewToken)
+  assert.equal(saved.list.canUndo, false)
+  assert.equal(saved.list.entries[1].title, '合成涟漪')
+  assert.equal(saved.list.entries[1].minutes, null)
+  assert.equal((await client.library()).snapshot, null)
+  assert.deepEqual(studio.getSummary().availableYears, ['2025','2024'])
+  const share = JSON.stringify(studio.exportSanitizedShare({ year: '2025' }))
+  assert.match(share, /合成涟漪/)
+  assert.doesNotMatch(share, /7656119|984201|984202|首次运行|Steam AppID|卡片百分比|统计期至/)
+  const repeat = await platform.preview(input)
+  assert.equal(repeat.summary.unchanged, true)
+  assert.equal((await apply(repeat.previewToken)).list.version, saved.list.version)
+  const other = { ...input, subject: '76561199000000002' }
+  await assert.rejects(platform.preview(other), { code: 'accountMismatch' })
+  const api = { kind: 'steamOfficial' as const, subject: other.subject,
+    scope: { mode: 'fullLibrary' as const, includeAchievements: false },
+    ownedJson: JSON.stringify({ response: { games: [{ appid: 984201, name: '合成涟漪新名', playtime_forever: 99 }] } }) }
+  await assert.rejects(platform.preview(api), { code: 'accountMismatch' })
+  const library = await platform.preview({ ...api, subject })
+  const linked = await apply(library.previewToken)
+  assert.equal(linked.list.works.filter(w => w.platformGames.length).length, 1)
+  assert.equal(linked.list.works.find(w => w.platformGames.length)!.id, saved.list.entries[1].workId)
+  studio.wipeAll()
+  assert.equal((await platform.preview(other)).replay!.rows[0].status, 'new')
+  assert.equal((await client.list()).entries.length, 0)
 })
 
 function projectionFixture(): Snapshot {

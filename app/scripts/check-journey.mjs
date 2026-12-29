@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline'
 import { chromium } from 'playwright-core'
 import media from '../demo-art.json' with { type: 'json' }
 import { buildSyntheticXlsx } from '../src/manual/xlsx-gameplay.ts'
+import { archiveFile, mhtml, monthGroup, replayHtml } from '../tests/replay-fixture.ts'
 import { readReleaseTopicManifest } from './release-media.mjs'
 import { checkOverview, openMonth } from './check-annual.mjs'
 
@@ -79,7 +80,7 @@ const files = new Set(['index.html', 'app.js', 'app.css', ...Object.keys(media).
   ...readReleaseTopicManifest().map(entry => entry.mediaPath)])
 const allowed = new Set(['read_demo', 'manual_list', 'read_library', 'manual_apply', 'manual_backup_status',
   'manual_backup', 'manual_restore', 'platform_status', 'platform_preview', 'platform_apply', 'platform_discard'])
-const imports = new Set(['steamReplay', 'psnGameplay', 'psnWrapUp', 'xboxStructured', 'nintendoActivity'])
+const imports = new Set(['steamReplay', 'steamReplayArchive', 'psnGameplay', 'psnWrapUp', 'xboxStructured', 'nintendoActivity'])
 const calls = [], errors = [], reviews = []
 const journalCalls = []
 let checkingJournal = false
@@ -238,6 +239,67 @@ try {
     assert.match(await text(), returning ? /已回到恢复前/ : /已恢复全部手填记录。撤回请用「备份与恢复 → 回到恢复前」/)
     assert.deepEqual(calls.slice(-4), ['manual_restore', ...refresh])
   }
+
+  // 独立空档案。只传固定合成身份的月卡，测试驱动和当前客户端均不启用本机目录。
+  await enter()
+  await click('平台与导入')
+  const filesForReplay = [
+    archiveFile('2024.mht', mhtml(2024, replayHtml(2024, monthGroup(12, [[980001, '合成流星', '12%']])))),
+    archiveFile('2025.mhtml', mhtml()),
+    archiveFile('second.mhtml', mhtml(2025, replayHtml(), sampleId, 'base64'))
+  ]
+  const archiveInput = field('steamReplayFile')
+  const beforeReplay = await list()
+  const counts = () => dialog.locator('.replay-counts b').allTextContents()
+  const archiveLoad = async () => {
+    await archiveInput.setInputFiles(filesForReplay)
+    await dialog.locator('.replay-heading').waitFor()
+    assert.equal(await page.evaluate(() => window.archiveExecuted), undefined)
+    assert.doesNotMatch(await dialog.innerText(), /7656119\d{10}|https?:|invalid\.invalid/)
+  }
+  await archiveLoad()
+  assert.deepEqual(await counts(), ['2','0','1','0'])
+  assert.match(await dialog.innerText(), /未展开月份/)
+  assert.match(await dialog.innerText(), /2 张重复月卡/)
+  assert.deepEqual(await list(), beforeReplay)
+  await discardAndClose()
+  assert.deepEqual(await list(), beforeReplay)
+  await click('平台与导入')
+  await archiveLoad()
+  await dialog.getByLabel('补填 AppID 980002 名称').fill('合成月舟')
+  assert.ok(await button('确认合并 2 条足迹', dialog).isDisabled())
+  await click('重新查重（1 款）', dialog)
+  await button('确认合并 3 条足迹', dialog).waitFor()
+  assert.deepEqual(await counts(), ['3','0','0','0'])
+  await dialog.getByLabel('筛选回顾年份').selectOption('2024')
+  assert.equal(await dialog.locator('.replay-stamps span').count(), 1)
+  await click('确认合并 3 条足迹', dialog)
+  await page.locator('.reader-body > .result').filter({ hasText: '已合并 3 条 Steam 回顾足迹' }).waitFor()
+  await enter(true)
+  const savedReplay = await list()
+  assert.equal(savedReplay.entries.length, 3)
+  assert.equal(savedReplay.canUndo, false)
+  assert.equal(new Set(savedReplay.entries.map(e => e.workId)).size, 2)
+  assert(savedReplay.entries.every(e => e.precision === 'month' && e.minutes === null &&
+    e.source === 'Steam Replay' && e.counting === 'include' && !e.days))
+  assert(savedReplay.entries.some(e => e.title === '合成月舟' && e.note.includes('游戏测试 · 0%')))
+  assert(savedReplay.entries.some(e => e.title === '合成流星' && e.note.includes('<1%')))
+  assert.doesNotMatch(JSON.stringify(savedReplay), /7656119\d{10}|https?:|\.mht|archiveExecuted/)
+  assert.equal(await snapshot(), null)
+  const points = (await host.read('manual_backup_status')).points
+  assert(points.some(p => p.entries === 0) && points.some(p => p.entries === 3))
+  await click('平台与导入')
+  assert.match(await dialog.innerText(), /3 条回顾足迹/)
+  await archiveLoad()
+  assert.deepEqual(await counts(), ['0','3','0','0'])
+  assert(await button('无需写入', dialog).isDisabled())
+  await discardAndClose()
+  assert.deepEqual(await list(), savedReplay)
+  assert.deepEqual(errors, [])
+  console.log('Steam 回顾 MHTML 多年、跨文件查重、放弃、补名、确认、留存空档备份、SQLite 重开及全重复阻止写入通过。')
+  await page.goto('about:blank')
+  await host.close()
+  host = syntheticHost()
 
   // 一条按日未知与一条按月显式零。固定副本后再添加会被撤销的跨年记录。
   const shared = '年界站', zero = '月面来信', third = '纸舟夜游'
@@ -435,7 +497,9 @@ try {
   assert(!JSON.stringify(libraryWithCards.snapshot).includes('仅年度卡标题'))
   await click('PSN 年度卡')
   await dialog.getByText('70.5 小时', { exact: true }).waitFor()
-  await dialog.locator('.annual-card summary').click()
+  assert.deepEqual(libraryWithCards.psnCards[1].frequentTitles, ['仅年度卡标题'])
+  await dialog.locator('.annual-card summary').press('Enter')
+  await dialog.locator('.annual-card details[open]').waitFor()
   await dialog.getByText('仅年度卡标题', { exact: true }).waitFor()
   await dialog.locator('button.round.close').click()
   await dialog.waitFor({ state: 'hidden' })

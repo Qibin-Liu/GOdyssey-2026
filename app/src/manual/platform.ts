@@ -1,5 +1,6 @@
 // 四平台两阶段内存预览与事务入库协议模型，与 backend/desktop/src/platform.rs 一一对应。
 import type { ManualList } from './model.ts'
+import type { ReplayArchive, ReplayReview } from './replay-model.ts'
 import { commandError } from './archive.ts'
 import { parseActivityCsv } from './activity-csv.ts'
 import { parseBatchPlatformText, parseSteamReplayHtml } from './offline-batch-parsers.ts'
@@ -79,6 +80,7 @@ export type PreviewGameRow = {
 }
 
 export type PlatformPreview = {
+  replay?: ReplayReview,
   rememberedKey?: boolean,
   achievementBatch?: { page: number, pages: number },
   previewToken: string,
@@ -104,6 +106,7 @@ export type SteamScopePayload =
   | { mode: 'achievementPage', page: number }
 
 export type PlatformPreviewPayload =
+  | ReplayArchive
   | {
       kind: 'steamOfficialLive',
       jobId?: string,
@@ -194,6 +197,7 @@ export type PlatformPreviewPayload =
     }
 
 export type PlatformClient = {
+  localSteamCatalog?: boolean,
   status: () => Promise<PlatformHubStatus>,
   open?: (target: OfficialTarget) => Promise<void>,
   steamLogin?: (jobId: string) => Promise<{ steamId: string }>,
@@ -253,6 +257,7 @@ export function platformErrorMessage(error: unknown): string {
       if (obj.field === 'psnDisallowedSection') return '检测到交易明细（Transaction Detail）或 Stars 字段，按隐私边界已拒绝导入。'
       return '输入中包含禁止携带的路径或凭据字段，已拒绝。'
     case 'invalidInput':
+      if (obj.field === 'replayArchive') return '回顾的年份、月卡或名称未通过核对，请检查文件后重新预览。'
       if (obj.field === 'annualLimit') return '本机年度卡已达本来源的保存上限。原有卡片保持不变。'
       if (obj.field === 'switchNoteLimit') return '此来源的约数卡已达到保存上限。原有卡片保持不变。'
       if (obj.field === 'displayPlaytimeText') return '请核对同一设备上这款游戏的约数，同批只保留一个读数。'

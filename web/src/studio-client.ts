@@ -28,6 +28,7 @@ import {
   type ShareSelectionOptions
 } from '../projector/redact.ts'
 import type { ShareReportV1 } from '../contracts/share-report.v1.ts'
+import { planMemoryArchive, replayId } from '../../app/src/manual/replay-memory.ts'
 
 const REPORT_ZONE = 'Asia/Shanghai'
 const XBOX_360_LAUNCH_DATE = '2005-11-22'
@@ -124,6 +125,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
   let psnCards: LocalAnnualCard[] = []
   let switchCards: LocalSwitchCard[] = []
   let staged: { preview: PlatformPreview, commit: () => void } | undefined
+  let steamOwner: string | undefined
   const listeners = new Set<() => void>()
 
   const notify = () => {
@@ -162,10 +164,13 @@ export function createBrowserStudioClient(): BrowserStudioController {
 
   const linkPlatformWork = (sourceId: string, gameId: string, platform: string, title: string): string => {
     const norm = normalizeTitle(title)
-    let found = works.find(w =>
-      w.platformGames.some(pg => pg.sourceId === sourceId && pg.gameId === gameId) ||
-      normalizeTitle(w.title) === norm
-    )
+    const replay = sourceId === 'steam-local-1'
+      ? entries.find(e => replayId(e) && 'steam-' + replayId(e) === gameId)
+      : undefined
+    let found = works.find(w => w.platformGames.some(pg => pg.sourceId === sourceId && pg.gameId === gameId))
+      ?? works.find(w => w.id === replay?.workId)
+      ?? works.find(w => normalizeTitle(w.title) === norm &&
+          !entries.some(e => e.workId === w.id && replayId(e)))
     if (!found) {
       found = {
         id: 'work-' + (works.length + 1) + '-' + randomHex(4),
@@ -245,11 +250,28 @@ export function createBrowserStudioClient(): BrowserStudioController {
     },
 
     async preview(payload: PlatformPreviewPayload): Promise<PlatformPreview> {
+      if (payload.kind === 'steamReplayArchive' || staged?.preview.replay) staged = undefined
       if (payload.kind === 'steamOfficialLive') {
         throw { code: 'forbidden' }
       }
       const token = randomHex(32)
       const today = todayIsoInZone()
+
+      if (payload.kind === 'steamReplayArchive') {
+        const owner = payload.subject
+        if (steamOwner && owner !== steamOwner) throw { code: 'accountMismatch' }
+        const plan = planMemoryArchive(payload, currentList(), snapshot, token)
+        staged = {
+          preview: plan.preview,
+          commit: () => {
+            entries = [...entries, ...plan.entries]
+            works = [...works, ...plan.works]
+            steamOwner = owner
+            undoFrame = pendingOverlap = undefined
+          }
+        }
+        return structuredClone(plan.preview)
+      }
 
       if (payload.kind === 'steamReplay') {
         const year = payload.year
@@ -401,6 +423,8 @@ export function createBrowserStudioClient(): BrowserStudioController {
       }
 
       if (payload.kind === 'steamOfficial') {
+        const owner = payload.subject.trim()
+        if ((payload.slot ?? 1) === 1 && steamOwner && steamOwner !== owner) throw { code: 'accountMismatch' }
         if (!/^7656119\d{10}$/.test(payload.subject.trim())) {
           throw { code: 'invalidInput', field: 'steamId' }
         }
@@ -479,6 +503,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
           preview,
           commit: () => {
             const snap = ensureSnapshot()
+            if (sourceId === 'steam-local-1') steamOwner = owner
             const careerWin = `${sourceId}-career`
             snap.windows[careerWin] = {
               origin: 'user-import',
@@ -1263,6 +1288,10 @@ export function createBrowserStudioClient(): BrowserStudioController {
       if (!staged || staged.preview.previewToken !== previewToken) {
         throw { code: 'stalePreview' }
       }
+      if (staged.preview.replay && staged.preview.summary.unchanged) {
+        staged = undefined
+        return { list: currentList(), sources: structuredClone(sources) }
+      }
       staged.commit()
       staged = undefined
       versionNum++
@@ -1357,6 +1386,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
       }
 
       versionNum++
+      if (staged?.preview.replay) staged = undefined
       receipts.set(req.requestId, serialized)
       notify()
       return currentList()
@@ -1430,6 +1460,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
     undoFrame = undefined
     pendingOverlap = undefined
     receipts.clear()
+    steamOwner = undefined
     snapshot = null
     sources = []
     psnCards = []

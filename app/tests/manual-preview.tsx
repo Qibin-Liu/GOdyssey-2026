@@ -7,6 +7,7 @@ import type { Client, Conflict, Entry, Library, Request } from '../src/manual/mo
 import type { ConnectedSource, PlatformClient, PlatformPreview, PlatformPreviewPayload } from '../src/manual/platform.ts'
 import { example, linked, platform, sample } from './manual-data.ts'
 import { monthlyLibrary } from './monthly-data.ts'
+import { planMemoryArchive } from '../src/manual/replay-memory.ts'
 
 const scenario = location.hash.slice(1)
 const withPlatform = scenario === 'platform'
@@ -61,6 +62,15 @@ function makeHubClient(): PlatformClient {
     },
     async preview(payload: PlatformPreviewPayload) {
       const token = String(++hubTokenSeq).padStart(64, '0')
+      if (payload.kind === 'steamReplayArchive') {
+        hubStaged = undefined
+        const plan = planMemoryArchive(payload, response(), hubSnapshot, token)
+        hubStaged = {
+          preview: plan.preview,
+          apply: () => { rows = [...rows, ...plan.entries]; before = undefined }
+        }
+        return structuredClone(plan.preview)
+      }
       if (payload.kind === 'steamReplay') {
         const shares = payload.monthlyShares ?? []
         const replayGames = payload.games ?? []
@@ -325,6 +335,11 @@ function makeHubClient(): PlatformClient {
         return preview
       }
       throw { code: 'invalidInput', field: 'kind' }
+    },
+    async discard(previewToken) {
+      if (hubStaged?.preview.previewToken !== previewToken) return false
+      hubStaged = undefined
+      return true
     },
     async apply({ previewToken }) {
       if (!hubStaged || hubStaged.preview.previewToken !== previewToken) throw { code: 'stalePreview' }

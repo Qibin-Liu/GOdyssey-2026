@@ -4,6 +4,7 @@
 // - 覆盖：100 文件白名单核验、A1/A2 双版本总览、十月 206 视频流、二月/十二月彩蛋、Safari .m4a 后备回放、
 //   零参数跳转 Studio、纯内存补录+脱敏裁剪预览+JSON 导出下载、双用户一键清空零残留隔离、390×844 移动端适配。
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
+import { archiveFile, mhtml } from '../../app/tests/replay-fixture.ts'
 import assert from 'node:assert/strict'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -220,6 +221,26 @@ try {
   // --- B. 验收朋友自助纯前端制作站 (Studio) ---
   await page.locator('.studio-ribbon').waitFor()
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
+
+  // 本地 MHTML 不交给 Worker，确认后只留在当前页面。清空后再开始原有双用户验证。
+  await page.getByRole('button', { name: '平台与导入', exact: true }).click()
+  const replay = page.getByRole('dialog')
+  await replay.locator('[name=steamReplayFile]').setInputFiles(archiveFile('replay.synthetic.mhtml', mhtml()))
+  await replay.locator('.replay-heading').waitFor()
+  assert.deepEqual(await replay.locator('.replay-counts b').allTextContents(), ['1','0','1','0'])
+  assert.equal(await replay.getByRole('button', { name: '从本机 Steam 补名' }).count(), 0)
+  await replay.getByLabel('补填 AppID 980002 名称').fill('合成新星')
+  await replay.getByRole('button', { name: '重新查重（1 款）' }).click()
+  await replay.getByRole('button', { name: '确认合并 2 条足迹' }).click()
+  await page.getByText(/已合并 2 条 Steam 回顾足迹/).waitFor()
+  assert.equal(await page.evaluate(() => window.archiveExecuted), undefined)
+  assert(!requestedPaths.some(p => /steamstatic|steampowered|archiveExecuted|98000[12]|\.mht|7656119/.test(p)))
+  assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
+  assert.deepEqual(await page.evaluate(() => window.__cspFaults), [])
+  await page.reload()
+  await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
+  console.log('Studio MHTML 离线补名、确认、零持久化及刷新隔离通过。')
 
   // 用户 A：手动录入两款 2026 作品（含私人备注金丝雀）
   const form = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '保存记录' }) })
