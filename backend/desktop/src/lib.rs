@@ -5,6 +5,7 @@ mod access;
 mod diagnostics;
 mod manual;
 mod platform;
+mod replay_catalog;
 pub mod steam_live;
 mod steam_login;
 #[cfg(windows)]
@@ -223,6 +224,7 @@ impl DesktopHost {
     pub fn enable_official_actions(&mut self) {
         self.cache.access.enable();
         self.cache.platform.transport_enabled = true;
+        self.cache.platform.catalog_enabled = true;
     }
 
     /// 仅供可信桌面宿主配置。不会打开玩家档案或在此处创建目录。

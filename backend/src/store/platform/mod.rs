@@ -1,7 +1,7 @@
 //! 四平台（Steam / PSN / Xbox / Nintendo）合规导入、两阶段内存预览与事务入库。
 //!
-//! 所有输入先在内存归一化并经与 [`ProfileStore`] 完全一致的合并规则生成候选 [`CheckedV2`]，
-//! 核对与 [`ManualStore`] 既有手填记录的重叠，再凭一次性预览摘要令牌由宿主显式提交。
+//! 平台统计先在内存生成候选 [`CheckedV2`]。回顾月卡只生成 [`ManualStore`] 写入计划。
+//! 两者都要核对已有证据，再凭一次性预览令牌由宿主显式提交。
 
 mod annual;
 mod private_cards;
@@ -29,6 +29,11 @@ use super::{
     manual::{Counting, ManualList, ManualStore},
 };
 use crate::{CheckedV2, Mode};
+use super::manual::replay::ReplayPlan;
+pub use super::manual::replay::{
+    ArchiveCard, ArchiveRow, ArchiveSummary, ArchiveTitle, ArchiveYear, ReplayArchiveInput,
+    ReplayReview, TitleSource,
+};
 
 pub use psn::{
     PsnAnnualCard, PsnDisplayDuration, PsnEdition, PsnGameplayInput, PsnGameplayRow,
@@ -123,6 +128,7 @@ pub enum CommitMode {
 pub enum PlatformInput {
     SteamOfficial(SteamOfficialInput),
     SteamReplay(SteamReplayInput),
+    SteamReplayArchive(ReplayArchiveInput),
     PsnGameplay(PsnGameplayInput),
     PsnWrapUp(PsnWrapUpInput),
     XboxStructured(XboxStructuredInput),
@@ -188,6 +194,8 @@ pub struct PreviewGameRow {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformPreview {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay: Option<ReplayReview>,
     pub preview_token: String,
     pub platform: String,
     pub source_id: String,
@@ -209,6 +217,7 @@ pub struct StagedImport {
     // 只在当前内存票据和已确认的 SQLite 游标中使用，不属于可展示的快照。
     steam_account: Option<Vec<u8>>,
     cards: Option<private_cards::CardChange>,
+    replay: Option<ReplayPlan>,
 }
 
 impl StagedImport {
@@ -234,6 +243,16 @@ fn steam_marker(subject: &str) -> Result<Vec<u8>, PlatformError> {
     let id = SteamOfficialInput::individual_id(subject).ok_or(PlatformError::invalid("steamId"))?;
     let digest = hex_sha256(&[b"GOdyssey/steam-account/v1", &id.to_be_bytes()]);
     Ok(format!("steam-account-v1:{digest}").into_bytes())
+}
+
+/// 月卡写入时只在手填库保存与档案实例绑定的账号比对摘要。
+pub fn check_replay_account(
+    manual: &ManualStore, slot: Option<u16>, subject: &str,
+) -> Result<(), PlatformError> {
+    if slot.unwrap_or(1) == 1 {
+        manual.check_replay_owner(&steam_marker(subject)?)?;
+    }
+    Ok(())
 }
 
 fn check_account_marker(
@@ -417,7 +436,48 @@ pub fn preview_import_with_profile(
         .parse()
         .map_err(|_| PlatformError::invalid("reportZone"))?;
 
+    static SERIAL: AtomicU64 = AtomicU64::new(0);
+    if let (PlatformInput::SteamOfficial(live), Some(store)) = (input, manual.as_deref()) {
+        check_replay_account(store, live.slot, &live.subject)?;
+    }
     let mut normalized = match input {
+        PlatformInput::SteamReplayArchive(archive) => {
+            let store = manual.ok_or(PlatformError::Unbound)?;
+            let marker = steam_marker(&archive.subject)?;
+            let source_id = slot_source_id("steam", None)?;
+            if let Some(profile) = profile {
+                check_account_marker(profile, &source_id, &marker)?;
+            }
+            let (review, plan, version) = store.plan_replay(
+                archive, baseline, now.date_naive(), &marker,
+            )?;
+            let baseline_digest = snapshot_digest(baseline)?;
+            let bytes = serde_json::to_vec(&review).map_err(|_| PlatformError::Unavailable)?;
+            let preview_token = hex_sha256(&[
+                b"replay-archive-v1", &SERIAL.fetch_add(1, Ordering::Relaxed).to_be_bytes(),
+                &now.timestamp().to_be_bytes(), &now.timestamp_subsec_nanos().to_be_bytes(),
+                &marker, baseline_digest.as_bytes(), version.as_bytes(), &bytes,
+            ]);
+            let fresh = review.rows.iter().filter(|r| r.status == "new").count();
+            let summary = PreviewSummary {
+                new_games: plan.new_games, updated_games: plan.updated_games,
+                total_source_games: review.rows.iter().map(|r| r.card.app_id)
+                    .collect::<BTreeSet<_>>().len(),
+                period_play_rows: fresh, unchanged: fresh == 0,
+                manual_overlaps: review.rows.iter().filter(|r| r.status == "overlap").count(),
+                ..PreviewSummary::default()
+            };
+            let preview = PlatformPreview {
+                preview_token, platform: "steam".into(), source_id,
+                channel_label: "Steam 回顾 · 月度足迹".into(),
+                commit_mode: CommitMode::SupplementPlay, summary, games: vec![],
+                notes: vec![], warnings: vec![], replay: Some(review),
+            };
+            return Ok(StagedImport {
+                preview, patch: None, baseline_digest, manual_version: Some(version),
+                steam_account: Some(marker), cards: None, replay: Some(plan),
+            });
+        }
         PlatformInput::SteamOfficial(v) => steam::normalize_official(v, baseline, now, zone)?,
         PlatformInput::SteamReplay(v) => steam::normalize_replay(v, now, zone)?,
         PlatformInput::PsnGameplay(v) => psn::normalize_gameplay(v, baseline, now, zone)?,
@@ -513,7 +573,6 @@ pub fn preview_import_with_profile(
         _ => None,
     };
     // 相同数据重新预览也要换票，防止取消前的迟到确认命中后一次预览。
-    static SERIAL: AtomicU64 = AtomicU64::new(0);
     let preview_token = hex_sha256(&[
         b"platform-preview-v2",
         &SERIAL.fetch_add(1, Ordering::Relaxed).to_be_bytes(),
@@ -529,6 +588,7 @@ pub fn preview_import_with_profile(
     ]);
 
     let preview = PlatformPreview {
+        replay: None,
         preview_token,
         platform: normalized.platform.to_owned(),
         source_id: normalized.source_id,
@@ -547,6 +607,7 @@ pub fn preview_import_with_profile(
         manual_version,
         steam_account,
         cards,
+        replay: None,
     })
 }
 
@@ -580,7 +641,22 @@ pub fn commit_staged(
     if current_digest != staged.baseline_digest {
         return Err(PlatformError::StalePreview);
     }
+    if let Some(plan) = &staged.replay {
+        let store = manual.ok_or(PlatformError::Unbound)?;
+        let version = staged.manual_version().ok_or(PlatformError::StalePreview)?;
+        if Some(version) != expected_manual_version {
+            return Err(PlatformError::VersionConflict);
+        }
+        let owner = staged.steam_account.as_deref().ok_or(PlatformError::StalePreview)?;
+        store.commit_replay(plan, loaded.snapshot.as_ref(), version, owner)?;
+        return Ok(loaded.snapshot);
+    }
     if let Some(manual_store) = manual {
+        if staged.preview.source_id == "steam-local-1"
+            && let Some(owner) = &staged.steam_account
+        {
+            manual_store.check_replay_owner(owner)?;
+        }
         let current = manual_store
             .list(loaded.snapshot.as_ref())
             .map_err(|_| PlatformError::Unavailable)?;

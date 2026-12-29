@@ -1160,6 +1160,7 @@ dependencies = [
  "godyssey-core",
  "serde",
  "tauri",
+ "winreg",
 ]
 
 [[package]]

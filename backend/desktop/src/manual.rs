@@ -10,7 +10,7 @@ use godyssey_core::store::{
     },
     platform::{
         PlatformError, PlatformInput, PlatformPreview, StagedImport, commit_staged,
-        check_steam_account, connected_sources, preview_import_with_profile, utc_now,
+        check_replay_account, check_steam_account, connected_sources, preview_import_with_profile, utc_now,
     },
 };
 use serde::Deserialize;
@@ -97,6 +97,7 @@ impl Service {
             if matches!(library.status.state, LibraryState::Recovery | LibraryState::Unavailable) {
                 return Err(PlatformError::Unavailable);
             }
+            check_replay_account(&opened.store, slot, steam_id)?;
             check_steam_account(opened.profile.as_ref(), slot, steam_id)
         })
     }
@@ -234,6 +235,12 @@ impl Target {
         ) {
             return Err(PlatformError::Unavailable);
         }
+        // 重算（如补名）先作废旧票，即使新一轮识别失败也不能再提交旧批次。
+        if matches!(input, PlatformInput::SteamReplayArchive(_))
+            || opened.staged.as_ref().is_some_and(|p| p.preview.replay.is_some())
+        {
+            opened.staged = None;
+        }
         let mut staged = preview_import_with_profile(
             input,
             library.snapshot.as_ref(),
@@ -292,6 +299,15 @@ impl Target {
             LibraryState::Unavailable | LibraryState::Recovery
         ) {
             return Err(PlatformError::Unavailable);
+        }
+        // 纯重复或全部待核对时没有待写的足迹，避免为这次确认创建空平台库。
+        if staged.preview.replay.is_some() && staged.preview.summary.unchanged {
+            let list = opened.store.list(library.snapshot.as_ref()).map_err(|_| PlatformError::Unavailable)?;
+            if list.version != expected_manual_version || staged.manual_version() != Some(&list.version) {
+                return Err(PlatformError::VersionConflict);
+            }
+            opened.staged = None;
+            return Ok(PlatformApplyResponse { list, sources: connected_sources(library.snapshot.as_ref()) });
         }
         drop(library);
 

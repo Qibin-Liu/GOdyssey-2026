@@ -9,6 +9,9 @@
 **/profiles/p-*/
 **/GOdyssey-Data/
 *.sqlite3*
+*.mhtml
+*.mht
+*.vdf
 
 # 独立备份可导出到项目任意子目录，含临时文件及 SQLite 伴随文件
 *.godyssey-backup

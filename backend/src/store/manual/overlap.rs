@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{CheckedV2, Game, ReadView, Source, Window};
 
-fn normalized(text: &str) -> String {
+pub(super) fn normalized(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
@@ -42,7 +42,7 @@ fn facts(record: &Record) -> Result<String> {
     ))
 }
 
-fn anchor(platform: &str, source: &str, game: &str) -> Result<String> {
+pub(super) fn anchor(platform: &str, source: &str, game: &str) -> Result<String> {
     digest(("game", platform, source, game))
 }
 

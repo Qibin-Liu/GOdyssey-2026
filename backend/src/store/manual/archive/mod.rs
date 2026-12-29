@@ -239,6 +239,29 @@ impl ManualArchive {
         Ok(updated.status)
     }
 
+    // 批量导入前必须保全当前版本（包括空档），也要留一槽用于提交后的轮换。
+    // 不占用用户固定还原点和“回到恢复前”槽位。
+    pub(super) fn protect_batch(
+        &self, instance: &[u8; 16], revision: i64, checksum: [u8; 32],
+    ) -> Result<()> {
+        let _publisher = self.publisher()?;
+        let scan = self.scan()?;
+        let (id, current) = scan.ready()?;
+        if id != instance || current.revision != revision || current.checksum != checksum {
+            return Err(ManualError::VersionConflict);
+        }
+        if ArchiveSlot::AUTO.iter().any(|s| scan.status.unusable.contains(s)) {
+            return Err(ManualError::Unavailable);
+        }
+        if ArchiveSlot::AUTO.iter().any(|s| scan.copies.get(s) == Some(current)) {
+            return Ok(());
+        }
+        let slot = ArchiveSlot::AUTO.into_iter()
+            .min_by_key(|s| scan.copies.get(s).map(|p| p.revision))
+            .ok_or(ManualError::Unavailable)?;
+        self.publish(&scan, slot)
+    }
+
     fn rotate(&self, scan: &Scan, selected: Option<ArchiveSlot>) -> Result<()> {
         let (_, current) = scan.ready()?;
         if current.revision == 0 || scan.status.automatic == AutomaticState::Current {

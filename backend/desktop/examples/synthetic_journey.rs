@@ -185,6 +185,9 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
         }
         "read_demo" | "read_library" | "local_diagnostics" | "manual_list" | "manual_apply" | "manual_backup_status"
         | "manual_backup" | "manual_restore" | "platform_status" | "platform_apply" | "platform_discard" => {}
+        "platform_preview" if args.get("kind").and_then(Value::as_str) == Some("steamReplayArchive")
+            && args.get("subject").and_then(Value::as_str) == Some(SYNTHETIC_ID.to_string().as_str())
+            && args.get("useCatalog").is_none_or(|v| v == false) => {}
         "platform_preview" if matches!(
             args.get("kind").and_then(Value::as_str),
             Some("steamReplay" | "psnGameplay" | "psnWrapUp" | "xboxStructured" | "nintendoActivity")

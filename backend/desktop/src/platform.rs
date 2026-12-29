@@ -25,6 +25,7 @@ use super::{
 pub(super) struct PlatformRuntime {
     pub(super) transport: Arc<dyn SteamTransport>,
     pub(super) transport_enabled: bool,
+    pub(super) catalog_enabled: bool,
     pub(super) cached_key_saved: Arc<Mutex<Option<bool>>>,
     // 手填服务在核验成功时即暂存预览。保存失败的票据不能经状态或提交命令重新启用。
     preview_blocked: Arc<Mutex<bool>>,
@@ -35,6 +36,7 @@ impl Default for PlatformRuntime {
         Self {
             transport: Arc::new(SystemSteamTransport),
             transport_enabled: false,
+            catalog_enabled: false,
             cached_key_saved: Arc::new(Mutex::new(None)),
             preview_blocked: Arc::new(Mutex::new(false)),
         }
@@ -326,7 +328,19 @@ pub(super) async fn platform_preview<R: Runtime>(
             }
             result?
         } else {
-            (parse_platform_input(&payload)?, None)
+            let mut offline = parse_platform_input(&payload)?;
+            if let PlatformInput::SteamReplayArchive(archive) = &mut offline
+                && archive.use_catalog && cache.platform.catalog_enabled
+            {
+                if !(1..=10).contains(&archive.reports.len()) ||
+                    archive.reports.iter().map(|r| r.cards.len()).sum::<usize>() > 4096
+                {
+                    return Err(PlatformError::invalid("replayArchive"));
+                }
+                let ids = archive.reports.iter().flat_map(|r| &r.cards).map(|c| c.app_id).collect();
+                archive.catalog = super::replay_catalog::installed(&ids);
+            }
+            (offline, None)
         };
         // 拉取不持锁。串行核验、可选保存和票据发布，防止并发提交抢在保存结果之前。
         let mut blocked = cache.platform.preview_guard()?;

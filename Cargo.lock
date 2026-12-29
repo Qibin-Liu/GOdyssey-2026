@@ -1002,6 +1002,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
+ "winreg",
 ]
 
 [[package]]

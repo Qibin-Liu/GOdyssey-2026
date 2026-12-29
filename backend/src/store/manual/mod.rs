@@ -3,6 +3,7 @@ mod archive;
 mod db;
 mod model;
 mod overlap;
+pub(crate) mod replay;
 
 #[cfg(test)]
 mod tests;
