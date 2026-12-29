@@ -2,6 +2,27 @@
 
 [回到决策表](FEASIBILITY.md) · 首查 **2026-12-23**，**2026-12-24（UTC+8）** 复核旧工程、Steamworks 文档、条款与历年公告。未标版本的常设页按查证日记录，未列活动截止。用户自行登录并授权在已打开的 Chrome 回顾页核对通用标签和常见问题。未代登录、调用平台 API、截图、下载或导入。
 
+## 2026-12-29 · 分享链接能否直接导入
+
+**GOdyssey Finale 与网页制作站均不能只凭 Steam Replay 链接生成预览。** 独立测试能从 `https://store.steampowered.com/replay/{SteamID64}/{年份}` 这种路径读出编号和年份。地址本身没有游戏、月份、占比、统计截止日，也不能证明链接归属或当前可见性。
+
+[官方通用入口](https://store.steampowered.com/replay/)在未登录时转到登录页。[Valve 公告](https://store.steampowered.com/news/posts/?enddate=1735239638)说明月度展示及分享功能，2026 回顾页的公开 FAQ 区分整页分享与摘要图片，整页有好友可见和公开选项。此处未保存个人网址或读取个人回顾。没有必要为 GOdyssey 改变账号隐私设置。
+
+**实测范围**　基线 `04f89b9`。在静音、断网的无头 Edge 中分别运行与 [Finale](../WINDOWS_DELIVERY.md) 内嵌字节一致的桌面前端（Tauri MockRuntime、临时数据库、模拟凭据状态）和 Studio 的本地构建。线上制作站公开的 `app.js` 与本次测试脚本包 SHA-256 一致。全部输入均为合成数据。
+
+| 输入 | 两端结果 |
+| --- | --- |
+| 把完整链接填进月度占比栏 | 未自动识别年份。另填年份、截止日后仍提示需要月度占比 |
+| 只有网址的 HTML、含链接的模拟登录页、仅展示月度文字的 HTML | 均未识别出可用回顾 |
+| 只有年份和网址的 JSON | 提示缺少月度占比或作品与游玩日期 |
+| 含相同合成统计的兼容 HTML、JSON | 每次预览均显示 1 款游戏、2 条月度占比，分别放弃后未新增来源 |
+
+桌面版还单独测试了「作品 AppID 或 Steam 商店链接」输入框，回顾地址被拒绝。全部无效输入均在前端停止，桌面宿主仅收到两次合成对照组预览和两次放弃，没有写入请求。界面测试未观察到向外部站点请求数据。此结果不能证明真实官网另存的 HTML 一定兼容，也不能用来判断某一玩家的分享页能否匿名打开。
+
+**复核入口**　在仓库根目录运行 `node --test docs/platforms/check.replay-link.synthetic.mjs`，可复现[链接拆解、输入校验和 Studio 内存预览的 5 组合成测试](check.replay-link.synthetic.mjs)。此命令不启动浏览器。现有[表单和文件校验](../../app/src/manual/platform-input.ts)只处理已提供的内容，[桌面宿主](../../backend/desktop/src/access/browser.rs)只打开固定回顾入口，[Studio](../../web/worker/media-range-worker.mjs)限制了脚本联网。
+
+截至核验日，[Steamworks 公开接口目录](https://partner.steamgames.com/doc/webapi)和 [IPlayerService](https://partner.steamgames.com/doc/webapi/IPlayerService) 未查到凭分享链接读取 Replay 的方法。[订户协议第 4.C 节](https://store.steampowered.com/subscriber_agreement/)限制自动化交互。后续如有 Valve 支持的读取方法，再验证分享页导入。当前可以按已核实的月份补足迹，有明确分母的月度占比仍按比例保存。
+
 ## 2022–2026 五份回顾都能看，能恢复哪些信息
 
 **2026-12-24（UTC+8）实测。** 在用户已登录的 Chrome 中，经授权从 [Steam Replay 官方入口](https://store.steampowered.com/replay/)所示的年份链接逐份切换。**2022、2023、2024、2025、2026 均打开独立正文**，同时核对了标题年份和各年常见问题中的年份。已回到起始的 2024 页面。范围限国际站简体中文界面的这次观察，账号地区未核实。下方只列通用标签和规则，不保留个人地址、原值、截图或网页。
