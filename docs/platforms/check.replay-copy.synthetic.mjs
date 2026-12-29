@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readSteamCopy } from './replay-copy-reader.js'
 import { filePayload } from '../../app/src/manual/platform-input.ts'
+import { replayShareLine } from '../../app/src/manual/platform.ts'
 
 const heading = '2026 年 STEAM 回顾'
 const overview = [
@@ -36,6 +37,21 @@ test('整页、CRLF、全角数字、不换行空格与制表符识别一致', (
     assert.deepEqual(readSteamCopy(page.replaceAll('\n', sep).replaceAll(' ', '\u00a0')
       .replace('42', '４２').replace('65%', '６５％')), readSteamCopy(page))
   }
+})
+
+test('2024 年模拟保存页可核对摘要，封面和卡片百分比不能代替逐月总占比', () => {
+  const headingAndStats = overview.replaceAll('2026', '2024')
+  const faq = period.replace('2026', '2024')
+  const monthCards = months.map(m => [m, '首次运行时间：2023', '20%', '显示更多'])
+  const text = [headingAndStats, '您的每月游戏时间', '0%', '25%', ...months, ...monthCards.flat(), faq].join('\n')
+  const data = readSteamCopy(text)
+  assert.deepEqual(data, { ...readSteamCopy(page), year: 2024 })
+  assert.equal(text.split('\n').some(line => replayShareLine(line)), false)
+  const cards = monthCards.map(([m, first, share, more]) =>
+    `<section><h2>${m}</h2><a><img src="./fixture_files/cover.jpg">${first}<span>${share}</span></a><button>${more}</button></section>`
+  ).join('')
+  const html = `<!doctype html><html><body><div>${headingAndStats}</div>${cards}<p>${faq}</p></body></html>`
+  assert.throws(() => filePayload('steam', 'replay', 'fixture.html', html), { code: 'NO_REPLAY_DATA' })
 })
 
 test('明确零保留，缺项、非法数值和缺失的截止日不补默认', () => {
