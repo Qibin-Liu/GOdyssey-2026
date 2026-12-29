@@ -32,14 +32,14 @@
 ## 预览、确认与回执
 
 - `platform_preview` 接受 `steamOfficialLive` 及六类离线对象。可选 `slot` 取 1 至 64，默认 1，来源名为 `<平台>-local-<槽号>`。同槽的 Steam API 与 Replay 共用来源，PSN 工作表与分版数据也共用来源。新档案报告时区默认 `Asia/Shanghai`，旧档案沿用原时区。
-- [面板](../../app/src/manual/platform-hub.tsx)在本机内存转换所选文件，单文件上限 64 MiB。[文件分流](../../app/src/manual/platform-input.ts)限定当前平台的离线 `kind`，文件不能发起 `steamOfficialLive`。IPC 不提供任意路径、SQL、任意网址或通用文件读写权限。离线结构递归拒绝 `path / filepath / file / sql / cookie / npsso` 等字段，PSN 排除交易、购买和 Stars，Nintendo 拒绝 `unlocks` 字段，包括空数组。
+- [面板](../../app/src/manual/platform-hub.tsx)在本机内存转换所选文件。普通文件上限 64 MiB，Steam 回顾 MHTML 使用下文的分块限额。[文件分流](../../app/src/manual/platform-input.ts)限定当前平台的离线 `kind`，文件不能发起 `steamOfficialLive`。IPC 不提供任意路径、SQL、任意网址或通用文件读写权限。离线结构递归拒绝 `path / filepath / file / sql / cookie / npsso` 等字段，PSN 排除交易、购买和 Stars，Nintendo 拒绝 `unlocks` 字段，包括空数组。
 - 宿主在个人快照副本上生成候选结果，`commitMode` 为 `accept` 或 `supplementPlay`。后者用于 Steam Replay 和 PSN 逐日记录，补充历史证据。预览不会提交平台记录。每次成功预览替换前一张票据，即使输入相同也换票。票据是 **64 个十六进制字符**，只在当前宿主会话暂存。放弃或关闭面板时按票据丢弃，迟到的旧票据不能取消新预览。
 - 确认复核票据、平台快照摘要、预览时和客户端所见的手填版本、账号标记与相关私有卡片基线。`stalePreview`、`versionConflict`、`accountMismatch`、`conflictingHistory` 需重新核对，不能自动重提。`recovery` 为只读恢复状态，`unavailable` 不允许导入。
 - [提交与回读](../../backend/desktop/src/manual.rs)先确认本机档案，再重载快照、来源和手填关联。写入后若回读失败，宿主撤下旧缓存。**回执缺失不能推断写入失败**。[个人报告](../../app/src/manual/personal.tsx)结束确认后重新读取 `manual_list` 和 `read_library`，再核对手填备份健康度。丢弃票据不会撤销已经提交的事实。
 
 `sources[]` 的每项包含 `sourceId, platform, state, lastSuccessAt?, gameCount, lifetimeGames, periodGames, unlockEvents, timeShares`。来源可只有占比或私有卡片，`gameCount = 0` 也可能已保存记录。
 
-`PlatformPreview` 包含 `previewToken, platform, sourceId, channelLabel, commitMode, summary, games, notes, warnings`，直连可另有 `rememberedKey` 与 `achievementBatch`。
+`PlatformPreview` 包含 `previewToken, platform, sourceId, channelLabel, commitMode, summary, games, notes, warnings`，直连可另有 `rememberedKey` 与 `achievementBatch`，MHTML 月卡批次另有 `replay`。
 
 | 字段 | 口径 |
 | --- | --- |
@@ -88,6 +88,26 @@
 - `steamOfficial` 保留给受信任的本机 IPC 适配与合成验证。字段为 `subject, scope, ownedJson, achievementsJson?, slot?`。`subject` 是待核对的个人 SteamID 字符串。`ownedJson` 是库回包的 JSON 文本，`achievementsJson` 按十进制 AppID 字符串索引各作回包的 JSON 文本，最多 500 项，单份回包上限 8 MiB。离线文件本身不证明账号所有权。玩家的回顾入口仅接受 `steamReplay`，不能通过选文件导入 `steamOfficial` 或触发直连。
 
 ### 免 Key 年度回顾
+
+#### MHTML 月卡 · 2026-12-29
+
+复用 `platform_preview`、`platform_discard` 和 `platform_apply`。不增加命令或文件权限。玩家选定文件后，[分块读取器](../../app/src/manual/replay-mime.ts)核对归档边界和首个 HTML 部件的回顾地址。每批 1 至 10 份同账号的 `.mhtml` 或 `.mht`，每份上限 1 GiB，编码后的正文上限 8 MiB，读取块 256 KiB。附件不解码。文本、QP 或 base64 解码后的正文须为 UTF-8。只依据首个 HTML 部件识别月卡，拒绝未知来源、混合账号、越界日期与无法核对的卡片。
+
+[归档模型](../../app/src/manual/replay-model.ts)中的 `steamReplayArchive` 由面板在内存生成，不能从 JSON 文件直接导入。请求的 `subject` 为当前批次的 SteamID64，`reports[]` 包含 `year, cutoffDate, played?, folded, cards[]`，每张卡仅含 `month, appId, labels[]`。标题映射 `titles[]` 限于本批的 `appId, title, source`，来源为 `page` 或 `manual`。正式 Windows 宿主仅在主动补名时使用 `useCatalog`，只读取安装目录下 `appcache/appinfo.vdf` 的对应游戏名，当前支持版本标记 `0x07564429`。不能传缓存内容或用户指定路径。其他格式、缺失及超限均回退到待补名。Web 端没有此操作。
+
+[宿主计划](../../backend/src/store/manual/replay.rs)使用主 Steam 来源 `steam-local-1`，先比对平台和手填的账号标记。预览返回 `replay.years[]`、`rows[]`、`repeated` 与可选的 `catalog`。每行保留年月、AppID 和卡片原文，另有 `title?`、`nameFrom?` 和下列状态。此路径的 `summary.periodPlayRows` 仅计可新增月卡，`games[]` 为空，平台快照保持不变。
+
+| 状态 | 处理 |
+| --- | --- |
+| `new` | 仅这些行进入待写计划，同一 AppID 跨月共用作品 |
+| `duplicate` | 原有 Steam Replay 记录同月、同编号且证据一致，跳过 |
+| `unresolved` | 没有可核实的名称，允许补名后重新预览 |
+| `overlap` | 相交的手填或平台证据，保留原记录 |
+| `conflict` | 同批或历史原文不同、同名异号歧义、原记录需复核，跳过 |
+
+确认前再次检查档案、预览版本和快照。存在新增时先保护手填自动副本，再用一个 SQLite 写事务保存账号比对摘要和全部新增记录，清空单条撤销。手填库中只留与档案实例绑定的摘要，不保存 SteamID 原文、文件路径、原网页或图片。旧库首写仍先保护 v1。无新增时不改手填版本。来源为 `Steam Replay`，月精度，分钟与天数均未知，标签留在备注，不进入时间占比或成就。网页 Studio 采用[内存计划](../../app/src/manual/replay-memory.ts)，刷新或清空即失效。
+
+#### 兼容 HTML、JSON 与年度手填
 
 `steamReplay` 传 `year, decemberPartial?, cutoffDate?, monthlyShares?, games?, slot?`。[HTML 解析器](../../app/src/manual/offline-batch-parsers.ts)只静态提取兼容内嵌 JSON，不运行网页脚本、不重放登录、不补抓远端数据。仅有动态页面外壳、缺少可识别年份或截止日的 HTML 无法通过面板校验。年份范围为 2022 至 2030，部分覆盖按实际截止日含当天处理。面板不会采用底层兼容接口中的默认截止日。
 

@@ -8,7 +8,7 @@
 
 | 平台 | 身份与授权机制 | 本人能核对的历史 | 网页入口建议 |
 | --- | --- | --- | --- |
-| [Steam 国际站](#steam) | OpenID 2.0 能验 SteamID。库和成就另需 Web API Key，并受可见性约束。 | Replay 有按月展示。持有清单、近期列表、单作成就分别回答不同问题。 | 「按回顾补录」。不显示一键读库，不接收 Key。 |
+| [Steam 国际站](#steam) | OpenID 2.0 能验 SteamID。库和成就另需 Web API Key，并受可见性约束。 | Replay 有按月展示。持有清单、近期列表、单作成就分别回答不同问题。 | 可选取本人保存的简中回顾 MHTML，或按回顾补录。网页不接收 Key。 |
 | [PlayStation](#playstation) | 官方支持部分第三方应用授权。独立网站自助接入及跨游戏历史权限未证实。 | 部分地区本人可取 Excel。Wrap-Up 限时展示年度概况，奖杯可逐项查看。 | 「补录年度回顾或单作」。已有 Excel 的本机解析优先做样本核验。 |
 | [Xbox](#xbox) | Microsoft 账号可登录网站。Xbox 服务授权、游戏方共享设置和数据用途另有条件。 | 成就历史只覆盖部分作品，有些统计页面能看时长。 | 「补录单作统计或成就」。经核验的本人结构化文件可另行评估。 |
 | [Nintendo Switch 与 Switch 2](#nintendo) | Nintendo Account 可向合作方分享部分账号信息。未核得游戏活动读取范围。 | 支持地区的 Nintendo Store 应用能看近期逐日活动和历史列表。 | 「补录近期活动」。地区性个人副本需要先核对字段与归属。 |
@@ -16,6 +16,8 @@
 表中的入口都是建议。**手填、文件导入、账号验证、一次读取、持续同步、向他人分享**分别选择。只为在自己设备上看报告，无需先让网站知道玩家是谁。官网可见、账号登录成功、旧版曾连通和[桌面导入已支持某种输入](../backend/PLATFORM_HUB_IPC.md)，都不能单独证明网站有权取数。各区资格以账号所属服务和当地说明为准，不能按网页语言推断。遇到受限内容时不要求玩家公开资料或扩大数据收集范围。
 
 ## Steam
+
+**2026-12-29 本地实现更新。** Studio 源码支持选择或拖入本人用 Chrome 或 Edge 保存的简体中文 Steam 回顾单文件网页。只读取文件中可见的月份和游戏卡片，按年份、月份和 AppID 核对，在当前页面内合并。详情见[回顾导入步骤](../PLAYER_QUICKSTART.md#用-steam-回顾补齐月份)。此入口不访问或跟踪分享链接，没有部署到线上。桌面专用的本机 Steam 补名功能不会在网页端运行。
 
 - **身份。** [Valve 网站认证说明](https://partner.steamgames.com/doc/features/auth#website)支持网站引导玩家到 Steam 登录，验证返回声明后取得 64 位 SteamID。登录与 Steam Guard 全程留在 Valve。即使验证成功，页面也至多显示「身份已确认，尚未读取游戏记录」。OpenID 不附带库、成就、Replay 或持续刷新权限。
 - **跨作品数据。** [GetOwnedGames 和近期游戏](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames)需用户认证 Key。可见的持有库可以包含不同发行商的作品，免费游戏有单独选项，单作时长方法另要求 Key 关联该 AppID。[GetPlayerAchievements](https://partner.steamgames.com/doc/webapi/ISteamUserStats#GetPlayerAchievements)按 SteamID 和 AppID 查询，亦需 Key。[游戏详情与总时长隐私](https://store.steampowered.com/news/posts/?appids=593110&enddate=1528828991)能影响可见范围。登录不解除私密设置。持有、近期、累计和解锁均不足以还原任意历史月。

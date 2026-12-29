@@ -4,9 +4,11 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。首次启动展示合成数据。普通桌面版可从「我的报告」进入个人档案，也可以一直离线看演示。
 
+**2026 回顾导入版 · Replay**　[Windows x64 程序](app/.checks/Play-Replay/GOdyssey-2026-Replay/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [导入步骤](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份) · [离线识别范围](docs/platforms/STEAM.md)。在「我的报告 → 档案工具 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入同一玩家的简中 `.mhtml` / `.mht`。可一次选择多个年份，核对 AppID、名称和月份后，只合并缺少的足迹。百分比保存在备注中，时长留为未知。桌面版在合并前保存手填副本，Studio 只保存在当前页面。旧版和已上线网页不会随源码更新。分享给朋友请使用原始空白 ZIP。
+
 **网页路线**　[Cloudflare 双站点部署与朋友分享手册](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线设计](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。已完成「看我的 2026（Prune-First 脱敏分享站 `web/dist/share`，100 文件）」与「生成我的报告（纯前端零上传自助工作台 `web/dist/studio`，100 文件，含 Safari `.m4a` 与 Worker `206 Range`）」全套本机离线验收（[`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1)），随时可按手册执行 `cf deploy` 发布。个人原始档案和凭据始终仅留本机。
 
-**2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
+**2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [历史版 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
 **首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，在官网完成 Steam Guard 后再独立选择读取范围（已兼容 Windows 系统代理网络回跳验签）。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 可在「平台与导入」主动选择资料或「粘贴官方记录」，先核对候选与预览，再确认保存。官网登录不会自动回传这三家的游戏记录。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)和[授权复核与识别示例](docs/platforms/ASSIST.md)。
 
@@ -30,7 +32,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 **2026-12-26 个人档案与官网入口 · Connect**
 
 - **我的报告**　新档可以直达 Steam 官方登录，也可以手动补录或选择其他平台。「平台与导入」先在内存核对来源、单位、手填重叠与预览差异，再由本人决定是否提交。放弃预览不会写入这批游戏记录。若本人已选择保存 Key，凭据独立保留。操作见[玩家速览](docs/PLAYER_QUICKSTART.md)与[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
-  - **Steam**　系统浏览器完成 Valve OpenID 与 Steam Guard，成功后回到程序核对身份。读取游戏库需要本人已有的官方 Web API Key。可选单作或全库，成就每批最多核对 40 款。新版可选保存在本机 Windows 用户的通用凭据中，各新版副本共用，旧版凭据不迁移。免 Key 路线支持本人核对 Replay 或选择带可识别数据的本机 HTML 和兼容 JSON。
+  - **Steam**　系统浏览器完成 Valve OpenID 与 Steam Guard，成功后回到程序核对身份。读取游戏库需要本人已有的官方 Web API Key。可选单作或全库，成就每批最多核对 40 款。新版可选保存在本机 Windows 用户的通用凭据中，各新版副本共用，旧版凭据不迁移。免 Key 可用简中回顾 MHTML 批量补齐游戏月份，也可按本人核对的比例手填，或选择兼容的本机 HTML 和 JSON。
   - **PSN**　本人登录官网查阅或选择已有官方导出。只提取 Excel 的 `Gameplay Online` 游玩表，跳过交易和 Stars。单位未明确可只留日期，同日冲突按原表行号核对。年度卡可单独保存和修订。PS4、PS5 版本及奖杯支持逐作和多行录入。
   - **Xbox**　对照官方显示逐作记录、批量粘贴或导入兼容 CSV 和 JSON。按可核对的 SCID 合并跨设备的同一作。解锁按绝对时刻、仅知日期和无日期分开，缺少时刻时不推断午夜。
   - **Switch / Switch 2**　支持按设备录入、同日多款、批量文本与兼容 CSV 和 JSON。仅有「至少 50 小时」之类的约数时可独立保留原文，跨机合计或无法分机时选对应范围。有日期可生成足迹，约数不计入精确时长。无系统成就。
