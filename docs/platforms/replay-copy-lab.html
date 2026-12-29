@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Steam 年度回顾核对 · GOdyssey</title>
+<style>
+:root { color-scheme:dark; --paper:#0e1820; --ink:#fbf8ee; --sub:#b9c7d2; --edge:#354b59; --aqua:#7be2cf; --gold:#f5cb88 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif; font-variant-numeric:tabular-nums }
+main { max-width:960px; margin:auto; padding:24px clamp(18px,4vw,44px) 32px }
+header,.actions,.row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; justify-content:space-between }
+header { border-bottom:1px solid var(--edge); padding:0 0 16px; font-size:14px; letter-spacing:.04em }
+header b { color:var(--aqua); font-size:18px }
+header span::before { content:""; display:inline-block; background:var(--aqua); width:7px; height:7px; border-radius:50%; margin:0 8px 2px 0 }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(26px,4vw,38px); line-height:1.35; margin:28px 0 10px }
+h2 { font-size:21px }
+p,small,dt,header span { color:var(--sub) }
+kbd { font:inherit; font-size:.86em; color:var(--ink); background:#213645; border-radius:4px; padding:.12em .45em; white-space:nowrap }
+label { display:block; font-weight:600; margin:22px 0 6px }
+textarea { display:block; width:100%; resize:vertical; min-height:86px; padding:13px 16px; background:#142631; color:var(--ink); border:1px solid #567282; border-radius:10px; font:inherit }
+textarea::placeholder { color:var(--sub) }
+.actions { margin:12px 0 0; justify-content:flex-start }
+button { color:var(--ink); font:inherit; border:1px solid #617d8c; background:transparent; padding:8px 17px; border-radius:8px; cursor:pointer }
+button:focus-visible,textarea:focus-visible { outline:3px solid var(--gold); outline-offset:3px }
+button:hover { border-color:var(--aqua) }
+#inspect { background:var(--aqua); color:#0d2d2a; border-color:transparent; font-weight:bold }
+#inspect:disabled { opacity:.58; cursor:default }
+#status { color:var(--aqua); font-size:14px }
+#results { margin-top:24px }
+#period { color:var(--sub); font-size:14px }
+dl { display:grid; grid-template-columns:repeat(4,1fr); gap:16px 24px; margin-top:14px }
+dl div { padding-top:10px; border-top:1px solid var(--edge) }
+dt { font-size:14px }
+dd { margin:0; font-size:clamp(20px,3.7vw,32px); line-height:1.4; font-weight:bold; overflow-wrap:anywhere }
+aside { background:#192a34; border-left:3px solid var(--gold); padding:13px 18px; margin:24px 0 12px; font-size:15px }
+aside b { color:var(--gold) }
+small { display:block; font-size:14px }
+@media(max-width:700px){ dl { grid-template-columns:repeat(2,1fr); gap:14px } header { gap:4px } .row { gap:2px } }
+</style>
+<script defer src="./replay-copy-reader.js"></script>
+</head>
+<body>
+<main>
+<header><b>GOdyssey</b><span>本机核对 · 不联网</span></header>
+<h1>核对 Steam 年度回顾</h1>
+<p>在简体中文回顾页按 <kbd>Ctrl + A</kbd>、<kbd>Ctrl + C</kbd>，回到这里粘贴。页面会自动识别并清空输入框。</p>
+<label for="input">回顾页面文字</label>
+<textarea id="input" disabled rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="privacy" placeholder="在这里按 Ctrl + V 粘贴整页文字"></textarea>
+<div class="actions">
+<button type="button" id="inspect" disabled>核对输入</button>
+<button type="button" id="reset">清空</button>
+<p id="status" role="status"></p>
+</div>
+<noscript>需要允许本地 JavaScript 才能核对。请勿粘贴原文。</noscript>
+<section id="results" hidden aria-labelledby="year">
+<div class="row"><h2 id="year"></h2><span id="period"></span></div>
+<dl id="readings"></dl>
+</section>
+<aside><b>为什么没有月报？</b>
+<p>复制时，图表刻度也会变成百分数，卡片图片里的游戏名则可能丢失。这里只展示有明确标签的年度统计，不把百分比换算成小时。</p></aside>
+<small id="privacy">仅在当前页面内存核对，不写入 GOdyssey 档案。粘贴只取纯文本，清空本页不会改变系统剪贴板。请勿输入密码或密钥。</small>
+</main>
+</body>
+</html>
