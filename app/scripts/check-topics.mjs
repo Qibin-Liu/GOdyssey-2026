@@ -209,6 +209,8 @@ try {
   await click('继续回顾')
   await page.locator('.end-note').waitFor({timeout:14000})
   assert.match(await page.locator('.end-note').innerText(),annualTime)
+  assert.equal(await page.locator('.end-note .finale-crest').count(),1)
+  assert.equal(await page.locator('.finale-arch .finale-seal').count(),12)
   await click('再看一次')
   await tourAt(0)
   await click('结束连续回顾')

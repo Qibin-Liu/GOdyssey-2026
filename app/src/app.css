@@ -208,9 +208,17 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
   [data-motion=on] .chapter-copy, [data-motion=on] .year-copy { animation: enter 260ms ease-out; }
   [data-motion=on] button { transition: transform 160ms, background 160ms, box-shadow 160ms; }
   [data-motion=on] .frames img { transition: opacity 200ms; }
+  [data-motion=on] dialog[open] { animation: dialog-enter 180ms cubic-bezier(.22,.61,.36,1); }
+  [data-motion=on] .reader-rail .frames button::after { transition: box-shadow 200ms ease; }
+  [data-motion=on] .rail-heat { transition: width 340ms cubic-bezier(.22,.61,.36,1); }
+}
+[data-motion=off], [data-motion=off] *, [data-motion=off] *::before, [data-motion=off] *::after {
+  transition-property: none !important;
+  animation: none !important;
 }
 @keyframes appear { from { opacity: .45; } }
 @keyframes enter { from { opacity: .35; transform: translateY(5px); } }
+@keyframes dialog-enter { from { opacity: 0; transform: translateY(4px) scale(.992); } }
 [data-motion=off] .enter:hover { transform: none; }
 
 @media (max-height: 730px) {
@@ -447,7 +455,9 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
   content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px #eef9ff40;
 }
 .reader-rail .frames button:is(:hover,[data-preview])::after { box-shadow: inset 0 0 0 2px #fff; }
-.reader-rail .frames button[aria-current]::after { box-shadow: inset 0 0 0 2px #ffdb86; }
+.reader-rail .frames button[aria-current]::after {
+  box-shadow: inset 0 0 0 2px #ffdb86, inset 0 12px 18px -12px #ffe6a373;
+}
 .reader-rail .frames button:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
 .reader-rail .frame-code, .reader-rail .frames strong {
   z-index: 2; margin-inline: 7px; max-width: calc(100% - 14px); line-height: 1.35;

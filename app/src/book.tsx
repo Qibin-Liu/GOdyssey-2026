@@ -2,16 +2,16 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
 import { stills } from './media.ts'
-import { PortalEntry, YearWindow, type DialPreview } from './experience/dial.tsx'
+import { FinaleArch, PortalEntry, YearWindow, type DialPreview } from './experience/dial.tsx'
 import type { Reader } from './experience/reader.tsx'
 import type { TopicId, TopicStage } from './topics.ts'
 import { Stage, stageStyle } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
-export function Book({ reader, chapter, motion, children, personal = false, view = 'full', idle = false, topic, preview }: {
+export function Book({ reader, chapter, motion, children, personal = false, view = 'full', idle = false, finale = false, topic, preview }: {
   reader?: 'year' | 'standalone', chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
-  view?: Reading, idle?: boolean, preview?: DialPreview,
+  view?: Reading, idle?: boolean, finale?: boolean, preview?: DialPreview,
   topic?: {
     period: string
     stage: TopicStage
@@ -24,7 +24,7 @@ export function Book({ reader, chapter, motion, children, personal = false, view
 }) {
   const [missing, setMissing] = useState(false)
   const dial = !chapter && !missing && preview
-  return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : 'horizon'}${personal ? ' personal' : ''}`}
+  return <div class={`book ${chapter ? 'chapter' : 'overview'} ${topic ? 'monthly-stage' : 'horizon'}${personal ? ' personal' : ''}${finale ? ' finale-stage' : ''}`}
     data-reader={reader} data-motion={motion.enabled ? 'on' : 'off'} data-view={chapter ? view : 'full'} data-idle={idle || undefined}
     data-period={topic?.period} data-topic={topic?.stage.id} data-layout={topic?.stage.layout.mode}
     data-tone={topic ? (topic.stage.layout.tone ?? 'dark') : undefined}
@@ -35,6 +35,7 @@ export function Book({ reader, chapter, motion, children, personal = false, view
       cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing && <img alt="" src={stills.horizon} onError={() => setMissing(true)} />}
       {dial && <YearWindow {...dial} />}
+      {finale && !missing && <FinaleArch />}
     </div>}
     {dial && <PortalEntry {...dial} />}
     {children}

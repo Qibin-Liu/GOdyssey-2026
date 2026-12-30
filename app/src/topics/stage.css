@@ -10,6 +10,18 @@
 .topic-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .topic-thumb[data-thumb=autumn-rise] img { transform: scale(1.05); }
 .frames button:not([aria-current]) .topic-thumb { opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] :is(.frames, .topic-grid) .topic-thumb {
+    transition: transform 360ms cubic-bezier(.22, .61, .36, 1), opacity 220ms ease;
+  }
+  [data-motion=on] .frames button:is(:hover, [data-preview]) .topic-thumb {
+    opacity: 1;
+  }
+  [data-motion=on] .frames button:is(:hover, [data-preview], [aria-current=true]) .topic-thumb,
+  [data-motion=on] .topic-grid button:is(:hover, :focus-visible, [aria-pressed=true]) .topic-thumb {
+    transform: scale(1.06);
+  }
+}
 .topic-picker { padding: 0 2.55em 0 2.15em; white-space: nowrap; }
 .topic-picker:hover, .topic-grid button:hover { border-color: var(--accent); }
 .topic-dialog { width: min(790px, 93vw); }
@@ -190,6 +202,36 @@
 .stage-caption > .stage-easter {
   padding: .15em .68em; border-radius: 1rem; border: 1px solid var(--line);
   font-size: .8em; letter-spacing: .05em; white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .stage-caption {
+    animation: stage-caption-in 180ms ease-out both;
+  }
+  [data-motion=on] .stage-caption > .stage-easter {
+    transform-origin: center;
+    animation: stage-easter-stamp 420ms cubic-bezier(.22, .61, .36, 1) both;
+  }
+}
+@keyframes stage-caption-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes stage-easter-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(.88);
+    box-shadow: 0 0 0 0 #ffd88400, inset 0 0 0 0 #ffe7ab00;
+  }
+  48% {
+    opacity: 1;
+    transform: scale(.99);
+    box-shadow: 0 0 12px 1px #ffd88466, inset 0 0 8px #ffe7ab3d;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 #ffd88400, inset 0 0 0 0 #ffe7ab00;
+  }
 }
 .stage-channels { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35em; }
 .stage-channels button {

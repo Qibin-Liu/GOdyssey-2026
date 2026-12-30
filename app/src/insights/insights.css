@@ -148,9 +148,35 @@
 .gi-work-heading small { font-size: .9em; }
 .gi-reading { margin-left: auto; font-family: var(--gi-num); }
 .gi-work-heading b { color: var(--gi-gold); min-width: 4.3em; text-align: right; font-family: var(--gi-num); }
-.gi-track { background: var(--gi-line); display: block; height: 3px; border-radius: 3px; }
+.gi-track { background: var(--gi-line); display: block; height: 3px; border-radius: 3px; overflow: hidden; }
 .gi-contributions .gi-track { margin-top: .28em; }
-.gi-track i { display: block; height: 100%; background: var(--gi-gold); border-radius: inherit; }
+.gi-track i { display: block; height: 100%; background: var(--gi-gold); border-radius: inherit; transform-origin: left center; }
+.gi-platform-time i { transform-origin: right center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=on] .gi-tabs button { transition: background-color 160ms ease, color 160ms ease; }
+  [data-motion=on] .gi-bars button { transition: background-color 160ms ease, color 160ms ease; }
+  [data-motion=on] .gi-column i {
+    transform-origin: bottom center;
+    transition: height 320ms cubic-bezier(.22,.61,.36,1), opacity 180ms ease;
+    animation: gi-bar-rise 360ms cubic-bezier(.22,.61,.36,1);
+  }
+  [data-motion=on] .gi-track i {
+    transition: width 320ms cubic-bezier(.22,.61,.36,1);
+    animation: gi-fill-x 400ms cubic-bezier(.22,.61,.36,1);
+  }
+  [data-motion=on] .gi-platform-time i {
+    transition: width 320ms cubic-bezier(.22,.61,.36,1);
+    animation: gi-fill-x 420ms cubic-bezier(.22,.61,.36,1);
+  }
+  [data-motion=on] .gi-calendar rect { transition: opacity 160ms ease; }
+}
+@keyframes gi-bar-rise {
+  from { transform: scaleY(.18); opacity: .28; }
+}
+@keyframes gi-fill-x {
+  from { transform: scaleX(0); opacity: .35; }
+}
 .gi-career > section, .gi-sheet > section { padding-top: .9em; border-top: 1px solid var(--gi-line); }
 .gi-career .gi-contributions { gap: .85em; }
 .gi-ladder > div { display: grid; grid-template-columns: 6.5em minmax(0,1fr) auto; gap: 1em; align-items: center; line-height: 1.9; }

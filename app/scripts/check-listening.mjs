@@ -161,7 +161,7 @@ try {
   await btn('开启背景音乐').waitFor()
   await press('开启动效')
   for (const [i,stage] of topics.entries()) {
-    if (['ink-rain','twelve-chimes'].includes(stage.id)) continue
+    if (stage.id === 'twelve-chimes') continue
     const code = String(i+1).padStart(2,'0')
     await filmFrame(page,code).click()
     const ambient = page.locator('[data-ambient="' + stage.id + '"]')
@@ -170,5 +170,5 @@ try {
     await page.keyboard.press('Escape')
   }
   assert.deepEqual(errors,[])
-  console.log('声画通过 · 静音启动、实际数字输出、独立开关、十月 5 轨与视频、十二月直点、换景、交叉淡化、后台释放、拒播及其余 10 幅环境动画')
+  console.log('声画通过 · 静音启动、实际数字输出、独立开关、十月 5 轨与视频、十二月直点、换景、交叉淡化、后台释放、拒播及 11 幅环境动画')
 } finally { await browser.close() }

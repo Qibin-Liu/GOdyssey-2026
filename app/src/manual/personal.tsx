@@ -337,7 +337,7 @@ export function Personal({ client, demo, initialMonth }: {
     档案{reviews > 0 && <span class="review-count">{reviews}</span>}
   </button>
   return <Book reader={annual ? 'year' : 'standalone'} chapter={chapter} motion={motion} personal
-    view={reader.view} idle={reader.idle}
+    view={reader.view} idle={reader.idle} finale={reader.done}
     preview={!chapter && annual && selected && topics.resolved
       ? { period: selected.key, stage: topics.resolved.stage, enter: () => reader.open(reader.selected) } : undefined}
     topic={chapter && !reader.done && month && topics.resolved ? {

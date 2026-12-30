@@ -88,7 +88,7 @@ export function Yearbook({
   </Modal>
   const host = openPersonal
     ? <button class="action my-report" onClick={() => openPersonal()}>我的报告</button> : extraAction
-  return <Book reader="year" chapter={chapter} motion={motion} view={view} idle={idle}
+  return <Book reader="year" chapter={chapter} motion={motion} view={view} idle={idle} finale={done}
     preview={!chapter && report.annual && topics.resolved
       ? { period: months[selected].key, stage: topics.resolved.stage, enter: () => open(selected) } : undefined}
     topic={chapter && !done && topics.resolved ? {

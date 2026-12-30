@@ -158,6 +158,10 @@ export function YearWindow({ period, stage }: DialPreview) {
         <path d="M758 362 Q818 381 881 339 T1031 305 Q937 304 881 354 T776 404Z" fill="#e1f6ec"
           filter="url(#near-soft)" opacity={paper ? .46 : .32}/>
       </g>
+      <g class="portal-ripple" fill="none" stroke="url(#inner-lip)" stroke-linecap="round">
+        <ellipse cx="909" cy="289" rx="92" ry="96" stroke-width="1.2" stroke-dasharray="24 14 8 14"/>
+        <ellipse class="portal-ripple-outer" cx="909" cy="289" rx="122" ry="126" stroke-width=".9" stroke-dasharray="16 18 5 16"/>
+      </g>
       <g class="dial-halo" fill="none" stroke="url(#inner-lip)" stroke-linecap="round">
         <path d="M873 409C748 339 792 174 899 172 Q1042 184 1029 333" stroke-width="13"
           filter="url(#near-soft)" opacity=".72"/>
@@ -178,5 +182,70 @@ export function YearWindow({ period, stage }: DialPreview) {
       <ellipse cx="958" cy="186" rx="55" ry="16" transform="rotate(30 958 186)" fill="url(#sea-glass)"/>
     </g>
     <SealRing index={index}/>
+  </svg>
+}
+
+// 连续回顾抵达终章（回顾至此）时，石门十二枚月份刻印满环同辉，金丝向门心星芒收束。
+export function FinaleArch() {
+  return <svg class="year-window finale-arch" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true">
+    <defs>
+      <clipPath id="finale-doorway">
+        <path d="M778 285 C780 205 828 154 898 154 Q982 158 1026 226 Q1078 340 1012 421 L980 447 L844 438 Q768 383 778 285Z"/>
+      </clipPath>
+      <radialGradient id="finale-core" cx=".5" cy=".5" r=".5">
+        <stop stop-color="#fff4cb" stop-opacity=".86"/>
+        <stop offset=".34" stop-color="#ffd584" stop-opacity=".42"/>
+        <stop offset=".72" stop-color="#78d4d2" stop-opacity=".16"/>
+        <stop offset="1" stop-color="#78d4d2" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="finale-stone-glow">
+        <stop stop-color="#ffe5a3" stop-opacity=".78"/>
+        <stop offset=".55" stop-color="#ffcf7d" stop-opacity=".26"/>
+        <stop offset="1" stop-color="#ffcf7d" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="finale-rim" x1="0" y1="1" x2=".95" y2=".12">
+        <stop stop-color="#9ef5ee" stop-opacity="0"/>
+        <stop offset=".28" stop-color="#b8f8f2" stop-opacity=".72"/>
+        <stop offset=".68" stop-color="#ffe8ad" stop-opacity=".88"/>
+        <stop offset="1" stop-color="#ffc36b" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#finale-doorway)">
+      <ellipse class="finale-hearth" cx="909" cy="289" rx="134" ry="138" fill="url(#finale-core)"/>
+      <g class="finale-rings" fill="none" stroke="url(#finale-rim)" stroke-linecap="round">
+        <circle cx="909" cy="289" r="108" stroke-width="1.15" stroke-dasharray="18 10 4 10" opacity=".76"/>
+        <circle cx="909" cy="289" r="74" stroke-width=".95" stroke-dasharray="8 9" opacity=".62"/>
+      </g>
+      <g class="finale-star" transform="translate(909 289)">
+        <circle r="34" fill="url(#finale-core)"/>
+        <path d="M0-26L2.4-3.2 25 0 2.4 3.2 0 26-2.4 3.2-25 0-2.4-3.2Z" fill="#fff7da" opacity=".92"/>
+        <path d="M-13-13L-1.5-2.2 0-15 1.5-2.2 13-13 2.2-1.5 15 0 2.2 1.5 13 13 1.5 2.2 0 15-1.5 2.2-13 13-2.2 1.5-15 0-2.2-1.5Z"
+          fill="#ffe09a" opacity=".68"/>
+      </g>
+      <g class="dial-dust" fill="#fff6c7">{dust}</g>
+    </g>
+    <g class="finale-seals" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      {seals.map((path, i) => {
+        const [x, y, tilt, scale] = notches[i]
+        const bearing = Math.atan2(x - 909, 289 - y) * 180 / Math.PI
+        const dist = Math.hypot(x - 909, 289 - y)
+        const sunward = i >= 8
+        return <g key={i} class="finale-seal" transform={`translate(${x} ${y})`}>
+          <g transform={`rotate(${bearing})`}>
+            <ellipse rx="28" ry="16" fill="url(#finale-stone-glow)" opacity=".74"/>
+            <line class="finale-thread" x1="0" y1="20" x2="0" y2={Math.max(46, Math.round(dist - 36))}
+              stroke={glazes[i]} stroke-width=".95" stroke-dasharray="2.2 4.2" opacity=".52"/>
+          </g>
+          <g transform={`rotate(${tilt}) scale(${scale} .94)`}>
+            {sunward && <path d={path} stroke="#051011" stroke-width="4.1" opacity=".68"/>}
+            <path d={path} transform="translate(-.55 1)" stroke="#f5e6be" stroke-width="2.1" opacity=".68"/>
+            <path d={path} stroke="#0b1918" stroke-width="3.1" opacity=".9"/>
+            <path d={path} stroke={glazes[i]} stroke-width="1.9" opacity=".92"/>
+            <path d={path} stroke="#fff4d2" stroke-width="1.15" opacity=".88"/>
+          </g>
+        </g>
+      })}
+    </g>
   </svg>
 }

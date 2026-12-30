@@ -18,12 +18,14 @@
 .overview.horizon > :is(header,footer), .overview.horizon .year-copy { z-index: 1; }
 @media (max-width:600px) { .portal-plane { display: none; } }
 .portal-reveal { opacity: 0; }
+.portal-ripple { opacity: 0; transform-origin: 909px 289px; }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .portal-reveal { opacity: .97; }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .near-mist { opacity: .15; }
 .sun-dial .dial-ray { transform-origin: 0 13px; opacity: .72; transform: scaleY(.6); }
 .sun-dial .solstice-thread { opacity: .28; }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .dial-ray { opacity: 1; transform: scaleY(1.15); }
 .book:has(.portal-entry:is(:hover,:focus-visible)) .solstice-thread { opacity: .85; }
+.year-window.finale-arch { opacity: .94; }
 @media (prefers-reduced-motion:no-preference) {
   [data-motion=on] .dial-ray { transition: transform .72s ease, opacity .72s ease; }
   [data-motion=on] .solstice-thread { transition: opacity .72s ease; }
@@ -31,16 +33,54 @@
   [data-motion=on]:has(.portal-entry:is(:hover,:focus-visible)) :is(.portal-reveal,.near-mist) {
     transition-duration: .78s;
   }
+  [data-motion=on] .portal-ripple { transition: opacity .48s ease; }
+  [data-motion=on]:has(.portal-entry:is(:hover,:focus-visible)) .portal-ripple {
+    opacity: .68; animation: portal-caustic 5.4s ease-in-out infinite alternate;
+  }
+  [data-motion=on]:has(.portal-entry:is(:hover,:focus-visible)) .portal-ripple-outer {
+    transform-origin: 909px 289px; animation: portal-caustic-outer 7.2s ease-in-out infinite alternate;
+  }
   [data-motion=on] .seal-light { animation: etch .43s ease-out; }
   [data-motion=on] .far-shore { animation: shore 13s ease-in-out infinite alternate; }
   [data-motion=on] .far-glimpse { animation: reveal-shore 7.6s ease-in-out infinite; }
   [data-motion=on] .near-mist { animation: sea-breath 7.4s ease-in-out infinite alternate; }
-  [data-motion=on] :is(.dial-halo,.dial-dust) { transform-origin: 909px 289px; }
+  [data-motion=on] :is(.dial-halo,.dial-dust,.finale-rings) { transform-origin: 909px 289px; }
   [data-motion=on] .dial-halo { animation: veil-turn 13s ease-in-out infinite alternate; }
   [data-motion=on] .dial-dust { animation: motes 10s ease-in-out infinite alternate; }
   [data-motion=on] .dial-light { animation: lit 3.65s ease-in-out infinite alternate; }
+  [data-motion=on] .finale-rings { animation: veil-turn 16s ease-in-out infinite alternate; }
+  [data-motion=on] .finale-hearth { animation: lit 4.2s ease-in-out infinite alternate; }
+  [data-motion=on] .finale-star { animation: finale-star-pulse 3.8s ease-in-out infinite alternate; }
+  [data-motion=on] .finale-seal { animation: finale-seal-lit .56s cubic-bezier(.22,.61,.36,1) both; }
+  [data-motion=on] .finale-seal:nth-child(2) { animation-delay: 55ms; }
+  [data-motion=on] .finale-seal:nth-child(3) { animation-delay: 110ms; }
+  [data-motion=on] .finale-seal:nth-child(4) { animation-delay: 165ms; }
+  [data-motion=on] .finale-seal:nth-child(5) { animation-delay: 220ms; }
+  [data-motion=on] .finale-seal:nth-child(6) { animation-delay: 275ms; }
+  [data-motion=on] .finale-seal:nth-child(7) { animation-delay: 330ms; }
+  [data-motion=on] .finale-seal:nth-child(8) { animation-delay: 385ms; }
+  [data-motion=on] .finale-seal:nth-child(9) { animation-delay: 440ms; }
+  [data-motion=on] .finale-seal:nth-child(10) { animation-delay: 495ms; }
+  [data-motion=on] .finale-seal:nth-child(11) { animation-delay: 550ms; }
+  [data-motion=on] .finale-seal:nth-child(12) { animation-delay: 605ms; }
 }
 @keyframes etch { from { opacity: .25; transform: scale(.8); } }
+@keyframes portal-caustic {
+  from { transform: rotate(-9deg) scale(.96); }
+  to { transform: rotate(14deg) scale(1.04); }
+}
+@keyframes portal-caustic-outer {
+  from { transform: rotate(11deg) scale(1.02); opacity: .45; }
+  to { transform: rotate(-16deg) scale(.97); opacity: .88; }
+}
+@keyframes finale-seal-lit {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes finale-star-pulse {
+  from { opacity: .66; }
+  to { opacity: 1; }
+}
 @keyframes reveal-shore { 0%,100% { opacity: .95; } 46% { opacity: .56; } 84% { opacity: 1; } }
 @keyframes shore { from { transform: translate(-2px, 1px); } to { transform: translate(3px,-3px); } }
 @keyframes sea-breath { from { transform: translate(11px,-5px); } to { transform: translate(-16px,4px); } }

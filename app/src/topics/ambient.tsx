@@ -43,6 +43,11 @@ function scenery(id: TopicStage['id']) {
           <Glow x={1345} y={257} rx={32} ry={16} color="#9feaff" />
           <Glow x={1383} y={280} rx={27} ry={13} color="#abebff" />
         </g>
+        <g class="amb-stars">
+          <path class="amb-star" fill="#fff5ff" d="M1236 45.5L1237.5 52.5 1244.5 54 1237.5 55.5 1236 62.5 1234.5 55.5 1227.5 54 1234.5 52.5Z" />
+          <path class="amb-star" fill="#e6f4ff" d="M1436 101L1437.3 106.7 1443 108 1437.3 109.3 1436 115 1434.7 109.3 1429 108 1434.7 106.7Z" />
+          <path class="amb-star" fill="#ffebc2" d="M1472 178L1473.1 182.9 1478 184 1473.1 185.1 1472 190 1470.9 185.1 1466 184 1470.9 182.9Z" />
+        </g>
       </>
     case 'auto-save':
       // 雨只落在玻璃上，留出木横档、窗后的人影和打字纸。
@@ -128,6 +133,18 @@ function scenery(id: TopicStage['id']) {
         </g>
         <path class="amb-surf" d="M1444 368Q1424 390 1458 393T1470 364 M1504 678Q1537 704 1494 724"
           fill="none" stroke="#e5fff7" stroke-linecap="round" stroke-width="3.5" />
+        <g class="amb-beacons">
+          {([
+            [879, 186, '#ffe894', '#d97b18'],
+            [1193, 113, '#fff4c4', '#2f5278'],
+            [1398, 524, '#e6fbff', '#1778bd']
+          ] as const).map(([x, y, halo, ring]) =>
+            <g key={x} class="amb-beacon">
+              <g class="amb-beacon-glow"><Glow x={x} y={y} rx={24} ry={24} color={halo} /></g>
+              <circle class="amb-beacon-ring" cx={x} cy={y} r="9" fill="none" stroke={ring} stroke-width="1.6" />
+              <circle class="amb-beacon-core" cx={x} cy={y} r="3.2" fill="#fffdf2" stroke={ring} stroke-width="1.2" />
+            </g>)}
+        </g>
       </>
     case 'autumn-rise':
       // 随街道转向上方，叶扇翻面和叶柄一起投影。出血缩放由画框统一施加。
@@ -141,6 +158,39 @@ function scenery(id: TopicStage['id']) {
               </g>
             </g>
           </g>)}
+      </>
+    case 'ink-rain':
+      // 雨幕、寒水与刀穗微芒留在右侧安全画幅内，水下拼刀开始时整层卸载让位给 Duel。
+      return <>
+        <Clip d="M980 10H1530V430H980Z">
+          <g stroke-linecap="round" fill="none">
+            <path class="amb-ink-rain" stroke="#c8dfe4" stroke-width="1.4"
+              d="M1046 8l-62 310 M1136 6l-76 382 M1224 10l-74 374 M1318 8l-76 386 M1422 6l-74 372 M1520 12l-68 344" />
+            <path class="amb-ink-rain amb-ink-mist-rain" stroke="#9eb8c2" stroke-width="1"
+              d="M1088 14l-64 330 M1180 4l-78 404 M1272 12l-74 388 M1370 10l-76 392 M1472 8l-70 364 M1534 52l-58 300" />
+          </g>
+        </Clip>
+        <g class="amb-water-mist">
+          <Glow x={1276} y={742} rx={156} ry={24} color="#a9cbd1" />
+        </g>
+        <g class="amb-water-ripples" fill="none" stroke-linecap="round">
+          <g class="amb-water-ripple">
+            <ellipse cx="1156" cy="788" rx="64" ry="17" stroke="#d8eae6" stroke-width="1.35" stroke-dasharray="92 28 46 24" />
+            <ellipse cx="1156" cy="788" rx="34" ry="9" stroke="#edf5f0" stroke-width="1" opacity=".68" />
+          </g>
+          <g class="amb-water-ripple">
+            <ellipse cx="1406" cy="742" rx="48" ry="12.5" stroke="#bdd8df" stroke-width="1.2" stroke-dasharray="68 22 38 18" />
+            <ellipse cx="1406" cy="742" rx="23" ry="6" stroke="#dceef2" stroke-width=".9" opacity=".62" />
+          </g>
+        </g>
+        <g class="amb-tassel">
+          <Glow x={1316} y={296} rx={24} ry={26} color="#d94f3d" />
+          <path fill="#ffb9a8" d="M1316 289L1317.4 294.6 1323 296 1317.4 297.4 1316 303 1314.6 297.4 1309 296 1314.6 294.6Z" />
+        </g>
+        <g class="amb-blade-glint">
+          <Glow x={1174} y={612} rx={26} ry={16} color="#9ee3e8" />
+          <path fill="#e8fbff" d="M1174 603L1175.6 610.4 1184 612 1175.6 613.6 1174 621 1172.4 613.6 1164 612 1172.4 610.4Z" />
+        </g>
       </>
     case 'sunset-radio':
       // 左上角的探照灯止于分镜黑边，右下方只让刻度玻璃返光，不移动指针。
