@@ -2,6 +2,7 @@
 // - 全部手填记录、四平台离线导入快照、PSN 年度卡、Switch 约数卡仅驻留于当前标签页内存
 // - 严禁读写 localStorage / sessionStorage / IndexedDB / Cookie，严禁发起任何网络请求（connect-src 'none'）
 // - 支持完整手填增删改撤、重叠确认、四平台两阶段离线预览入库、一键清空内存，以及「先裁剪、后重聚合」脱敏分享 JSON 导出
+import { pair, singleMonth } from '../../app/src/evidence.ts'
 import type { Snapshot } from '../../app/src/report.ts'
 import type {
   Client,
@@ -114,17 +115,18 @@ type UndoFrame = {
 export function createBrowserStudioClient(): BrowserStudioController {
   let epoch = 1
   let versionNum = 0
+  let workSeq = 0
   let entries: Entry[] = []
   let works: Work[] = []
   let undoFrame: UndoFrame | undefined
-  let pendingOverlap: { requestId: string, token: string } | undefined
+  let pendingOverlap: { epoch: number, requestId: string, token: string } | undefined
   const receipts = new Map<string, string>()
 
   let snapshot: Snapshot | null = null
   let sources: ConnectedSource[] = []
   let psnCards: LocalAnnualCard[] = []
   let switchCards: LocalSwitchCard[] = []
-  let staged: { preview: PlatformPreview, commit: () => void } | undefined
+  let staged: { epoch: number, preview: PlatformPreview, commit: () => void } | undefined
   let steamOwner: string | undefined
   const listeners = new Set<() => void>()
 
@@ -150,20 +152,77 @@ export function createBrowserStudioClient(): BrowserStudioController {
         sources: []
       }
 
-  const ensureWorkForTitle = (title: string, requestedWorkId?: string): string => {
-    if (requestedWorkId && works.some(w => w.id === requestedWorkId)) {
-      return requestedWorkId
+  // 对齐桌面端 overlap::Catalog::new 的作品标题派生优先级：
+  // 1. 若 snapshot 中存在与 w.platformGames 匹配的平台游戏（按 sourceId + gameId 匹配），优先取官方平台标题；
+  // 2. 否则（无关联平台游戏，纯手填或 MHTML 回顾作品），取关联记录中最新有效的标题（非备查优先）；
+  // 3. 无平台绑定且无任何记录引用的孤立空 Work 自动清理，避免在内存与列表中残留旧私密标题。
+  const refreshWorkTitles = () => {
+    const platformTitles = new Map<string, string>()
+    if (snapshot) {
+      for (const src of snapshot.sources) {
+        for (const game of src.games) {
+          const trimmed = game.title.trim()
+          if (trimmed) {
+            platformTitles.set(pair(src.id, game.id), trimmed)
+          }
+        }
+      }
     }
-    const norm = normalizeTitle(title)
+
+    const nextWorks: Work[] = []
+    for (const w of works) {
+      let matchedPlatformTitle: string | undefined
+      for (let i = w.platformGames.length - 1; i >= 0; i--) {
+        const pg = w.platformGames[i]!
+        const foundTitle = platformTitles.get(pair(pg.sourceId, pg.gameId))
+        if (foundTitle) {
+          matchedPlatformTitle = foundTitle
+          break
+        }
+      }
+      if (matchedPlatformTitle !== undefined) {
+        nextWorks.push(w.title === matchedPlatformTitle ? w : { ...w, title: matchedPlatformTitle })
+        continue
+      }
+
+      const linkedEntries = entries.filter(e => e.workId === w.id)
+      if (linkedEntries.length > 0) {
+        const activeEntries = linkedEntries.filter(e => e.counting !== 'reference')
+        const chosen = (activeEntries.length > 0 ? activeEntries.at(-1) : linkedEntries.at(-1))!
+        const manualTitle = chosen.title.trim() || w.title
+        nextWorks.push(w.title === manualTitle ? w : { ...w, title: manualTitle })
+        continue
+      }
+
+      if (w.platformGames.length > 0) {
+        nextWorks.push(w)
+      }
+    }
+    works = nextWorks
+  }
+
+  const ensureWorkForTitle = (title: string, requestedWorkId?: string): string => {
+    const trimmed = title.trim()
+    if (requestedWorkId) {
+      const byId = works.find(w => w.id === requestedWorkId)
+      if (byId) {
+        if (byId.platformGames.length === 0 && trimmed && byId.title !== trimmed) {
+          works = works.map(w => w.id === byId.id ? { ...w, title: trimmed } : w)
+        }
+        return byId.id
+      }
+    }
+    const norm = normalizeTitle(trimmed)
     const existing = works.find(w => normalizeTitle(w.title) === norm)
     if (existing) return existing.id
-    const id = 'work-' + (works.length + 1) + '-' + randomHex(4)
-    works = [...works, { id, title: title.trim(), platformGames: [] }]
+    const id = 'work-' + (++workSeq) + '-' + randomHex(4)
+    works = [...works, { id, title: trimmed, platformGames: [] }]
     return id
   }
 
   const linkPlatformWork = (sourceId: string, gameId: string, platform: string, title: string): string => {
-    const norm = normalizeTitle(title)
+    const trimmed = title.trim()
+    const norm = normalizeTitle(trimmed)
     const replay = sourceId === 'steam-local-1'
       ? entries.find(e => replayId(e) && 'steam-' + replayId(e) === gameId)
       : undefined
@@ -173,15 +232,19 @@ export function createBrowserStudioClient(): BrowserStudioController {
           !entries.some(e => e.workId === w.id && replayId(e)))
     if (!found) {
       found = {
-        id: 'work-' + (works.length + 1) + '-' + randomHex(4),
-        title: title.trim(),
+        id: 'work-' + (++workSeq) + '-' + randomHex(4),
+        title: trimmed,
         platformGames: [{ sourceId, gameId, platform }]
       }
       works = [...works, found]
-    } else if (!found.platformGames.some(pg => pg.sourceId === sourceId && pg.gameId === gameId)) {
+    } else {
+      const hasBinding = found.platformGames.some(pg => pg.sourceId === sourceId && pg.gameId === gameId)
       found = {
         ...found,
-        platformGames: [...found.platformGames, { sourceId, gameId, platform }]
+        title: trimmed || found.title,
+        platformGames: hasBinding
+          ? found.platformGames
+          : [...found.platformGames, { sourceId, gameId, platform }]
       }
       works = works.map(w => w.id === found!.id ? found! : w)
     }
@@ -236,13 +299,17 @@ export function createBrowserStudioClient(): BrowserStudioController {
       return {
         libraryState: sources.length > 0 ? 'ready' : 'empty',
         sources: structuredClone(sources),
-        hasStagedPreview: !!staged,
+        hasStagedPreview: Boolean(staged && staged.epoch === epoch),
         steamKeySaved: null
       }
     },
 
     async discard(previewToken: string) {
-      if (staged?.preview.previewToken === previewToken) {
+      const capturedEpoch = epoch
+      if (capturedEpoch !== epoch) {
+        throw { code: 'versionConflict' }
+      }
+      if (staged && staged.epoch === capturedEpoch && staged.preview.previewToken === previewToken) {
         staged = undefined
         return true
       }
@@ -250,7 +317,10 @@ export function createBrowserStudioClient(): BrowserStudioController {
     },
 
     async preview(payload: PlatformPreviewPayload): Promise<PlatformPreview> {
-      if (payload.kind === 'steamReplayArchive' || staged?.preview.replay) staged = undefined
+      const capturedEpoch = epoch
+      if (staged && (staged.epoch !== capturedEpoch || payload.kind === 'steamReplayArchive' || staged.preview.replay)) {
+        staged = undefined
+      }
       if (payload.kind === 'steamOfficialLive') {
         throw { code: 'forbidden' }
       }
@@ -261,13 +331,22 @@ export function createBrowserStudioClient(): BrowserStudioController {
         const owner = payload.subject
         if (steamOwner && owner !== steamOwner) throw { code: 'accountMismatch' }
         const plan = planMemoryArchive(payload, currentList(), snapshot, token)
+        if (!steamOwner && (entries.length > 0 || snapshot !== null) && plan.entries.length > 0) {
+          plan.preview.warnings.push(
+            `已有本页记录尚未核对 Steam 账号归属。确认合并后将在本页绑定账号尾号 ${owner.slice(-4)}。`
+          )
+        }
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview: plan.preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             entries = [...entries, ...plan.entries]
             works = [...works, ...plan.works]
             steamOwner = owner
             undoFrame = pendingOverlap = undefined
+            refreshWorkTitles()
           }
         }
         return structuredClone(plan.preview)
@@ -318,9 +397,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: []
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const snap = ensureSnapshot()
             const yearWinId = `${sourceId}-replay-${year}`
             const decPartial = payload.decemberPartial !== false
@@ -419,7 +501,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       if (payload.kind === 'steamOfficial') {
@@ -499,9 +581,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: []
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const snap = ensureSnapshot()
             if (sourceId === 'steam-local-1') steamOwner = owner
             const careerWin = `${sourceId}-career`
@@ -549,7 +634,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       if (payload.kind === 'psnGameplay') {
@@ -636,9 +721,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: []
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const snap = ensureSnapshot()
             const games: Snapshot['sources'][number]['games'] = grouped.map((g, idx) => {
               const gameId = `psn-gp-${idx + 1}`
@@ -687,7 +775,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       if (payload.kind === 'psnWrapUp') {
@@ -803,9 +891,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: []
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const nextCards = [...psnCards]
             for (const c of annual) {
               const idx = nextCards.findIndex(item => item.sourceId === sourceId && item.year === c.year)
@@ -903,7 +994,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       if (payload.kind === 'xboxStructured') {
@@ -1013,9 +1104,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: []
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const snap = ensureSnapshot()
             const careerWin = `${sourceId}-career`
             snap.windows[careerWin] = {
@@ -1098,7 +1192,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       if (payload.kind === 'nintendoActivity') {
@@ -1201,9 +1295,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
           warnings: approxWarnings
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         staged = {
+          epoch: capturedEpoch,
           preview,
           commit: () => {
+            if (epoch !== capturedEpoch) throw { code: 'stalePreview' }
             const nextSwitch = switchCards.filter(c => c.sourceId !== sourceId)
             for (const g of prepared) {
               if (g.approxText) {
@@ -1275,25 +1372,36 @@ export function createBrowserStudioClient(): BrowserStudioController {
             ]
           }
         }
-        return preview
+        return structuredClone(preview)
       }
 
       throw { code: 'invalidInput', field: 'kind' }
     },
 
     async apply({ previewToken, expectedManualVersion }) {
+      const capturedEpoch = epoch
+      if (
+        capturedEpoch !== epoch ||
+        !staged ||
+        staged.epoch !== capturedEpoch ||
+        staged.preview.previewToken !== previewToken
+      ) {
+        throw { code: 'stalePreview' }
+      }
       if (expectedManualVersion !== 'studio-v' + versionNum) {
         throw { code: 'versionConflict' }
-      }
-      if (!staged || staged.preview.previewToken !== previewToken) {
-        throw { code: 'stalePreview' }
       }
       if (staged.preview.replay && staged.preview.summary.unchanged) {
         staged = undefined
         return { list: currentList(), sources: structuredClone(sources) }
       }
-      staged.commit()
+      const nextStaged = staged
       staged = undefined
+      if (capturedEpoch !== epoch || nextStaged.epoch !== epoch) {
+        throw { code: 'stalePreview' }
+      }
+      nextStaged.commit()
+      refreshWorkTitles()
       versionNum++
       notify()
       return {
@@ -1321,12 +1429,13 @@ export function createBrowserStudioClient(): BrowserStudioController {
       }
     },
     async apply(req: Request): Promise<ManualList> {
+      const capturedEpoch = epoch
       const serialized = JSON.stringify(req)
       if (receipts.has(req.requestId)) {
         if (receipts.get(req.requestId) !== serialized) throw { code: 'requestConflict' }
         return currentList()
       }
-      if (req.expectedVersion !== 'studio-v' + versionNum) {
+      if (capturedEpoch !== epoch || req.expectedVersion !== 'studio-v' + versionNum) {
         throw { code: 'versionConflict' }
       }
 
@@ -1338,7 +1447,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
         const detected = detectManualConflict(req.entry, editingId)
         if (detected && !req.confirm) {
           const token = 'ov-' + randomHex(12)
-          pendingOverlap = { requestId: req.requestId, token }
+          pendingOverlap = { epoch: capturedEpoch, requestId: req.requestId, token }
           throw {
             code: 'overlap',
             token,
@@ -1347,14 +1456,21 @@ export function createBrowserStudioClient(): BrowserStudioController {
           }
         }
         if (req.confirm) {
-          if (!pendingOverlap || pendingOverlap.token !== req.confirm.token || pendingOverlap.requestId !== req.requestId) {
+          if (
+            !pendingOverlap ||
+            pendingOverlap.epoch !== capturedEpoch ||
+            pendingOverlap.token !== req.confirm.token ||
+            pendingOverlap.requestId !== req.requestId
+          ) {
             throw { code: 'versionConflict' }
           }
           pendingOverlap = undefined
         }
 
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         undoFrame = { entries: structuredClone(entries), works: structuredClone(works) }
-        const workId = ensureWorkForTitle(req.entry.title, req.entry.workId)
+        const trimmedTitle = req.entry.title.trim()
+        const workId = ensureWorkForTitle(trimmedTitle, req.entry.workId)
         const id = editingId ?? ('m-' + (versionNum + 1) + '-' + randomHex(4))
         const decision = req.confirm?.decision
         const counting: Entry['counting'] = decision === 'reference' ? 'reference' : 'include'
@@ -1365,28 +1481,45 @@ export function createBrowserStudioClient(): BrowserStudioController {
         }
         const record: Entry = {
           ...req.entry,
+          title: trimmedTitle,
           id,
           workId,
           counting,
           includeLifetime: true,
           conflicts: detected && decision !== 'reference' ? [detected.conflict] : []
         }
-        entries = editingId
+        const nextEntries = editingId
           ? entries.map(e => e.id === editingId ? record : e)
           : [...entries, record]
+        const boundWork = works.find(w => w.id === workId)
+        const isPureManualWork = !boundWork || boundWork.platformGames.length === 0
+        entries = isPureManualWork && counting !== 'reference'
+          ? nextEntries.map(e => e.workId === workId && e.counting !== 'reference' ? { ...e, title: trimmedTitle } : e)
+          : nextEntries
       } else if (req.action === 'delete') {
         if (!entries.some(e => e.id === req.id)) throw { code: 'notFound' }
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         undoFrame = { entries: structuredClone(entries), works: structuredClone(works) }
         entries = entries.filter(e => e.id !== req.id)
       } else if (req.action === 'undo') {
         if (!undoFrame) throw { code: 'nothingToUndo' }
+        if (capturedEpoch !== epoch) throw { code: 'versionConflict' }
         entries = undoFrame.entries
-        works = undoFrame.works
+        const currentById = new Map(works.map(w => [w.id, w]))
+        const restoredIds = new Set(undoFrame.works.map(w => w.id))
+        works = [
+          ...undoFrame.works.map(w => {
+            const cur = currentById.get(w.id)
+            return cur && cur.platformGames.length > 0 ? { ...w, platformGames: cur.platformGames } : w
+          }),
+          ...works.filter(w => w.platformGames.length > 0 && !restoredIds.has(w.id))
+        ]
         undoFrame = undefined
       }
 
+      refreshWorkTitles()
       versionNum++
-      if (staged?.preview.replay) staged = undefined
+      if (staged && (staged.epoch !== epoch || staged.preview.replay)) staged = undefined
       receipts.set(req.requestId, serialized)
       notify()
       return currentList()
@@ -1396,20 +1529,38 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const getSummary = (): StudioSummary => {
     const titlesByYear = new Map<string, Set<string>>()
     const addYearTitle = (year: string, title: string) => {
-      if (!/^\d{4}$/.test(year)) return
+      const trimmed = title.trim()
+      if (!/^\d{4}$/.test(year) || !trimmed) return
       let set = titlesByYear.get(year)
       if (!set) {
         set = new Set()
         titlesByYear.set(year, set)
       }
-      set.add(title.trim())
+      set.add(trimmed)
+    }
+
+    // 与 projectShareReport 使用完全一致的公开作品标题口径，确保隐藏作品芯片与实际裁剪键严格同源
+    const workMap = new Map(works.map(w => [w.id, w]))
+    const platformLinks = new Map<string, Work>()
+    for (const w of works) {
+      for (const pg of w.platformGames) {
+        platformLinks.set(pair(pg.sourceId, pg.gameId), w)
+      }
     }
 
     for (const e of entries) {
-      if (e.counting !== 'include' || !e.date) continue
-      addYearTitle(e.date.slice(0, 4), e.title)
+      if (e.counting !== 'include' || !e.date || e.precision === 'lifetime') continue
+      const publicTitle = workMap.get(e.workId)?.title ?? e.title
+      addYearTitle(e.date.slice(0, 4), publicTitle)
     }
     if (snapshot) {
+      const zone = snapshot.reportZone || REPORT_ZONE
+      const calendar = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      })
       for (const src of snapshot.sources) {
         for (const s of src.timeShares ?? []) {
           const w = snapshot.windows[s.window]
@@ -1419,19 +1570,26 @@ export function createBrowserStudioClient(): BrowserStudioController {
           }
         }
         for (const g of src.games) {
+          const linked = platformLinks.get(pair(src.id, g.id))
+          const publicTitle = linked?.title ?? g.title
           for (const d of [g.firstPlayedOn, g.lastPlayedOn]) {
-            if (d) addYearTitle(d.slice(0, 4), g.title)
+            if (d) addYearTitle(d.slice(0, 4), publicTitle)
           }
           for (const p of g.play ?? []) {
             const w = snapshot.windows[p.window]
-            if (w) addYearTitle(w.from.slice(0, 4), g.title)
-            for (const ad of p.activeDates ?? []) addYearTitle(ad.slice(0, 4), g.title)
+            if (w) addYearTitle(w.from.slice(0, 4), publicTitle)
+            for (const ad of p.activeDates ?? []) addYearTitle(ad.slice(0, 4), publicTitle)
           }
           for (const u of g.unlocks ?? []) {
             const w = snapshot.windows[u.window]
             for (const ev of u.events) {
-              if (ev.at) addYearTitle(ev.at.slice(0, 4), g.title)
-              else if (w && w.from.slice(0, 4) === w.until.slice(0, 4)) addYearTitle(w.from.slice(0, 4), g.title)
+              if (ev.at) {
+                const dt = new Date(ev.at)
+                const y = !Number.isNaN(dt.getTime()) ? calendar.format(dt).slice(0, 4) : ev.at.slice(0, 4)
+                addYearTitle(y, publicTitle)
+              } else if (w && (singleMonth(w, zone) || w.from.slice(0, 4) === w.until.slice(0, 4))) {
+                addYearTitle(w.from.slice(0, 4), publicTitle)
+              }
             }
           }
         }
@@ -1455,6 +1613,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const wipeAll = () => {
     epoch++
     versionNum = 0
+    workSeq = 0
     entries = []
     works = []
     undoFrame = undefined
@@ -1519,11 +1678,13 @@ export function createBrowserStudioClient(): BrowserStudioController {
         conflicts: []
       }
     ]
+    refreshWorkTitles()
     versionNum++
     notify()
   }
 
   const exportSanitizedShare = (options: ShareSelectionOptions): ShareReportV1 => {
+    refreshWorkTitles()
     const projected = projectShareReport(
       {
         list: currentList(),
@@ -1532,6 +1693,15 @@ export function createBrowserStudioClient(): BrowserStudioController {
       },
       options
     )
+    if (options.excludedTitles && options.excludedTitles.size > 0) {
+      const excludedNorm = new Set([...options.excludedTitles].map(normalizeTitle))
+      const noExcludedLeaked = projected.months
+        .flatMap(m => m.games)
+        .every(g => !excludedNorm.has(normalizeTitle(g.title)))
+      if (!noExcludedLeaked) {
+        throw new Error('Privacy redaction audit failed: excluded title leaked into share output')
+      }
+    }
     const privateNotes = entries.map(e => e.note?.trim() ?? '').filter(n => n.length >= 4)
     assertNoPrivacyCanaries(JSON.stringify(projected), privateNotes)
     return projected

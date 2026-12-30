@@ -708,3 +708,232 @@ test('被排除的月份即使没有逐作数据，仍可能在 Replay 分母中
   assert.deepEqual(onlyAugust.months[0].sourceShares, [])
   assert.deepEqual(onlyAugust.months[0].games.flatMap(g => g.shares), [])
 })
+
+test('手填改名后 Work.title 与隐藏芯片同步，隐藏或直接导出均不泄漏旧私密标题与时长', async () => {
+  const studio = createBrowserStudioClient()
+  const list0 = await studio.client.list()
+
+  const list1 = await studio.client.apply({
+    requestId: 'rename-create-1',
+    expectedVersion: list0.version,
+    action: 'create',
+    entry: {
+      title: 'CANARY_OLD_PRIVATE_TITLE',
+      device: 'Steam Deck',
+      source: 'Steam',
+      minutes: 120,
+      precision: 'month',
+      date: '2026-06'
+    }
+  })
+  const firstEntry = list1.entries[0]!
+
+  const list2 = await studio.client.apply({
+    requestId: 'rename-create-2',
+    expectedVersion: list1.version,
+    action: 'create',
+    entry: {
+      title: '公开留存作',
+      device: 'PS5',
+      source: 'PSN',
+      minutes: 60,
+      precision: 'month',
+      date: '2026-06'
+    }
+  })
+
+  // 模拟 Editor 编辑改名：保留原 workId，将标题更新为「改后显示名」
+  const list3 = await studio.client.apply({
+    requestId: 'rename-update-1',
+    expectedVersion: list2.version,
+    action: 'update',
+    id: firstEntry.id,
+    entry: {
+      title: '改后显示名',
+      device: 'Steam Deck',
+      source: 'Steam',
+      minutes: 120,
+      precision: 'month',
+      date: '2026-06',
+      workId: firstEntry.workId
+    }
+  })
+  assert.equal(list3.works.find(w => w.id === firstEntry.workId)?.title, '改后显示名')
+
+  const titles2026 = studio.getSummary().titlesByYear.get('2026') ?? []
+  assert(titles2026.includes('改后显示名'))
+  assert(!titles2026.includes('CANARY_OLD_PRIVATE_TITLE'))
+
+  // 勾选隐藏「改后显示名」后导出：仅剩「公开留存作」（3600 秒，subtotal），新旧标题与 7200 秒均不泄漏
+  const maskedShare = studio.exportSanitizedShare({
+    year: '2026',
+    excludedTitles: new Set(['改后显示名'])
+  })
+  assert.equal(maskedShare.months.length, 1)
+  assert.deepEqual(maskedShare.months[0]!.games.map(g => g.title), ['公开留存作'])
+  assert.deepEqual(maskedShare.months[0]!.duration, { kind: 'subtotal', seconds: 3600 })
+  assert.deepEqual(maskedShare.duration, { kind: 'subtotal', seconds: 3600 })
+  assertNoPrivacyCanaries(JSON.stringify(maskedShare), [
+    'CANARY_OLD_PRIVATE_TITLE',
+    '改后显示名',
+    '7200'
+  ])
+
+  // 不勾选隐藏直接导出：必须输出「改后显示名」，绝不泄漏历史「CANARY_OLD_PRIVATE_TITLE」
+  const unmaskedShare = studio.exportSanitizedShare({ year: '2026' })
+  const unmaskedTitles = unmaskedShare.months[0]!.games.map(g => g.title)
+  assert(unmaskedTitles.includes('改后显示名'))
+  assert(unmaskedTitles.includes('公开留存作'))
+  assertNoPrivacyCanaries(JSON.stringify(unmaskedShare), ['CANARY_OLD_PRIVATE_TITLE'])
+})
+
+test('跨源异名关联后 Work.title 升级为官方名，隐藏官方名后旧别名与解锁计数一并剔除', async () => {
+  const studio = createBrowserStudioClient()
+  const platform = studio.client.platform!
+  const subject = '76561199000000077'
+
+  // 1) 先导入 2025-08 Steam Replay MHTML（AppID 984201，手填补名为 CANARY_2025_ALIAS）
+  const replayArchive: ReplayArchive = {
+    kind: 'steamReplayArchive',
+    subject,
+    reports: [{
+      year: 2025,
+      cutoffDate: '2025-12-14',
+      folded: false,
+      played: 1,
+      cards: [{ appId: 984201, month: '2025-08', labels: ['25%'] }]
+    }],
+    titles: [{ appId: 984201, title: 'CANARY_2025_ALIAS', source: 'manual' }]
+  }
+  const p1 = await platform.preview(replayArchive)
+  await platform.apply({
+    previewToken: p1.previewToken,
+    expectedManualVersion: (await studio.client.list()).version
+  })
+
+  // 2) 导入同账号 steamOfficial JSON（AppID 984201 官方名为「正式发售标题」，含 2026-05 两项解锁；另含同月同伴作品一项解锁）
+  const unlock1 = Math.floor(Date.parse('2026-05-15T10:00:00Z') / 1000)
+  const unlock2 = Math.floor(Date.parse('2026-05-16T10:00:00Z') / 1000)
+  const peerUnlock = Math.floor(Date.parse('2026-05-20T09:00:00Z') / 1000)
+  const p2 = await platform.preview({
+    kind: 'steamOfficial',
+    subject,
+    scope: { mode: 'fullLibrary', includeAchievements: true },
+    ownedJson: JSON.stringify({
+      response: {
+        games: [
+          { appid: 984201, name: '正式发售标题', playtime_forever: 300 },
+          { appid: 984202, name: '五月公开同伴', playtime_forever: 180 }
+        ]
+      }
+    }),
+    achievementsJson: {
+      '984201': JSON.stringify({
+        playerstats: {
+          achievements: [
+            { apiname: 'CANARY_ACH_1', achieved: 1, unlocktime: unlock1 },
+            { apiname: 'CANARY_ACH_2', achieved: 1, unlocktime: unlock2 }
+          ]
+        }
+      }),
+      '984202': JSON.stringify({
+        playerstats: {
+          achievements: [
+            { apiname: 'PUBLIC_ACH_1', achieved: 1, unlocktime: peerUnlock }
+          ]
+        }
+      })
+    }
+  })
+  await platform.apply({
+    previewToken: p2.previewToken,
+    expectedManualVersion: (await studio.client.list()).version
+  })
+
+  // 核对 2026 候选芯片名已同步为「正式发售标题」，且不暴露旧别名
+  const titles2026 = studio.getSummary().titlesByYear.get('2026') ?? []
+  assert(titles2026.includes('正式发售标题'))
+  assert(titles2026.includes('五月公开同伴'))
+  assert(!titles2026.includes('CANARY_2025_ALIAS'))
+
+  const full2026 = studio.exportSanitizedShare({ year: '2026' })
+  assert.equal(full2026.unlocks, 3)
+
+  // 隐藏「正式发售标题」后导出 2026 分享包：新旧标题均不出现，且解锁数从 3 扣减为 1
+  const masked2026 = studio.exportSanitizedShare({
+    year: '2026',
+    excludedTitles: new Set(['正式发售标题'])
+  })
+  assert.equal(masked2026.months.length, 1)
+  assert.deepEqual(masked2026.months[0]!.games.map(g => g.title), ['五月公开同伴'])
+  assert.equal(masked2026.unlocks, 1)
+  assert.equal(masked2026.months[0]!.unlocks, 1)
+  assertNoPrivacyCanaries(JSON.stringify(masked2026), [
+    '正式发售标题',
+    'CANARY_2025_ALIAS',
+    'CANARY_ACH_1',
+    'CANARY_ACH_2',
+    '984201'
+  ])
+})
+
+test('wipeAll 推进世代锁拒绝旧世代 previewToken 跨世代复活，并对非空未绑号旧档提示尾号警告', async () => {
+  const studio = createBrowserStudioClient()
+  const platform = studio.client.platform!
+
+  assert.equal(studio.getSummary().epoch, 1)
+  assert.equal((await studio.client.list()).version, 'studio-v0')
+
+  const oldPreview = await platform.preview({
+    kind: 'psnGameplay',
+    rows: [{ title: 'EPOCH1_PRIVATE_GAME', playedAt: '2026-04-10', durationSeconds: 3600 }]
+  })
+
+  // 清空内存推进到新世代：虽然新世代 version 同样从 studio-v0 起步，旧 previewToken 仍须以 stalePreview 拒绝
+  studio.wipeAll()
+  assert.equal(studio.getSummary().epoch, 2)
+  assert.equal((await studio.client.list()).version, 'studio-v0')
+
+  await assert.rejects(
+    () => platform.apply({ previewToken: oldPreview.previewToken, expectedManualVersion: 'studio-v0' }),
+    (err: { code?: string }) => err.code === 'stalePreview'
+  )
+  assert.equal((await studio.client.list()).entries.length, 0)
+  assert.equal((await studio.client.list()).works.length, 0)
+  assert.equal((await studio.client.library()).snapshot, null)
+  assert.equal((await platform.status()).sources.length, 0)
+
+  // 非空未绑号状态首次预览 Steam Replay MHTML 时，应提示绑定账号尾号且绝不输出完整 17 位 SteamID64
+  await studio.client.apply({
+    requestId: 'unbound-local-1',
+    expectedVersion: 'studio-v0',
+    action: 'create',
+    entry: {
+      title: '本页既有手填作',
+      device: 'Switch 2',
+      source: 'Nintendo',
+      minutes: 90,
+      precision: 'month',
+      date: '2026-03'
+    }
+  })
+  const subject = '76561199000009876'
+  const replayPreview = await platform.preview({
+    kind: 'steamReplayArchive',
+    subject,
+    reports: [{
+      year: 2025,
+      cutoffDate: '2025-12-14',
+      folded: false,
+      played: 1,
+      cards: [{ appId: 984201, month: '2025-08', labels: ['15%'] }]
+    }],
+    titles: [{ appId: 984201, title: '回顾测试作', source: 'page' }]
+  })
+  assert(
+    replayPreview.warnings.includes(
+      '已有本页记录尚未核对 Steam 账号归属。确认合并后将在本页绑定账号尾号 9876。'
+    )
+  )
+  assert(!JSON.stringify(replayPreview).includes(subject))
+})

@@ -256,23 +256,34 @@ try {
 
   await page.getByRole('button', { name: '档案工具', exact: true }).click()
   await page.getByRole('dialog', { name: '档案工具' }).getByRole('button', { name: '手动补录', exact: true }).click()
-  await form.getByLabel('游戏名').fill('不想公开的私密游戏')
+  await form.getByLabel('游戏名').fill('CANARY_OLD_TITLE_BEFORE_RENAME')
   await form.getByLabel('设备').fill('PS5')
   await form.getByLabel('来源').fill('PSN')
   await form.getByLabel('小时').fill('5')
   await form.getByLabel('分钟').fill('0')
   await form.getByRole('button', { name: '保存记录' }).click()
 
+  // 编辑改名后验证 Work.title 同步更新，旧名不滞留、隐藏新名不穿透
+  await page.getByRole('button', { name: '档案工具', exact: true }).click()
+  await page.getByRole('dialog', { name: '档案工具' }).getByRole('button', { name: '管理记录' }).click()
+  const manageDialog = page.getByRole('dialog', { name: '管理记录' })
+  await manageDialog.locator('li').filter({ hasText: 'CANARY_OLD_TITLE_BEFORE_RENAME' }).getByRole('button', { name: '编辑', exact: true }).click()
+  await form.getByLabel('游戏名').fill('不想公开的私密游戏')
+  await form.getByRole('button', { name: '保存记录' }).click()
+  await page.getByRole('dialog', { name: '管理记录' }).getByRole('button', { name: '关闭', exact: true }).click()
+
   // 打开「导出脱敏分享」，隐藏《不想公开的私密游戏》，预览脱敏分享页并验证下载 JSON
   await page.getByRole('button', { name: '导出脱敏分享', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '脱敏分享设置与导出' })
   await dialog.waitFor()
+  assert(!(await dialog.innerText()).includes('CANARY_OLD_TITLE_BEFORE_RENAME'), '改名前旧标题不应残留在导出弹窗')
   await dialog.getByRole('button', { name: /不想公开的私密游戏/ }).click()
   await dialog.getByRole('button', { name: '预览脱敏分享页', exact: true }).click()
 
   await page.getByText('脱敏分享预览态').waitFor()
   const bodyText = await page.locator('body').innerText()
   assert(!bodyText.includes('不想公开的私密游戏'), '被隐藏的作品不应出现在脱敏分享预览页')
+  assert(!bodyText.includes('CANARY_OLD_TITLE_BEFORE_RENAME'), '改名前旧标题严禁出现在脱敏分享预览页')
   assert(!bodyText.includes('CANARY_SECRET_NOTE_USER_A_2026'), '私人备注严禁出现在脱敏分享预览页')
 
   const [download] = await Promise.all([
@@ -284,6 +295,7 @@ try {
   if (dlPath) {
     const dlContent = readFileSync(dlPath, 'utf8')
     assert(!dlContent.includes('不想公开的私密游戏'))
+    assert(!dlContent.includes('CANARY_OLD_TITLE_BEFORE_RENAME'))
     assert(!dlContent.includes('CANARY_SECRET_NOTE_USER_A_2026'))
   }
 
