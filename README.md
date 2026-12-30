@@ -1,12 +1,12 @@
 # GOdyssey v2
 
-**总规划交接**　Antigravity 请从[工程进度、首轮任务与验收清单](ANTIGRAVITY_HANDOFF.md)接手。文档汇总前后端、平台、美术和 Windows 交付的依赖关系。
+**总规划交接**　接手请先查阅[2026-12-31 最新交接单](HANDOFF_2026_12_31.md)与[双向总交接台账](ANTIGRAVITY_HANDOFF.md)。文档汇总前后端、平台、美术、Cloudflare 双站点与 Windows 交付的完整基线和验收清单。
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。普通桌面版先展示合成演示，点「我的报告」进入独立的个人档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案，没有演示入口。
 
 **2026 回顾导入版 · Replay**　[Windows x64 程序](app/.checks/Play-Replay/GOdyssey-2026-Replay/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [导入步骤](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份) · [离线识别范围](docs/platforms/STEAM.md)。在「我的报告 → 档案工具 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入同一玩家的简中 `.mhtml` / `.mht`。可一次选择多个年份，核对 AppID、名称和月份后，只合并缺少的足迹。百分比保存在备注中，时长留为未知。桌面版在合并前保存手填副本，Studio 只保存在当前页面。旧版和已上线网页不会随源码更新。分享给朋友请使用原始空白 ZIP。
 
-**网页路线**　[Cloudflare 双站点部署与朋友分享手册](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线设计](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。已完成「看我的 2026（Prune-First 脱敏分享站 `web/dist/share`，100 文件）」与「生成我的报告（纯前端零上传自助工作台 `web/dist/studio`，100 文件，含 Safari `.m4a` 与 Worker `206 Range`）」全套本机离线验收（[`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1)），随时可按手册执行 `cf deploy` 发布。个人原始档案和凭据始终仅留本机。
+**网页路线**　[Cloudflare 双站点部署与朋友分享手册](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线设计](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。已完成「看我的 2026（Prune-First 脱敏分享站 `web/dist/share`，100 文件）」与「生成我的报告（纯前端零上传自助工作台 `web/dist/studio`，100 文件，支持四平台离线导入与 Steam `.mhtml` 解析，含 Safari `.m4a` 与 Worker `206 Range`）」全套本机离线验收（[`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1)）并通过 `cf deploy --prebuilt` 部署上线合成演示与零上传制作站。个人原始档案和凭据始终仅留本机。
 
 **2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [历史版 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 

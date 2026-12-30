@@ -1,8 +1,16 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-27 终验完稿版（Finale） · **工作区** `D:\GOdyssey` · **分支** `main`（仅本地提交）
+**最后更新**　2026-12-31 Replay 评审闭环 + 艺术微动效补强 + Cloudflare 双站点上线版 · **分支** `main`（已同步推送 GitHub `origin/main`） · **最新专项交接单** [`HANDOFF_2026_12_31.md`](HANDOFF_2026_12_31.md)
 
-### 当前正式候选版 · 2026 Finale（全声画完稿 + Cloudflare 双站点就绪）
+### 当前正式版 · 2026 Replay（Steam 回顾 MHTML + 独立个人版 + 艺术微动效 + Cloudflare 双站已上线）
+
+[专项评审闭环与交接单](HANDOFF_2026_12_31.md) · [2026-12-30 评审输入](GEMINI_REVIEW_2026_12_30.md) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [Windows 交付与校验指纹](docs/WINDOWS_DELIVERY.md) · [Cloudflare 双站部署指南](docs/CLOUDFLARE_DEPLOY.md) · [玩家速览](docs/PLAYER_QUICKSTART.md)
+
+- **Steam 回顾 MHTML 离线导入、独立个人版与评审全量闭环（`db58a0d`..`982734e`）**　支持同一玩家 1–10 份简中 Steam 回顾 `.mhtml` / `.mht` 纯离线静态树提取、AppID 封面锚点识别、可选一步从本机 Steam 目录离线补名、`AbortSignal` 分块流式即时取消，以及单事务带合并前自动备份的原子入库；新增直接进入「我的报告」且严格绑定同级 `GOdyssey-Data/` 的独立个人版 `godyssey-personal.exe`；全量闭环 [`GEMINI_REVIEW_2026_12_30.md`](GEMINI_REVIEW_2026_12_30.md) 全部 5 项发现——① Studio 作品改名/跨源关联升级后 `Work.title` 与隐藏芯片同源同步 + `wipeAll` 单调 `epoch` 世代锁 + 未绑号非空尾号核对提醒（`3ae6994`）；② 按月 `foldedMonths`（`maxUnfoldedCards >= maxFoldedCards`）精确核对未展开「显示更多」；③ `repeated`（仅完全同文重复）与 `conflict` / `overlap` 分账提示 + 筛选态可见条数与整批写入条数并列说明；④ [`tools/stage-windows-release.ps1`](tools/stage-windows-release.ps1) 递归拦截 `.mhtml/.mht/.xlsx/.vdf/.sqlite3*/profiles/diagnostics` 防误清（`982734e`）。
+- **全站艺术特效与前端微动效补强（`2d38b5d`）**　严守 `style-src 'self'` 零违规、6 档视口 12 固定槽位 `0px` 零位移与 `[data-motion=off]` 即时清零（`getAnimations().length === 0`）：新增终章「回顾至此」右侧石门十二枚月份石印错峰同辉与金丝星芒收束（`FinaleArch`）+ 左侧十二刻度双环星盘徽记（`.finale-crest`）五段谢幕编排；年度日晷门心悬停双层焦散水光涟漪（`.portal-ripple`）；底部 12 月胶片与画境网格内部缩略图 `scale(1.06)` 微距推镜与暖金顶光内缘；补齐十月 `ink-rain`《墨雨断桥》矢量环境层（双层视差银墨斜雨、寒江水雾与双环涟漪、朱砂刀穗呼吸与双刃冷青寒芒，拼刀激活自动让位 `Duel`）并丰富一月深空星芒与八月远海三塔信标接力脉冲；年度/月度洞察趋势柱、贡献条与平台占比底线平滑生长动效及彩蛋金印落款弹入。
+- **Cloudflare 双站点正式上线与本地 Release 指纹同步**　已用合成演示（`--demo`）与官方 `cf deploy --prebuilt` 发布 `godyssey-2026-share`（Version `1862e1c7-40d7-497a-b136-9430cefb5d4b`）与 `godyssey-2026-studio`（Version `62f376f8-8288-41e9-96e7-01d6b7d49829`），边缘实测 `200 OK`、`STRICT_WEB_CSP`、`OGG/MP4/M4A` `206 Partial Content` 与跨站零参数互跳全部通过。本机静默回归通过 `49/49` 平台样例、`282/282` 桌面前端单测、`361` 项 Rust 测试、`19/19` 网页单测、`11` 套无头 `-UI`（含 11 幅矢量环境层与终章十二印断言、`864/864` 画境布局、WCAG AA）、`-Journey` 与 `-ReleaseUI`（82 文件逐字节核验 + 108.7 秒全年连播）。最新空白净包 `GOdyssey-2026-Replay.zip`（`40,967,440 B`）SHA-256 为 `e953784567905012adedcbcbe55175f1f012a23d11d8d659d8145c7d41f8ff04`，普通版 `GOdyssey.exe`（`53,272,576 B`）SHA-256 为 `34e01e3fefbda761ab5d57509419365b30ce84578bf38845898e223d8234a7db`，独立个人版 `godyssey-personal.exe`（`53,381,120 B`）SHA-256 为 `32feba6572f0564c2df3af9ae5f13b7209abcf702b8ffab31ede1d4ea0c15895`（各过 `12/12 PASS` 体检）。异机物理双击仍保持诚实「待签收」。
+
+### 上一版 · 2026 Finale（全声画完稿 + Cloudflare 双站点工程就绪）
 
 [Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 双站部署指南](docs/CLOUDFLARE_DEPLOY.md) · [独立评审闭环记录](GEMINI_REVIEW.md)
 
