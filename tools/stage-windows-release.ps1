@@ -167,6 +167,14 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
         Fail-Stage '独立个人版只能输出到全新目录。'
     }
     if (Test-Path -LiteralPath $normOut) {
+        $protectedDirNames = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@('profiles', 'user-data', 'diagnostics', 'manual.before-v2'),
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
+        $protectedFileNames = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@('manual.id', 'library.id', 'library_snapshot.json'),
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
         $stack = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
         $stack.Push([System.IO.DirectoryInfo]::new($normOut))
         while ($stack.Count -gt 0) {
@@ -179,7 +187,18 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
                     Fail-Stage "现有 OutDir 内部包含符号链接或目录联接，已停止自动清理: $($child.FullName)"
                 }
                 if ($child -is [System.IO.DirectoryInfo]) {
+                    if ($protectedDirNames.Contains($child.Name)) {
+                        Fail-Stage "输出目录含个人归档、数据库或备份文件 ($($child.Name))，已保留现有文件并停止组装。"
+                    }
                     $stack.Push($child)
+                } else {
+                    if (
+                        $protectedFileNames.Contains($child.Name) -or
+                        ($child.Name -imatch '\.(sqlite3|db|godyssey-backup|mhtml|mht|xlsx|vdf)($|[-.])') -or
+                        ($child.Name -imatch '^\.godyssey-.*\.part')
+                    ) {
+                        Fail-Stage "输出目录含个人归档、数据库或备份文件 ($($child.Name))，已保留现有文件并停止组装。"
+                    }
                 }
             }
         }

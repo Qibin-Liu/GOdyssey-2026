@@ -63,11 +63,19 @@ function decode(raw: string, kind: string) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(data) } catch { invalid() }
 }
 
-export async function readReplayRoot(file: Blob) {
+export async function readReplayRoot(file: Blob, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   if (file.size > 1024 ** 3) throw new Error('单份回顾超过 1 GiB。请重新另存当年的回顾网页。')
   const chunk = async (start: number, end: number) => {
-    try { return binary(new Uint8Array(await file.slice(start, end).arrayBuffer())) }
-    catch { throw new Error('文件读取中断，请重新选择保存在本机的回顾。') }
+    signal?.throwIfAborted()
+    let bytes: Uint8Array
+    try { bytes = new Uint8Array(await file.slice(start, end).arrayBuffer()) }
+    catch {
+      signal?.throwIfAborted()
+      throw new Error('文件读取中断，请重新选择保存在本机的回顾。')
+    }
+    signal?.throwIfAborted()
+    return binary(bytes)
   }
   let data = await chunk(0, block)
   const end = data.search(/\r?\n\r?\n/)

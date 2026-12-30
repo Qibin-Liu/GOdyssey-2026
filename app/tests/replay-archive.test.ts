@@ -146,10 +146,107 @@ test('同批同年口径冲突、跨年月卡、冒用目录、名称夹带网�
     (a: ReplayArchive) => { a.reports.push({ ...a.reports[0], cutoffDate: '2024-12-15' }) },
     (a: ReplayArchive) => { a.reports[0].cards[0].month = '2025-01' },
     (a: ReplayArchive) => { a.titles[0].title = 'https://invalid.invalid/' },
-    (a: ReplayArchive) => { a.useCatalog = true }
+    (a: ReplayArchive) => { a.useCatalog = true },
+    (a: ReplayArchive) => { a.reports[0].foldedMonths = ['2024-12'] },
+    (a: ReplayArchive) => { a.reports[1].foldedMonths = ['2024-03'] },
+    (a: ReplayArchive) => { a.reports[1].foldedMonths = ['2025-03', '2025-03'] },
+    (a: ReplayArchive) => { a.reports[1].cutoffDate = '2025-03-31'; a.reports[1].foldedMonths = ['2025-04'] }
   ]) {
     const data = archive()
     mutate(data)
     assert.throws(() => planMemoryArchive(data, empty, null, 't'))
   }
+})
+
+test('按月折叠提取、跨文件按月补存消警与残缺版反例（现象 A）', async () => {
+  // 提取层：仅 3 月折叠、4 月未折叠时只记录 2025-03；无折叠年份不带 foldedMonths。
+  const mixed = replayPage(replayHtml(2025,
+    monthGroup(4, [[980001, '合成甲', '10%']], false) + monthGroup(3, [[980001, '合成甲', '5%']], true)), 2025)
+  assert.equal(mixed.report.folded, true)
+  assert.deepEqual(mixed.report.foldedMonths, ['2025-03'])
+  const clean = replayPage(replayHtml(2025, monthGroup(4, [[980001, '合成甲', '10%']], false)), 2025)
+  assert.equal(clean.report.folded, false)
+  assert.equal(clean.report.foldedMonths, undefined)
+
+  // 文件 1 仅 3 月甲（折叠，played=4）+ 文件 2 仅 4 月甲乙丙丁（无折叠，played=4）→ 3 月仍保持折叠告警。
+  const f1 = mhtml(2025, replayHtml(2025, monthGroup(3, [[980001, '合成甲', '5%']], true)))
+  const f2 = mhtml(2025, replayHtml(2025, monthGroup(4, [
+    [980001, '合成甲', '40%'], [980002, '合成乙', '30%'], [980003, '合成丙', '20%'], [980004, '合成丁', '10%']
+  ], false)))
+  const parsedPartial = await readArchives([new File([f1], 'f1.mhtml'), new File([f2], 'f2.mhtml')])
+  const planPartial = planMemoryArchive(parsedPartial, empty, null, 'p1')
+  assert.equal(planPartial.preview.replay!.years[0].folded, true)
+  assert.deepEqual(planPartial.preview.replay!.years[0].foldedMonths, ['2025-03'])
+
+  // 追加文件 3 含 3 月甲乙（无折叠，played=4）→ 3 月被同月未折叠且卡数不低于折叠版的报告消警。
+  const f3 = mhtml(2025, replayHtml(2025, monthGroup(3, [
+    [980001, '合成甲', '5%'], [980002, '合成乙', '4%']
+  ], false)))
+  const parsedComplete = await readArchives([new File([f1], 'f1.mhtml'), new File([f2], 'f2.mhtml'), new File([f3], 'f3.mhtml')])
+  const planComplete = planMemoryArchive(parsedComplete, empty, null, 'p2')
+  assert.equal(planComplete.preview.replay!.years[0].folded, false)
+  assert.equal(planComplete.preview.replay!.years[0].foldedMonths, undefined)
+
+  // 反例：折叠版 3 月 2 张卡，无折叠残缺版 3 月仅 1 张卡 → 不能消警，仍保留 folded=true 与 ['2025-03']。
+  const fFolded2 = mhtml(2025, replayHtml(2025, monthGroup(3, [
+    [980001, '合成甲', '5%'], [980002, '合成乙', '4%']
+  ], true)))
+  const fUnfolded1 = mhtml(2025, replayHtml(2025, monthGroup(3, [[980001, '合成甲', '5%']], false)))
+  const parsedIncomplete = await readArchives([new File([fFolded2], 'folded2.mhtml'), new File([fUnfolded1], 'unfolded1.mhtml')])
+  const planIncomplete = planMemoryArchive(parsedIncomplete, empty, null, 'p3')
+  assert.equal(planIncomplete.preview.replay!.years[0].folded, true)
+  assert.deepEqual(planIncomplete.preview.replay!.years[0].foldedMonths, ['2025-03'])
+})
+
+test('批内冲突不计入重复月卡，完全一致的重复月卡才计入（现象 B 与对照组 C）', () => {
+  const base = (labelsSecond: string[]): ReplayArchive => ({
+    kind: 'steamReplayArchive',
+    subject,
+    titles: [{ appId: 73, title: '合成流星', source: 'page' }],
+    reports: [
+      { year: 2025, cutoffDate: '2025-12-14', folded: false, cards: [{ appId: 73, month: '2025-03', labels: ['1%'] }] },
+      { year: 2025, cutoffDate: '2025-12-14', folded: false, cards: [{ appId: 73, month: '2025-03', labels: labelsSecond }] }
+    ]
+  })
+  // B 组：同月同 AppID 分别为 1% 和 2% → repeated === 0，行状态 conflict，新增 0。
+  const planB = planMemoryArchive(base(['2%']), empty, null, 'b')
+  assert.equal(planB.preview.replay!.repeated, 0)
+  assert.deepEqual(planB.preview.replay!.rows.map(r => r.status), ['conflict'])
+  assert.equal(planB.entries.length, 0)
+
+  // C 组：同月同 AppID 均为 1% → repeated === 1，行状态 new，新增 1。
+  const planC = planMemoryArchive(base(['1%']), empty, null, 'c')
+  assert.equal(planC.preview.replay!.repeated, 1)
+  assert.deepEqual(planC.preview.replay!.rows.map(r => r.status), ['new'])
+  assert.equal(planC.entries.length, 1)
+})
+
+test('AbortSignal 取消解析立即拒绝并停止读取后续分块', async () => {
+  const aborted = new AbortController()
+  aborted.abort()
+  let preAbortedSlices = 0
+  const untouched = {
+    name: 'aborted.mhtml',
+    size: 1024,
+    slice() { preAbortedSlices++; return new Blob([]) }
+  } as unknown as File
+  await assert.rejects(readArchives([untouched], undefined, aborted.signal), (err: unknown) =>
+    typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError')
+  assert.equal(preAbortedSlices, 0)
+
+  // 分块读取过程中中止：首个分块后中止，不再触发后续尾部/正文分块读取。
+  const mid = new AbortController()
+  const raw = mhtml()
+  let midSlices = 0
+  const largeBlob = {
+    size: 1024 * 1024,
+    slice(a: number, b: number) {
+      midSlices++
+      mid.abort()
+      return new Blob([raw.slice(a, b)])
+    }
+  } as unknown as Blob
+  await assert.rejects(readReplayRoot(largeBlob, mid.signal), (err: unknown) =>
+    typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError')
+  assert.equal(midSlices, 1)
 })

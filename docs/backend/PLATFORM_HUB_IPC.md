@@ -93,9 +93,9 @@
 
 复用 `platform_preview`、`platform_discard` 和 `platform_apply`。不增加命令或文件权限。玩家选定文件后，[分块读取器](../../app/src/manual/replay-mime.ts)核对归档边界和首个 HTML 部件的回顾地址。每批 1 至 10 份同账号的 `.mhtml` 或 `.mht`，每份上限 1 GiB，编码后的正文上限 8 MiB，读取块 256 KiB。附件不解码。文本、QP 或 base64 解码后的正文须为 UTF-8。只依据首个 HTML 部件识别月卡，拒绝未知来源、混合账号、越界日期与无法核对的卡片。
 
-[归档模型](../../app/src/manual/replay-model.ts)中的 `steamReplayArchive` 由面板在内存生成，不能从 JSON 文件直接导入。请求的 `subject` 为当前批次的 SteamID64，`reports[]` 包含 `year, cutoffDate, played?, folded, cards[]`，每张卡仅含 `month, appId, labels[]`。标题映射 `titles[]` 限于本批的 `appId, title, source`，来源为 `page` 或 `manual`。正式 Windows 宿主仅在主动补名时使用 `useCatalog`，只读取安装目录下 `appcache/appinfo.vdf` 的对应游戏名，当前支持版本标记 `0x07564429`。不能传缓存内容或用户指定路径。其他格式、缺失及超限均回退到待补名。Web 端没有此操作。
+[归档模型](../../app/src/manual/replay-model.ts)中的 `steamReplayArchive` 由面板在内存生成，不能从 JSON 文件直接导入。请求的 `subject` 为当前批次的 SteamID64，`reports[]` 包含 `year, cutoffDate, played?, folded, foldedMonths?, cards[]`，每张卡仅含 `month, appId, labels[]`。标题映射 `titles[]` 限于本批的 `appId, title, source`，来源为 `page` 或 `manual`。正式 Windows 宿主仅在用户显式勾选或点击本机补名时使用 `useCatalog`，只读取安装目录下 `appcache/appinfo.vdf` 的对应游戏名，当前支持版本标记 `0x07564429`。不能传缓存内容或用户指定路径。其他格式、缺失及超限均回退到待补名。Web 端没有此操作。
 
-[宿主计划](../../backend/src/store/manual/replay.rs)使用主 Steam 来源 `steam-local-1`，先比对平台和手填的账号标记。预览返回 `replay.years[]`、`rows[]`、`repeated` 与可选的 `catalog`。每行保留年月、AppID 和卡片原文，另有 `title?`、`nameFrom?` 和下列状态。此路径的 `summary.periodPlayRows` 仅计可新增月卡，`games[]` 为空，平台快照保持不变。
+[宿主计划](../../backend/src/store/manual/replay.rs)使用主 Steam 来源 `steam-local-1`，先比对平台和手填的账号标记。已有本机记录但尚未绑定 Steam 账号标记的旧档案，在存在可新增月卡时返回仅含 4 位账号尾号的绑定提醒。预览返回 `replay.years[]`（含按月核对后的 `folded` 与未展开月份列表 `foldedMonths?`，仅当同月存在卡片数不少于折叠版的未折叠归档时才解除该月提醒）、`rows[]`、`repeated`（仅统计无批内冲突且原文完全一致的重复月卡张数）与可选的 `catalog`。每行保留年月、AppID 和卡片原文，另有 `title?`、`nameFrom?` 和下列状态。此路径的 `summary.periodPlayRows` 仅计可新增月卡，`games[]` 为空，平台快照保持不变。
 
 | 状态 | 处理 |
 | --- | --- |

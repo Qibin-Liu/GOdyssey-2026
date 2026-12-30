@@ -9,6 +9,7 @@ export type ReplayYear = {
   cutoffDate: string
   played?: number
   folded: boolean
+  foldedMonths?: string[]
   cards: ReplayCard[]
 }
 export type ReplayTitle = {

@@ -73,13 +73,13 @@ export function replayPage(html: string, year: number) {
   const titles: ReplayTitle[] = []
   const seen = new Set<string>()
   const seenCovers = new Set<Element>()
-  let folded = false
+  const foldedMonths: string[] = []
   for (const label of months) {
     const group = parentOf(label)
     const month = year + '-' + compact(label).slice(0, -1).padStart(2, '0')
     if (!group || seen.has(month) || month > cutoffDate.slice(0, 7)) throw new Error('月份重复或超出了回顾的统计范围。')
     seen.add(month)
-    if (compact(group).includes('显示更多')) folded = true
+    if (compact(group).includes('显示更多')) foldedMonths.push(month)
     for (const link of descendants(group, 'a')) {
       const images = descendants(link, 'img')
       if (!images.length) continue
@@ -126,14 +126,17 @@ export function replayPage(html: string, year: number) {
       }
     }
   }
+  const folded = foldedMonths.length > 0
   const report: ReplayYear = { year, cutoffDate, folded, cards }
+  if (folded) report.foldedMonths = [...foldedMonths].sort()
   if (totals.length === 1) report.played = Number(totals[0].replace(',', ''))
   return { report, titles }
 }
 
 export const isReplayArchive = (filename: string) => /\.mht(?:ml)?$/i.test(filename.trim())
 
-export async function readArchives(files: readonly File[], signedIn?: string): Promise<ReplayArchive> {
+export async function readArchives(files: readonly File[], signedIn?: string, signal?: AbortSignal): Promise<ReplayArchive> {
+  signal?.throwIfAborted()
   if (!files.length || files.length > 10 || files.some(f => !isReplayArchive(f.name))) {
     throw new Error('一次请选择同一玩家的 1 至 10 份 .mhtml 或 .mht 文件，其他格式请单独选择。')
   }
@@ -142,7 +145,9 @@ export async function readArchives(files: readonly File[], signedIn?: string): P
   let subject = signedIn ?? ''
   let count = 0
   for (const file of files) {
-    const root = await readReplayRoot(file)
+    signal?.throwIfAborted()
+    const root = await readReplayRoot(file, signal)
+    signal?.throwIfAborted()
     if (subject && root.subject !== subject) throw new Error('文件与已核对的 Steam 账号或其他回顾不一致，请分开导入。')
     subject = root.subject
     const parsed = replayPage(root.html, root.year)
@@ -155,6 +160,7 @@ export async function readArchives(files: readonly File[], signedIn?: string): P
       }
       titles.set(item.appId, item)
     }
+    signal?.throwIfAborted()
   }
   return { kind: 'steamReplayArchive', subject, reports, titles: [...titles.values()] }
 }

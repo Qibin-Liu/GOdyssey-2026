@@ -184,6 +184,31 @@ test('creates empty GOdyssey-Data with -PortableDataFolder and rebuilds OutDir c
   ]);
 });
 
+test('refuses to wipe OutDir containing personal archives or backups alongside empty GOdyssey-Data', t => {
+  const scratch = makeScratch(t);
+  const buildDir = join(scratch, 'build-clean');
+  const outDir = join(scratch, 'used-out');
+  mkdirSync(buildDir, { recursive: true });
+  mkdirSync(join(outDir, 'GOdyssey-Data'), { recursive: true });
+
+  const mhtmlPath = join(outDir, '2025.mhtml');
+  const backupPath = join(outDir, 'r1.godyssey-backup');
+  writeFileSync(mhtmlPath, 'synthetic replay mhtml archive');
+  writeFileSync(backupPath, 'synthetic manual backup payload');
+
+  const exeSource = join(buildDir, 'godyssey-demo.exe');
+  writeFileSync(exeSource, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x22)]));
+
+  const res = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', outDir, '-PortableDataFolder']);
+  assert.notEqual(res.status, 0, 'expected staging into OutDir with personal archive/backup to fail');
+  assert.match(res.stderr, /ERROR:.*\((2025\.mhtml|r1\.godyssey-backup)\)/);
+  assert.equal(existsSync(mhtmlPath), true);
+  assert.equal(existsSync(backupPath), true);
+  assert.equal(readFileSync(mhtmlPath, 'utf8'), 'synthetic replay mhtml archive');
+  assert.equal(readFileSync(backupPath, 'utf8'), 'synthetic manual backup payload');
+  assert.equal(existsSync(join(outDir, 'GOdyssey.exe')), false);
+});
+
 test('refuses to overwrite or delete protected repository directories and directory junctions', t => {
   const scratch = makeScratch(t);
   const exeSource = join(scratch, 'godyssey-demo.exe');

@@ -5,6 +5,7 @@ import type { ReplayArchive, ReplayReview, ReplayRow, ReplayTitle } from './repl
 type Props = {
   archive: ReplayArchive
   review: ReplayReview
+  warnings?: string[]
   temporary: boolean
   busy: boolean
   localNames: boolean
@@ -29,7 +30,7 @@ function groupRows(rows: ReplayRow[]) {
   return [...games.values()].sort((a, b) => rank(a) - rank(b) || a[0].appId - b[0].appId)
 }
 
-export function ReplayPane({ archive, review, busy, localNames, temporary, recheck, discard, apply }: Props) {
+export function ReplayPane({ archive, review, warnings, busy, localNames, temporary, recheck, discard, apply }: Props) {
   const heading = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     heading.current?.closest('dialog')?.scrollTo(0, 0)
@@ -48,11 +49,15 @@ export function ReplayPane({ archive, review, busy, localNames, temporary, reche
   const count = (status: ReplayRow['status']) => rows.filter(r => r.status === status).length
   const added = count('new')
   const missing = count('unresolved')
-  const skipped = count('overlap') + count('conflict')
+  const conflicted = count('conflict')
+  const overlapped = count('overlap')
+  const skipped = overlapped + conflicted
   const visible = useMemo(() => groupRows(rows.filter(r =>
     (!year || r.month.startsWith(year)) && (!filter || r.status === filter) &&
     (!search || r.title?.toLowerCase().includes(search) || String(r.appId).includes(search) || r.month.includes(search))
   )), [rows, year, filter, search])
+  const isFiltered = Boolean(search || year || filter)
+  const visibleAdded = visible.reduce((n, list) => n + list.filter(r => r.status === 'new').length, 0)
   const pages = Math.ceil(visible.length / limit)
   const games = visible.slice(page * limit, (page + 1) * limit)
   const redo = (useCatalog: boolean) => {
@@ -82,13 +87,20 @@ export function ReplayPane({ archive, review, busy, localNames, temporary, reche
           <strong>{info.year} 年</strong>
           <span>截至 {info.cutoffDate.slice(5).replace('-', ' 月 ')} 日 · {total} 款 · {list.length} 条</span>
           {info.played !== undefined && total !== info.played && <span class="flag">年报列出 {info.played} 款，按月卡保留</span>}
-          {info.folded && <span class="flag">有未展开月份，仅含当前可见记录</span>}
+          {info.folded && (info.foldedMonths?.length
+            ? <span class="flag">有未展开月份（{info.foldedMonths.map(m => Number(m.slice(5)) + ' 月').join('、')}），仅含当前可见记录</span>
+            : <span class="flag">有未展开月份，仅含当前可见记录</span>)}
         </div>
       })}
     </div>
-    <p class="subtle">每款游戏每月只记一次。{repeated > 0 && '文件内或文件间合并了 ' + repeated + ' 张重复月卡。'}
+    <p class="subtle">每款游戏每月只记一次。{repeated > 0 && '文件内或文件间合并了 ' + repeated + ' 张重复月卡（原文完全一致）。'}
       保存到“Steam Replay”手填记录，时长未知，百分比保留在备注。请确认这些回顾属于本档案。</p>
-    {skipped > 0 && <p class="warning">手填或平台已有同期证据，或同一月卡内容有差异。保留原记录，跳过标记为重叠或冲突的足迹。</p>}
+    {skipped > 0 && <p class="warning">
+      {[conflicted > 0 && conflicted + ' 条月度足迹因同月卡片原文不一致或关联歧义标记为“冲突”',
+        overlapped > 0 && overlapped + ' 条月度足迹与现有手填或平台记录同期“重叠”']
+        .filter(Boolean).join('；')}。均保留原记录并跳过，本次确认将写入 {added} 条新增足迹。
+    </p>}
+    {warnings?.map((w, i) => <p key={i} class="warning" role="status">{w}</p>)}
     {(missing > 0 || pending.length > 0) && <div class="replay-resolve">
       {missing > 0 && <p class="subtle">按 AppID 补填名称后重新查重。未补名的月卡会跳过。
         {localNames && !review.catalog && '点击补名仅在本机 Steam 目录查找本批游戏名。'}
@@ -150,8 +162,11 @@ export function ReplayPane({ archive, review, busy, localNames, temporary, reche
     </ol>
     <p class="subtle">{!added ? missing || skipped ? '暂无可以直接合并的足迹。' : '这些足迹已全部存在，无需重复导入。'
       : pending.length ? '已补填名称，请先重新查重。'
-      : '筛选只改变显示范围。确认后将合并整批新增足迹，' +
-        (temporary ? '仅保留在当前页面。' : '写入前会保留自动副本。可在“备份与恢复”找到上一份。')}</p>
+      : isFiltered
+        ? '当前筛选显示 ' + visibleAdded + ' 条新增；筛选只改变显示范围，确认后将合并整批全部 ' + added + ' 条新增足迹，' +
+          (temporary ? '仅保留在当前页面。' : '写入前会保留自动副本。可在“备份与恢复”找到上一份。')
+        : '筛选只改变显示范围。确认后将合并整批新增足迹，' +
+          (temporary ? '仅保留在当前页面。' : '写入前会保留自动副本。可在“备份与恢复”找到上一份。')}</p>
     <div class="actions">
       <button class="secondary" type="button" onClick={discard} disabled={busy}>放弃预览</button>
       <button class="action" type="button" disabled={busy || !added || !!pending.length} onClick={apply}>

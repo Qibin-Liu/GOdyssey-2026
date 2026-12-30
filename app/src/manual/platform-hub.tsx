@@ -73,6 +73,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   const [previewPage, setPreviewPage] = useState(0)
   const [previewFilter, setPreviewFilter] = useState('')
   const ticket = useRef<string>()
+  const abortRef = useRef<AbortController>()
   const currentVersion = useRef(manualVersion)
   const lastApplied = useRef('')
   const mounted = useRef(true)
@@ -90,6 +91,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   const [review, setReview] = useState<GameplayIssue>()
 
   const [steamMode, setSteamMode] = useState<'replay' | 'api'>(startAt === 'steam' ? 'api' : 'replay')
+  const [steamAutoCatalog, setSteamAutoCatalog] = useState(false)
   const [steamId, setSteamId] = useState('')
   const [verified, setVerified] = useState(false)
   const [steamPage, setSteamPage] = useState('1')
@@ -114,7 +116,12 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
 
   useLayoutEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false; clearTicket() }
+    return () => {
+      mounted.current = false
+      abortRef.current?.abort()
+      abortRef.current = undefined
+      clearTicket()
+    }
   }, [client])
 
   useLayoutEffect(() => {
@@ -171,6 +178,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     setArchive(undefined)
     setDragging(false)
     setAssisting(false)
+    setSteamAutoCatalog(false)
     setDraft(blankImport)
     setPsnSheet(undefined)
     setPsnChoice(undefined)
@@ -220,6 +228,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
 
   function leaveSteamApi(keepVerified = false) {
     setSteamMode('replay')
+    setSteamAutoCatalog(false)
     clearSteamRequest()
     if (!keepVerified || !verified) {
       setSteamId('')
@@ -293,15 +302,20 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   const login = client.steamLogin ? () => void loginSteam() : undefined
 
   // 文件解析和宿主预览共用同一把锁，切页或第二份输入不能越过尚未完成的预览。
-  async function runPreview(read: () => PlatformPreviewPayload | Promise<PlatformPreviewPayload>, reviewNote?: string) {
+  async function runPreview(
+    read: (signal: AbortSignal) => PlatformPreviewPayload | Promise<PlatformPreviewPayload>,
+    reviewNote?: string
+  ) {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
+    const controller = new AbortController()
+    abortRef.current = controller
     let sheet: PsnData | undefined
     try {
-      const payload = await read()
+      const payload = await read(controller.signal)
       if (!mounted.current) return
       if (payload.kind === 'psnGameplay') sheet = payload
       const res = payload.kind === 'steamOfficialLive' && client.task
@@ -334,6 +348,9 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
       setPreview({ ...res, warnings })
       setReview(undefined)
     } catch (err) {
+      const isAbort = err instanceof Error ? err.name === 'AbortError'
+        : typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError'
+      if (isAbort && !mounted.current) return
       const issue = sheet && gameplayIssue(err, sheet)
       if (issue) {
         setReview(issue)
@@ -345,8 +362,9 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
         else setError(platformErrorMessage(err))
       }
     } finally {
+      if (abortRef.current === controller) abortRef.current = undefined
       busyRef.current = false
-      setBusy(false)
+      if (mounted.current) setBusy(false)
     }
   }
 
@@ -422,11 +440,14 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   function selectFiles(files: File[]) {
     if (!files.length || busyRef.current || preview) return
     const file = files[0]
+    // 必须在 resetInput() 清空表单前保存当次勾选。
+    const useLocalCatalog = !!client.localSteamCatalog && steamAutoCatalog
     // 取消选择不动草稿。真正换文件时先作废旧工作表，即使新文件解析失败也不能复用。
     resetInput()
-    void runPreview(async () => {
+    void runPreview(async signal => {
       if (tab === 'steam' && steamMode === 'replay' && files.some(f => isReplayArchive(f.name))) {
-        return instrument('file', () => readArchives(files, verified ? steamId : undefined))
+        const parsed = await instrument('file', () => readArchives(files, verified ? steamId : undefined, signal))
+        return useLocalCatalog ? { ...parsed, useCatalog: true } : parsed
       }
       if (files.length !== 1) throw new Error('仅 MHTML 年度回顾支持多选。其他文件请一次选择一份。')
       const excel = tab === 'psn' && psnMode === 'xlsx' && file.name.toLowerCase().endsWith('.xlsx')
@@ -518,7 +539,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     busy={busy} close={() => { if (!busy) assisting ? exitAssistant() : close() }}>
     {connection.pending ? <ConnectionProgress {...connection} /> : preview?.replay && archive ?
       <ReplayPane key={preview.previewToken} review={preview.replay} archive={archive}
-        temporary={temporary} localNames={!!client.localSteamCatalog} busy={busy}
+        warnings={preview.warnings} temporary={temporary} localNames={!!client.localSteamCatalog} busy={busy}
         discard={discardPreview} apply={() => void confirmApply()} recheck={recheckArchive} />
     : preview ? <div class="platform-preview-pane">
       <p class="subtle">
@@ -646,6 +667,10 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
               <span>{busy ? '正在读取并核对…' : '选择或拖入简中回顾 · MHTML 可多选年份，也支持兼容 HTML、JSON'}</span>
               <input name="steamReplayFile" type="file" accept=".mhtml,.mht,.html,.htm,.json" multiple disabled={busy} onChange={handleFileSelect} />
             </label>
+            {client.localSteamCatalog && <div class="time-option">
+              <label><input type="checkbox" name="steamAutoCatalog" checked={steamAutoCatalog} disabled={busy}
+                onChange={e => setSteamAutoCatalog(e.currentTarget.checked)} />选文件时一并从本机 Steam 目录补名（仅离线查本批 AppID 的公开游戏名）</label>
+            </div>}
             <label>回顾年份（改年会清空本页手填）<input {...field('replayYear')} inputMode="numeric" maxLength={4} placeholder="如 2026" /></label>
             <label>回顾实际统计截止日（含当日）<input {...field('replayCutoff')} type="date" /></label>
             <label class="wide">月度时间占比（每行如 2026-08: 1%，不带百分号的 1 代表 100%）

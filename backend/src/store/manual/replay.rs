@@ -45,6 +45,8 @@ pub struct ArchiveYear {
     pub cutoff_date: String,
     pub played: Option<u32>,
     pub folded: bool,
+    #[serde(default)]
+    pub folded_months: Vec<String>,
     pub cards: Vec<ArchiveCard>,
 }
 
@@ -79,6 +81,8 @@ pub struct ArchiveSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub played: Option<u32>,
     pub folded: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folded_months: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -108,6 +112,8 @@ pub(crate) struct ReplayPlan {
     records: Vec<Record>,
     pub(crate) new_games: usize,
     pub(crate) updated_games: usize,
+    pub(crate) owner_bound: bool,
+    pub(crate) has_prior_records: bool,
 }
 
 fn clean_title(name: &str) -> bool {
@@ -177,24 +183,42 @@ impl ReplayArchiveInput {
             rows: BTreeMap::new(), years: BTreeMap::new(), conflicts: BTreeSet::new(), repeated: 0,
         };
         let mut total = 0;
+        let mut slot_counts: BTreeMap<Slot, usize> = BTreeMap::new();
+        let mut folded_by_year: BTreeMap<u16, BTreeMap<String, usize>> = BTreeMap::new();
+        let mut unfolded_by_year: BTreeMap<u16, BTreeMap<String, usize>> = BTreeMap::new();
         for r in &self.reports {
             total += r.cards.len();
             if r.cards.is_empty() || total > 4096 || !(2022..=2030).contains(&r.year)
                 || r.played.is_some_and(|n| n > 999999)
+                || (!r.folded && !r.folded_months.is_empty())
+                || r.folded_months.len() > 12
             {
                 return Err(INVALID);
             }
             let cutoff = validate_date(&r.cutoff_date, r.year)?;
             if cutoff > today { return Err(INVALID); }
+            let mut explicit_folded = BTreeSet::new();
+            for m in &r.folded_months {
+                if m.len() != 7
+                    || validate_date(&format!("{m}-01"), r.year)? > cutoff
+                    || !explicit_folded.insert(m.clone())
+                {
+                    return Err(INVALID);
+                }
+            }
             let summary = batch.years.entry(r.year).or_insert_with(|| ArchiveSummary {
-                year: r.year, cutoff_date: r.cutoff_date.clone(), played: r.played, folded: r.folded,
+                year: r.year,
+                cutoff_date: r.cutoff_date.clone(),
+                played: r.played,
+                folded: false,
+                folded_months: Vec::new(),
             });
             if summary.cutoff_date != r.cutoff_date ||
                 matches!((summary.played, r.played), (Some(a), Some(b)) if a != b) {
                 return Err(PlatformError::ConflictingHistory);
             }
             summary.played = summary.played.or(r.played);
-            summary.folded &= r.folded;
+            let mut card_counts_in_r: BTreeMap<String, usize> = BTreeMap::new();
             for card in &r.cards {
                 if card.app_id == 0 || card.month.len() != 7
                     || validate_date(&format!("{}-01", card.month), r.year)? > cutoff
@@ -202,15 +226,57 @@ impl ReplayArchiveInput {
                 {
                     return Err(INVALID);
                 }
+                *card_counts_in_r.entry(card.month.clone()).or_insert(0) += 1;
                 let key = (card.month.clone(), card.app_id);
+                *slot_counts.entry(key.clone()).or_insert(0) += 1;
                 if let Some((old, _)) = batch.rows.get(&key) {
-                    batch.repeated += 1;
                     if old != card { batch.conflicts.insert(key); }
                 } else {
                     batch.rows.insert(key, (card.clone(), cutoff));
                 }
             }
+            // 按月追踪折叠状态，兼容未传 foldedMonths 的旧合成夹具。
+            let r_folded_set: BTreeSet<String> = if !r.folded {
+                BTreeSet::new()
+            } else if !r.folded_months.is_empty() {
+                explicit_folded
+            } else {
+                card_counts_in_r.keys().cloned().collect()
+            };
+            let max_folded_cards = folded_by_year.entry(r.year).or_default();
+            for m in &r_folded_set {
+                let count = card_counts_in_r.get(m).copied().unwrap_or(0);
+                let entry = max_folded_cards.entry(m.clone()).or_insert(0);
+                *entry = (*entry).max(count);
+            }
+            let max_unfolded_cards = unfolded_by_year.entry(r.year).or_default();
+            for (m, &count) in &card_counts_in_r {
+                if !r_folded_set.contains(m) {
+                    let entry = max_unfolded_cards.entry(m.clone()).or_insert(0);
+                    *entry = (*entry).max(count);
+                }
+            }
         }
+        for (&year, summary) in &mut batch.years {
+            if let Some(max_folded_cards) = folded_by_year.get(&year) {
+                let max_unfolded_cards = unfolded_by_year.get(&year);
+                summary.folded_months = max_folded_cards
+                    .iter()
+                    .filter(|(m, max_folded)| {
+                        !max_unfolded_cards
+                            .and_then(|u| u.get(*m))
+                            .is_some_and(|&u| u >= **max_folded)
+                    })
+                    .map(|(m, _)| m.clone())
+                    .collect();
+            }
+            summary.folded = !summary.folded_months.is_empty();
+        }
+        batch.repeated = slot_counts
+            .iter()
+            .filter(|(k, _)| !batch.conflicts.contains(*k))
+            .map(|(_, &c)| c - 1)
+            .sum();
         Ok(batch)
     }
 }
@@ -261,11 +327,12 @@ impl ManualStore {
         let mut ledger = Ledger::read(&tx, &self.instance).map_err(store_error)?;
         let checksum = db::stored_checksum(&tx).map_err(store_error)?;
         self.archive.check_baseline(&self.instance, ledger.revision, checksum).map_err(store_error)?;
-        db::replay(&tx, &owner, &value).map_err(store_error)?;
+        let owner_bound = db::replay(&tx, &owner, &value).map_err(store_error)?;
         let version = ledger.version(&self.instance, &version_key, checksum).map_err(store_error)?;
         tx.commit().map_err(|_| PlatformError::Unavailable)?;
         ledger.resolve_links(platform).map_err(store_error)?;
         let list = ledger.project(platform, version.clone()).map_err(store_error)?;
+        let has_prior_records = !list.entries.is_empty() || platform.is_some();
         let catalog = overlap::Catalog::new(&ledger, platform).map_err(store_error)?;
 
         // 兼容原有 Steam Replay 备注。标题相同不等于 AppID 相同，旧档出现歧义时整款留待核对。
@@ -374,7 +441,17 @@ impl ManualStore {
         let new_games = changed.iter().filter(|id| !works.contains_key(*id)).count();
         let updated_games = changed.len() - new_games;
         self.archive.verify_live(&self.instance).map_err(store_error)?;
-        Ok((review, ReplayPlan { records, new_games, updated_games }, version))
+        Ok((
+            review,
+            ReplayPlan {
+                records,
+                new_games,
+                updated_games,
+                owner_bound,
+                has_prior_records,
+            },
+            version,
+        ))
     }
 }
 

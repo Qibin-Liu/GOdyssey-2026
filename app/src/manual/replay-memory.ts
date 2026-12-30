@@ -13,34 +13,88 @@ function invalid(): never { throw { code: 'invalidInput', field: 'replayArchive'
 function select(data: ReplayArchive) {
   if (!personalSteamId(data.subject) || data.subject !== data.subject.trim() || data.useCatalog ||
       !data.reports.length || data.reports.length > 10 || data.titles.length > 4096) invalid()
-  const years = new Map<number, ReplayReview['years'][number]>()
+  type YearState = {
+    year: number
+    cutoffDate: string
+    played?: number
+    maxFoldedCards: Map<string, number>
+    maxUnfoldedCards: Map<string, number>
+  }
+  const yearStates = new Map<number, YearState>()
   const cards = new Map<string, ReplayCard>()
+  const slotCounts = new Map<string, number>()
   const conflicts = new Set<string>()
   let total = 0
-  for (const { year, cutoffDate, folded, played, cards: rows } of data.reports) {
+  for (const { year, cutoffDate, folded, foldedMonths, played, cards: rows } of data.reports) {
     const day = new Date(cutoffDate + 'T00:00:00Z')
     total += rows.length
     if (!Number.isInteger(year) || year < 2022 || year > 2030 || typeof folded !== 'boolean' ||
         played !== undefined && (!Number.isInteger(played) || played < 0 || played > 999999) ||
         !Number.isFinite(+day) || +day > Date.now() || day.getUTCFullYear() !== year ||
         day.toISOString().slice(0, 10) !== cutoffDate || !rows.length || total > 4096) invalid()
-    const prior = years.get(year)
-    if (prior && (prior.cutoffDate !== cutoffDate ||
-        prior.played !== undefined && played !== undefined && prior.played !== played)) {
-      throw { code: 'conflictingHistory' }
+    const seenFolded = new Set<string>()
+    if (foldedMonths !== undefined) {
+      if (!Array.isArray(foldedMonths) || foldedMonths.length > 12 || (!folded && foldedMonths.length > 0)) invalid()
+      for (const m of foldedMonths) {
+        if (typeof m !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m) ||
+            !m.startsWith(year + '-') || m > cutoffDate.slice(0, 7) || seenFolded.has(m)) invalid()
+        seenFolded.add(m)
+      }
     }
-    years.set(year, { year, cutoffDate, folded: folded && (prior?.folded ?? true), played: played ?? prior?.played })
+    let state = yearStates.get(year)
+    if (state) {
+      if (state.cutoffDate !== cutoffDate ||
+          state.played !== undefined && played !== undefined && state.played !== played) {
+        throw { code: 'conflictingHistory' }
+      }
+      state.played = played ?? state.played
+    } else {
+      state = { year, cutoffDate, played, maxFoldedCards: new Map(), maxUnfoldedCards: new Map() }
+      yearStates.set(year, state)
+    }
+    const cardCounts = new Map<string, number>()
     for (const { month, appId, labels } of rows) {
       if (!Number.isInteger(appId) || appId <= 0 || appId > 0xffffffff || !validLabels(labels, year) ||
           !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !month.startsWith(year + '-') ||
           month > cutoffDate.slice(0, 7)) invalid()
+      cardCounts.set(month, (cardCounts.get(month) ?? 0) + 1)
       const slot = month + '/' + appId
+      slotCounts.set(slot, (slotCounts.get(slot) ?? 0) + 1)
       const old = cards.get(slot)
       if (!old) cards.set(slot, { month, appId, labels: [...labels] })
       else if (JSON.stringify(old.labels) !== JSON.stringify(labels)) conflicts.add(slot)
     }
+    // 兼容未传 foldedMonths 的旧合成夹具：折叠时回退到本报告出现过的所有月份。
+    const rFolded = !folded ? new Set<string>()
+      : seenFolded.size > 0 ? seenFolded
+      : new Set(cardCounts.keys())
+    for (const m of rFolded) {
+      state.maxFoldedCards.set(m, Math.max(state.maxFoldedCards.get(m) ?? 0, cardCounts.get(m) ?? 0))
+    }
+    for (const [m, count] of cardCounts) {
+      if (!rFolded.has(m)) {
+        state.maxUnfoldedCards.set(m, Math.max(state.maxUnfoldedCards.get(m) ?? 0, count))
+      }
+    }
   }
-  return { years, cards, conflicts, repeated: total - cards.size }
+  const years = new Map<number, ReplayReview['years'][number]>()
+  for (const [year, state] of yearStates) {
+    const remainingFolded = [...state.maxFoldedCards.entries()]
+      .filter(([m, foldedCount]) => !((state.maxUnfoldedCards.get(m) ?? -1) >= foldedCount))
+      .map(([m]) => m)
+      .sort()
+    const summary: ReplayReview['years'][number] = {
+      year, cutoffDate: state.cutoffDate, folded: remainingFolded.length > 0
+    }
+    if (state.played !== undefined) summary.played = state.played
+    if (remainingFolded.length > 0) summary.foldedMonths = remainingFolded
+    years.set(year, summary)
+  }
+  let repeated = 0
+  for (const [slot, count] of slotCounts) {
+    if (!conflicts.has(slot)) repeated += count - 1
+  }
+  return { years, cards, conflicts, repeated }
 }
 
 export function replayId(entry: Entry) {

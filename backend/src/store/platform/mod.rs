@@ -459,6 +459,14 @@ pub fn preview_import_with_profile(
                 &marker, baseline_digest.as_bytes(), version.as_bytes(), &bytes,
             ]);
             let fresh = review.rows.iter().filter(|r| r.status == "new").count();
+            let cursor_bound = profile.and_then(|p| p.cursor(&source_id).ok().flatten()).is_some();
+            let mut warnings = Vec::new();
+            if !plan.owner_bound && !cursor_bound && plan.has_prior_records && fresh > 0 {
+                warnings.push(format!(
+                    "已有本机记录尚未核对 Steam 账号归属。确认合并后将在本机绑定账号尾号 {}。",
+                    &archive.subject[archive.subject.len().saturating_sub(4)..]
+                ));
+            }
             let summary = PreviewSummary {
                 new_games: plan.new_games, updated_games: plan.updated_games,
                 total_source_games: review.rows.iter().map(|r| r.card.app_id)
@@ -471,7 +479,7 @@ pub fn preview_import_with_profile(
                 preview_token, platform: "steam".into(), source_id,
                 channel_label: "Steam 回顾 · 月度足迹".into(),
                 commit_mode: CommitMode::SupplementPlay, summary, games: vec![],
-                notes: vec![], warnings: vec![], replay: Some(review),
+                notes: vec![], warnings, replay: Some(review),
             };
             return Ok(StagedImport {
                 preview, patch: None, baseline_digest, manual_version: Some(version),

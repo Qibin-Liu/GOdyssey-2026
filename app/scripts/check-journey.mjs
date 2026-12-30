@@ -269,16 +269,36 @@ try {
   const archiveInput = field('steamReplayFile')
   const beforeReplay = await list()
   const counts = () => dialog.locator('.replay-counts b').allTextContents()
-  const archiveLoad = async () => {
-    await archiveInput.setInputFiles(filesForReplay)
+  const archiveLoad = async (items = filesForReplay) => {
+    await archiveInput.setInputFiles(items)
     await dialog.locator('.replay-heading').waitFor()
     assert.equal(await page.evaluate(() => window.archiveExecuted), undefined)
     assert.doesNotMatch(await dialog.innerText(), /7656119\d{10}|https?:|invalid\.invalid/)
   }
+  // 现象 A：4 月完整展开凑齐年度 4 款，不能静默消除 3 月的未展开提示。
+  await archiveLoad([
+    archiveFile('a-mar.mhtml', mhtml(2025, replayHtml(2025, monthGroup(3, [[980001, '合成甲', '10%']], true)))),
+    archiveFile('a-apr.mhtml', mhtml(2025, replayHtml(2025, monthGroup(4, [
+      [980001, '合成甲', '10%'], [980002, '合成乙', '20%'], [980003, '合成丙', '30%'], [980004, '合成丁', '40%']
+    ], false))))
+  ])
+  assert.match(await dialog.innerText(), /有未展开月份（3 月）/)
+  await click('放弃预览', dialog)
+  // 现象 B：同月同 AppID 原文冲突不计入“重复月卡”，明确标记冲突且 0 写入。
+  await archiveLoad([
+    archiveFile('b-1.mhtml', mhtml(2025, replayHtml(2025, monthGroup(3, [[980001, '合成甲', '1%']], false)))),
+    archiveFile('b-2.mhtml', mhtml(2025, replayHtml(2025, monthGroup(3, [[980001, '合成甲', '2%']], false))))
+  ])
+  assert.deepEqual(await counts(), ['0','0','0','1'])
+  assert.doesNotMatch(await dialog.innerText(), /重复月卡/)
+  assert.match(await dialog.innerText(), /1 条月度足迹因同月卡片原文不一致[\s\S]*写入 0 条新增足迹/)
+  assert(await button('无需写入', dialog).isDisabled())
+  await click('放弃预览', dialog)
+
   await archiveLoad()
   assert.deepEqual(await counts(), ['2','0','1','0'])
-  assert.match(await dialog.innerText(), /未展开月份/)
-  assert.match(await dialog.innerText(), /2 张重复月卡/)
+  assert.match(await dialog.innerText(), /有未展开月份（3 月）/)
+  assert.match(await dialog.innerText(), /2 张重复月卡（原文完全一致）/)
   assert.deepEqual(await list(), beforeReplay)
   await discardAndClose()
   assert.deepEqual(await list(), beforeReplay)
@@ -291,6 +311,7 @@ try {
   assert.deepEqual(await counts(), ['3','0','0','0'])
   await dialog.getByLabel('筛选回顾年份').selectOption('2024')
   assert.equal(await dialog.locator('.replay-stamps span').count(), 1)
+  assert.match(await dialog.innerText(), /当前筛选显示 1 条新增[\s\S]*合并整批全部 3 条新增足迹/)
   await click('确认合并 3 条足迹', dialog)
   await page.locator('.reader-body > .result').filter({ hasText: '已合并 3 条 Steam 回顾足迹' }).waitFor()
   await enter(true)
