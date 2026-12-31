@@ -23,9 +23,10 @@ const csp = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.se
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain', '.ogg': 'audio/ogg', '.mp4': 'video/mp4' }
 const list = sample([
+  // 三月保留自定义来源，导出时应只留下可归入四平台的八月和十一月。
   example({ id: 'a', workId: 'w1', date: '2026-03', minutes: null, title: '三月信箱' }),
-  example({ id: 'b', workId: 'w2', date: '2026-08', minutes: 90 }),
-  example({ id: 'c', workId: 'w3', date: '2026-11', minutes: 0, title: '十一月夜航' })
+  example({ id: 'b', workId: 'w2', date: '2026-08', source: 'Steam', minutes: 90 }),
+  example({ id: 'c', workId: 'w3', date: '2026-11', source: 'PSN', minutes: 0, title: '十一月夜航' })
 ])
 const health = JSON.parse(readFileSync('../docs/backend/manual-backup-fixtures.json', 'utf8')).initialized
 const replies = new Map([
@@ -201,6 +202,22 @@ try {
   assert.deepEqual(calls.slice(4), ['platform_status', 'platform_steam_key'])
   await page.keyboard.press('Escape')
   await imports.waitFor({ state: 'detached' })
+  if (process.argv.includes('--video')) {
+    const { checkDesktopMovie } = await import('./check-movie.mjs')
+    await click('分享我的年度回顾')
+    const share = page.getByRole('dialog', { name: '脱敏分享设置与导出' })
+    const preview = await share.locator('.share-preview').textContent()
+    assert.doesNotMatch(preview, /三月信箱/)
+    assert.match(preview, /纸月航行/)
+    assert.match(preview, /十一月夜航/)
+    assert.equal(await share.getByRole('switch', { name: '公开作品名' }).getAttribute('aria-checked'), 'false')
+    await click('30 秒回放')
+    assert(await share.getByLabel('精简动效').isChecked())
+    await checkDesktopMovie(page)
+    await click('取消', share)
+    await share.waitFor({ state: 'detached' })
+    console.log('Release 使用内嵌前端生成隐名视频，模拟桌面保存后独立解码通过。')
+  }
   for (const [position, i] of [2, 7, 10].entries()) {
     await page.locator('.personal .frames button').nth(position).hover()
     await page.locator('.personal .sun-dial[data-seal="' + (i + 1) + '"]').waitFor()

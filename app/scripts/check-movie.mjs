@@ -54,6 +54,74 @@ async function verifyFrames(page, file) {
     ' 幅，最大平均色差 ' + Math.max(...errors).toFixed(2) + ' / 255。')
 }
 
+// 模拟桌面「另存为」取消、空间不足和重试。只读回提交成功的内存文件，始终不唤起系统窗口。
+export async function checkDesktopMovie(page) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog', { name: '导出 MP4', exact: true })
+  await page.evaluate(() => {
+    const before = Object.getOwnPropertyDescriptor(window, 'showSaveFilePicker')
+    window.restoreMoviePicker = () => {
+      if (before) Object.defineProperty(window, 'showSaveFilePicker', before)
+      else delete window.showSaveFilePicker
+      delete window.savedMovie
+      delete window.restoreMoviePicker
+    }
+    let round = 0, firstFile
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: async options => {
+      if (++round === 1) throw new DOMException('cancel', 'AbortError')
+      const state = window.savedMovie = { options, closed: false }
+      return { createWritable: async () => ({
+        write: async blob => {
+          if (round === 2) {
+            firstFile = blob
+            throw new DOMException('full', 'QuotaExceededError')
+          }
+          state.blob = blob
+          state.reused = blob === firstFile
+        },
+        close: async () => { state.closed = true },
+        abort: async () => { state.aborted = true }
+      }) }
+    } })
+  })
+  try {
+    await button('生成 MP4').click()
+    await dialog.getByRole('heading', { name: /视频已就绪|暂时无法生成/ }).waitFor({ timeout: 125000 })
+    assert.match(await dialog.innerText(), /视频已就绪/)
+    assert.equal(await button('系统分享').count(), 0)
+    const save = button('保存 MP4')
+    await save.click()
+    await dialog.getByText('已取消保存。').waitFor()
+    assert(await page.evaluate(() => !window.savedMovie))
+    await save.click()
+    await dialog.getByText('保存失败，请检查保存位置或重试。').waitFor()
+    assert(await page.evaluate(() => window.savedMovie.aborted && !window.savedMovie.closed))
+    await save.click()
+    await dialog.getByText('已保存视频。').waitFor()
+    const saved = await page.evaluate(async () => {
+      const { options, closed, reused, blob } = window.savedMovie
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result.split(',')[1])
+        reader.onerror = () => reject(reader.error)
+        reader.readAsDataURL(blob)
+      })
+      return { options, closed, reused, type: blob.type, data }
+    })
+    assert.equal(saved.options.suggestedName, 'godyssey-replay-2026.mp4')
+    assert.deepEqual(saved.options.types[0].accept, { 'video/mp4': ['.mp4'] })
+    assert.equal(saved.type, 'video/mp4')
+    assert(saved.closed && saved.reused, '重试时应保留原视频并完成保存')
+    const bytes = Buffer.from(saved.data, 'base64')
+    assert(bytes.length > 10000)
+    await verifyFrames(page, bytes)
+    await button('返回回放').click()
+    await dialog.waitFor({ state: 'detached' })
+  } finally {
+    await page.evaluate(() => window.restoreMoviePicker())
+  }
+}
+
 export async function checkMovie(page) {
   const button = name => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog', { name: '导出 MP4', exact: true })

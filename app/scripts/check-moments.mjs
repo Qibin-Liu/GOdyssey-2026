@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 import { STRICT_WEB_CSP } from '../../web/worker/media-range-worker.mjs'
 import { launchQuiet } from './quiet-edge.mjs'
 import { readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
-import { checkMovie } from './check-movie.mjs'
+import { checkDesktopMovie, checkMovie } from './check-movie.mjs'
 import { auditDocumentAccessibility } from './a11y-dom-auditor.mjs'
 import { checkShareDownloads, downloadBytes } from './check-share-downloads.mjs'
 
@@ -369,18 +369,7 @@ try {
   await button('30 秒回放').click()
   assert(await share.getByLabel('精简动效').isDisabled())
   assert(await share.getByLabel('精简动效').isChecked())
-  if (process.argv.includes('--video')) {
-    await button('生成 MP4').click()
-    await button('保存 MP4').waitFor({ timeout: 125000 })
-    assert.equal(await button('系统分享').count(), 0)
-    await button('保存 MP4').click()
-    await page.getByText('已保存视频。').waitFor()
-    const [name, mime, length] = await page.evaluate(() => window.saved)
-    assert.equal(name, 'godyssey-replay-2026.mp4')
-    assert.equal(mime, 'video/mp4')
-    assert(length > 10000)
-    await button('返回回放').click()
-  }
+  if (process.argv.includes('--video')) await checkDesktopMovie(page)
   await page.evaluate(() => { window.showSaveFilePicker = async () => { throw new DOMException('cancel', 'AbortError') } })
   await button('保存离线回放').click()
   await page.getByText('已取消保存。').waitFor()

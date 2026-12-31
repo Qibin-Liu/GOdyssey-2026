@@ -1,10 +1,11 @@
 ﻿#requires -Version 7.5
 # 在本机使用合成数据。无原生窗口、无用户浏览器、无安装或联网回退。
 [CmdletBinding()]
-param([switch] $UI, [switch] $Backend, [switch] $ReleaseUI, [switch] $Journey)
+param([switch] $UI, [switch] $Backend, [switch] $ReleaseUI, [switch] $Journey, [switch] $Movie)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+if ($Movie -and -not ($UI -or $ReleaseUI)) { throw '-Movie 需要同时选择 -UI 或 -ReleaseUI。' }
 $root = Split-Path -Parent $PSScriptRoot
 $app = Join-Path $root 'app'
 
@@ -35,9 +36,10 @@ function Invoke-QuietBrowserChecks {
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
+        if ($UI -or $Movie) { $files += 'app/scripts/check-movie.mjs' }
         if ($UI) {
             # 精选回放在浏览器工作台和桌面共用公开投影。只带走所需的源码和静态策略。
-            $files += 'web/worker/media-range-worker.mjs', 'web/src/web.css', 'app/scripts/check-movie.mjs'
+            $files += 'web/worker/media-range-worker.mjs', 'web/src/web.css'
             $files += Get-ChildItem -LiteralPath (Join-Path $root 'web/src') -Filter 'studio-*.ts' -File |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
@@ -101,7 +103,8 @@ function Invoke-QuietBrowserChecks {
                     $body -notmatch '--mute-audio' -or $body -match 'launchPersistentContext|\.pause\(') {
                     throw "$script 未满足无头、断网、静音及临时配置要求，停止检查。"
                 }
-                node $script
+                if ($Movie -and $suite -in 'moments','release-ui') { node $script --video }
+                else { node $script }
             }
         } finally { Pop-Location }
     } finally {
