@@ -1,6 +1,8 @@
 import { validateShareReportV1, type ShareReportV1 } from '../../../web/contracts/share-report.v1.ts'
 import { assertNoPrivacyCanaries } from '../../../web/projector/redact.ts'
 import { medallionPng, offlineHtml, posterPng } from './exports.ts'
+import { describeBook, type MomentBook } from './moments.ts'
+import { offlineReplay } from './moment-replay.ts'
 
 const formats = {
   poster: ['分享长图', 'image/png', '.png'],
@@ -9,6 +11,7 @@ const formats = {
   json: ['脱敏 JSON', 'application/json', '.json']
 } as const
 export type Format = keyof typeof formats
+export type MomentFormat = 'moments' | 'replay'
 
 type SavePicker = (options: {
   suggestedName: string
@@ -17,12 +20,32 @@ type SavePicker = (options: {
   createWritable: () => Promise<{ write: (data: Blob) => Promise<void>, close: () => Promise<void>, abort: () => Promise<void> }>
 }>
 
-// 原生保存对话框必须在点击事件的同一拍调用。网页只用内存 Blob，不授予文件夹读写权限。
 export async function saveShare(report: ShareReportV1, format: Format, desktop = false) {
   const checked = validateShareReportV1(report)
   assertNoPrivacyCanaries(JSON.stringify(checked))
   const [description, mime, extension] = formats[format]
   const filename = 'godyssey-share-' + checked.year + (format === 'json' ? '.v1' : format === 'seal' ? '-seal' : '') + extension
+  return saveFile(filename, description, mime, extension, desktop, async () =>
+    format === 'poster' ? posterPng(checked) : format === 'seal' ? medallionPng(checked)
+      : new Blob([format === 'html' ? offlineHtml(checked) : JSON.stringify(checked, null, 2) + '\n'], { type: mime + ';charset=utf-8' }))
+}
+
+export function saveMoments(book: MomentBook, preview: HTMLElement, format: MomentFormat, desktop = false) {
+  assertNoPrivacyCanaries(JSON.stringify(book))
+  const base = 'godyssey-' + format + '-' + book.year
+  if (format === 'replay') return saveFile(base + '.html', '静音精选回放', 'text/html', '.html', desktop,
+    async () => new Blob([await offlineReplay(book, preview)], { type: 'text/html;charset=utf-8' }))
+  return saveFile(base + '.png', '我的三个瞬间', 'image/png', '.png', desktop, () => new Promise<Blob>((resolve, reject) => {
+    const canvas = preview.querySelector<HTMLCanvasElement>('canvas')!
+    if (!canvas || canvas.width !== 1080 || canvas.height !== 1920 ||
+        canvas.getAttribute('aria-label') !== describeBook(book)) throw new Error('竖图已更改，请重新确认。')
+    canvas.toBlob(blob => blob?.size ? resolve(blob) : reject(new Error('竖图生成失败')), 'image/png')
+  }))
+}
+
+// 原生保存对话框必须在点击事件的同一拍调用。网页只用内存 Blob，不授予文件夹读写权限。
+async function saveFile(filename: string, description: string, mime: string, extension: string, desktop: boolean,
+  create: () => Promise<Blob>) {
   const picker = (window as Window & { showSaveFilePicker?: SavePicker }).showSaveFilePicker
   let handle: Awaited<ReturnType<SavePicker>> | undefined
   if (desktop && picker) {
@@ -33,8 +56,7 @@ export async function saveShare(report: ShareReportV1, format: Format, desktop =
       if (!(error instanceof DOMException && ['NotSupportedError', 'SecurityError'].includes(error.name))) throw error
     }
   }
-  const blob = format === 'poster' ? await posterPng(checked) : format === 'seal' ? await medallionPng(checked)
-    : new Blob([format === 'html' ? offlineHtml(checked) : JSON.stringify(checked, null, 2) + '\n'], { type: mime + ';charset=utf-8' })
+  const blob = await create()
   if (handle) {
     const writer = await handle.createWritable()
     try {
