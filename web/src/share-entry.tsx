@@ -6,6 +6,7 @@ import { render } from 'preact'
 import { Yearbook } from '../../app/src/app.tsx'
 import { Mark } from '../../app/src/common.tsx'
 import { shareReportToView, validateShareReportV1 } from '../contracts/share-report.v1.ts'
+import { siteLink } from '../contracts/site-links.ts'
 import { installSafariAudioFallback } from './safari-audio.ts'
 
 declare const __SHARE_REPORT_V1__: unknown
@@ -22,7 +23,7 @@ function mountShare() {
     const explainLead = isSynthetic
       ? undefined
       : `本页仅展示经筛选并重聚合后的 ${checked.year} 年度脱敏游戏摘要，不含账号 ID、精确日历日期、时间戳、个人备注或本机路径。`
-    const studioPath = checked.studioPath
+    const studioPath = checked.studioPath && siteLink('studio', checked.studioPath, location.origin)
     const studioCta = studioPath
       ? <button
           type="button"

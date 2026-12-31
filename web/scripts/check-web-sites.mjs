@@ -12,6 +12,7 @@ import { createRequire } from 'node:module'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { isSitePath } from '../contracts/site-links.ts'
 import { validateShareReportV1 } from '../contracts/share-report.v1.ts'
 import { assertNoPrivacyCanaries } from '../projector/redact.ts'
 import worker, { STRICT_WEB_CSP } from '../worker/media-range-worker.mjs'
@@ -23,15 +24,33 @@ const appDir = join(repoRoot, 'app')
 const appRequire = createRequire(join(appDir, 'package.json'))
 const { chromium } = appRequire('playwright-core')
 
-const { values } = parseArgs({ options: { report: { type: 'string' }, 'out-dir': { type: 'string' } } })
+const { values } = parseArgs({ options: {
+  report: { type: 'string' }, 'out-dir': { type: 'string' },
+  'share-url': { type: 'string' }, 'studio-url': { type: 'string' }
+} })
 const outDir = resolve(values['out-dir'] ?? join(webDir, 'dist'))
 const deployDir = outDir === join(webDir, 'dist') ? join(webDir, 'deploy') : join(outDir, 'deploy')
 const shareDir = join(outDir, 'share')
 const studioDir = join(outDir, 'studio')
 const selected = values.report ? validateShareReportV1(JSON.parse(readFileSync(values.report, 'utf8'))) : undefined
 if (selected) assertNoPrivacyCanaries(JSON.stringify(selected))
-const shareOrigin = 'https://share.example.invalid'
-const studioOrigin = 'https://studio.example.invalid'
+// 只作为离线模拟的地址，不解析域名。也可按最终构建中的跨站 HTTPS 根路径验收。
+const configFor = site => JSON.parse(readFileSync(
+  join(deployDir, site, '.cloudflare/output/v1/workers/default/worker.config.json'), 'utf8'))
+const workersDev = configFor('share').workersDev
+assert.equal(typeof workersDev, 'boolean')
+assert.equal(!!values['share-url'], !!values['studio-url'], '必须同时提供两个站点的地址。')
+function siteBase(site) {
+  const address = values[site + '-url'] ?? (workersDev
+    ? 'https://godyssey-2026-' + site + '.fixture.workers.dev/'
+    : 'https://godyssey.example.invalid/' + site + '/')
+  assert(isSitePath(address) && address.startsWith('https://') && address.endsWith('/'), '需要不带参数的 HTTPS 目录地址。')
+  return new URL(address)
+}
+const shareBase = siteBase('share')
+const studioBase = siteBase('studio')
+assert(!shareBase.href.startsWith(studioBase.href) && !studioBase.href.startsWith(shareBase.href),
+  '双站地址不能相同或相互嵌套。')
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -94,13 +113,22 @@ assert(!process.env.PWDEBUG, '仅允许静默无头验收')
 const shareFiles = loadSiteMap(shareDir, 'web/dist/share')
 const studioFiles = loadSiteMap(studioDir, 'web/dist/studio')
 for (const [site, files] of [['share', shareFiles], ['studio', studioFiles]]) {
-  const bundled = loadSiteMap(join(deployDir, site, '.cloudflare/output/v1/workers/default/assets'), site)
+  const config = configFor(site)
+  assert.equal(config.name, 'godyssey-2026-' + site)
+  assert.equal(config.workersDev, workersDev)
+  assert.equal(config.previewUrls, false)
+  assert.deepEqual(config.env, { ASSETS: { type: 'assets' } })
+  assert.deepEqual(config.assets.runWorkerFirst, ['/media/*.mp4', '/media/*.m4a', '/media/*.ogg'])
+  const dir = join(deployDir, site, '.cloudflare/output/v1/workers/default')
+  assert(readFileSync(join(dir, 'bundle/index.mjs')).equals(readFileSync(join(webDir, 'worker/media-range-worker.mjs'))),
+    'Worker 与本次验收源码不一致。')
+  const bundled = loadSiteMap(join(dir, 'assets'), site)
   for (const [path, data] of files) {
     assert(data.equals(bundled.get(path)), '预构建包与静态文件不一致，停止验收。')
   }
 }
-const shareEnv = createWorkerEnv(shareFiles, '/share')
-const studioEnv = createWorkerEnv(studioFiles, '/studio')
+const shareEnv = createWorkerEnv(shareFiles, shareBase.pathname)
+const studioEnv = createWorkerEnv(studioFiles, studioBase.pathname)
 
 const faults = []
 let range206Count = 0
@@ -121,9 +149,16 @@ const browser = await launchQuiet(chromium, {
   ]
 })
 
+async function recordCsp(page) {
+  // 保存到测试进程，避免跨站跳转或重载重置前一份文档的违规记录。
+  await page.exposeFunction('recordCspFault', directive => faults.push('CSP: ' + directive))
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', e => window.recordCspFault(e.effectiveDirective))
+  })
+}
+
 async function checkSites() {
-  // 1) 主流程上下文：在同一个同源父路径 (/share/ <-> /studio/) 验证零参数跳转、Range 206、彩蛋与双用户内存清空隔离
-  const baseOrigin = 'https://godyssey.example.invalid'
+  // 1) 同域目录或独立的 HTTPS 双站，所有响应均来自内存。
   const context = await browser.newContext({
     offline: true,
     serviceWorkers: 'block',
@@ -140,14 +175,14 @@ async function checkSites() {
   await context.route(/.*/, async route => {
     const req = route.request()
     const url = new URL(req.url())
-    if (url.origin !== baseOrigin || (req.method() !== 'GET' && req.method() !== 'HEAD')) {
+    if (url.search || url.hash || (req.method() !== 'GET' && req.method() !== 'HEAD')) {
       faults.push(`非法外发或非只读请求: ${req.method()} ${req.url()}`)
       return route.abort('blockedbyclient')
     }
     requestedPaths.push(url.pathname + url.search)
-    const env = url.pathname.startsWith('/share/')
+    const env = url.href.startsWith(shareBase.href)
       ? shareEnv
-      : url.pathname.startsWith('/studio/')
+      : url.href.startsWith(studioBase.href)
         ? studioEnv
         : null
     if (!env) {
@@ -169,15 +204,10 @@ async function checkSites() {
   const page = await context.newPage()
   page.setDefaultTimeout(9000)
   page.on('pageerror', err => faults.push('页面脚本异常: ' + err.message))
-  await page.addInitScript(() => {
-    window.__cspFaults = []
-    document.addEventListener('securitypolicyviolation', e => {
-      window.__cspFaults.push(`${e.effectiveDirective}:${e.blockedURI}`)
-    })
-  })
+  await recordCsp(page)
 
   // --- A. 验收分享站 (看我的 2026) ---
-  const shareResp = await page.goto(`${baseOrigin}/share/`)
+  const shareResp = await page.goto(shareBase.href)
   assert.equal(shareResp.status(), 200)
   assert.equal(shareResp.headers()['content-security-policy'], STRICT_WEB_CSP)
   await page.locator('.horizon.overview').waitFor()
@@ -208,7 +238,6 @@ async function checkSites() {
     await page.locator('.horizon.overview').waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
-    assert.deepEqual(await page.evaluate(() => window.__cspFaults), [])
     assert.equal(faults.length, 0, '网页运行异常、资源缺失或存在外发请求。')
     await context.close()
     console.log('选定分享报告通过。月份、作品、时长可见性与双站预构建包一致，零外网请求。')
@@ -243,13 +272,10 @@ async function checkSites() {
 
   // 主动开启背景音乐，验证真实 .ogg 原声通过 Worker 加载且零报错，随后关闭背景音乐
   const bgmBtn = page.getByRole('button', { name: '开启背景音乐', exact: true })
-  await bgmBtn.click()
-  await page.waitForFunction(
-    paths => paths.some(p => p.endsWith('/media/topic-ink-rain-bgm.ogg')),
-    requestedPaths
-  ).catch(() => {})
-  await page.waitForTimeout(180)
-  assert(requestedPaths.some(p => p.endsWith('/media/topic-ink-rain-bgm.ogg')), '开启配乐后应请求正式 .ogg 原声')
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/media/topic-ink-rain-bgm.ogg') && r.ok()),
+    bgmBtn.click()
+  ])
   await page.getByRole('button', { name: '关闭背景音乐', exact: true }).click()
 
   // 390×844 移动端窄屏无横向溢出检查，随后恢复桌面视口
@@ -259,8 +285,8 @@ async function checkSites() {
 
   // 点击「生成我的报告」，验证 URL 零查询参数、零 Hash 泄漏
   await page.getByRole('button', { name: '生成我的报告', exact: true }).click()
-  await page.waitForURL(`${baseOrigin}/studio/`)
-  assert.equal(page.url(), `${baseOrigin}/studio/`)
+  await page.waitForURL(studioBase.href)
+  assert.equal(page.url(), studioBase.href)
 
   // --- B. 验收朋友自助纯前端制作站 (Studio) ---
   await page.locator('.studio-ribbon').waitFor()
@@ -280,7 +306,25 @@ async function checkSites() {
   assert.equal(await page.evaluate(() => window.archiveExecuted), undefined)
   assert(!requestedPaths.some(p => /steamstatic|steampowered|archiveExecuted|98000[12]|\.mht|7656119/.test(p)))
   assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
-  assert.deepEqual(await page.evaluate(() => window.__cspFaults), [])
+  // 离开前可以取消或先导出，关闭对话框不能丢掉刚导入的作品。
+  const button = name => page.getByRole('button', { name, exact: true })
+  const leave = page.getByRole('dialog', { name: '离开制作台？' })
+  await button('切回演示').click()
+  await leave.waitFor()
+  assert(await button('继续编辑').evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Escape')
+  await leave.waitFor({ state: 'detached' })
+  assert.equal(page.url(), studioBase.href)
+  await page.setViewportSize({ width: 360, height: 740 })
+  await button('查看分享年报').click()
+  await leave.waitFor()
+  assert(await leave.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await button('继续编辑').click()
+  await button('查看分享年报').click()
+  await button('先导出分享').click()
+  await page.getByRole('dialog', { name: '脱敏分享设置与导出' }).getByText('合成新星', { exact: false }).first().waitFor()
+  await button('取消').click()
+  await page.setViewportSize({ width: 1280, height: 760 })
   await page.reload()
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
@@ -350,8 +394,23 @@ async function checkSites() {
   assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
   assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
 
-  const cspFaults = await page.evaluate(() => window.__cspFaults)
-  assert.deepEqual(cspFaults, [], '检测到 CSP 违规')
+  // 模拟后退缓存恢复。编辑中的记录、表单和预览都不能跟着浏览器历史返回。
+  await button('载入虚构示例').click()
+  await button('导出脱敏分享').click()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
+  assert.equal(await page.locator('#app').innerText(), '')
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
+  assert.equal(await button('导出脱敏分享').count(), 0)
+  await button('载入虚构示例').click()
+  await button('查看分享年报').click()
+  await button('离开并清空').click()
+  await page.waitForURL(shareBase.href)
+  await page.locator('.horizon.overview').waitFor()
+  assert.equal(page.url(), shareBase.href)
+  assert.equal(await page.evaluate(() => document.referrer), '')
+  assert(range206Count > 0, '必须实际收到音视频 206 响应。')
+  console.log('双站无参数往返、窄屏离开提醒、导出和后退缓存清空通过。')
   await context.close()
 
   // 2) Safari / iOS 音频后备模式上下文（模拟 __GO_PREFER_AAC__ = true 时自动走 .m4a 与 __DUEL_AAC__）
@@ -364,6 +423,10 @@ async function checkSites() {
   await safariCtx.route(/.*/, async route => {
     const req = route.request()
     const url = new URL(req.url())
+    if (!url.href.startsWith(shareBase.href) || url.search || !['GET', 'HEAD'].includes(req.method())) {
+      faults.push('Safari 模式出现非预期请求')
+      return route.abort('blockedbyclient')
+    }
     safariRequests.push(url.pathname)
     const headers = new Headers()
     for (const [k, v] of Object.entries(req.headers())) headers.set(k, v)
@@ -376,13 +439,16 @@ async function checkSites() {
 
   const safariPage = await safariCtx.newPage()
   safariPage.on('pageerror', err => faults.push('Safari 模式页面错误: ' + err.message))
+  await recordCsp(safariPage)
   await safariPage.addInitScript(() => {
     window.__GO_PREFER_AAC__ = true
   })
-  await safariPage.goto(`${shareOrigin}/`)
+  await safariPage.goto(shareBase.href)
   await safariPage.locator('.horizon.overview').waitFor()
-  await safariPage.getByRole('button', { name: '开启背景音乐', exact: true }).click()
-  await safariPage.waitForTimeout(180)
+  await Promise.all([
+    safariPage.waitForResponse(r => r.url().endsWith('/media/topic-annual-bgm.m4a') && r.ok()),
+    safariPage.getByRole('button', { name: '开启背景音乐', exact: true }).click()
+  ])
   assert(
     safariRequests.some(p => p.endsWith('/media/topic-annual-bgm.m4a')),
     'Safari 模式下开启背景音乐应自动请求 .m4a AAC 音轨'

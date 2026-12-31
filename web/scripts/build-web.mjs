@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadReleaseTopicMedia } from '../../app/scripts/release-media.mjs'
 import { validateShareReportV1 } from '../contracts/share-report.v1.ts'
+import { isSitePath } from '../contracts/site-links.ts'
 import { assertNoPrivacyCanaries, projectSyntheticDemoShare } from '../projector/redact.ts'
 import { publishWebOutputs } from './site-output.mjs'
 import { SECURITY_HEADERS } from '../worker/media-range-worker.mjs'
@@ -170,7 +171,7 @@ export async function buildWebSites(options = {}) {
   const studioPath = options.studioPath ?? '../studio/'
   const shareHomePath = options.shareHomePath ?? '../share/'
   for (const link of [studioPath, shareHomePath]) {
-    assert(typeof link === 'string' && /^(?:\.\/|\.\.\/|\/(?!\/)|https:\/\/[a-zA-Z0-9.-]+\/)[a-zA-Z0-9/_-]*$/.test(link),
+    assert(isSitePath(link),
       '双站跳转只接受不带查询参数及锚点的相对路径或 HTTPS 地址。')
   }
   const { mediaFiles, bladeOpus, bladeAac } = loadVerifiedWebMedia()

@@ -115,3 +115,17 @@
   color: #a9e5bb;
   font-size: 0.78rem;
 }
+
+dialog.records.studio-leave {
+  --panel: #0b1c26;
+  --line: #e6f2f73d;
+  --tint: #071015b8;
+  --hover: #f8fcff22;
+  width: min(35rem, 94vw);
+}
+
+.studio-leave p {
+  margin-top: 1rem;
+  line-height: 1.75;
+  color: #dedbd4;
+}

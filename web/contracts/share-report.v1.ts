@@ -4,6 +4,7 @@ import { platforms, type Duration, type Fact, type Platform, type ShareEvidence,
 import type { Origin } from '../../app/src/monthly.ts'
 import type { Month, RecordView, Report } from '../../app/src/report.ts'
 import { topics, type TopicId } from '../../app/src/topics.ts'
+import { isSitePath } from './site-links.ts'
 
 export const SHARE_SCHEMA_VERSION = 'share.v1' as const
 
@@ -159,10 +160,7 @@ export function validateShareReportV1(raw: unknown): ShareReportV1 {
   const badgeLabel = assertCleanText(raw.badgeLabel, 32, 'badgeLabel')
   let studioPath: string | undefined
   if (raw.studioPath !== undefined) {
-    const isCleanRel = /^(?:\.\/|\.\.\/|\/)[a-zA-Z0-9/_-]*$/.test(String(raw.studioPath))
-    const isCleanHttps = /^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9/_-]*$/.test(String(raw.studioPath))
-    if (typeof raw.studioPath !== 'string' || (!isCleanRel && !isCleanHttps) ||
-        raw.studioPath.includes('?') || raw.studioPath.includes('#')) {
+    if (!isSitePath(raw.studioPath)) {
       throw new Error('studioPath must be a clean relative path or HTTPS URL with zero query or hash parameters')
     }
     studioPath = raw.studioPath

@@ -8,7 +8,9 @@ import { Yearbook } from '../../app/src/app.tsx'
 import { ShareDialog, type ShareDraft } from '../../app/src/share/dialog.tsx'
 import { saveShare } from '../../app/src/share/download.ts'
 import { Personal } from '../../app/src/manual/personal.tsx'
+import { Dialog } from '../../app/src/manual/editor.tsx'
 import { shareReportToView, type ShareReportV1 } from '../contracts/share-report.v1.ts'
+import { siteLink } from '../contracts/site-links.ts'
 import { installSafariAudioFallback } from './safari-audio.ts'
 import { createBrowserStudioClient, type BrowserStudioController } from './studio-client.ts'
 
@@ -19,6 +21,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
   const draft = useRef<ShareDraft>()
   const reportYear = useRef<string>()
   const [exportOpen, setExportOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [sharePreview, setSharePreview] = useState<ShareReportV1>()
   const [toast, setToast] = useState('')
 
@@ -26,12 +29,19 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
 
   const summary = useMemo(() => studio.getSummary(), [studio, revision])
   const hasAnyData = summary.manualCount > 0 || summary.sourceCount > 0
-  const shareHome = typeof __SHARE_HOME_PATH__ === 'string' && __SHARE_HOME_PATH__ ? __SHARE_HOME_PATH__ : undefined
+  const shareHome = typeof __SHARE_HOME_PATH__ === 'string' && __SHARE_HOME_PATH__
+    ? siteLink('share', __SHARE_HOME_PATH__, location.origin) : undefined
+
+  function visitShare() {
+    if (hasAnyData) setLeaving(true)
+    else if (shareHome) location.assign(shareHome)
+  }
 
   const handleWipe = () => {
     reportYear.current = undefined
     setSharePreview(undefined)
     setExportOpen(false)
+    setLeaving(false)
     draft.current = undefined
     studio.wipeAll()
     setToast('已清空本页全部内存记录。')
@@ -46,6 +56,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
   }
 
   function openShare() {
+    setLeaving(false)
     setToast('')
     setExportOpen(true)
   }
@@ -57,7 +68,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
           <div class="studio-ribbon-brand">
             <span class="studio-pill">脱敏分享预览态</span>
             {toast && <span role="status" class="studio-toast">{toast}</span>}
-            <span class="studio-privacy-note">以下画面仅使用裁剪重聚合后的 share.v1 白名单字段渲染</span>
+            <span class="studio-privacy-note">这里只显示你选中的内容，下载前请核对作品和月份。</span>
           </div>
           <div class="studio-ribbon-actions">
             <button
@@ -101,7 +112,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
           )}
           <button type="button" class="studio-btn studio-btn-danger" onClick={handleWipe}>清空本页数据</button>
           {shareHome && (
-            <button type="button" class="studio-btn" onClick={() => location.assign(shareHome)}>查看分享年报</button>
+            <button type="button" class="studio-btn" onClick={visitShare}>查看分享年报</button>
           )}
         </div>
       </aside>
@@ -109,11 +120,18 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
         key={summary.epoch}
         client={studio.client} sharing={exportOpen} openShare={openShare}
         onReportYear={year => { reportYear.current = year }}
-        demo={() => {
-          if (shareHome) location.assign(shareHome)
-          else handleSample()
-        }}
+        demo={shareHome ? visitShare : undefined}
       />
+      {leaving && shareHome && (
+        <Dialog title="离开制作台？" className="studio-leave" close={() => setLeaving(false)}>
+          <p>离开后，本页录入和导入的记录会清空。想留一份回顾，可以先导出脱敏分享。分享文件不能恢复原始记录。</p>
+          <div class="actions">
+            <button type="button" class="secondary" data-start onClick={() => setLeaving(false)}>继续编辑</button>
+            <button type="button" class="action" onClick={openShare}>先导出分享</button>
+            <button type="button" class="secondary" onClick={() => location.assign(shareHome)}>离开并清空</button>
+          </div>
+        </Dialog>
+      )}
       {exportOpen && (
         <ShareDialog
           draft={draft} initialYear={reportYear.current} scopes={summary.scopesByYear} project={studio.exportSanitizedShare}
@@ -132,6 +150,14 @@ function mountStudio() {
   render(null, root)
   root.replaceChildren()
   render(<StudioApp studio={studio} />, root)
+  // 后退缓存可能连同表单及预览一起保存整个页面。真正离开时才释放，切换标签页不受影响。
+  window.addEventListener('pagehide', () => {
+    render(null, root)
+    studio.wipeAll()
+  })
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) render(<StudioApp studio={studio} />, root)
+  })
 }
 
 mountStudio()
