@@ -1,6 +1,6 @@
 # GOdyssey v2 Windows 便携包交付与异机验收
 
-**异机物理双击待签收。** 每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
+**Replay R2 · 异机物理双击待签收。** [本轮交接与指纹](../HANDOFF_REPLAY_R2.md)记录了交叉构建环境、离线验收结果和 Windows 原生待验项。每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
 
 - **给测试人**　只交接原始净 ZIP 和主工程另给的校验值。玩家操作见[速览卡](PLAYER_QUICKSTART.md)。禁止复制、打包或覆盖已运行的体验目录，包括 `Play-*`、个人自用目录和旧解压副本。
 - **给主工程**　第一节说明资产和本机数据边界，第二节用于核对候选。开发机只做静默检查，不启动原生窗口、不读取玩家目录、不外放。原生实测需独立机器或获准的隔离系统会话。
@@ -41,7 +41,8 @@
 在仓库根目录运行以下命令可组装空白个人版。请指定尚不存在的新目录。组装只放入运行文件和空的便携目录，不迁移旧档案。两种版本的打包流程都会拒绝清理含有非空 `GOdyssey-Data` 的目录。合成联调和净包体检均通过后，个人资料只在本人授权的独立自用副本中处理。
 
 ```powershell
-./tools/stage-windows-release.ps1 -PersonalOnly -OutDir "app/.checks/personal-$([guid]::NewGuid().ToString('N'))"
+$personal = "app/.checks/personal-$([guid]::NewGuid().ToString('N'))"
+./tools/stage-windows-release.ps1 -PersonalOnly -OutDir $personal -ZipPath ($personal + '.zip')
 cargo test --manifest-path app/src-tauri/Cargo.toml --features personal-only --bin godyssey-personal --frozen -j 2 -- --test-threads=1
 ./tools/check-quiet.ps1 -Journey
 ```
@@ -75,7 +76,9 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**Replay 回顾导入版 · 2026-12-30**　Windows x64，正式资产清单 `2026-e454a7fc7e7f`，沿用 82 个前端文件。新增 Steam 回顾静态解析、按月未展开核对、同月异文冲突与完全重复分账提示、首导可选本机目录离线补名、非空旧档绑号提醒、合并与恢复，同步修复网页 Studio 作品改名/跨源关联隐藏导出同源性，并补充终章「回顾至此」十二印石门共鸣与星盘徽记、日晷门心涟漪、十月墨雨矢量环境层、胶片微距缩放及数据律动微动效。开发目录、个人目录和净包独立，旧版保持原样。
+**Replay R2 · 2026-12-31 · 当前本地候选**　程序与打包代码截至 `e443495`，本轮两个 ZIP 均携带 `WebView2Loader.dll`。两个版本的[字节数和 SHA-256](../HANDOFF_REPLAY_R2.md#windows-x64-文件指纹)已经从原包与全新解压副本两端核对。保留[两份 ZIP 的校验清单](../app/.checks/GOdyssey-2026-Replay-R2-SHA256SUMS.txt)。普通版完整播完十二章的无头测试用时 109.0 秒。两版的真实 Windows 启动、保存窗口、系统工具和联接点防护仍待原生验证。
+
+**历史版 · Replay 回顾导入版 · 2026-12-30**　Windows x64，正式资产清单 `2026-e454a7fc7e7f`，沿用 82 个前端文件。新增 Steam 回顾静态解析、按月未展开核对、同月异文冲突与完全重复分账提示、首导可选本机目录离线补名、非空旧档绑号提醒、合并与恢复，同步修复网页 Studio 作品改名/跨源关联隐藏导出同源性，并补充终章「回顾至此」十二印石门共鸣与星盘徽记、日晷门心涟漪、十月墨雨矢量环境层、胶片微距缩放及数据律动微动效。开发目录、个人目录和净包独立，旧版保持原样。
 
 | 交付件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
@@ -162,7 +165,11 @@ node --input-type=module --eval 'import {writeFileSync} from "node:fs"; import {
 
 ### 2. 重新组装时只用新目录
 
-以下由主工程在需要构建时执行，接收现成 ZIP 的测试人跳过。组装脚本会清理已存在的输出目录。每次分配新名称，绝不将 `-OutDir` 指向交付目录、解压副本或任何个人目录。程序目录组装与压缩 ZIP 是两个步骤。
+以下由主工程在需要构建时执行，接收现成 ZIP 的测试人跳过。优先选全新目录。脚本先在同级临时目录组装和体检，通过后才发布。普通版只重建空目录或清单、摘要、说明都符合要求的未用普通发行包。未知文件（包括 .tmp）、非空数据目录、链接和被修改的包会阻止替换。独立个人版只接受全新目录。不要将 `-OutDir` 指向解压副本或任何个人目录。
+
+加上 `-ZipPath` 会自动创建空白便携目录，并在候选目录之外写一份全新的 ZIP。压缩时只逐项写入已核实的运行文件、说明、字体许可、摘要清单与空目录，再从 ZIP 回读每项长度与 SHA-256。已有同名 ZIP 不会被覆盖。
+
+常规组装还会自动运行[内嵌检查](../app/scripts/release-executable.mjs)，核对 82 份前端内容和演示快照。普通版仅保留全年合成快照，独立个人版不带任何演示快照。两种程序都不带双月试演。若从其他编译环境取得 EXE，请保留同一次的 `app/dist`，使用 `-SkipBuild -ExeSource <路径> -VerifyEmbedded` 复核。只用 `-SkipBuild` 组装时，目录体检不能证明程序中的前端版本正确。
 
 ```powershell
 git status --short --branch
@@ -171,11 +178,13 @@ git lfs status
 if (-not $?) { throw '静默回归失败' }
 $stage = Join-Path (Resolve-Path ./app) ('.checks/Stage-' + [guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $stage) { throw '输出位置已占用' }
-pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir $stage -PortableDataFolder
+$zip = $stage + '.zip'
+pwsh -NoProfile -File ./tools/stage-windows-release.ps1 -OutDir $stage -ZipPath $zip
 if ($LASTEXITCODE -ne 0) { throw '组装失败' }
 ./tools/check-quiet.ps1 -ReleaseUI
 if (-not $?) { throw '发行版前端检查失败' }
 Get-FileHash -LiteralPath (Join-Path $stage 'GOdyssey.exe') -Algorithm SHA256
+Get-FileHash -LiteralPath $zip -Algorithm SHA256
 ```
 
 [合成档案联调](../app/scripts/check-journey.mjs)也可单独运行 `./tools/check-quiet.ps1 -Journey`。无头 Edge 使用桌面前端和随包 CSP，通过标准输入输出调用[开发测试驱动](../backend/desktop/examples/synthetic_journey.rs)。Tauri 使用模拟运行时，命令、SQLite 写入、预览与恢复都走实际实现。测试驱动仅在新建的临时目录内操作，禁用平台网络和凭据接口，关停时清理。不得向该驱动提供真实输入，也不要把驱动放入发行目录。
@@ -245,6 +254,8 @@ if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 - [ ] 「我的报告 → 手动补录」按月填 `2026-03`，设备 PC、来源本地自填。《测试灯塔》勾「时长未知」后保存，足迹不能显示成零小时。再填《测试零点》明确 0 分钟，保留零值。
 - [ ] 「备份与恢复 → 保存固定还原点 → 确认保存」。在「管理记录」把《测试灯塔》改为 90 分钟并保存。回到固定还原点，点「恢复 → 确认整库恢复」，应恢复未知。再点「回到恢复前 → 确认回到恢复前」，应找回 90 分钟。
 
+- [ ] **R2 新入口**　在年度总览用「数据完整度」打开一个空白月份，核对补录月份后取消。打开「生涯编年史」查看已有作品。再用「分享我的年度回顾」裁剪月份或指标，检查预览。用合成记录试存和取消一次，再核对长图、离线 HTML、星盘 PNG、JSON 都能在本机打开。只使用合成资料，导出文件另存到独立测试目录。
+
 ### 6–8 分钟 · 4　两阶段导入
 
 打开「平台与导入」后保持在离线导入方式。不要选择个人版官方直连，选择直连会检查 Windows 凭据保存状态。全程只用合成数据。
@@ -268,9 +279,9 @@ if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 | 日期、Windows 版本、WebView2 版本、窗口大小、缩放和动效 | 待填写 |
 | README 对应的 ZIP 文件名、ZIP 与 EXE 各自的 SHA-256 | 待填写 |
 | 原包与空目录检查、组装和解压两次 12 项体检 | 待填写 |
-| 1　选月 / 渐清 / 移开复雾 / 换月 / 单击穿门 / Esc 返回 / A2 | 逐项待验 |
+| 1　选月 / 渐清 / 移开复雾 / 换月 / 单击穿门 / Esc 返回 / 减少动效 | 逐项待验 |
 | 2　八九月、主题与零建库 | 待验 |
-| 3　未知、零值、还原与撤回 | 待验 |
+| 3　未知、零值、还原与撤回、完整度、编年史及四种文件保存 | 待验 |
 | 4　放弃与写入 | 待验 |
 | 5　离线重开与隔离 | 待验 |
 | 复现步骤、降级原因、待补验项与放行结论 | **未签收** |

@@ -1,8 +1,16 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-31 Replay 评审闭环 + 艺术微动效补强 + Cloudflare 双站点上线版 · **分支** `main`（已同步推送 GitHub `origin/main`） · **最新专项交接单** [`HANDOFF_2026_12_31.md`](HANDOFF_2026_12_31.md)
+**最后更新**　2026-12-31 Replay R2 · GitHub `main` 分支，基线 `dd4c033`。本轮同步源码、测试和文档，未改动 Cloudflare 线上版本。详见 [R2 交接与验收](HANDOFF_REPLAY_R2.md)。
 
-### 当前正式版 · 2026 Replay（Steam 回顾 MHTML + 独立个人版 + 艺术微动效 + Cloudflare 双站已上线）
+### 当前本地候选版 · Replay R2
+
+[普通版 ZIP](app/.checks/GOdyssey-2026-Replay-R2.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R2-Personal.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [Windows 异机清单](docs/WINDOWS_DELIVERY.md)
+
+- **导入和统计**　Studio 分批合并四平台，在同一份账本上计算可选作品和公开数据。只占比作品也可隐藏。Steam 按月核对展开范围，替换文件、取消、清空后拒绝旧回调。PSN 可单独检查代号、时区和分版线索。
+- **回看和分享**　新增数据完整度、生涯编年史与年度主角收藏，支持按公开范围生成长图、离线网页、星盘和脱敏 JSON。日晷、胶片和终章与记录同步，跨年更换色调与天气。
+- **交付边界**　包与示例只在本地生成。只用合成数据做验收，Windows 原生及异机测试、真实账号、真实 PSN 导出与个人网页发布仍需另行核验。Wine 未通过项和发行指纹见[专项交接](HANDOFF_REPLAY_R2.md)。
+
+### 上一轮线上记录 · 2026 Replay（Steam 回顾 MHTML + 独立个人版 + 艺术微动效 + Cloudflare 双站已上线）
 
 [专项评审闭环与交接单](HANDOFF_2026_12_31.md) · [2026-12-30 评审输入](GEMINI_REVIEW_2026_12_30.md) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [Windows 交付与校验指纹](docs/WINDOWS_DELIVERY.md) · [Cloudflare 双站部署指南](docs/CLOUDFLARE_DEPLOY.md) · [玩家速览](docs/PLAYER_QUICKSTART.md)
 

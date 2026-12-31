@@ -1,18 +1,22 @@
 # GOdyssey v2
 
-**总规划交接**　接手请先查阅[2026-12-31 最新交接单](HANDOFF_2026_12_31.md)与[双向总交接台账](ANTIGRAVITY_HANDOFF.md)。文档汇总前后端、平台、美术、Cloudflare 双站点与 Windows 交付的完整基线和验收清单。
+**接手入口**　[Replay R2 本地交接与指纹](HANDOFF_REPLAY_R2.md) · [上一版 Replay 与线上版本记录](HANDOFF_2026_12_31.md) · [双向总交接台账](ANTIGRAVITY_HANDOFF.md)
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。普通桌面版先展示合成演示，点「我的报告」进入独立的个人档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案，没有演示入口。
 
-**2026 回顾导入版 · Replay**　[Windows x64 程序](app/.checks/Play-Replay/GOdyssey-2026-Replay/GOdyssey.exe) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [导入步骤](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份) · [离线识别范围](docs/platforms/STEAM.md)。在「我的报告 → 档案工具 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入同一玩家的简中 `.mhtml` / `.mht`。可一次选择多个年份，核对 AppID、名称和月份后，只合并缺少的足迹。百分比保存在备注中，时长留为未知。桌面版在合并前保存手填副本，Studio 只保存在当前页面。旧版和已上线网页不会随源码更新。分享给朋友请使用原始空白 ZIP。
+**Replay R2 · Windows x64 本地候选版**　[便携 ZIP](app/.checks/GOdyssey-2026-Replay-R2.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R2-Personal.zip) · [普通版程序](app/.checks/Play-Replay-R2/GOdyssey-2026-Replay-R2/GOdyssey.exe) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [验收与 SHA-256](HANDOFF_REPLAY_R2.md)。两包均为空档案。请完整解压到新的可写目录，保留同级 DLL 和空的 `GOdyssey-Data`。便携包及样例仅在本次工作区生成，未纳入 Git。Windows 异机双击待签收。
 
-**网页路线**　[Cloudflare 双站点部署与朋友分享手册](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线设计](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。已完成「看我的 2026（Prune-First 脱敏分享站 `web/dist/share`，100 文件）」与「生成我的报告（纯前端零上传自助工作台 `web/dist/studio`，100 文件，支持四平台离线导入与 Steam `.mhtml` 解析，含 Safari `.m4a` 与 Worker `206 Range`）」全套本机离线验收（[`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1)）并通过 `cf deploy --prebuilt` 部署上线合成演示与零上传制作站。个人原始档案和凭据始终仅留本机。
+- **核对和补录**　在「我的报告 → 数据完整度」选择月份。Steam 免 Key [回顾导入](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份)支持替换文件和取消。PSN 可先[仅核对 Excel 表结构](docs/PLAYER_QUICKSTART.md#只看-psn-表结构)。Studio 的四平台导入支持分批合并，所有记录只存在当前页面。
+- **回看**　「生涯编年史」记录最早月份、跨年重逢、同作的设备轨迹和历年主角。个人年度的石印亮度与胶片标色来自记录，终章只点亮有记录的月份。
+- **分享**　在[「分享我的年度回顾」](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)选择公开月份、作品、平台和指标，预览后可导出长图、单文件离线网页、透明星盘纪念章或脱敏 JSON。转发程序请使用原始空白 ZIP，不要重新打包使用过的目录。
+
+**网页路线**　[双站部署与分享](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。R2 的只读分享站与零上传制作站各 100 个文件，已在本机完成离线验收。此次没有重新部署，之前上线的合成演示与 Studio 版本见[上一轮交接](HANDOFF_2026_12_31.md)。
 
 **2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [历史版 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
 **首次连接**　点「我的报告 → Steam 官方直连 → 用 Steam 登录」，在官网完成 Steam Guard 后再独立选择读取范围（已兼容 Windows 系统代理网络回跳验签）。读库需要本人已有的官方 Key。没有 Key 可用 Replay。PSN、Xbox 和 Nintendo 可在「平台与导入」主动选择资料或「粘贴官方记录」，先核对候选与预览，再确认保存。官网登录不会自动回传这三家的游戏记录。详见[四平台首验卡](docs/platforms/FIRST_CHECK.md)和[授权复核与识别示例](docs/platforms/ASSIST.md)。
 
-**历史版本**　[Resonance](app/.checks/Play-Resonance/GOdyssey-2026-Resonance/GOdyssey.exe) · [Resonance 便携包](app/.checks/GOdyssey-2026-Resonance.zip) · [Assist](app/.checks/Play-Assist/GOdyssey-2026-Assist/GOdyssey.exe) · [Assist 便携包](app/.checks/GOdyssey-2026-Assist.zip) · [Connect](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [Connect 便携包](app/.checks/GOdyssey-2026-Connect.zip) · [Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
+**历史版本**　[Replay](app/.checks/GOdyssey-2026-Replay.zip) · [Resonance](app/.checks/Play-Resonance/GOdyssey-2026-Resonance/GOdyssey.exe) · [Resonance 便携包](app/.checks/GOdyssey-2026-Resonance.zip) · [Assist](app/.checks/Play-Assist/GOdyssey-2026-Assist/GOdyssey.exe) · [Assist 便携包](app/.checks/GOdyssey-2026-Assist.zip) · [Connect](app/.checks/Play-Connect/GOdyssey-2026-Connect/GOdyssey.exe) · [Connect 便携包](app/.checks/GOdyssey-2026-Connect.zip) · [Encore R2](app/.checks/Play-Encore-R2/GOdyssey-2026-Encore-R2/GOdyssey.exe) · [R2 便携包](app/.checks/GOdyssey-2026-Encore-R2.zip) · [Encore](app/.checks/Play-Encore/GOdyssey-2026-Encore/GOdyssey.exe) · [Midnight](app/.checks/Play-Midnight/GOdyssey-2026-Midnight/GOdyssey.exe)。每版体验目录互相独立，请勿覆盖。「撤销上次手填」只影响手填操作。
 
 **看十二个月的动作**　[全年声画回放](app/.checks/resonance-film/year/film01/GOdyssey-12-months.mp4) · [29 秒拼刀与钟琴试听](app/.checks/resonance-film/film02/GOdyssey-resonance.mp4) · [逐月操作和节奏](docs/creative/2026-resonance.md)。回放使用应用画面和离线混音，演示数据均为合成。配乐可听[全年串听](app/.checks/art-renders/GOdyssey-season-sampler.m4a)。
 
@@ -22,7 +26,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 总览与分月共用底部常驻胶片时间轴，默认从一月开场。悬停胶片、悬停左侧 12 月趋势柱或按左右键选月，日晷对应的石刻会同步亮起。把鼠标移入石门，雾散开后能看清月景；移开会复雾，单击门心即可进入，无需等雾散完。点左下「总览」芯片或按 Esc 回到刚才选中的月份，也可以直接点任意胶片切月。「年度足迹」可查看作品×12 月出勤点阵并跳转，「连续回顾」可从头看完十二章。个人报告在桌面端保留 12 月自然刻度位并仅点亮有记录的月份。
 
-**2026-12-23 联调进展**　年度总览选定 A1 融合版，A2 典藏版可切换。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
+**2026-12-23 联调进展**　当时可在 A1、A2 间切换，现行版使用统一沉浸总览。[月度交互稿](assets_review/monthly-v1/index.html)可离线翻看 12 个月。[Rust 存储核心](backend/README.md)已在本机验证，[桌面演示](docs/frontend/README.md)已用 WebView2 读取八、九月合成快照。真实平台连接与正式发行仍待验证。
 
 **2026-12-24 联调进展**　[Windows 隔离测试版](docs/frontend/manual-entry.md)已支持按日或月勾选「时长未知」，完成跨版本恢复、回退和撤销验证。可用[临时合成预览](app/.checks/manual/index.html)试填，刷新后清空。
 
@@ -63,7 +67,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 | 负责人 | 本轮写入范围 | 首个可验收结果 |
 | --- | --- | --- |
-| 前端与交互架构师 | `app/`、`docs/frontend/` | Windows 宿主调用 `read_demo`，可从 A1、A2 进入十二个月，再返回当前月。浏览器预览和桌面实测分开记录。 |
+| 前端与交互架构师 | `app/`、`docs/frontend/` | Windows 宿主调用 `read_demo`，可从统一总览进入十二个月，再返回当前月。浏览器预览和桌面实测分开记录。 |
 | 后端架构师 | `backend/`、`docs/backend/` | 为桌面读取命令提供七种情形的合成响应，用测试核对实际序列化结果。覆盖未绑定、空档案、就绪、部分来源失败、旧版可读、副本恢复和不可用。 |
 | 多平台数据接入可行性专题 | `docs/platforms/` | 优先核对 Steam Web API、历年 Replay、PSN 个人数据导出和限时年度回顾，同轮覆盖 Xbox 和 Nintendo Switch / Switch 2。分别判断补历史、持续同步和手填的可行性。 |
 | 艺术总监 | `docs/creative/ink-rain/` | 根据[十月声画试演](assets_review/ink-rain-v01/index.html)三稿交付安全区、倒月交互坐标、动作时序、声音和无障碍回退方案。保留候选状态。 |
@@ -91,13 +95,13 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 - **随意组合平台**　目标覆盖 Steam、Nintendo Switch / Switch 2、PSN 和 Xbox。每个平台独立接入，任意一个可用即可生成个人报告。具体可取得的字段由主工程逐项验证。
 - **同步后离线浏览**　平台连接器写入本机快照。切换年份、浏览时间轴、切换主题和播放音乐均从本机完成。连接失败保留上次有效数据。
 - **时长未知也有足迹**　月度主角依次参考精确时长、同分母占比、活跃天数和去重解锁。按日或月手填可选择时长未知。未知与明确零值分开，只有部分时长时标「已知时长小计」。
-- **年度母版与月度舞台**　总览保留 A1 沉浸和 A2 典藏。胶片缩略图和月景默认按 01–12 月匹配 Topic，跨年复用，允许按年月覆盖、手选或恢复默认。玩家故事和统计独立取自个人记录，创作参考游戏只供选题。
+- **年度母版与月度舞台**　总览采用统一沉浸版。胶片缩略图和月景默认按 01–12 月匹配 Topic，跨年复用，允许按年月覆盖、手选或恢复默认。玩家故事和统计独立取自个人记录，创作参考游戏只供选题。
 
 桌面版使用 Tauri 2、Rust 和 WebView2，界面由 Preact、TypeScript 和 esbuild 构建。本机 SQLite 保存记录，v2 JSON 快照将平台采集与展示分开。
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认检查合成契约、平台样例、前端类型和单测。加 `-UI` 串行验证 **11 套**无头、断网、静音的 Edge 界面，覆盖演示、穿门、手填、月报、备份、全年触点、音乐、音效响应、四平台导入、连接和无障碍。加 `-Backend` 跑本机 Rust 测试，限两个构建任务和两个测试线程。加 `-Journey` 用合成档案串起页面、宿主、SQLite、重开与 F8 日志。可组合使用。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认检查合成契约、平台样例、前端类型和单测。加 `-UI` 串行验证 **12 套**无头、断网、静音的 Edge 界面，覆盖演示、穿门、手填、月报、备份、全年触点、音乐、音效响应、四平台导入、编年史与分享、连接和无障碍。加 `-Backend` 跑本机 Rust 测试，限两个构建任务和两个测试线程。加 `-Journey` 用合成档案串起页面、宿主、SQLite、重开与 F8 日志。可组合使用。
 
 构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 82 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。Cloudflare 网页双站点（分享站 + 自助工作台）可通过 [`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1) 执行离线无头验收。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)与[Cloudflare 部署手册](docs/CLOUDFLARE_DEPLOY.md)。
 
