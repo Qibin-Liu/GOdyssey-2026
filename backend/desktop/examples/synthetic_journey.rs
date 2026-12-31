@@ -143,7 +143,9 @@ fn forbidden_input(value: &Value) -> bool {
     }
 }
 
-fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Result<Value, Value> {
+fn dispatch(
+    line: &[u8], root: &TempDir, receiver: &mut Option<TempDir>, session: &mut Option<Session>,
+) -> Result<Value, Value> {
     let invalid = || json!({"code": "invalidRequest"});
     if line.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
         return Err(invalid());
@@ -157,7 +159,25 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
             }
             // 先释放旧连接、缓存与预览票据。新宿主只能重新打开相同的临时档案。
             drop(session.take());
-            *session = Some(Session::open(root)?);
+            *session = Some(Session::open(receiver.as_ref().unwrap_or(root))?);
+            return Ok(Value::Null);
+        }
+        // 每个合成进程只能换一次设备。复制本次宿主生成的固定文件，拒绝传入路径、文件内容或凭据。
+        "__newDevice" => {
+            if !args.is_empty() || receiver.is_some() {
+                return Err(invalid());
+            }
+            let file = "GOdyssey.transfer";
+            let source = root.path().join(file);
+            let info = source.symlink_metadata().map_err(|_| unavailable())?;
+            if !info.is_file() || info.len() == 0 || info.len() > 128 * 1024 * 1024 {
+                return Err(invalid());
+            }
+            let target = tempfile::tempdir_in(root.path()).map_err(|_| unavailable())?;
+            std::fs::copy(source, target.path().join(file)).map_err(|_| unavailable())?;
+            drop(session.take());
+            *session = Some(Session::open(&target)?);
+            *receiver = Some(target);
             return Ok(Value::Null);
         }
         // 仅测试程序内部替换固定虚拟身份和 Key，不接收任何外部账号、回包、URL 或凭据。
@@ -184,7 +204,8 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
             });
         }
         "read_demo" | "read_library" | "local_diagnostics" | "manual_list" | "manual_apply" | "manual_backup_status"
-        | "manual_backup" | "manual_restore" | "platform_status" | "platform_apply" | "platform_discard" => {}
+        | "manual_backup" | "manual_restore" | "private_notebook" | "private_profile"
+        | "platform_status" | "platform_apply" | "platform_discard" => {}
         "platform_preview" if args.get("kind").and_then(Value::as_str) == Some("steamReplayArchive")
             && args.get("subject").and_then(Value::as_str) == Some(SYNTHETIC_ID.to_string().as_str())
             && args.get("useCatalog").is_none_or(|v| v == false) => {}
@@ -201,6 +222,7 @@ fn dispatch(line: &[u8], root: &TempDir, session: &mut Option<Session>) -> Resul
 }
 
 fn serve(root: &TempDir) -> io::Result<()> {
+    let mut receiver = None;
     let mut session = Some(Session::open(root).map_err(|_| io::ErrorKind::Other)?);
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
@@ -223,7 +245,7 @@ fn serve(root: &TempDir) -> io::Result<()> {
         let result = if line.len() > MAX_LINE {
             Err(json!({"code": "requestTooLarge"}))
         } else {
-            dispatch(&line, root, &mut session)
+            dispatch(&line, root, &mut receiver, &mut session)
         };
         let response = match result {
             Ok(value) => json!({"ok": true, "value": value}),

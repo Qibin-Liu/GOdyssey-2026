@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'sound-response', 'platforms', 'chronicle', 'connect', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'sound-response', 'platforms', 'chronicle', 'memories', 'moments', 'almanac', 'cinema', 'connect', 'a11y' }
     if ($Journey) { $suites += 'journey' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
@@ -28,19 +28,26 @@ function Invoke-QuietBrowserChecks {
         }
         # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
-            'web/contracts/share-report.v1.ts','web/projector/redact.ts',
+            'web/contracts/share-report.v1.ts','web/contracts/site-links.ts','web/projector/redact.ts',
             'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs',
             'app/scripts/quiet-edge.mjs','app/scripts/check-reader-layout.mjs','app/scripts/check-reader-actions.mjs',
             'app/scripts/check-annual.mjs','app/scripts/check-share-downloads.mjs','app/scripts/duel-meter.mjs','docs/contracts/annual.synthetic.json',
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
+        if ($UI) {
+            # 精选回放在浏览器工作台和桌面共用公开投影。只带走所需的源码和静态策略。
+            $files += 'web/worker/media-range-worker.mjs', 'web/src/web.css'
+            $files += Get-ChildItem -LiteralPath (Join-Path $root 'web/src') -Filter 'studio-*.ts' -File |
+                ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
+        }
         if ($Journey) {
             # 独立的开发测试例程，自建和销毁临时档案，只允许合成 IPC。不要复制应用或个人档案。
-            $driver = 'target/debug/examples/synthetic_journey.exe'
+            $driver = 'target/debug/examples/synthetic_journey'
+            if ($IsWindows) { $driver += '.exe' }
             $built = @(cargo build --frozen --quiet --jobs 2 -p godyssey-desktop --example synthetic_journey --message-format=json-render-diagnostics |
                 ConvertFrom-Json | Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'synthetic_journey' -and $_.executable })
-            # Cargo 通常把带散列名的产物硬链接为 .exe。只复制该次构建明确返回的可执行文件。
+            # Cargo 通常会为带散列的产物创建硬链接。只复制该次构建明确返回的可执行文件。
             if ($built.Count -ne 1) { throw '合成驱动构建结果不唯一。' }
             $artifact = Get-Item -LiteralPath $built[0].executable
             if ($artifact.FullName -ne [IO.Path]::GetFullPath((Join-Path $root $driver)) -or
@@ -67,7 +74,7 @@ function Invoke-QuietBrowserChecks {
                 Where-Object { $_.Extension -in '.ts','.tsx','.html','.css','.woff2','.webp' -or $_.Name -eq 'OFL.txt' } |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
-        # 复用白名单。只复制 24 幅月景、十月拼刀底板和 6 项音视频。
+        # 只复制正式媒体清单内已核对的图像与音视频。
         $files += node --input-type=module --eval '
             import { readReleaseTopicManifest } from "./app/scripts/release-media.mjs"
             for (const entry of readReleaseTopicManifest(process.cwd())) console.log(entry.src)

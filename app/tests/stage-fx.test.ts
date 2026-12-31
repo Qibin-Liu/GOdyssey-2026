@@ -7,6 +7,8 @@ import { topics, type TopicStage } from '../src/topics.ts'
 import { stageBeats } from '../src/topics/stage-beats.ts'
 import type * as StageFxModule from '../src/topics/stage-fx.tsx'
 
+const appRoot = resolve(import.meta.dirname, '..')
+
 type RenderedNode = {
   type: string
   props: Record<string, unknown>
@@ -159,7 +161,7 @@ async function loadStageFxHarness() {
   const bundled = await build({
     stdin: {
       contents: entry,
-      resolveDir: resolve('.'),
+      resolveDir: appRoot,
       sourcefile: 'stage-fx-harness.tsx',
       loader: 'tsx'
     },
@@ -474,13 +476,13 @@ test('声画共用时刻落实到落锤、走纸、显影、三帆船首、五�
 })
 
 test('减少动效零动画铁律与净机白名单铁律校验', () => {
-  const cssPath = resolve('src/topics/stage-fx.css')
-  const tsxPath = resolve('src/topics/stage-fx.tsx')
-  const testPath = resolve('tests/stage-fx.test.ts')
+  const cssPath = resolve(appRoot, 'src/topics/stage-fx.css')
+  const tsxPath = resolve(appRoot, 'src/topics/stage-fx.tsx')
+  const testPath = resolve(appRoot, 'tests/stage-fx.test.ts')
   const css = readFileSync(cssPath, 'utf8')
   const tsx = readFileSync(tsxPath, 'utf8')
   const scenes = ['scene-details.tsx', 'scene-expedition.tsx'].map(path =>
-    readFileSync(resolve('src/topics', path), 'utf8')).join('\n')
+    readFileSync(resolve(appRoot, 'src/topics', path), 'utf8')).join('\n')
   assert.doesNotMatch(scenes, /requestAnimationFrame|setTimeout|setInterval|Math\.random|https?:\/\//)
   assert.doesNotMatch(css, /\binfinite\b/)
   const self = readFileSync(testPath, 'utf8')

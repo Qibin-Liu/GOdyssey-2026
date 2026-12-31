@@ -97,13 +97,26 @@ try {
   await share.getByRole('button', { name: '公开 · 不公开的港湾' }).click()
   await capture('share')
   if (process.argv.includes('--samples')) {
-    for (const [name, suffix] of [
-      ['下载脱敏 JSON', 'v1.json'], ['导出离线网页', 'html'], ['导出分享长图', 'poster.png'], ['导出星盘纪念章', 'seal.png']
-    ]) {
-      const result = await downloadBytes(page, share, name, /^godyssey-share-2026/)
+    // 同一个公开范围导出六份样例。精选默认隐去作品名，年度全册仍采用刚选好的范围。
+    const save = async (name, suffix, expected) => {
+      const result = await downloadBytes(page, share, name, expected)
       assert(!result.includes('SYNTHETIC_NOTE_PRIVATE') && !result.includes('不公开的港湾'))
       writeFileSync('.checks/yearbook-samples/2026-synthetic.' + suffix, result)
+      return result
     }
+    for (const [name, suffix] of [
+      ['下载脱敏 JSON', 'v1.json'], ['导出离线网页', 'html'], ['导出分享长图', 'poster.png'], ['导出星盘纪念章', 'seal.png']
+    ]) await save(name, suffix, /^godyssey-share-2026/)
+    await button('精选瞬间').click()
+    assert.equal(await share.getByRole('switch', { name: '公开作品名' }).getAttribute('aria-checked'), 'false')
+    const card = await save('保存竖版图片', 'moments.png', /^godyssey-moments-2026\.png$/)
+    assert.deepEqual([card.readUInt32BE(16), card.readUInt32BE(20)], [1080, 1920])
+    await button('30 秒回放').click()
+    const film = await save('保存离线回放', 'replay.html', /^godyssey-replay-2026\.html$/)
+    assert.doesNotMatch(film.toString(), /月光邮局|萤火剧场|纸船航线|潮声列车|风过钟楼/)
+    await button('竖版图片').click()
+    await button('范围与年鉴').click()
+    console.log('同一份脱敏报告已导出年度全册四种文件、隐名竖图与 30 秒回放。')
   }
   for (const [width, height] of [[960,600], [390,844], [320,640], [740,390]]) {
     await size(width, height)

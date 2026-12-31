@@ -8,6 +8,8 @@ import { stageBeats } from '../src/topics/stage-beats.ts'
 import { bladeTracks, crossingBlades } from '../src/topics/soundtrack.ts'
 import type * as StageSfxModule from '../src/topics/stage-sfx.tsx'
 
+const appRoot = resolve(import.meta.dirname, '..')
+
 type RenderedNode = {
   type: string
   props: Record<string, unknown>
@@ -198,7 +200,7 @@ async function loadStageSfxHarness() {
   const bundled = await build({
     stdin: {
       contents: entry,
-      resolveDir: resolve('.'),
+      resolveDir: appRoot,
       sourcefile: 'stage-sfx-harness.tsx',
       loader: 'tsx'
     },
@@ -1008,8 +1010,8 @@ test('异步音频恢复取消、快速重复敲击与声源启动异常均能�
 })
 
 test('净机白名单铁律自检：源码与单测零审阅/原片/夹具禁词残留', () => {
-  const tsxContent = readFileSync(resolve('src/topics/stage-sfx.tsx'), 'utf8')
-  const testContent = readFileSync(resolve('tests/stage-sfx.test.ts'), 'utf8')
+  const tsxContent = readFileSync(resolve(appRoot, 'src/topics/stage-sfx.tsx'), 'utf8')
+  const testContent = readFileSync(resolve(appRoot, 'tests/stage-sfx.test.ts'), 'utf8')
 
   const forbidden = [
     ['assets', '_review/'].join(''),

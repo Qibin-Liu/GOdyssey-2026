@@ -17,7 +17,8 @@ import { checkOverview, openMonth } from './check-annual.mjs'
 process.chdir(import.meta.dirname + '/..')
 
 function syntheticHost() {
-  const child = spawn(resolve('../target/debug/examples/synthetic_journey.exe'), ['--synthetic-only'],
+  const executable = process.platform === 'win32' ? 'synthetic_journey.exe' : 'synthetic_journey'
+  const child = spawn(resolve('../target/debug/examples', executable), ['--synthetic-only'],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
   let failure
   let waiting
@@ -79,7 +80,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const files = new Set(['index.html', 'app.js', 'app.css', ...Object.keys(media).map(k => 'media/' + k),
   ...readReleaseTopicManifest().map(entry => entry.mediaPath)])
 const allowed = new Set(['read_demo', 'manual_list', 'read_library', 'manual_apply', 'manual_backup_status',
-  'manual_backup', 'manual_restore', 'platform_status', 'platform_preview', 'platform_apply', 'platform_discard'])
+  'manual_backup', 'manual_restore', 'private_profile', 'private_notebook', 'platform_status', 'platform_preview', 'platform_apply', 'platform_discard'])
 const imports = new Set(['steamReplay', 'steamReplayArchive', 'psnGameplay', 'psnWrapUp', 'xboxStructured', 'nintendoActivity'])
 const calls = [], errors = [], reviews = []
 const journalCalls = []
@@ -88,6 +89,7 @@ let host = syntheticHost()
 let steamScenario = false
 const sampleId = '76561199000000001', sampleKey = 'a1'.repeat(16)
 let dropConfirmation = false
+let transferPending = false
 let browser
 try {
   browser = await launchQuiet(chromium, { channel: 'msedge', headless: true, chromiumSandbox: true,
@@ -147,7 +149,9 @@ try {
     calls.push(cmd)
     const result = await host.command(cmd, args)
     if (!result.ok) {
-      if (cmd === 'platform_preview' && args.kind === 'psnGameplay' &&
+      if (cmd === 'manual_list' && transferPending && result.error.code === 'transferPending') {
+        transferPending = false
+      } else if (cmd === 'platform_preview' && args.kind === 'psnGameplay' &&
           ['gameplayDate', 'gameplayReview'].includes(result.error.code)) reviews.push(result.error)
       else errors.push(cmd + ' ' + result.error.code)
     }
@@ -321,7 +325,30 @@ try {
   assert.match(await dialog.innerText(), /当前筛选显示 1 条新增[\s\S]*合并整批全部 3 条新增足迹/)
   await click('确认合并 3 条足迹', dialog)
   await page.locator('.reader-body > .result').filter({ hasText: '已合并 3 条 Steam 回顾足迹' }).waitFor()
+  // 确认整批撤回后再导入相同文件，回执、绑定、去重和宿主缓存都要回到空白状态。
+  await click('查看导入回执')
+  await dialog.locator('.move-summary summary').click()
+  assert.match(await dialog.innerText(), /新增月卡\s*3/)
+  assert.match(await dialog.innerText(), /合成月舟/)
+  assert.doesNotMatch(await dialog.innerText(), /7656119\d{10}|\.mht|archiveExecuted/)
+  await click('撤回上次导入', dialog)
+  await click('取消', dialog)
+  assert.equal((await list()).entries.length, 3)
+  await click('撤回上次导入', dialog)
+  await click('确认整批撤回', dialog)
+  await page.locator('.first-report').waitFor()
+  assert.deepEqual((await list()).entries, [])
+  assert.equal((await host.command('private_profile', { action: 'lastImport' })).value, null)
+  await click('平台与导入')
+  await archiveLoad()
+  assert.deepEqual(await counts(), ['2','0','1','0'])
+  await dialog.getByLabel('补填 AppID 980002 名称').fill('合成月舟')
+  await click('重新查重（1 款）', dialog)
+  await click('确认合并 3 条足迹', dialog)
+  await page.locator('.reader-body > .result').filter({ hasText: '已合并 3 条 Steam 回顾足迹' }).waitFor()
   await enter(true)
+  assert.deepEqual(await host.command('private_profile', { action: 'lastImport' }), { ok: true, value: null })
+  console.log('三条回顾月卡的回执、取消、整批撤回、重新导入、重开后撤回失效通过。')
   const savedReplay = await list()
   assert.equal(savedReplay.entries.length, 3)
   assert.equal(savedReplay.canUndo, false)
@@ -717,9 +744,54 @@ try {
     assert.deepEqual(game.play[0].activeDates, seconds === 0 ? undefined : ['2026-11-13'])
   }
   console.log('文字候选 → 确认表单 → 内存预览 → SQLite → 重开通过。Nintendo 同日三作保留 75 分、零和未知。')
+  // 只从合成宿主中复制固定迁移文件。接收前没有个人库，任何路径参数都应被拒绝。
+  const privateText = '合成手记 · 月台旁的萤火'
+  await range.selectOption('2026')
+  await click('私人回忆录')
+  await dialog.locator('textarea').fill(privateText)
+  await click('保存手记', dialog)
+  await dialog.getByText('已保存到本机私人档案。').waitFor()
+  await closeDialog()
+  const savedEntries = await ledger()
+  const savedSlots = (await host.read('manual_backup_status')).points.map(p => [p.slot, p.entries, p.revision])
+  assert(savedSlots.length > 0)
+  await click('导入回执与迁移')
+  await click('档案迁移', dialog)
+  await click('导出迁移文件', dialog)
+  await click('确认导出私人档案', dialog)
+  await dialog.getByText('迁移文件已核对').waitFor()
+  assert.doesNotMatch(await dialog.innerText(), /月台旁的萤火|7656119\d{10}/)
+  await closeDialog()
+  await page.goto('about:blank')
+  assert.equal((await host.command('__newDevice', { path: 'forbidden' })).ok, false)
+  await host.read('__newDevice')
+  assert.equal((await host.command('__newDevice')).ok, false)
+  const pendingStart = calls.length
+  transferPending = true
+  await page.goto(origin + '/index.html')
+  await click('我的报告')
+  await button('核对迁移文件').waitFor()
+  assert.equal(transferPending, false)
+  assert.deepEqual(calls.slice(pendingStart), ['read_demo', 'manual_list'])
+  await click('核对迁移文件')
+  await click('取消')
+  assert.equal((await host.command('manual_list')).error.code, 'transferPending')
+  await click('核对迁移文件')
+  await click('确认接收档案')
+  await page.locator('.reader-body > .result').filter({ hasText: '已接收个人档案' }).waitFor()
+  assert.equal((await host.command('private_profile', { action: 'inspectTransfer' })).error.code, 'profileExists')
+  await enter(true)
+  assert.deepEqual(await ledger(), savedEntries)
+  assert.deepEqual((await host.read('manual_backup_status')).points.map(p => [p.slot, p.entries, p.revision]), savedSlots)
+  assert.deepEqual(await snapshot(), daySnapshot)
+  await range.selectOption('2026')
+  await click('私人回忆录')
+  assert.equal(await dialog.locator('textarea').inputValue(), privateText)
+  await closeDialog()
+  console.log('四平台、手填、还原点与手记跨两个合成目录迁移，预览取消、拒绝覆盖和重开逐项比对通过。')
   await click('切回演示')
   await checkOverview(page)
-  assert.doesNotMatch(await text(), /年界站|月面来信|纸舟夜游|果林浮岛|晚风山谷|海风邮局|仅年度卡标题|仅日期的清晨|原文岛|合成桥|只留日期|起风的小镇|沙漏站|指北山/)
+  assert.doesNotMatch(await text(), /月台旁的萤火|年界站|月面来信|纸舟夜游|果林浮岛|晚风山谷|海风邮局|仅年度卡标题|仅日期的清晨|原文岛|合成桥|只留日期|起风的小镇|沙漏站|指北山/)
   assert.deepEqual(errors, [])
   console.log('固定恢复、回到恢复前、跨年撤销手填、两次重开、演示隔离通过。四源快照逐字段不变。')
 
@@ -918,7 +990,7 @@ try {
   console.log('空档案先 PSN 第四表、再 Steam 单作。放弃无写入，补单位后分年 30 和 90 分钟，生涯 270 分钟，重导无新增。')
 
   // 真正重开 SQLite 后使用同一报表验证完整度、跨年轨迹和保存。内存代替系统文件选择器。
-  const beforeShare = calls.length
+  const beforeCoverage = calls.length
   await range.selectOption('2025')
   await click('数据完整度')
   assert.equal(await dialog.getByLabel('完整度年份').inputValue(), '2025')
@@ -928,6 +1000,8 @@ try {
   await click('生涯编年史')
   assert.match(await dialog.innerText(), /最早有记录 · 2025-12/)
   await page.keyboard.press('Escape')
+  assert.deepEqual(calls.slice(beforeCoverage), ['private_notebook'])
+  const beforeShare = calls.length
   await page.evaluate(() => {
     const written = []
     window.getSyntheticWrites = () => written
@@ -958,7 +1032,7 @@ try {
   await page.keyboard.press('Escape')
   assert.deepEqual(calls.slice(beforeShare), [])
   assert.deepEqual(await snapshot(), finalPair)
-  console.log('仅核对表结构无预览。SQLite 重开后完整度、编年史和指定年脱敏保存通过，零额外宿主调用。')
+  console.log('仅核对表结构无预览。SQLite 重开后完整度、编年史和指定年脱敏保存通过。编年史读取关联，分享零额外宿主调用。')
 
   // 仅在这一段注入正式宿主启用标志，保留上文对未启用时零诊断 IPC 的断言。
   checkingJournal = true
