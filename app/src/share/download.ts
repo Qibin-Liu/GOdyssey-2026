@@ -35,12 +35,26 @@ export function saveMoments(book: MomentBook, preview: HTMLElement, format: Mome
   const base = 'godyssey-' + format + '-' + book.year
   if (format === 'replay') return saveFile(base + '.html', '静音精选回放', 'text/html', '.html', desktop,
     async () => new Blob([await offlineReplay(book, preview)], { type: 'text/html;charset=utf-8' }))
-  return saveFile(base + '.png', '我的三个瞬间', 'image/png', '.png', desktop, () => new Promise<Blob>((resolve, reject) => {
+  return saveFile(base + '.png', '我的三个瞬间', 'image/png', '.png', desktop, () => momentPng(book, preview))
+}
+
+export function momentPng(book: MomentBook, preview: HTMLElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    assertNoPrivacyCanaries(JSON.stringify(book))
     const canvas = preview.querySelector<HTMLCanvasElement>('canvas')!
     if (!canvas || canvas.width !== 1080 || canvas.height !== 1920 ||
         canvas.getAttribute('aria-label') !== describeBook(book)) throw new Error('竖图已更改，请重新确认。')
     canvas.toBlob(blob => blob?.size ? resolve(blob) : reject(new Error('竖图生成失败')), 'image/png')
-  }))
+  })
+}
+
+// iOS 要求在点击事件仍有效时调用系统分享，因此先准备当前已裁剪的 PNG。
+// 浏览器不支持文件分享时保留普通下载，不提交网址、原始资料或私人工程。
+export async function prepareMomentFile(book: MomentBook, preview: HTMLElement) {
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return
+  const png = await momentPng(book, preview)
+  const file = new File([png], 'godyssey-moments-' + book.year + '.png', { type: 'image/png' })
+  if (navigator.canShare({ files: [file] })) return file
 }
 
 // 原生保存对话框必须在点击事件的同一拍调用。网页只用内存 Blob，不授予文件夹读写权限。

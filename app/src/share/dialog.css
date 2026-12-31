@@ -204,6 +204,10 @@ dialog.publication {
 .mom-names span::after { content: ''; display: block; background: #fcf4e6; width: 17px; height: 17px; border-radius: 50%; }
 .mom-names[aria-checked=true] span { background: var(--pub-gold); }
 .mom-names[aria-checked=true] span::after { transform: translateX(15px); background: #122121; }
+.mom-output { display: flex; gap: .5em; width: 100%; }
+.mom-send { flex: none; min-height: 46px; padding-inline: .9em; font-size: .93em; border-radius: 9px;
+  color: var(--pub-gold); border: 1px solid var(--pub-gold); }
+.mom-send:hover { background: #ffdf9f12; }
 .mom-save, .mom-player button[data-play] {
   width: 100%;
   min-height: 50px;

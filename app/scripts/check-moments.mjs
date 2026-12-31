@@ -40,7 +40,7 @@ if (location.hash === '#studio') {
     <ShareDialog {...props} scopes={studio.getSummary().scopesByYear} project={studio.exportSanitizedShare} /></div>, mount)
 } else {
   render(<div class="book personal" data-motion="on">
-    <LocalShareDialog {...props} desktop={location.hash === '#desktop'} input={{ list }} /></div>, mount)
+    <LocalShareDialog {...props} lightweight={location.hash === '#phone'} desktop={location.hash === '#desktop'} input={{ list }} /></div>, mount)
 }
 `
 const result = await build({
@@ -79,6 +79,22 @@ try {
   page.on('pageerror', e => faults.push(e.message))
   page.on('console', msg => { if (msg.type() === 'error' && !noArt) faults.push(msg.text()) })
   await page.addInitScript(() => {
+    if (location.hash === '#phone') {
+      window.systemCalls = []
+      Object.defineProperty(navigator, 'canShare', { value: ({ files }) => files?.[0].type === 'image/png' })
+      Object.defineProperty(navigator, 'share', { value: async data => {
+        const file = data.files[0]
+        window.systemCalls.push([Object.keys(data), data.files.length, file.name, file.type, file.size])
+        if (window.cancelShare) throw new DOMException('Cancelled', 'AbortError')
+        const current = document.querySelector('.mom-preview canvas').toDataURL('image/png').split(',')[1]
+        const blob = await new Promise(resolve => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result.split(',')[1])
+          reader.readAsDataURL(file)
+        })
+        window.fileMatches = current === blob
+      } })
+    }
     const original = CanvasRenderingContext2D.prototype.fillText
     window.painted = []
     CanvasRenderingContext2D.prototype.fillText = function (...args) {
@@ -297,6 +313,30 @@ try {
   await page.locator('.book').evaluate(book => { book.dataset.motion = 'on' })
   assert(!await share.getByLabel('精简动效').isChecked())
   assert(!await share.getByLabel('精简动效').isDisabled())
+  await size(320, 640)
+  const backgrounds = new Set(readReleaseTopicManifest().filter(e => e.role === 'background').map(e => '/' + e.mediaPath))
+  const art = []
+  const track = req => { if (backgrounds.has(new URL(req.url()).pathname)) art.push(req.url()) }
+  page.on('request', track)
+  await open('#phone')
+  await button('系统分享').waitFor()
+  await sample('phone-share')
+  await button('系统分享').click()
+  await page.getByText('已交给系统分享。').waitFor()
+  assert.equal(await page.evaluate(() => window.fileMatches), true)
+  const [native] = await page.evaluate(() => window.systemCalls)
+  assert.deepEqual(native.slice(0, 4), [['files'], 1, 'godyssey-moments-2026.png', 'image/png'])
+  await titles.click()
+  await page.evaluate(() => { window.cancelShare = true })
+  await button('系统分享').click()
+  await page.getByText('已取消分享。').waitFor()
+  assert.notEqual(await page.evaluate(() => window.systemCalls[1][4]), native[4])
+  await titles.click()
+  await button('30 秒回放').click()
+  assert.equal(await button('系统分享').count(), 0)
+  page.off('request', track)
+  assert.deepEqual(art, [], '轻量分享不得重新读取大幅原画')
+  await size(1280, 800)
   await open('#desktop')
   await page.evaluate(() => {
     window.showSaveFilePicker = async options => ({

@@ -5,7 +5,7 @@ import { topicMedia } from '../media.ts'
 import { timeText } from '../metric-text.ts'
 import type { TopicId } from '../topics.ts'
 import { monthNumber } from './display.ts'
-import { saveMoments, type MomentFormat } from './download.ts'
+import { prepareMomentFile, saveMoments, type MomentFormat } from './download.ts'
 import { drawMomentCard, drawMomentScene, loadMomentArt, type MomentArt } from './moment-art.ts'
 import { installReplay, replayShots } from './moment-replay.ts'
 import { describeBook, momentCaption, momentTheme, selectMoments, suggestMoments, type MomentBook } from './moments.ts'
@@ -21,6 +21,7 @@ type Props = {
 }
 
 export function MomentStudio({ report, includeDuration, selections, desktop, lightweight = false, busy, publishing }: Props) {
+  const [prepared, prepare] = useState<{ book: MomentBook, art: MomentArt, file: File }>()
   const [format, setFormat] = useState<MomentFormat>('moments')
   const [chosen, setChosen] = useState(() => selections.get(report.year))
   const [draft, edit] = useState<number[]>([])
@@ -57,6 +58,7 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
 
   useLayoutEffect(() => {
     notify('')
+    prepare(undefined)
     const node = preview.current
     if (!node || !book || !ready || failed) return
     try {
@@ -68,7 +70,14 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
         if (shot?.row) drawMomentScene(ctx, book, art, shot.row, !!shot.wide)
         else drawMomentCard(ctx, book, art)
       })
-      if (!movie) return
+      if (!movie) {
+        if (desktop) return
+        let stale = false
+        void prepareMomentFile(book, node).then(file => {
+          if (file && !stale) prepare({ book, art, file })
+        }).catch(() => {}) // 系统禁用文件分享时仍可保存图片。
+        return () => { stale = true }
+      }
       const player = playback.current = installReplay(node)
       const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) player.pause() })
       observer.observe(node)
@@ -80,7 +89,7 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
     } catch {
       fail(book)
     }
-  }, [book, art, movie, ready, shots, failed])
+  }, [book, art, movie, ready, shots, failed, desktop])
 
   function choose(next: number[]) {
     selections.set(report.year, next)
@@ -130,6 +139,21 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
     dialog.showModal()
   }
 
+  const file = !movie && prepared && prepared.book === book && prepared.art === art ? prepared.file : undefined
+  async function sendImage() {
+    if (!file || !ready || busy || failed) return
+    publishing('moments')
+    try {
+      await navigator.share({ files: [file] })
+      notify('已交给系统分享。')
+    } catch (error) {
+      notify(error instanceof DOMException && error.name === 'AbortError'
+        ? '已取消分享。' : '系统暂时无法分享，请先保存竖版图片。')
+    } finally {
+      publishing()
+    }
+  }
+
   async function save() {
     if (!book || !ready || failed || busy || !preview.current) return
     playback.current?.pause()
@@ -174,11 +198,15 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
           onClick={() => expose(names ? undefined : report)}><span aria-hidden="true" />公开作品名</button>
         <span class="mom-count">已选 {selected.length} / 3 个月</span>
       </div>
+      <div class="mom-output">
       <button type="button" class="mom-save" disabled={!ready || failed} onClick={() => void save()}>
         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"
           stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
         {movie ? '保存离线回放' : '保存竖版图片'}
       </button>
+      {file && <button type="button" class="mom-send" disabled={!ready || failed}
+        onClick={() => void sendImage()}>系统分享</button>}
+      </div>
       <p class="mom-status" role="status">{message || tip}{ready && fallback && ' · 缺失月景已用主题色代替'}</p>
       <p class="mom-note" id="mom-scope">选月和作品名开关仅影响竖图和回放。{lightweight && '轻量模式使用月景缩略图。关闭后再导出可使用原画。'}</p>
     </div>
