@@ -2,23 +2,27 @@
 
 GOdyssey 是一款面向 Windows 的个人游戏编年史。你可以从一条手填记录开始，也可以导入四个平台的记录，按月份回看、比较年份，再挑出想分享的瞬间。普通版从虚构玩家的演示开始，点「我的报告」进入自己的档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案。
 
-**Replay R6**　[玩家速览](docs/PLAYER_QUICKSTART.md) · [本轮交接与校验值](HANDOFF_REPLAY_R6.md) · [Windows 组装与异机验收](docs/WINDOWS_DELIVERY.md) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md) · [总交接台账](ANTIGRAVITY_HANDOFF.md)
+**Replay R7**　[玩家速览](docs/PLAYER_QUICKSTART.md) · [本轮交接与校验值](HANDOFF_REPLAY_R7.md) · [Windows 组装与异机验收](docs/WINDOWS_DELIVERY.md) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md) · [总交接台账](ANTIGRAVITY_HANDOFF.md)
+
+**发给朋友**　[朋友版](docs/CLOUDFLARE_DEPLOY.md#单文件朋友版)把可交互的全年演示和空白工作台放进一个 HTML，随包附上 30 秒竖屏样片。收到后先解压，用桌面 Chrome 或 Edge 打开 `GOdyssey-2026.html`。点「生成我的报告」从空白开始，离开前下载私人工程。请转发原始压缩包或原始 HTML，私人工程只留给自己。
 
 - **整理记录**　在「数据完整度」按月核对，或用「管理记录」按名称和状态筛选。支持 [Steam 回顾免 Key 导入](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份)与 [PSN 表结构核对](docs/PLAYER_QUICKSTART.md#只看-psn-表结构)。导入后可检查回执，在本次会话内撤回最近一批。
 - **回看**　用「私人回忆录」写手记、选年度游戏、关联跨平台作品，按年月与关键词找回旧手记。在「生涯编年史」翻历年书架、比较年份、查看年度收藏。连续回顾可调节每章时长，轻量模式使用缩略图并关闭声音与动效。
-- **分享**　先[挑选可公开的内容](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)，再导出长图、单文件网页、透明星盘纪念章或脱敏 JSON。还可挑选一至三个月，做成竖图或 30 秒静音回放。分享给朋友只用公开导出物或原始空白 ZIP。
+- **分享**　先[挑选可公开的内容](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)，再导出长图、单文件网页、透明星盘纪念章或脱敏 JSON。还可挑选一至三个月，保存默认隐名的竖图或 30 秒静音回放。在支持的设备上点「生成 MP4」就能保存视频。
 - **换机与续写**　桌面版用 [档案迁移](docs/PLAYER_QUICKSTART.md#换电脑时怎样带走档案)转入全新目录。网页 Studio 可保存私人工程，下次打开继续编辑。两种文件都含未加密的私人内容，分别使用，不要公开。
 
-**离线浏览器版**　完整解压后用桌面 Chrome 或 Edge 打开 `index.html` 看合成年报，或用 `studio.html` 开始自己的报告。无需安装和服务器。保留 `media` 文件夹，关闭页面前下载私人工程。[从源码构建与验收](docs/CLOUDFLARE_DEPLOY.md#离线浏览器版)。
+**完整离线浏览器版**　完整解压后用桌面 Chrome 或 Edge 打开 `index.html` 看合成年报，或用 `studio.html` 开始自己的报告。无需安装和服务器。保留 `media` 文件夹，关闭页面前下载私人工程。[从源码构建与验收](docs/CLOUDFLARE_DEPLOY.md#离线浏览器版)。
 
-**网页进度**　只读分享站和 Studio 支持 `workers.dev` 双站互跳。合成版已通过离线验收和[分站发布预演](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站)，本轮尚未上线。另见 [R2 交接](HANDOFF_REPLAY_R2.md)与[上次线上版本记录](HANDOFF_2026_12_31.md)。
+**网页进度**　只读分享站和 Studio 支持 `workers.dev` 双站互跳。合成版已通过离线验收和[分站发布预演](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站)，本轮尚未上线。另见 [R6 交接](HANDOFF_REPLAY_R6.md)、[R2 交接](HANDOFF_REPLAY_R2.md)与[上次线上版本记录](HANDOFF_2026_12_31.md)。
 
 **从源码构建**　在已准备好 Windows 构建环境的仓库根目录运行 [普通版组装步骤](docs/WINDOWS_DELIVERY.md#2-重新组装时只用新目录)或[独立个人版组装步骤](docs/WINDOWS_DELIVERY.md#独立个人版)。两个脚本入口都需要完整的 Git LFS 正式媒体。初次接入平台请先看[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
 
 <details>
 <summary>本地构建产物 · 仅在生成候选包的工作区可用，GitHub 仓库不含二进制包</summary>
 
-[便携 ZIP](app/.checks/GOdyssey-2026-Replay-R6.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R6-Personal.zip) · [离线浏览器版](app/.checks/GOdyssey-2026-Replay-R6-Browser.zip) · [六种分享示例](app/.checks/GOdyssey-2026-Replay-R6-Examples.zip) · [双站合成发布包](app/.checks/GOdyssey-Cloudflare-R6.zip) · [五包校验清单](app/.checks/GOdyssey-2026-Replay-R6-All.sha256)
+[朋友版 ZIP](app/.checks/GOdyssey-2026-Friends-R7.zip) · [单文件应用](app/.checks/GOdyssey-2026-Friends-R7/GOdyssey-2026.html) · [30 秒虚构样片](app/.checks/GOdyssey-2026-Friends-R7/GOdyssey-2026-Demo.mp4)
+
+[便携 ZIP](app/.checks/GOdyssey-2026-Replay-R7.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R7-Personal.zip) · [完整离线浏览器版](app/.checks/GOdyssey-2026-Replay-R7-Browser.zip) · [双站合成发布包](app/.checks/GOdyssey-Cloudflare-R7.zip) · [五包校验清单](app/.checks/GOdyssey-2026-Replay-R7-All.sha256)
 
 两份 Windows x64 候选包都从空白档案开始。请完整解压至新的可写目录，保留同级 DLL 和空的 `GOdyssey-Data`。Windows 异机双击和浏览器 `file:` 直接打开待签收。双站发布包仅供维护者使用。
 

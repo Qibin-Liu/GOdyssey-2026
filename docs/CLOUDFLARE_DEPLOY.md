@@ -4,17 +4,38 @@
 
 ---
 
-**Replay R6**　[本轮验收和文件指纹](../HANDOFF_REPLAY_R6.md)记录合成版构建和官方 `cf` 预演。当前云环境无法连接部署 API，也没有绑定部署授权，尚未更新生产。上次取得的线上版本见[原始交接](../HANDOFF_2026_12_31.md)。构建、打包和预演都不会更改现有 Worker。
+**Replay R7**　[本轮验收和文件指纹](../HANDOFF_REPLAY_R7.md)记录合成版构建和官方 `cf` 预演。当前云环境无法连接部署 API，也没有绑定部署授权，尚未更新生产。上次取得的线上版本见[原始交接](../HANDOFF_2026_12_31.md)。构建、打包和预演都不会更改现有 Worker。
 
 Studio 支持同一玩家四平台分批导入，确认后保留其他作品及年份。[浏览器专用入口](../web/src/studio-host.ts)在构建时排除桌面诊断、备份和换机组件。Steam 回顾可取消或重选，个人 Key 与授权入口只在桌面提供。PSN 支持单独核对表结构。虚构示例只读，开始自己的报告时会回到空白工作台。导入后可以查看回执和撤回本页最近一批，继续修改或导入后失效。
 
-**离开前选对文件**　「保存工程」下载可继续编辑的 `godyssey-private-project.v1.json`（最大 16 MiB）。含日期、备注和私人手记，未加密，请勿提交、部署或发给朋友。「打开工程」会先检查并预览，确认后替换本页记录。「导出脱敏分享」可生成公开的 `share.v1`，不用于恢复。系统分享只在浏览器支持且用户主动操作时交出所选竖图。
+**离开前选对文件**　「保存工程」下载可继续编辑的 `godyssey-private-project.v1.json`（最大 16 MiB）。含日期、备注和私人手记，未加密，请勿提交、部署或发给朋友。「打开工程」会先检查并预览，确认后替换本页记录。「导出脱敏分享」可生成公开的 `share.v1`，不用于恢复。系统分享只在浏览器支持且用户主动操作时交出当前竖图或 MP4。
 
 Studio 不自动保存。切换标签页不会清空，离开或刷新会清空当前页面，浏览器后退也不会恢复上一份档案。站内离开前可以先下载工程。关闭页面时系统提示受浏览器限制，下载后请自行核对文件是否保存成功。
 
+## 单文件朋友版
+
+只想让朋友体验时，转发原始 [朋友版 ZIP](../app/.checks/GOdyssey-2026-Friends-R7.zip) 或其中的 `GOdyssey-2026.html`。压缩包里的 MP4 来自工作台的只读虚构示例，便于在手机上直接观看。桌面浏览器打开 HTML 先展示合成全年，点「生成我的报告」就能从空白开始。刷新或离开会清空本页。请勿把已填写的页面另存为网页再发送。
+
+构建使用 Node.js 24、前端依赖、完整的 Git LFS 正式资产和支持 WebP、H.264、AAC 的 FFmpeg。以下脚本不会更改站点，也不接收个人报告。请给每次构建取一个新名字。
+
+```powershell
+[void][IO.Directory]::CreateDirectory('./app/.checks')
+$file = "./app/.checks/friends-$([guid]::NewGuid().ToString('N')).html"
+node ./web/scripts/prepare-friends.mjs $file
+node ./web/scripts/check-friends.mjs $file
+```
+
+若要同时生成 ZIP、简明用法、校验清单与样片，使用下方命令即可，无需先手动生成 HTML。需要 PowerShell 7.5 或更新版本、ffprobe 和支持 WebCodecs H.264 编码的 Edge。包名与同名文件夹都在 `app/.checks`，只会新建。脚本从空白重新构建，对单文件做逐字节复核，再通过只读示例生成样片并用 FFmpeg 对照预览。
+
+```powershell
+pwsh -NoProfile -NonInteractive -File ./tools/stage-friends-release.ps1 -Name GOdyssey-2026-Friends-Test
+```
+
+受管测试机禁用 `file:` 时，单独检查可加 `--memory`，打包可加 `-Memory`。内存模式只响应单个文档，浏览器断网，不监听端口。此模式不能签收真实双击。支持编码的测试机可给单独检查命令加 `--video`，同时检查取消、保存和模拟系统分享。遇到不支持的设备，应用本身仍允许导出竖图与静音 HTML 回放。
+
 ## 离线浏览器版
 
-只想在自己的电脑上打开年报、填记录或导出分享，可以使用[离线浏览器包](../app/.checks/GOdyssey-2026-Replay-R6-Browser.zip)。请完整解压，在桌面浏览器打开 `index.html` 或 `studio.html`，保留同级 `media` 目录。工程未加密，另存到私人目录。不要将该包上传到 Worker。
+只想在自己的电脑上打开年报、填记录或导出分享，可以使用[离线浏览器包](../app/.checks/GOdyssey-2026-Replay-R7-Browser.zip)。请完整解压，在桌面浏览器打开 `index.html` 或 `studio.html`，保留同级 `media` 目录。工程未加密，另存到私人目录。不要将该包上传到 Worker。
 
 用仓库的 Node.js 24、前端依赖、FFmpeg 和完整的 Git LFS 正式资产，从根目录指定一个尚不存在的目标目录。第二条检查命令需要可无头运行的浏览器。
 
@@ -25,7 +46,7 @@ node ./web/scripts/check-browser.mjs ./app/.checks/GOdyssey-Browser
 
 [离线构建器](../web/scripts/prepare-browser.mjs)只生成合成示例和空白工作台，不接收个人报告。两页使用同一份正式媒体。每页的脚本与样式按内容计算 CSP 摘要，`connect-src 'none'` 禁止发起数据连接。图片和音视频只允许同源或本机文件，绘图素材与字体可内嵌。为避免不同本地文件来源影响画布导出，精选绘图模块直接使用内嵌的 12 张正式月景和 12 张缩略图。
 
-[验收脚本](../web/scripts/check-browser.mjs)先在内存独立构建并逐文件比对，再从 `file:` 地址打开合成包。只用刚构建或刚解压的目录验收。检查包含离线导入、窄屏、工程保存与重开、六种分享导出、返回时清空、内容安全策略和外部请求。若隔离机禁止本地文件，请保留现有安全设置。可在检查命令的目录参数后加 `--memory`，使用独立的断网测试地址和内存响应。它不会启动服务器或改写 HTML、资源及 CSP。该模式只验收产物与交互，不能代替 `file:` 双击签收。
+[验收脚本](../web/scripts/check-browser.mjs)先在内存独立构建并逐文件比对，再从 `file:` 地址打开合成包。只用刚构建或刚解压的目录验收。检查包含离线导入、窄屏、工程保存与重开、六种分享导出、返回时清空、内容安全策略和外部请求。要再检查第七种成品 MP4，可在检查命令末尾加 `--video`，需要 ffprobe、FFmpeg 和支持 H.264 编码的浏览器。若隔离机禁止本地文件，请保留现有安全设置。可在检查命令的目录参数后加 `--memory`，使用独立的断网测试地址和内存响应。它不会启动服务器或改写 HTML、资源及 CSP。该模式只验收产物与交互，不能代替 `file:` 双击签收。
 
 ## 1. 架构与安全隐私边界
 
@@ -52,7 +73,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 ```
 
 ### 方案 B：导出你本人的 2026 脱敏分享年报并构建双站
-1. **方式一（可视化勾选裁剪）**　在 R6 桌面版或 Studio 的年度总览选择「分享我的年度回顾」，也可用 Studio 顶部的「导出脱敏分享」。核对年份、平台、作品、月份和指标。在预览中确认不含私人内容后，下载 `godyssey-share-2026.v1.json`。只需发给朋友离线阅读时，可以直接导出网页、长图、星盘纪念章、竖版 PNG 或 30 秒静音 HTML 回放。构建双站使用以下命令。
+1. **方式一（可视化勾选裁剪）**　在 R7 桌面版或 Studio 的年度总览选择「分享我的年度回顾」，也可用 Studio 顶部的「导出脱敏分享」。核对年份、平台、作品、月份和指标。在预览中确认不含私人内容后，下载 `godyssey-share-2026.v1.json`。只需发给朋友离线阅读时，可以直接导出网页、长图、星盘纪念章、竖版 PNG、30 秒静音 HTML 回放或 MP4。构建双站使用以下命令。
    ```powershell
    node ./tools/export-web-share.mjs `
      --from-share-json D:\path\to\godyssey-share-2026.v1.json `
@@ -92,7 +113,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 **在构建机准备发布包**　使用项目的 Node.js 24、前端依赖、FFmpeg、静音无头浏览器和官方 `cf`，指定一个尚不存在的输出目录。
 
 ```powershell
-node ./web/scripts/prepare-workers.mjs ./app/.checks/GOdyssey-Cloudflare-R6
+node ./web/scripts/prepare-workers.mjs ./app/.checks/GOdyssey-Cloudflare-Test
 ```
 
 命令从合成演示全新构建，重新生成 17 条 AAC 后备音轨，先在断网浏览器中模拟两站往返，再预演两个 Worker。它不读取默认输出目录或个人分享文件。转到另一台发布机时完整复制输出目录即可。发布包仅交给维护者，不能当作静态目录整体上传。
@@ -107,7 +128,7 @@ node ./publish-workers.mjs --verify
 
 脚本先逐文件校验 SHA-256，再核对两个 Worker 的名称、现有子域和流量。遇到灰度分流、预览入口已开放、两站子域不同或发布前版本发生变化就停止。先部署 Studio，核对接收全部流量的新版本、首页、脚本、样式、隐私响应头和 OGG、M4A、MP4 的前 64 字节，再更新分享站。边缘切换期间只重试读取。两站分开部署，中断后请查看输出中的旧版本和新版本，按需在控制台恢复。脚本不会自动回滚或强制覆盖。
 
-**只验收浏览器交互**　用 `--out-dir` 指向已有的双站构建目录。自定义域名可以同时传入 `--share-url` 和 `--studio-url`。这两个地址只用于内存模拟，不会发起外网请求。可用 2026-12-27 或更新的 Cloudflare `workerd` 额外检查原生定长流。
+**只验收浏览器交互**　用 `--out-dir` 指向已有的双站构建目录。自定义域名可以同时传入 `--share-url` 和 `--studio-url`。这两个地址只用于内存模拟，不会发起外网请求。检查命令加 `--video` 时，还会在合成工作台中隐藏一款作品，核对剩余时长并独立解码 MP4。可用 2026-12-27 或更新的 Cloudflare `workerd` 额外检查原生定长流。
 
 ```powershell
 node ./web/scripts/check-web-sites.mjs --out-dir ./app/.checks/web-try --share-url https://share.example.org/ --studio-url https://studio.example.org/

@@ -1,8 +1,14 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-31 · Replay R6 · GitHub `main`。本轮基线为 `de34a9c`。[R6 交接和文件指纹](HANDOFF_REPLAY_R6.md)列出桌面候选包、合成分享示例、双站预演、实测记录与待签收项。**Cloudflare 生产更新仍未完成。** 下方 Version ID 属于历史发布。
+**最后更新**　2026-12-31 · Replay R7 · GitHub `main`。本轮基线为 `632ebfe`。[R7 交接与文件指纹](HANDOFF_REPLAY_R7.md)列出可转发的朋友版、桌面和完整浏览器包、双站预演及待签收项。**Cloudflare 生产站未更新。** 下方 Version ID 属于历史发布。
 
-### 当前本地候选版 · Replay R6
+### 当前本地候选版 · Replay R7
+
+- **给朋友试用**　可直接转发原始[朋友版压缩包](app/.checks/GOdyssey-2026-Friends-R7.zip)。内含一个可以从演示转入空白工作台的 HTML、30 秒隐名竖屏样片、用法与校验清单。另见[单文件构建与验收](docs/CLOUDFLARE_DEPLOY.md#单文件朋友版)。
+- **自己制作**　在「精选瞬间」挑一至三个月。竖图、静音 HTML 回放和 MP4 默认隐藏作品名。离开网页前单独保存私人工程，公开分享前核对各格式的内容。详见[玩家速览](docs/PLAYER_QUICKSTART.md)。
+- **待签收**　断网内存测试、Windows 文件核对、合成双站预演已完成。仍需在允许打开本地文件的独立设备检查双击，在 Windows 10/11 x64 复核 WebView2 和系统保存窗口。双站需在可访问 Cloudflare 且已授权的发布环境完成部署与线上核对。
+
+### 历史记录 · [Replay R6](HANDOFF_REPLAY_R6.md)
 
 [玩家速览](docs/PLAYER_QUICKSTART.md) · [Windows 签收清单](docs/WINDOWS_DELIVERY.md) · [Cloudflare 维护者发布步骤](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站)
 

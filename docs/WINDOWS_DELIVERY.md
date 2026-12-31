@@ -1,6 +1,6 @@
 # GOdyssey v2 Windows 便携包交付与异机验收
 
-**Replay R6 · 异机物理双击待签收。** [本轮交接与指纹](../HANDOFF_REPLAY_R6.md)记录了交叉构建环境、离线验收结果和 Windows 原生待验项。每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
+**Replay R7 · 异机物理双击待签收。** [本轮交接与指纹](../HANDOFF_REPLAY_R7.md)记录了交叉构建环境、离线验收结果和 Windows 原生待验项。每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
 
 - **给测试人**　只交接原始净 ZIP 和主工程另给的校验值。玩家操作见[速览卡](PLAYER_QUICKSTART.md)。禁止复制、打包或覆盖已运行的体验目录，包括 `Play-*`、个人自用目录和旧解压副本。
 - **给主工程**　第一节说明资产和本机数据边界，第二节用于核对候选。开发机只做静默检查，不启动原生窗口、不读取玩家目录、不外放。原生实测需独立机器或获准的隔离系统会话。
@@ -76,7 +76,9 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**Replay R6 · 2026-12-31 · 当前本地候选**　普通与独立个人版均携带 `WebView2Loader.dll`。从[本轮交接](../HANDOFF_REPLAY_R6.md#windows-x64-文件指纹)核对两包、内置 EXE 与 DLL，或使用[本地 ZIP 校验清单](../app/.checks/GOdyssey-2026-Replay-R6-SHA256SUMS.txt)。请在独立 Windows 设备按第三节清单签收。
+**Replay R7 · 2026-12-31 · 当前本地候选**　普通与独立个人版均携带 `WebView2Loader.dll`。从[本轮交接](../HANDOFF_REPLAY_R7.md#windows-x64-文件指纹)核对两包、内置 EXE 与 DLL，或使用[本地 ZIP 校验清单](../app/.checks/GOdyssey-2026-Replay-R7-SHA256SUMS.txt)。请在独立 Windows 设备按第三节清单签收。
+
+**历史版 · Replay R6 · 2026-12-31**　[上一轮交接](../HANDOFF_REPLAY_R6.md#windows-x64-文件指纹)与[两包校验清单](../app/.checks/GOdyssey-2026-Replay-R6-SHA256SUMS.txt)保留供回查。
 
 **历史版 · Replay R2 · 2026-12-31**　程序与打包代码截至 `e443495`，本轮两个 ZIP 均携带 `WebView2Loader.dll`。两个版本的[字节数和 SHA-256](../HANDOFF_REPLAY_R2.md#windows-x64-文件指纹)已经从原包与全新解压副本两端核对。保留[两份 ZIP 的校验清单](../app/.checks/GOdyssey-2026-Replay-R2-SHA256SUMS.txt)。普通版完整播完十二章的无头测试用时 109.0 秒。两版的真实 Windows 启动、保存窗口、系统工具和联接点防护仍待原生验证。
 
@@ -275,6 +277,14 @@ if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 - [ ] 正常关闭，确认程序退出。该解压目录现已使用，仅留在测试机，不随记录回传。只交接下表中的非个人结论。
 
 **可另行加验**　A1 用 `Tab` 聚焦门心后按 `Enter` 进入，检查回到对应胶片。连续回顾从一月到片尾，逐月查十二幅画面与缩略图。另用合成输入检查 PSN、Xbox 的预览与放弃，详见[四平台首验卡](platforms/FIRST_CHECK.md)。未实测的项目单独留空。
+
+### R7 视频验收（全程用合成资料）
+
+构建普通版后，可用 `pwsh -NoProfile -NonInteractive -File ./tools/check-quiet.ps1 -ReleaseUI -Movie` 读回 EXE 内嵌前端，通过模拟宿主保存视频，并用 ffprobe 和 FFmpeg 检查帧数、片长与画面。也可以对完整界面套件用 `-UI -Movie`。这些可选检查需要可用的 WebCodecs H.264 编码器，不会启动 EXE。
+
+- [ ] 在开启 WebCodecs H.264 编码的 WebView2 里，点「30 秒回放 → 生成 MP4」。中途取消一次，确认没有空文件。再生成一次，核对月份和作品名授权状态。在系统保存窗口取消后，应仍可重新保存。
+- [ ] 用播放器检查 720 × 1280 竖屏视频。片长 30 秒，静音，能拖动到最后一幕，最后 3 秒回到封面。勾选「精简动效」后仅切换画面。编码不可用的设备应能继续保存 HTML。
+- [ ] 真实窗口、保存和系统工具只在获准的独立 Windows 环境验收。无头模拟无法确认目标机的编码支持情况。
 
 ### R6 补充验收（另计时，全程用合成资料）
 
