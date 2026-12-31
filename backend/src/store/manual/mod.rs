@@ -1,5 +1,7 @@
 //! 本机手动补录。平台快照只读，访问范围由可信宿主提供，手填备注永远不进入 v2。
 mod archive;
+mod checkpoint;
+pub use checkpoint::{ImportPoint, commit_tracked};
 mod db;
 mod model;
 pub(crate) mod notebook;
@@ -25,7 +27,7 @@ pub use model::{
     ManualRequest, PlatformGame, Precision, Work,
 };
 pub use archive::{
-    ArchivePoint, ArchiveSlot, ArchiveStatus, AutomaticState, ManualArchive, PortablePreview,
+    ArchivePoint, ArchiveSlot, ArchiveStatus, AutomaticState, ManualArchive, PortablePreview, TransferPreview,
     PrimaryState,
 };
 

@@ -44,7 +44,7 @@ impl Default for PlatformRuntime {
 }
 
 impl PlatformRuntime {
-    fn preview_guard(&self) -> Result<MutexGuard<'_, bool>, PlatformError> {
+    pub(super) fn preview_guard(&self) -> Result<MutexGuard<'_, bool>, PlatformError> {
         self.preview_blocked.lock().map_err(|_| PlatformError::Unavailable)
     }
 

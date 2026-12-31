@@ -104,7 +104,7 @@ mod tests {
         assert!(invoke(&main, "http://localhost:5173/", "read_demo", json!({})).is_err());
         let other = open("secondary");
         for cmd in [
-            "manual_list", "manual_apply", "read_library", "private_notebook",
+            "manual_list", "manual_apply", "read_library", "private_notebook", "private_profile",
             "manual_backup_status", "manual_backup", "manual_restore",
             "platform_status", "platform_steam_key", "platform_preview", "platform_apply",
             "platform_open", "platform_steam_login", "platform_task", "platform_discard", "local_diagnostics",
@@ -237,6 +237,47 @@ mod tests {
             .deserialize::<Value>().unwrap();
         assert_eq!(library_after["snapshot"]["mode"], "personal");
         assert_eq!(library_after["snapshot"]["sources"][0]["platform"], "nintendo");
+        let action = |body| invoke(&main, local, "private_profile", body);
+        let receipt = action(json!({"action":"lastImport"})).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(receipt["receipt"]["platform"], "nintendo");
+        assert_eq!(receipt["receipt"]["addedPeriods"], 1);
+        assert_eq!(receipt["receipt"]["changes"][0]["title"], "测试果园");
+        for bad in [
+            json!({"action":"lastImport","alias":"outside"}),
+            json!({"action":"undoImport","token":receipt["token"],"confirm":false}),
+            json!({"action":"undoImport","token":"stale","confirm":true}),
+            json!({"action":"exportTransfer","expectedVersion":p_done["list"]["version"],"confirm":false}),
+            json!({"action":"exportTransfer","expectedVersion":p_done["list"]["version"],"confirm":true,"path":"other"}),
+        ] { assert!(action(bad).is_err()); }
+        let exported = action(json!({"action":"exportTransfer",
+            "expectedVersion":p_done["list"]["version"],"confirm":true
+        })).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(exported["pages"], 1);
+        assert_eq!(exported["sources"], 1);
+        assert!(exported.get("path").is_none());
+        assert!(action(json!({"action":"inspectTransfer"})).is_err());
+        let undo = json!({"action":"undoImport","token":receipt["token"],"confirm":true});
+        action(undo.clone()).unwrap();
+        assert!(action(undo).is_err());
+        let now = invoke(&main, local, "read_library", json!({})).unwrap().deserialize::<Value>().unwrap();
+        assert!(now["snapshot"].is_null());
+        let fresh = temp.path().join("fresh");
+        std::fs::create_dir(&fresh).unwrap();
+        std::fs::copy(root.join("GOdyssey.transfer"), fresh.join("GOdyssey.transfer")).unwrap();
+        host.configure_manual(&fresh, "local").unwrap();
+        assert!(invoke(&main, local, "manual_list", json!({})).is_err());
+        assert!(invoke(&main, local, "manual_backup_status", json!({})).is_err());
+        assert!(!fresh.join("profiles").exists());
+        let review = action(json!({"action":"inspectTransfer"})).unwrap().deserialize::<Value>().unwrap();
+        assert!(action(json!({"action":"receiveTransfer","expectedVersion":review["version"],"confirm":false})).is_err());
+        assert!(!fresh.join("profiles").exists());
+        let accept = json!({"action":"receiveTransfer","expectedVersion":review["version"],"confirm":true});
+        action(accept.clone()).unwrap();
+        assert!(action(accept).is_err());
+        let migrated = invoke(&main, local, "manual_list", json!({})).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(migrated["version"], p_done["list"]["version"]);
+        let moved = invoke(&main, local, "read_library", json!({})).unwrap().deserialize::<Value>().unwrap();
+        assert_eq!(moved["snapshot"], library_after["snapshot"]);
         let demo = invoke(&main, local, "read_demo", json!({})).unwrap()
             .deserialize::<Value>().unwrap();
         assert_eq!(demo, snapshot);

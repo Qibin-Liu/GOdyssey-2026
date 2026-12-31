@@ -248,7 +248,7 @@ pub(super) fn read(db: &Connection, mode: Mode) -> Result<Option<CheckedV2>> {
     Ok(snapshot)
 }
 
-fn rebuild(db: &Connection, mode: Mode) -> Result<Option<CheckedV2>> {
+pub(super) fn rebuild(db: &Connection, mode: Mode) -> Result<Option<CheckedV2>> {
     let head: Option<(String, String)> = db.query_row(
         "SELECT generated_at, report_zone FROM profile WHERE revision > 0",
         [],

@@ -7,10 +7,10 @@ use godyssey_core::store::{
     ProfileStore, StoreError,
     manual::{
         ArchiveSlot, ArchiveStatus, ManualArchive, ManualError, ManualList, ManualRequest, ManualStore,
-        Notebook, NotebookContent,
+        Notebook, NotebookContent, ImportPoint, TransferPreview, commit_tracked,
     },
     platform::{
-        PlatformError, PlatformInput, PlatformPreview, StagedImport, commit_staged,
+        PlatformError, PlatformInput, PlatformPreview, StagedImport,
         check_replay_account, check_steam_account, connected_sources, preview_import_with_profile, utc_now,
     },
 };
@@ -23,6 +23,7 @@ use tauri::{
 use super::{
     Cache, IpcError, Library, LibraryState, authorize_origin, empty_body,
     platform::PlatformApplyResponse,
+    receipt::ImportReceipt,
 };
 
 struct Opened {
@@ -30,6 +31,7 @@ struct Opened {
     // 仅惰性打开已有平台库时占用档案锁。正常 bind 时锁归 DesktopHost。
     profile: Option<ProfileStore>,
     staged: Option<StagedImport>,
+    last: Option<(ImportPoint, ImportReceipt)>,
 }
 
 struct Target {
@@ -170,7 +172,15 @@ impl Service {
 }
 
 impl Target {
+    fn check_incoming(&self) -> Result<(), ManualError> {
+        if !self.bound && ManualStore::transfer_pending(&self.root, &self.alias)? {
+            return Err(ManualError::TransferPending);
+        }
+        Ok(())
+    }
+
     fn open(&self, cache: &Cache) -> Result<Opened, ManualError> {
+        self.check_incoming()?;
         let unavailable = matches!(
             cache.current().map_err(permission)?.status.state, LibraryState::Unavailable
         );
@@ -192,7 +202,7 @@ impl Target {
         } else if unavailable {
             return Err(ManualError::Unavailable);
         }
-        Ok(Opened { store, profile, staged: None })
+        Ok(Opened { store, profile, staged: None, last: None })
     }
 
     fn entries(&self, cache: &Cache, request: Option<ManualRequest>) -> Result<ManualList, ManualError> {
@@ -209,7 +219,9 @@ impl Target {
         match request {
             Some(request) => {
                 opened.staged = None;
-                opened.store.apply(request, library.snapshot.as_ref())
+                let list = opened.store.apply(request, library.snapshot.as_ref())?;
+                opened.last = None;
+                Ok(list)
             }
             None => opened.store.list(library.snapshot.as_ref()),
         }
@@ -310,7 +322,6 @@ impl Target {
             opened.staged = None;
             return Ok(PlatformApplyResponse { list, sources: connected_sources(library.snapshot.as_ref()) });
         }
-        drop(library);
 
         if opened.profile.is_none() {
             match opened.store.attach_profile(&self.root, &self.alias) {
@@ -325,12 +336,12 @@ impl Target {
             }
         }
         let profile = opened.profile.as_mut().ok_or(PlatformError::Unavailable)?;
-        let committed = match commit_staged(
+        let committed = match commit_tracked(
             profile,
-            Some(&mut opened.store),
+            &mut opened.store,
             &staged,
             preview_token,
-            Some(expected_manual_version),
+            expected_manual_version,
             utc_now(),
         ) {
             // 已知的写前冲突仍由调用方核对，不撤下当前确认版。
@@ -343,7 +354,7 @@ impl Target {
             result => result,
         };
         opened.staged = None;
-        let response = committed.and_then(|_| {
+        let response = committed.and_then(|point| {
             let next_library = Library::load(profile)?;
             if matches!(next_library.status.state, LibraryState::Stale | LibraryState::Recovery) {
                 return Err(PlatformError::Unavailable);
@@ -353,6 +364,10 @@ impl Target {
                 .list(next_library.snapshot.as_ref())
                 .map_err(|_| PlatformError::Unavailable)?;
             let sources = connected_sources(next_library.snapshot.as_ref());
+            if let Some(point) = point {
+                let receipt = ImportReceipt::compare(&library, &next_library, &staged.preview);
+                opened.last = Some((point, receipt));
+            }
             cache.replace(next_library);
             Ok(PlatformApplyResponse { list, sources })
         });
@@ -366,6 +381,7 @@ impl Target {
 
     fn backup(&self, cache: &Cache, action: BackupAction) -> Result<ArchiveStatus, ManualError> {
         let mut handle = self.opened.lock().map_err(|_| ManualError::Unavailable)?;
+        self.check_incoming()?;
         let archive = ManualArchive::new(&self.root, &self.alias)?;
         match action {
             BackupAction::Status => archive.status(),
@@ -437,6 +453,96 @@ pub(super) async fn manual_apply<R: Runtime>(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, tag = "action", rename_all = "camelCase")]
+enum ProfileRequest {
+    LastImport {},
+    UndoImport { token: String, confirm: bool },
+    ExportTransfer { #[serde(rename = "expectedVersion")] expected_version: String, confirm: bool },
+    InspectTransfer {},
+    ReceiveTransfer { #[serde(rename = "expectedVersion")] expected_version: String, confirm: bool },
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub(super) enum ProfileReply {
+    Transfer(TransferPreview),
+    Receipt { token: String, receipt: Box<ImportReceipt> },
+    Empty,
+}
+
+impl Target {
+    fn profile_action(&self, cache: &Cache, input: ProfileRequest) -> Result<ProfileReply, ManualError> {
+        if self.bound { return Err(ManualError::Forbidden); }
+        let mut handle = self.opened.lock().map_err(|_| ManualError::Unavailable)?;
+        match input {
+            ProfileRequest::InspectTransfer {} => {
+                if handle.is_some() { return Err(ManualError::ProfileExists); }
+                ManualStore::inspect_transfer(&self.root, &self.alias).map(ProfileReply::Transfer)
+            }
+            ProfileRequest::ReceiveTransfer { expected_version, confirm } => {
+                if !confirm { return Err(ManualError::invalid("confirm")); }
+                if handle.is_some() { return Err(ManualError::ProfileExists); }
+                let received = ManualStore::receive_transfer(&self.root, &self.alias, &expected_version)?;
+                // 目标原本没有连接。下次列表请求走正常打开流程，不沿用旧的缓存。
+                cache.replace(Library::without_profile(LibraryState::Unbound));
+                Ok(ProfileReply::Transfer(received))
+            }
+            ProfileRequest::ExportTransfer { expected_version, confirm } => {
+                if !confirm { return Err(ManualError::invalid("confirm")); }
+                let opened = handle.as_mut().ok_or(ManualError::Unbound)?;
+                if opened.staged.is_some() { return Err(ManualError::VersionConflict); }
+                opened.store.export_transfer(opened.profile.as_ref(), &expected_version).map(ProfileReply::Transfer)
+            }
+            ProfileRequest::LastImport {} => Ok(match &handle.as_ref().ok_or(ManualError::Unbound)?.last {
+                Some((point, receipt)) => ProfileReply::Receipt {
+                    token: point.token().to_owned(), receipt: Box::new(receipt.clone()),
+                },
+                None => ProfileReply::Empty,
+            }),
+            ProfileRequest::UndoImport { token, confirm } => {
+                if !confirm { return Err(ManualError::invalid("confirm")); }
+                let opened = handle.as_mut().ok_or(ManualError::Unbound)?;
+                let (point, _) = opened.last.as_ref().ok_or(ManualError::NothingToUndo)?;
+                if opened.staged.is_some() || point.token() != token {
+                    return Err(ManualError::VersionConflict);
+                }
+                let profile = opened.profile.as_mut().ok_or(ManualError::Unavailable)?;
+                let result = point.undo(&mut opened.store, profile, &token).and_then(|()| {
+                    let library = Library::load(profile)?;
+                    if matches!(library.status.state, LibraryState::Stale | LibraryState::Recovery) {
+                        return Err(ManualError::Unavailable);
+                    }
+                    opened.store.list(library.snapshot.as_ref())?;
+                    cache.replace(library);
+                    opened.last = None;
+                    Ok(ProfileReply::Empty)
+                });
+                if result.is_err() {
+                    // 和普通导入相同，写后补发失败时强制从磁盘核对，不能显示旧缓存。
+                    cache.replace(Library::without_profile(LibraryState::Unavailable));
+                    *handle = None;
+                }
+                result
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub(super) async fn private_profile<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<ProfileReply, ManualError> {
+    bundled_page(&webview)?;
+    let input: ProfileRequest = backup_input(&request)?;
+    let cache = cache.inner().clone();
+    let session = cache.manual.session()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = cache.platform.preview_guard().map_err(|_| ManualError::Unavailable)?;
+        cache.manual.with_target(&session, |target| target.profile_action(&cache, input))
+    }).await.map_err(|_| ManualError::Unavailable)?
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, tag = "action", rename_all = "camelCase")]
 enum NotesRequest {
     Read {},
     Save { #[serde(rename = "expectedRevision")] expected_revision: String, content: NotebookContent },
@@ -453,12 +559,14 @@ pub(super) async fn private_notebook<R: Runtime>(
     let session = cache.manual.session()?;
     tauri::async_runtime::spawn_blocking(move || {
         cache.manual.with_target(&session, |target| {
-            let handle = target.opened.lock().map_err(|_| ManualError::Unavailable)?;
-            let opened = handle.as_ref().ok_or(ManualError::Unbound)?;
+            let mut handle = target.opened.lock().map_err(|_| ManualError::Unavailable)?;
+            let opened = handle.as_mut().ok_or(ManualError::Unbound)?;
             match input {
                 NotesRequest::Read {} => opened.store.notebook(),
                 NotesRequest::Save { expected_revision, content } => {
-                    opened.store.save_notebook(&expected_revision, content)
+                    let book = opened.store.save_notebook(&expected_revision, content)?;
+                    opened.last = None;
+                    Ok(book)
                 }
             }
         })

@@ -8,6 +8,11 @@
 # 仅本机保存的玩家档案，包括数据库、游标、快照与恢复副本
 **/profiles/p-*/
 **/GOdyssey-Data/
+# 私人工程、手记和换机文件可能被单独复制到项目目录，含浏览器重名副本
+*.transfer
+memories.v1.json
+godyssey-private-project*.json
+.godyssey-transfer-*/
 *.sqlite3*
 *.mhtml
 *.mht

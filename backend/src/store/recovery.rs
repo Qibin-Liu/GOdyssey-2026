@@ -90,7 +90,7 @@ pub(super) fn open(
 }
 
 /// 身份、库版本、SQLite 页、已确认修订、事实和展示内容必须同时匹配。
-fn verified_copy(directory: &Path, name: &str, alias: &str, mode: Mode) -> Result<Connection> {
+pub(super) fn verified_copy(directory: &Path, name: &str, alias: &str, mode: Mode) -> Result<Connection> {
     let db = open_copy(directory, name, alias, mode)?;
     verify_contents(&db, mode)?;
     Ok(db)

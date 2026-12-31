@@ -134,6 +134,11 @@ pub struct ManualList {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum ManualError {
+    TransferPending,
+    TransferExists,
+    TransferTooLarge,
+    TransferDamaged,
+    ProfileExists,
     InvalidInput { field: &'static str },
     Unbound,
     Unavailable,

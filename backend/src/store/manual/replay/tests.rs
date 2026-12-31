@@ -487,3 +487,210 @@ fn archive_rejects_invalid_folded_months() {
         );
     }
 }
+
+fn tracked(store: &mut ManualStore, profile: &mut ProfileStore, input: &Value) -> crate::store::manual::ImportPoint {
+    let staged = stage(store, profile, input).unwrap();
+    let token = staged.preview.preview_token.as_str();
+    crate::store::manual::commit_tracked(
+        profile, store, &staged, token, staged.manual_version().unwrap(), now(),
+    ).unwrap().unwrap()
+}
+
+fn synthetic_library(minutes: u32) -> Value {
+    json!({
+        "kind":"steamOfficial", "subject":"76561199000000001",
+        "scope":{"mode":"singleOwned", "appId":990101},
+        "ownedJson":json!({"response":{
+            "game_count":1, "games":[{"appid":990101,"name":"Amber Circuit","playtime_forever":minutes}]
+        }}).to_string()
+    })
+}
+
+#[test]
+fn tracked_replay_releases_only_the_new_binding_and_restores_prior_manual_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut profile = ProfileStore::open(dir.path(), "local").unwrap();
+    let mut store = ManualStore::open(dir.path(), "local").unwrap();
+    add_manual(&mut store, "合成旧作", "2025-03");
+    let first = store.list(None).unwrap();
+    let point = tracked(&mut store, &mut profile, &archive());
+    let mut other = archive();
+    other["subject"] = "76561199000000002".into();
+    assert!(matches!(stage(&mut store, &profile, &other), Err(PlatformError::AccountMismatch)));
+    assert!(point.undo(&mut store, &mut profile, "older").is_err());
+    assert!(!store.list(None).unwrap().can_undo);
+    point.undo(&mut store, &mut profile, point.token()).unwrap();
+    assert!(point.undo(&mut store, &mut profile, point.token()).is_err());
+    let after = store.list(None).unwrap();
+    assert_ne!(after.version, first.version);
+    assert_eq!(after.entries.len(), 1);
+    assert_eq!(after.entries[0].id, first.entries[0].id);
+    assert!(after.can_undo);
+    assert!(stage(&mut store, &profile, &other).is_ok());
+    let undone = store.apply(ManualRequest {
+        action: Action::Undo, request_id: "old-undo-1".into(), expected_version: after.version,
+        id: None, confirm: None, entry: None,
+    }, None).unwrap();
+    assert!(undone.entries.is_empty());
+    let _ = tracked(&mut store, &mut profile, &archive());
+    let mut second = archive();
+    second["reports"][1]["cards"][0]["month"] = "2026-03".into();
+    let point = tracked(&mut store, &mut profile, &second);
+    point.undo(&mut store, &mut profile, point.token()).unwrap();
+    assert!(matches!(stage(&mut store, &profile, &other), Err(PlatformError::AccountMismatch)));
+}
+
+#[test]
+fn tracked_first_import_can_return_to_blank_and_reopen_without_an_orphan_recovery_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut profile = ProfileStore::open(dir.path(), "local").unwrap();
+    let mut store = ManualStore::open(dir.path(), "local").unwrap();
+    let point = tracked(&mut store, &mut profile, &synthetic_library(0));
+    let live = dir.path().join("profiles/p-local/library_snapshot.json");
+    let bytes = std::fs::read(&live).unwrap();
+    std::fs::write(&live, b"foreign").unwrap();
+    assert!(point.undo(&mut store, &mut profile, point.token()).is_err());
+    assert_eq!(std::fs::read(&live).unwrap(), b"foreign");
+    std::fs::write(&live, &bytes).unwrap();
+    point.undo(&mut store, &mut profile, point.token()).unwrap();
+    assert!(profile.latest().unwrap().is_none());
+    assert!(profile.cursor("steam-local-1").unwrap().is_none());
+    assert!(!live.exists());
+    assert!(point.undo(&mut store, &mut profile, point.token()).is_err());
+    drop((profile, store));
+    let (mut store, profile) = ManualStore::open_local(dir.path(), "local").unwrap();
+    let mut profile = profile.unwrap();
+    assert!(profile.load().unwrap().snapshot.is_none());
+    let _ = tracked(&mut store, &mut profile, &synthetic_library(35));
+    assert!(profile.latest().unwrap().is_some());
+}
+
+#[test]
+fn tracked_platform_withdrawal_publishes_a_new_revision_and_refuses_newer_edits() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut profile = ProfileStore::open(dir.path(), "local").unwrap();
+    let mut store = ManualStore::open(dir.path(), "local").unwrap();
+    let older = tracked(&mut store, &mut profile, &synthetic_library(0));
+    let first = profile.latest().unwrap().unwrap();
+    let marker = profile.cursor("steam-local-1").unwrap().unwrap();
+    let point = tracked(&mut store, &mut profile, &synthetic_library(22));
+    assert!(older.undo(&mut store, &mut profile, older.token()).is_err());
+    point.undo(&mut store, &mut profile, point.token()).unwrap();
+    assert_eq!(profile.revisions().unwrap().published, 3);
+    assert_eq!(profile.cursor("steam-local-1").unwrap().unwrap(), marker);
+    drop((profile, store));
+    let (mut store, existing) = ManualStore::open_local(dir.path(), "local").unwrap();
+    let mut profile = existing.unwrap();
+    let loaded = profile.load().unwrap().snapshot.unwrap();
+    assert_eq!(loaded.view(), first.view());
+    let point = tracked(&mut store, &mut profile, &synthetic_library(46));
+    let before = profile.latest().unwrap().unwrap();
+    add_manual(&mut store, "后续手填", "2024-03");
+    assert!(point.undo(&mut store, &mut profile, point.token()).is_err());
+    assert_eq!(profile.latest().unwrap().unwrap().view(), before.view());
+    assert_eq!(store.list(Some(&before)).unwrap().entries.len(), 1);
+}
+
+#[test]
+fn transfer_private_profile_with_platform_manual_replay_notebook_and_verified_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let (mut store, _) = ManualStore::open_local(dir.path(), "local").unwrap();
+    let mut profile = store.attach_profile(dir.path(), "local").unwrap();
+    add_manual(&mut store, "合成月光", "2025-02");
+    let archive_store = ManualArchive::new(dir.path(), "local").unwrap();
+    archive_store.save(&archive_store.status().unwrap().version).unwrap();
+    let _ = tracked(&mut store, &mut profile, &archive());
+    let _ = tracked(&mut store, &mut profile, &synthetic_library(0));
+    let book = store.notebook().unwrap();
+    let saved = store.save_notebook(&book.revision, serde_json::from_value(json!({
+        "pages":[{"period":"2025-02","text":"山海以南","game":"","completion":"","character":"","regret":""}],
+        "links":[["p-aaa","p-bbb"]]
+    })).unwrap()).unwrap();
+    let live = dir.path().join("profiles/p-local");
+    std::fs::write(live.join("unrelated.raw"), b"ignore extra data").unwrap();
+    let owner = profile.cursor("steam-local-1").unwrap().unwrap();
+    let snapshot = profile.latest().unwrap().unwrap();
+    let list = store.list(Some(&snapshot)).unwrap();
+    let exported = store.export_transfer(Some(&profile), &list.version).unwrap();
+    assert_eq!(exported.entries, list.entries.len());
+    assert_eq!(exported.sources, 1);
+    assert_eq!((exported.games, exported.pages, exported.links), (1, 1, 1));
+    assert!(exported.points >= 2);
+    let file = dir.path().join("GOdyssey.transfer");
+    let bytes = std::fs::read(&file).unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains("ignore extra data"));
+    assert!(!String::from_utf8_lossy(&bytes).contains("76561199000000001"));
+    assert!(matches!(
+        store.export_transfer(Some(&profile), &list.version),
+        Err(ManualError::TransferExists)
+    ));
+    assert!(matches!(ManualStore::inspect_transfer(dir.path(), "local"), Err(ManualError::ProfileExists)));
+    assert_eq!(std::fs::read(file).unwrap(), bytes);
+    let root = target.path();
+    let copy = root.join("GOdyssey.transfer");
+    std::fs::write(&copy, &bytes).unwrap();
+    assert!(ManualStore::transfer_pending(root, "local").unwrap());
+    let preview = ManualStore::inspect_transfer(root, "local").unwrap();
+    assert_ne!(exported.version, preview.version);
+    assert!(!root.join("profiles").exists());
+    assert_eq!(preview.bytes as usize, bytes.len());
+    assert!(matches!(ManualStore::receive_transfer(root, "local", &exported.version), Err(ManualError::VersionConflict)));
+    assert!(!root.join("profiles/p-local").exists());
+    std::fs::write(&copy, &bytes[..bytes.len() - 1]).unwrap();
+    assert!(matches!(ManualStore::receive_transfer(root, "local", &preview.version), Err(ManualError::TransferDamaged)));
+    assert!(!root.join("profiles/p-local").exists());
+    std::fs::write(&copy, &bytes).unwrap();
+    ManualStore::receive_transfer(root, "local", &preview.version).unwrap();
+    assert!(!ManualStore::transfer_pending(root, "local").unwrap());
+    let (mut received, next) = ManualStore::open_local(root, "local").unwrap();
+    let mut next = next.unwrap();
+    let recovered = next.load().unwrap().snapshot.unwrap();
+    assert_eq!(snapshot.view(), recovered.view());
+    assert_eq!(next.cursor("steam-local-1").unwrap().unwrap(), owner);
+    let after = received.list(Some(&recovered)).unwrap();
+    assert_eq!(after.version, list.version);
+    assert_eq!(after.entries.len(), list.entries.len());
+    assert!(saved.content == received.notebook().unwrap().content);
+    let status = received.backup_status().unwrap();
+    assert_eq!(status.points.len(), preview.points);
+    assert!(status.points.iter().any(|p| p.slot == ArchiveSlot::Saved && p.entries == 1));
+    let mut other = archive();
+    other["subject"] = "76561199000000002".into();
+    assert!(matches!(stage(&mut received, &next, &other), Err(PlatformError::AccountMismatch)));
+    assert!(matches!(ManualStore::receive_transfer(root, "local", &preview.version), Err(ManualError::ProfileExists)));
+    assert_eq!(received.list(Some(&recovered)).unwrap().version, list.version);
+    assert!(std::fs::read(copy).unwrap() == bytes);
+}
+
+#[test]
+fn transfer_preserves_psn_and_switch_cards_without_inventing_lifetime_or_monthly_hours() {
+    use crate::store::platform::{psn_cards, switch_cards};
+    let dir = tempfile::tempdir().unwrap();
+    let mut profile = ProfileStore::open(dir.path(), "local").unwrap();
+    let mut store = ManualStore::open(dir.path(), "local").unwrap();
+    let card = json!({"kind":"psnWrapUp","annual":[{"year":2026,"revision":1,"viewedOn":"2026-12-16",
+        "duration":{"value":"0","unit":"hours"},"trophyMilestones":[{"kind":"platinum","count":0}]}]});
+    let switch = |hours: &str| json!({"kind":"nintendoActivity","titles":[
+        {"title":"风的灯台","device":"Switch 2","displayPlaytimeText":hours}
+    ]});
+    let _ = tracked(&mut store, &mut profile, &card);
+    let _ = tracked(&mut store, &mut profile, &switch("至少 5 小时"));
+    let update = tracked(&mut store, &mut profile, &switch("至少 10 小时"));
+    update.undo(&mut store, &mut profile, update.token()).unwrap();
+    let list = store.list(profile.latest().unwrap().as_ref()).unwrap();
+    store.export_transfer(Some(&profile), &list.version).unwrap();
+    let moved = tempfile::tempdir().unwrap();
+    std::fs::copy(dir.path().join("GOdyssey.transfer"), moved.path().join("GOdyssey.transfer")).unwrap();
+    let check = ManualStore::inspect_transfer(moved.path(), "local").unwrap();
+    assert_eq!(check.sources, 2);
+    ManualStore::receive_transfer(moved.path(), "local", &check.version).unwrap();
+    let profile = ProfileStore::open(moved.path(), "local").unwrap();
+    let psn = psn_cards(&profile, "psn-local-1").unwrap();
+    assert_eq!(psn[0].duration.as_ref().unwrap().value, "0");
+    let notes = switch_cards(&profile, "nintendo-local-1").unwrap();
+    assert_eq!(notes[0].display_playtime_text, "至少 5 小时");
+    let latest = profile.latest().unwrap().unwrap();
+    assert!(latest.view().sources.iter().flat_map(|s| &s.games).all(|g| g.lifetime_seconds.is_none()
+        && g.play.as_ref().is_none_or(|rows| rows.iter().all(|p| p.seconds.is_none()))));
+}

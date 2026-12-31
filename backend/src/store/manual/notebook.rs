@@ -62,6 +62,10 @@ fn clean(text: &str, max: usize, multi: bool) -> bool {
 }
 
 impl NotebookContent {
+    pub(super) fn counts(&self) -> (usize, usize) {
+        (self.pages.len(), self.links.len())
+    }
+
     pub fn validate(&self) -> Result<()> {
         let invalid = ManualError::invalid("notebook");
         if self.pages.len() > 2048 || self.links.len() > 4096 {

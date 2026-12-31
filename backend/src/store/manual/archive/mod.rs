@@ -1,6 +1,8 @@
 //! 独立的本机手填备份。自动轮换与用户保留的还原点分别管理，任何恢复都需要明确确认。
 mod inspect;
 mod portable;
+mod transfer;
+pub use transfer::TransferPreview;
 mod write;
 
 pub use portable::PortablePreview;

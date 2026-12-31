@@ -3,7 +3,7 @@ import type { SceneEvent } from './scene-events.ts'
 // 拒绝把调用参数、返回值、异常文本、日期和玩家数据当作调试备注。
 const tasks = [
   'read_demo', 'read_library', 'manual_list', 'manual_apply', 'manual_backup_status', 'manual_backup',
-  'manual_restore', 'private_notebook', 'platform_status', 'platform_steam_key', 'platform_preview', 'platform_apply',
+  'manual_restore', 'private_notebook', 'private_profile', 'platform_status', 'platform_steam_key', 'platform_preview', 'platform_apply',
   'platform_discard', 'platform_open', 'platform_steam_login', 'platform_task', 'xlsx', 'file', 'batch'
 ] as const
 export type Task = typeof tasks[number]

@@ -21,6 +21,13 @@ const client: Client = {
   list: () => invoke('manual_list', {}),
   library: () => invoke('read_library', {}),
   apply: request => invoke('manual_apply', request),
+  profile: {
+    last: () => invoke('private_profile', { action: 'lastImport' }),
+    undo: token => invoke('private_profile', { action: 'undoImport', token, confirm: true }),
+    export: expectedVersion => invoke('private_profile', { action: 'exportTransfer', expectedVersion, confirm: true }),
+    inspect: () => invoke('private_profile', { action: 'inspectTransfer' }),
+    receive: expectedVersion => invoke('private_profile', { action: 'receiveTransfer', expectedVersion, confirm: true })
+  },
   notebook: {
     read: () => invoke('private_notebook', { action: 'read' }),
     save: (expectedRevision, content) => invoke('private_notebook', { action: 'save', expectedRevision, content })

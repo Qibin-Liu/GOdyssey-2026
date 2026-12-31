@@ -8,6 +8,7 @@ mod evidence;
 mod storage;
 mod unknown;
 mod volume;
+mod transfer;
 
 const ALIAS: &str = "manual-test";
 

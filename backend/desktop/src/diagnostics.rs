@@ -63,7 +63,7 @@ impl Entry {
                 "UNSUPPORTED_COMPRESSION" | "UNSUPPORTED_ZIP64" | "ZIP_CRC_MISMATCH" |
                 "ZIP_MAX_ENTRIES_EXCEEDED" | "ZIP_MAX_SIZE_EXCEEDED"),
             "read_demo" | "read_library" | "manual_list" | "manual_apply" | "manual_backup_status" |
-            "manual_backup" | "manual_restore" | "private_notebook" | "platform_status" | "platform_steam_key" |
+            "manual_backup" | "manual_restore" | "private_notebook" | "private_profile" | "platform_status" | "platform_steam_key" |
             "platform_preview" | "platform_apply" | "platform_discard" | "platform_open" |
             "platform_steam_login" | "platform_task" | "file" | "batch" => matches!(result,
                 "start" | "ok" | "error" | "invalidRequest" | "forbidden" | "unavailable" |
