@@ -97,7 +97,7 @@ export async function gameplay(d: Draft, input: Gameplay) {
   if (unknown) d.warnings.push(unknown + ' 条记录的时长未知，仅保留日期。同日另有明确读数时只小计已知时长。')
 }
 
-function secondsOf(duration: Duration) {
+export function secondsOf(duration: Duration) {
   const { value, unit, precision } = duration
   if (precision !== undefined && precision !== 'displayed') invalid('precision')
   if (unit !== 'hours' && unit !== 'minutes') invalid('unit')
@@ -107,7 +107,11 @@ function secondsOf(duration: Duration) {
   return integer(Number(seconds), 'durationValue')
 }
 
-const grades = new Set(['bronze', 'silver', 'gold', 'platinum'])
+export const grades = new Set(['bronze', 'silver', 'gold', 'platinum'])
+
+export function newestAnnualFirst(a: LocalAnnualCard, b: LocalAnnualCard) {
+  return b.year - a.year || b.revision - a.revision || compareKey(a.sourceId, b.sourceId)
+}
 
 function annual(d: Draft, input: Wrap) {
   const batch = list(input.annual, 'annualLimit', 128)
@@ -142,12 +146,12 @@ function annual(d: Draft, input: Wrap) {
     cards.set(key, entry)
   }
   if (cards.size > 128) invalid('annualLimit')
-  const ordered = [...cards.values()].sort((a, b) => b.year - a.year || b.revision - a.revision)
+  const ordered = [...cards.values()].sort(newestAnnualFirst)
   if (ordered.some((card, i) => i && ordered[i - 1].year === card.year && ordered[i - 1].viewedOn < card.viewedOn)) conflict()
   const added = cards.size - existing.length
   d.notes.push(added ? '将新增 ' + added + ' 张年度卡。同年只看最新修订，原修订保留备查。' : '这些年度卡已保存。')
   if (added) d.psnCards = [...d.psnCards.filter(card => card.sourceId !== sourceId), ...ordered]
-    .sort((a, b) => b.year - a.year || b.revision - a.revision || compareKey(a.sourceId, b.sourceId))
+    .sort(newestAnnualFirst)
 }
 
 const devices = { ps4: 'PS4', ps5: 'PS5', combined: 'PS4 / PS5', unspecified: 'PlayStation' }
@@ -227,14 +231,18 @@ export function wrapUp(d: Draft, input: Wrap) {
     mergeUnlocks(d, game, readings.get(game.id) ?? [])
     if (game.lifetimeSeconds !== undefined || game.unlocks) d.games.set(game.id, game)
   }
-  // 按归并后的完整来源核对，同批重放旧版或仅补奖杯时也不能绕过生涯范围检查。
+  checkPsnLifetimeScope(d.games.values())
+  d.notes.push('分版累计只计生涯，年度卡不拆分为月份或奖杯事件。')
+}
+
+// 按归并后的完整来源核对，重放旧版、补奖杯和恢复工程均不能绕过生涯范围检查。
+export function checkPsnLifetimeScope(games: Iterable<Game>) {
   const scope = new Map<string, string>()
-  for (const game of d.games.values()) {
+  for (const game of games) {
     if (!game.id.startsWith('psn-ver-') || game.lifetimeSeconds === undefined) continue
     const key = normalized(game.title)
     const group = game.device === 'PS4' || game.device === 'PS5' ? 'split' : game.device!
     if (scope.has(key) && scope.get(key) !== group) invalid('psnLifetimeScopeConflict')
     scope.set(key, group)
   }
-  d.notes.push('分版累计只计生涯，年度卡不拆分为月份或奖杯事件。')
 }

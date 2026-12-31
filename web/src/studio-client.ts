@@ -1,18 +1,23 @@
-// Studio 只在当前标签页内存保留手填、平台快照和私有卡片。不持久化、不发起网络请求。
+// Studio 的编辑、预览、撤回和账号核对均在本标签页内存中。仅主动下载时生成文件。
 import { connectionId } from '../../app/src/manual/connection.ts'
 import { stamp, type Client, type Decision, type ManualList, type Request } from '../../app/src/manual/model.ts'
+import { checkedNotebook, type NotebookContent } from '../../app/src/manual/notebook.ts'
 import type { PlatformClient, PlatformPreview } from '../../app/src/manual/platform.ts'
 import { planMemoryArchive } from '../../app/src/manual/replay-memory.ts'
 import { shareScopes, verifiedPersonalShare, type ShareInput, type ShareSelectionOptions } from '../projector/redact.ts'
 import type { ShareReportV1 } from '../contracts/share-report.v1.ts'
-import { invalid, type Archive } from './studio-facts.ts'
+import { invalid, same, type Archive } from './studio-facts.ts'
 import { connected, planImport } from './studio-import.ts'
 import { checkedEntry, editManual, linkGames, projectManual, type Manual } from './studio-manual.ts'
+import { checkLinks, counts, readProject, serializeProject, type ProjectCounts, type ProjectData, type ProjectPreview } from './studio-project.ts'
+import { check } from './studio-project-checks.ts'
+import { importReceipt, type ImportReceipt } from './studio-receipt.ts'
 
-export type StudioSummary = {
+export type StudioSummary = ProjectCounts & {
   epoch: number
-  manualCount: number
-  sourceCount: number
+  sample: boolean
+  dirty: boolean
+  lastImport?: ImportReceipt
   availableYears: string[]
   titlesByYear: ReadonlyMap<string, string[]>
   scopesByYear: ReturnType<typeof shareScopes>
@@ -24,6 +29,11 @@ export type BrowserStudioController = {
   getSummary: () => StudioSummary
   wipeAll: () => void
   loadSyntheticSample: () => void
+  exportProject: () => string
+  previewProject: (file: Blob) => Promise<ProjectPreview>
+  discardProject: () => void
+  restoreProject: (token: string) => void
+  undoImport: (token: string) => void
   exportSanitizedShare: (options: ShareSelectionOptions) => ShareReportV1
 }
 
@@ -35,6 +45,7 @@ type Staged = {
   archive: Archive
   owner?: string
 }
+type ManualUndo = { manual: Manual, links?: string[][] }
 
 const emptyArchive = (): Archive => ({ snapshot: null, psnCards: [], switchCards: [] })
 const emptyManual = (): Manual => ({ entries: [], works: [], approvals: new Map() })
@@ -45,13 +56,28 @@ export function createBrowserStudioClient(): BrowserStudioController {
   let previewSequence = 0
   let manual = emptyManual()
   let archive = emptyArchive()
-  let undoFrame: Manual | undefined
+  let notebook: NotebookContent = { pages: [], links: [] }
+  let notebookVersion = 0
+  let sample = false
+  let dirty = false
+  let opening = 0
+  let pendingProject: { token: string, data: ProjectData } | undefined
+  let lastImport: ImportReceipt | undefined
+  let beforeImport: (ProjectData & { undoFrame?: ManualUndo, owners: Map<string, string>, dirty: boolean }) | undefined
+  let undoFrame: ManualUndo | undefined
   let pendingOverlap: { epoch: number, body: string, token: string, choices: Decision[] } | undefined
   let staged: Staged | undefined
   const receipts = new Map<string, string>()
   const owners = new Map<string, string>()
   const listeners = new Set<() => void>()
 
+  const project = (): ProjectData => ({ manual, archive, notebook })
+  const hasData = () => !!(manual.entries.length || archive.snapshot || notebook.pages.length)
+  const notebookRevision = () => 'studio-e' + epoch + '-n' + notebookVersion
+  const readNotebook = () => ({ ...structuredClone(notebook), revision: notebookRevision() })
+  const discardProject = () => { opening++; pendingProject = undefined }
+  const forgetImport = () => { lastImport = beforeImport = undefined }
+  const editable = () => { if (sample) throw { code: 'forbidden' } }
   const notify = () => {
     for (const fn of listeners) fn()
   }
@@ -61,8 +87,12 @@ export function createBrowserStudioClient(): BrowserStudioController {
     version: version(), canUndo: !!undoFrame,
     entries: structuredClone(manual.entries), works: structuredClone(manual.works)
   })
-  const changed = () => {
-    versionNum++
+  const changed = (kind: 'manual' | 'notebook' | 'import') => {
+    if (kind !== 'notebook') versionNum++
+    else previewSequence++
+    if (kind !== 'import') forgetImport()
+    discardProject()
+    dirty = hasData()
     staged = pendingOverlap = undefined
     notify()
   }
@@ -85,6 +115,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
     },
 
     async preview(payload) {
+      editable()
       const generation = epoch
       const baseline = versionNum
       const sequence = ++previewSequence
@@ -114,18 +145,22 @@ export function createBrowserStudioClient(): BrowserStudioController {
     },
 
     async apply({ previewToken, expectedManualVersion }) {
+      editable()
       const plan = staged
       if (!plan || plan.epoch !== epoch || plan.preview.previewToken !== previewToken) throw { code: 'stalePreview' }
       if (plan.version !== versionNum || expectedManualVersion !== version()) throw { code: 'versionConflict' }
       staged = undefined
+      lastImport = importReceipt(project(), plan, plan.preview)
+      beforeImport = undefined
       if (!plan.preview.summary.unchanged) {
         // 不再解析原始载荷。快照、卡片、作品关联和手填复核状态一起生效，只发一次更新通知。
+        beforeImport = { ...project(), owners: new Map(owners), undoFrame, dirty }
         archive = plan.archive
         manual = plan.manual
         if (plan.owner) owners.set(plan.preview.sourceId, plan.owner)
         if (plan.preview.replay) undoFrame = undefined
-        changed()
-      }
+        changed('import')
+      } else notify()
       return { list: currentList(), sources: connected(archive.snapshot) }
     }
   }
@@ -133,6 +168,20 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const client: Client = {
     temporary: true,
     platform: platformClient,
+    notebook: {
+      async read() { return readNotebook() },
+      async save(revision, content) {
+        editable()
+        if (notebookRevision() !== revision) throw { code: 'versionConflict' }
+        const next = checkedNotebook(content)
+        checkLinks(next, manual)
+        if (undoFrame?.links && !same(next.links, notebook.links)) undoFrame = { manual: undoFrame.manual }
+        notebook = next
+        notebookVersion++
+        changed('notebook')
+        return readNotebook()
+      }
+    },
     async list() { return currentList() },
     async library() {
       const { snapshot, psnCards, switchCards } = archive
@@ -144,6 +193,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
       }
     },
     async apply(req: Request) {
+      editable()
       const serialized = JSON.stringify(req)
       if (receipts.has(req.requestId)) {
         if (receipts.get(req.requestId) !== serialized) throw { code: 'requestConflict' }
@@ -169,22 +219,36 @@ export function createBrowserStudioClient(): BrowserStudioController {
           pendingOverlap = { epoch, body, token, choices: [...next.choices] }
           throw { code: 'overlap', token, ...next }
         }
-        undoFrame = manual
+        undoFrame = { manual }
         manual = next
       } else if (req.action === 'delete') {
         const remaining = manual.entries.filter(e => e.id !== req.id)
         if (remaining.length === manual.entries.length) throw { code: 'notFound' }
         const next = projectManual(remaining, manual.approvals, snapshot)
-        undoFrame = manual
+        undoFrame = { manual }
         manual = next
       } else if (req.action === 'undo') {
         if (!undoFrame) throw { code: 'nothingToUndo' }
         // 撤销只回退手填，必须与最新平台证据重新比对。
-        manual = projectManual(undoFrame.entries, undoFrame.approvals, snapshot)
+        manual = projectManual(undoFrame.manual.entries, undoFrame.manual.approvals, snapshot)
+        if (undoFrame.links) {
+          notebook = { ...notebook, links: undoFrame.links }
+          notebookVersion++
+        }
         undoFrame = undefined
       } else invalid('action')
+      // 删掉某作品的最后一条记录后，归组中不能留下无法解析的作品引用。
+      if (notebook.links.length) {
+        const works = new Set(manual.works.map(w => w.id))
+        const links = notebook.links.map(group => group.filter(id => works.has(id))).filter(group => group.length > 1)
+        if (links.length !== notebook.links.length || links.some((g, i) => g.length !== notebook.links[i].length)) {
+          if (undoFrame) undoFrame.links = notebook.links
+          notebook = { ...notebook, links }
+          notebookVersion++
+        }
+      }
       receipts.set(req.requestId, serialized)
-      changed()
+      changed('manual')
       return currentList()
     }
   }
@@ -193,7 +257,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const getSummary = (): StudioSummary => {
     const scopesByYear = shareScopes(shareInput())
     return {
-      epoch, manualCount: manual.entries.length, sourceCount: archive.snapshot?.sources.length ?? 0,
+      epoch, sample, dirty, lastImport: structuredClone(lastImport), ...counts(project()),
       availableYears: [...scopesByYear.keys()].sort().reverse(),
       titlesByYear: new Map([...scopesByYear].map(([year, scope]) => [year, scope.titles])),
       scopesByYear
@@ -203,6 +267,11 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const clear = () => {
     epoch++
     versionNum = 0
+    sample = dirty = false
+    notebook = { pages: [], links: [] }
+    notebookVersion = 0
+    discardProject()
+    forgetImport()
     manual = emptyManual()
     archive = emptyArchive()
     undoFrame = pendingOverlap = staged = undefined
@@ -212,7 +281,9 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const wipeAll = () => { clear(); notify() }
 
   const loadSyntheticSample = () => {
+    check(!hasData(), 'stale')
     clear()
+    sample = true
     const entries = [
       checkedEntry({ title: '星港回声', device: 'Steam Deck', source: 'Steam', minutes: 840, precision: 'month',
         date: '2026-01', days: 9, note: '仅保存在本页内存的私人手记（导出脱敏分享时会自动剥离）' }, 'sample-1', 'work-' + stamp()),
@@ -222,7 +293,7 @@ export function createBrowserStudioClient(): BrowserStudioController {
         date: '2026-12', days: 6 }, 'sample-3', 'work-' + stamp())
     ]
     manual = projectManual(entries, manual.approvals, null)
-    changed()
+    notify()
   }
 
   return {
@@ -232,6 +303,42 @@ export function createBrowserStudioClient(): BrowserStudioController {
       return () => { listeners.delete(fn) }
     },
     getSummary, wipeAll, loadSyntheticSample,
+    exportProject() {
+      check(!sample, 'sample')
+      return serializeProject(project())
+    },
+    async previewProject(file) {
+      check(!sample, 'sample')
+      discardProject()
+      const attempt = opening
+      const { data, years, titles, platforms } = await readProject(file)
+      check(attempt === opening, 'stale')
+      const token = stamp()
+      pendingProject = { token, data }
+      return { token, years, titles, platforms, ...counts(data) }
+    },
+    discardProject,
+    restoreProject(token) {
+      check(pendingProject && pendingProject.token === token, 'stale')
+      const data = pendingProject.data
+      clear()
+      manual = data.manual
+      archive = data.archive
+      notebook = data.notebook
+      notify()
+    },
+    undoImport(token) {
+      check(beforeImport && lastImport?.token === token, 'stale')
+      const previous = beforeImport
+      clear()
+      manual = previous.manual
+      archive = previous.archive
+      notebook = previous.notebook
+      undoFrame = previous.undoFrame
+      dirty = previous.dirty
+      for (const [id, owner] of previous.owners) owners.set(id, owner)
+      notify()
+    },
     exportSanitizedShare: options => verifiedPersonalShare(shareInput(), options)
   }
 }

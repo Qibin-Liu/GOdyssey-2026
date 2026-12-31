@@ -2,8 +2,10 @@
 // - 所有请求在内存经过真实的 web/worker/media-range-worker.mjs 处理（含 206 Range 切片与严格 CSP 响应头）
 // - 离线沙盒（offline: true, --mute-audio, MAP * ~NOTFOUND），零端口监听、零外网请求、零屏幕抢焦
 // - 覆盖 100 文件白名单核验、年度总览、十月 206 视频流、二月/十二月彩蛋、Safari .m4a 后备回放、
-//   零参数跳转 Studio、纯内存补录+脱敏裁剪预览+JSON 导出下载、双用户一键清空零残留隔离、390×844 移动端适配。
+//   零参数跳转 Studio、私人工程往返、脱敏裁剪预览与下载、清空确认和双用户隔离、320px 至 390px 移动端适配。
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
+import { downloadBytes } from '../../app/scripts/check-share-downloads.mjs'
+import { annualSettings, checkProject, projectOption } from './check-project.mjs'
 import { checkStudioImports } from './check-studio-imports.mjs'
 import { archiveFile, mhtml } from '../../app/tests/replay-fixture.ts'
 import assert from 'node:assert/strict'
@@ -316,20 +318,31 @@ async function checkSites() {
   await leave.waitFor({ state: 'detached' })
   assert.equal(page.url(), studioBase.href)
   await page.setViewportSize({ width: 360, height: 740 })
-  await button('查看分享年报').click()
+  await projectOption(page, '查看分享年报')
   await leave.waitFor()
   assert(await leave.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  const project = (await downloadBytes(page, leave, '先保存工程', /^godyssey-private-project\.v1\.json$/)).toString('utf8')
+  assert.deepEqual(JSON.parse(project).entries.map(e => e.title), ['合成流星', '合成新星'])
+  assert.doesNotMatch(project, /7656119|subject|steamstatic|steampowered|archiveExecuted|\.mht|MultipartBoundary/)
   await button('继续编辑').click()
-  await button('查看分享年报').click()
+  await projectOption(page, '查看分享年报')
   await button('先导出分享').click()
-  await page.getByRole('dialog', { name: '脱敏分享设置与导出' }).getByText('合成新星', { exact: false }).first().waitFor()
+  const settings = await annualSettings(page)
+  await settings.getByText('合成新星', { exact: false }).first().waitFor()
   await button('取消').click()
   await page.setViewportSize({ width: 1280, height: 760 })
+  let reloadDialog
+  page.once('dialog', dialog => {
+    reloadDialog = dialog.type()
+    return reloadDialog === 'beforeunload' ? dialog.accept() : dialog.dismiss()
+  })
   await page.reload()
+  assert.equal(reloadDialog, 'beforeunload', '刷新前应提醒尚未确认保存的修改。')
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
   console.log('Studio MHTML 离线补名、确认、零持久化及刷新隔离通过。')
   await checkStudioImports(page)
+  await checkProject(page)
 
   // 用户 A：手动录入两款 2026 作品（含私人备注金丝雀）
   const form = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '保存记录' }) })
@@ -337,6 +350,7 @@ async function checkSites() {
   await form.getByLabel('游戏名').fill('公开远航记')
   await form.getByLabel('设备').fill('Steam Deck')
   await form.getByLabel('来源').fill('Steam')
+  await form.getByLabel('记录月份').fill('2026-03')
   await form.getByLabel('小时').fill('12')
   await form.getByLabel('分钟').fill('30')
   await form.getByLabel('备注').fill('CANARY_SECRET_NOTE_USER_A_2026')
@@ -348,6 +362,7 @@ async function checkSites() {
   await form.getByLabel('游戏名').fill('CANARY_OLD_TITLE_BEFORE_RENAME')
   await form.getByLabel('设备').fill('PS5')
   await form.getByLabel('来源').fill('PSN')
+  await form.getByLabel('记录月份').fill('2026-03')
   await form.getByLabel('小时').fill('5')
   await form.getByLabel('分钟').fill('0')
   await form.getByRole('button', { name: '保存记录' }).click()
@@ -363,8 +378,7 @@ async function checkSites() {
 
   // 打开「导出脱敏分享」，隐藏《不想公开的私密游戏》，预览脱敏分享页并验证下载 JSON
   await page.getByRole('button', { name: '导出脱敏分享', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '脱敏分享设置与导出' })
-  await dialog.waitFor()
+  const dialog = await annualSettings(page)
   assert(!(await dialog.innerText()).includes('CANARY_OLD_TITLE_BEFORE_RENAME'), '改名前旧标题不应残留在导出弹窗')
   await dialog.getByRole('button', { name: /不想公开的私密游戏/ }).click()
   await dialog.getByRole('button', { name: '预览脱敏分享页', exact: true }).click()
@@ -375,21 +389,20 @@ async function checkSites() {
   assert(!bodyText.includes('CANARY_OLD_TITLE_BEFORE_RENAME'), '改名前旧标题严禁出现在脱敏分享预览页')
   assert(!bodyText.includes('CANARY_SECRET_NOTE_USER_A_2026'), '私人备注严禁出现在脱敏分享预览页')
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: '下载这份脱敏 JSON', exact: true }).click()
-  ])
-  assert.match(download.suggestedFilename(), /^godyssey-share-\d{4}\.v1\.json$/)
-  const dlPath = await download.path()
-  if (dlPath) {
-    const dlContent = readFileSync(dlPath, 'utf8')
-    assert(!dlContent.includes('不想公开的私密游戏'))
-    assert(!dlContent.includes('CANARY_OLD_TITLE_BEFORE_RENAME'))
-    assert(!dlContent.includes('CANARY_SECRET_NOTE_USER_A_2026'))
-  }
+  const dlContent = (await downloadBytes(page, page.locator('.studio-ribbon'),
+    '下载这份脱敏 JSON', /^godyssey-share-2026\.v1\.json$/)).toString('utf8')
+  assert(!dlContent.includes('不想公开的私密游戏'))
+  assert(!dlContent.includes('CANARY_OLD_TITLE_BEFORE_RENAME'))
+  assert(!dlContent.includes('CANARY_SECRET_NOTE_USER_A_2026'))
+  const published = validateShareReportV1(JSON.parse(dlContent))
+  assert.equal(published.months[0].games[0].title, '公开远航记')
+  assert.equal(published.duration.seconds, 45000)
 
   // 用户 A 点击「清空本页数据」 -> 用户 B 看到全新空白引导且无任何浏览器持久化残留
   await page.getByRole('button', { name: '清空本页数据', exact: true }).click()
+  await page.getByRole('dialog', { name: '清空本页数据？' }).waitFor()
+  assert(await button('取消').evaluate(el => el === document.activeElement))
+  await button('确认清空').click()
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
   assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
@@ -403,12 +416,22 @@ async function checkSites() {
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
   assert.equal(await button('导出脱敏分享').count(), 0)
   await button('载入虚构示例').click()
-  await button('查看分享年报').click()
+  await projectOption(page, '查看分享年报')
+  await leave.waitFor()
+  assert.equal(await button('先保存工程').count(), 0)
   await button('离开并清空').click()
   await page.waitForURL(shareBase.href)
   await page.locator('.horizon.overview').waitFor()
   assert.equal(page.url(), shareBase.href)
   assert.equal(await page.evaluate(() => document.referrer), '')
+  await page.goBack()
+  assert.equal(page.url(), studioBase.href)
+  await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
+  assert.equal(await button('保存工程').count(), 0)
+  assert.equal(await button('导出脱敏分享').count(), 0)
+  assert.equal(await page.evaluate(() => sessionStorage.length), 0)
+  assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
+  assert(!requestedPaths.some(p => /CANARY|steamstatic|steampowered|archiveExecuted|98000[12]|\.mht|7656119|private-project/.test(p)))
   assert(range206Count > 0, '必须实际收到音视频 206 响应。')
   console.log('双站无参数往返、窄屏离开提醒、导出和后退缓存清空通过。')
   await context.close()

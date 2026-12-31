@@ -3,7 +3,7 @@ import type { LocalSwitchCard } from '../../app/src/manual/platform.ts'
 import { combinedSwitch, switchApproximation } from '../../app/src/manual/switch-reading.ts'
 import {
   clean, conflict, dailyPlay, day, instant, integer, invalid, lifetime, list, mergePlay,
-  mergeUnlocks, normalized, same, titleIds, type Draft, type Game, type Payload, type Reading
+  mergeUnlocks, normalized, same, titleIds, type Draft, type Game, type Payload, type Reading, type Source
 } from './studio-facts.ts'
 
 type Xbox = Payload<'xboxStructured'>
@@ -25,22 +25,29 @@ function code(value: string | undefined, field: string) {
 }
 
 // 同类型的不同显式代号即使同名也不能合一。只有采用同一识别方式时才能核对历史。
-async function identities(d: Draft, rows: Title[]) {
-  const xbox = d.source.platform === 'xbox'
+export function activityIdentityIndex(source: Source, switchCards: LocalSwitchCard[]) {
+  const xbox = source.platform === 'xbox'
   const field = xbox ? 'xboxIdentityConflict' : 'nintendoIdentityConflict'
-  const prefix = xbox ? 'xbox-title' : 'nsw-title'
   const names = new Map<string, Key>()
   const remember = (name: string, kind: Key) => {
     if (names.has(name) && names.get(name) !== kind) invalid(field)
     names.set(name, kind)
   }
-  for (const old of d.games.values()) {
+  for (const old of source.games) {
     const kind = old.id.startsWith('xbox-scid-') ? 'scid' : /^(xbox|nsw)-title-[\da-f]{16}$/.test(old.id) ? 'name' : 'titleId'
     remember(normalized(old.title), kind)
   }
-  if (!xbox) for (const card of d.switchCards) {
-    if (card.sourceId === d.source.id) remember(normalized(card.title), card.titleId ? 'titleId' : 'name')
+  if (!xbox) for (const card of switchCards) {
+    if (card.sourceId === source.id) remember(normalized(card.title), card.titleId ? 'titleId' : 'name')
   }
+  return remember
+}
+
+async function identities(d: Draft, rows: Title[]) {
+  const xbox = d.source.platform === 'xbox'
+  const field = xbox ? 'xboxIdentityConflict' : 'nintendoIdentityConflict'
+  const prefix = xbox ? 'xbox-title' : 'nsw-title'
+  const remember = activityIdentityIndex(d.source, d.switchCards)
   const incoming = rows.map(row => {
     const title = clean(row.title)
     const key = normalized(title)
