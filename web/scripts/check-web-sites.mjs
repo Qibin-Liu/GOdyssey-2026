@@ -27,7 +27,7 @@ const appRequire = createRequire(join(appDir, 'package.json'))
 const { chromium } = appRequire('playwright-core')
 
 const { values } = parseArgs({ options: {
-  report: { type: 'string' }, 'out-dir': { type: 'string' },
+  report: { type: 'string' }, 'out-dir': { type: 'string' }, video: { type: 'boolean' },
   'share-url': { type: 'string' }, 'studio-url': { type: 'string' }
 } })
 const outDir = resolve(values['out-dir'] ?? join(webDir, 'dist'))
@@ -381,6 +381,22 @@ async function checkSites() {
   const dialog = await annualSettings(page)
   assert(!(await dialog.innerText()).includes('CANARY_OLD_TITLE_BEFORE_RENAME'), '改名前旧标题不应残留在导出弹窗')
   await dialog.getByRole('button', { name: /不想公开的私密游戏/ }).click()
+  if (values.video) {
+    // 只使用这一批合成手填。裁去改名作品后，确认精选的画面和时长同时更新。
+    const { checkMovie } = await import('../../app/scripts/check-movie.mjs')
+    await button('精选瞬间').click()
+    await button('30 秒回放').click()
+    const frames = dialog.locator('.mom-preview canvas[data-shot]')
+    await frames.first().waitFor()
+    const labels = await frames.evaluateAll(items => items.map(el => el.getAttribute('aria-label')))
+    assert.equal(labels.length, 3)
+    for (const label of labels) {
+      assert.match(label, /03 月，1 款游戏，.*12 小时 30 分钟/)
+      assert.doesNotMatch(label, /公开远航记|不想公开的私密游戏|CANARY_/)
+    }
+    await checkMovie(page)
+    await button('范围与年鉴').click()
+  }
   await dialog.getByRole('button', { name: '预览脱敏分享页', exact: true }).click()
 
   await page.getByText('脱敏分享预览态').waitFor()

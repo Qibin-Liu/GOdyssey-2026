@@ -5,6 +5,7 @@ import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
 import { topicMedia } from '../../app/src/media.ts'
 import { checkOfflineShare } from './check-offline-share.mjs'
@@ -12,10 +13,12 @@ import { checkStudioImports } from './check-studio-imports.mjs'
 import { checkProject, projectOption } from './check-project.mjs'
 import { browserKit } from './prepare-browser.mjs'
 
-const memory = process.argv[3] === '--memory'
-assert(process.argv.length === (memory ? 4 : 3) && process.argv[2] && !process.argv[2].startsWith('-'),
-  '请指定全新生成或刚解压的浏览器双击版目录。受管隔离机可在目录后加 --memory。')
-const input = resolve(process.argv[2])
+const { values: { memory, video }, positionals } = parseArgs({
+  allowPositionals: true, options: { memory: { type: 'boolean' }, video: { type: 'boolean' } }
+})
+assert(positionals.length === 1 && !positionals[0].startsWith('-') && positionals[0],
+  '用法 node web/scripts/check-browser.mjs 全新或刚解压的合成目录 [--memory] [--video]')
+const input = resolve(positionals[0])
 assert(lstatSync(input).isDirectory())
 const root = realpathSync(input)
 const expected = await browserKit()
@@ -128,7 +131,7 @@ try {
   assert.equal(page.url(), studio)
   await checkProject(page)
   await checkStudioImports(page)
-  await checkOfflineShare(page)
+  await checkOfflineShare(page, { video })
   await projectOption(page, '查看分享年报')
   await click('离开并清空')
   await page.waitForURL(index)
