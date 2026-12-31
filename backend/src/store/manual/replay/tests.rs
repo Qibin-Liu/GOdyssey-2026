@@ -232,7 +232,7 @@ fn archive_rejects_untrusted_fields_and_unknown_evidence() {
 }
 
 #[test]
-fn folded_months_tracks_per_month_and_clears_only_when_unfolded_covers_count() {
+fn folded_months_tracks_per_month_and_clears_only_when_unfolded_covers_ids() {
     let dir = tempfile::tempdir().unwrap();
     let profile = ProfileStore::open(dir.path(), "local").unwrap();
     let mut store = ManualStore::open(dir.path(), "local").unwrap();
@@ -277,7 +277,7 @@ fn folded_months_tracks_per_month_and_clears_only_when_unfolded_covers_count() {
     assert!(year_legacy.folded);
     assert_eq!(year_legacy.folded_months, vec!["2025-03"]);
 
-    // 反例：文件 2 补存了 3 月完整展开版（卡数 >= 文件 1 的 3 月卡数）-> 折叠警告消除。
+    // 文件 2 补存了包含 3 月所有已见作品的完整展开版，折叠警告消除。
     let covered = json!({
         "kind": "steamReplayArchive",
         "subject": "76561199000000001",
@@ -333,6 +333,37 @@ fn folded_months_tracks_per_month_and_clears_only_when_unfolded_covers_count() {
     let year_fewer = &staged_fewer.preview.replay.as_ref().unwrap().years[0];
     assert!(year_fewer.folded);
     assert_eq!(year_fewer.folded_months, vec!["2025-03", "2025-05"]);
+}
+
+#[test]
+fn unfolded_file_must_cover_all_distinct_month_ids_by_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let profile = ProfileStore::open(dir.path(), "local").unwrap();
+    let mut store = ManualStore::open(dir.path(), "local").unwrap();
+    let report = |ids: &[u32], folded| json!({
+        "year": 2025, "cutoffDate": "2025-12-14", "folded": folded,
+        "cards": ids.iter().map(|id| json!({
+            "month": "2025-03", "appId": id, "labels": ["5%"]
+        })).collect::<Vec<_>>()
+    });
+    for (fragments, expected) in [
+        (vec![vec![601, 601]], true), (vec![vec![603, 604]], true),
+        (vec![vec![601], vec![602]], true), (vec![vec![601, 602], vec![603]], true),
+        (vec![vec![602, 601, 603]], false),
+    ] {
+        let mut reports = vec![report(&[601, 602], true)];
+        reports.extend(fragments.iter().map(|ids| report(ids, false)));
+        for _ in 0..2 {
+            let staged = stage(&mut store, &profile, &json!({
+                "kind": "steamReplayArchive", "subject": "76561199000000001",
+                "titles": [], "reports": reports
+            })).unwrap();
+            let year = &staged.preview.replay.as_ref().unwrap().years[0];
+            assert_eq!(year.folded, expected);
+            assert_eq!(year.folded_months, if expected { vec!["2025-03"] } else { vec![] });
+            reports.reverse();
+        }
+    }
 }
 
 #[test]

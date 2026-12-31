@@ -198,6 +198,25 @@ test('按月折叠提取、跨文件按月补存消警与残缺版反例（现�
   assert.deepEqual(planIncomplete.preview.replay!.years[0].foldedMonths, ['2025-03'])
 })
 
+test('折叠月必须有一份展开文件覆盖所有已见 AppID，重复、等量替换和分散片段都不足以消警', async () => {
+  const file = (ids: number[], folded = false) => new File([
+    mhtml(2025, replayHtml(2025, monthGroup(3, ids.map(id => [id, `合成${id}`, '5%']), folded)))
+  ], 'month.mhtml')
+  const closed = file([601, 602], true)
+  for (const [fragments, expected] of [
+    [[[601, 601]], true], [[[603, 604]], true], [[[601], [602]], true],
+    [[[601, 602], [603]], true], [[[602, 601, 603]], false]
+  ] as [number[][], boolean][]) {
+    const files = [closed, ...fragments.map(ids => file(ids))]
+    for (const ordered of [files, [...files].reverse()]) {
+      const batch = await readArchives(ordered)
+      const year = planMemoryArchive(batch, empty, null, 'coverage').preview.replay!.years[0]
+      assert.equal(year.folded, expected)
+      assert.deepEqual(year.foldedMonths, expected ? ['2025-03'] : undefined)
+    }
+  }
+})
+
 test('批内冲突不计入重复月卡，完全一致的重复月卡才计入（现象 B 与对照组 C）', () => {
   const base = (labelsSecond: string[]): ReplayArchive => ({
     kind: 'steamReplayArchive',

@@ -184,8 +184,9 @@ impl ReplayArchiveInput {
         };
         let mut total = 0;
         let mut slot_counts: BTreeMap<Slot, usize> = BTreeMap::new();
-        let mut folded_by_year: BTreeMap<u16, BTreeMap<String, usize>> = BTreeMap::new();
-        let mut unfolded_by_year: BTreeMap<u16, BTreeMap<String, usize>> = BTreeMap::new();
+        let mut folded_by_year: BTreeMap<u16, BTreeSet<String>> = BTreeMap::new();
+        let mut observed: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
+        let mut largest_open: BTreeMap<String, usize> = BTreeMap::new();
         for r in &self.reports {
             total += r.cards.len();
             if r.cards.is_empty() || total > 4096 || !(2022..=2030).contains(&r.year)
@@ -218,7 +219,7 @@ impl ReplayArchiveInput {
                 return Err(PlatformError::ConflictingHistory);
             }
             summary.played = summary.played.or(r.played);
-            let mut card_counts_in_r: BTreeMap<String, usize> = BTreeMap::new();
+            let mut file_ids: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
             for card in &r.cards {
                 if card.app_id == 0 || card.month.len() != 7
                     || validate_date(&format!("{}-01", card.month), r.year)? > cutoff
@@ -226,7 +227,8 @@ impl ReplayArchiveInput {
                 {
                     return Err(INVALID);
                 }
-                *card_counts_in_r.entry(card.month.clone()).or_insert(0) += 1;
+                file_ids.entry(card.month.clone()).or_default().insert(card.app_id);
+                observed.entry(card.month.clone()).or_default().insert(card.app_id);
                 let key = (card.month.clone(), card.app_id);
                 *slot_counts.entry(key.clone()).or_insert(0) += 1;
                 if let Some((old, _)) = batch.rows.get(&key) {
@@ -241,33 +243,26 @@ impl ReplayArchiveInput {
             } else if !r.folded_months.is_empty() {
                 explicit_folded
             } else {
-                card_counts_in_r.keys().cloned().collect()
+                file_ids.keys().cloned().collect()
             };
-            let max_folded_cards = folded_by_year.entry(r.year).or_default();
-            for m in &r_folded_set {
-                let count = card_counts_in_r.get(m).copied().unwrap_or(0);
-                let entry = max_folded_cards.entry(m.clone()).or_insert(0);
-                *entry = (*entry).max(count);
-            }
-            let max_unfolded_cards = unfolded_by_year.entry(r.year).or_default();
-            for (m, &count) in &card_counts_in_r {
-                if !r_folded_set.contains(m) {
-                    let entry = max_unfolded_cards.entry(m.clone()).or_insert(0);
-                    *entry = (*entry).max(count);
+            for (m, ids) in file_ids {
+                if !r_folded_set.contains(&m) {
+                    let entry = largest_open.entry(m).or_default();
+                    *entry = (*entry).max(ids.len());
                 }
             }
+            folded_by_year.entry(r.year).or_default().extend(r_folded_set);
         }
         for (&year, summary) in &mut batch.years {
-            if let Some(max_folded_cards) = folded_by_year.get(&year) {
-                let max_unfolded_cards = unfolded_by_year.get(&year);
-                summary.folded_months = max_folded_cards
-                    .iter()
-                    .filter(|(m, max_folded)| {
-                        !max_unfolded_cards
-                            .and_then(|u| u.get(*m))
-                            .is_some_and(|&u| u >= **max_folded)
+            if let Some(folded) = folded_by_year.remove(&year) {
+                // 单份已展开文件的 AppID 集合必须等于当月所有文件的并集。重复卡不能补足缺口。
+                summary.folded_months = folded
+                    .into_iter()
+                    .filter(|month| {
+                        !largest_open.get(month).is_some_and(|&n| {
+                            observed.get(month).is_some_and(|ids| n == ids.len())
+                        })
                     })
-                    .map(|(m, _)| m.clone())
                     .collect();
             }
             summary.folded = !summary.folded_months.is_empty();

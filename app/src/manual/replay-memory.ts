@@ -17,8 +17,9 @@ function select(data: ReplayArchive) {
     year: number
     cutoffDate: string
     played?: number
-    maxFoldedCards: Map<string, number>
-    maxUnfoldedCards: Map<string, number>
+    folded: Set<string>
+    observed: Map<string, Set<number>>
+    largestOpen: Map<string, number>
   }
   const yearStates = new Map<number, YearState>()
   const cards = new Map<string, ReplayCard>()
@@ -49,15 +50,18 @@ function select(data: ReplayArchive) {
       }
       state.played = played ?? state.played
     } else {
-      state = { year, cutoffDate, played, maxFoldedCards: new Map(), maxUnfoldedCards: new Map() }
+      state = { year, cutoffDate, played, folded: new Set(), observed: new Map(), largestOpen: new Map() }
       yearStates.set(year, state)
     }
-    const cardCounts = new Map<string, number>()
+    const fileIds = new Map<string, Set<number>>()
     for (const { month, appId, labels } of rows) {
       if (!Number.isInteger(appId) || appId <= 0 || appId > 0xffffffff || !validLabels(labels, year) ||
           !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !month.startsWith(year + '-') ||
           month > cutoffDate.slice(0, 7)) invalid()
-      cardCounts.set(month, (cardCounts.get(month) ?? 0) + 1)
+      if (!fileIds.has(month)) fileIds.set(month, new Set())
+      fileIds.get(month)!.add(appId)
+      if (!state.observed.has(month)) state.observed.set(month, new Set())
+      state.observed.get(month)!.add(appId)
       const slot = month + '/' + appId
       slotCounts.set(slot, (slotCounts.get(slot) ?? 0) + 1)
       const old = cards.get(slot)
@@ -67,21 +71,19 @@ function select(data: ReplayArchive) {
     // 兼容未传 foldedMonths 的旧合成夹具：折叠时回退到本报告出现过的所有月份。
     const rFolded = !folded ? new Set<string>()
       : seenFolded.size > 0 ? seenFolded
-      : new Set(cardCounts.keys())
-    for (const m of rFolded) {
-      state.maxFoldedCards.set(m, Math.max(state.maxFoldedCards.get(m) ?? 0, cardCounts.get(m) ?? 0))
-    }
-    for (const [m, count] of cardCounts) {
+      : new Set(fileIds.keys())
+    for (const m of rFolded) state.folded.add(m)
+    for (const [m, ids] of fileIds) {
       if (!rFolded.has(m)) {
-        state.maxUnfoldedCards.set(m, Math.max(state.maxUnfoldedCards.get(m) ?? 0, count))
+        state.largestOpen.set(m, Math.max(state.largestOpen.get(m) ?? 0, ids.size))
       }
     }
   }
   const years = new Map<number, ReplayReview['years'][number]>()
   for (const [year, state] of yearStates) {
-    const remainingFolded = [...state.maxFoldedCards.entries()]
-      .filter(([m, foldedCount]) => !((state.maxUnfoldedCards.get(m) ?? -1) >= foldedCount))
-      .map(([m]) => m)
+    // 任一文件的集合都是当月并集的子集。只有单份无折叠文件覆盖全部已见 AppID 才消警。
+    const remainingFolded = [...state.folded]
+      .filter(m => !state.largestOpen.has(m) || state.largestOpen.get(m) !== state.observed.get(m)?.size)
       .sort()
     const summary: ReplayReview['years'][number] = {
       year, cutoffDate: state.cutoffDate, folded: remainingFolded.length > 0
