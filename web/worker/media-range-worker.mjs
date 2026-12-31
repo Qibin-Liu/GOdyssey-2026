@@ -27,8 +27,8 @@ export const SECURITY_HEADERS = {
 };
 
 export function parseSingleByteRange(rangeHeader, totalSize) {
-  if (typeof rangeHeader !== 'string' || totalSize <= 0) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (typeof rangeHeader !== 'string' || !Number.isSafeInteger(totalSize) || totalSize <= 0) return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
   if (!match || (!match[1] && !match[2])) return null;
   const [, left, right] = match;
   const leftNum = left ? Number(left) : NaN;
@@ -54,6 +54,40 @@ function withSecurityHeaders(initHeaders, extra = {}) {
   return headers;
 }
 
+function matchesVersion(condition, headers) {
+  if (condition === null) return true;
+  if (condition.startsWith('"')) return condition === headers.get('etag');
+  return condition === headers.get('last-modified') && Number.isFinite(Date.parse(condition));
+}
+
+// ASSETS 返回整段流。只保留和本次请求重叠的字节，读到结尾或浏览器取消时释放余下的流。
+function readSpan(body, start, end) {
+  const reader = body.getReader();
+  let offset = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      while (offset <= end) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error('Media ended before requested range');
+        const base = offset;
+        offset += value.byteLength;
+        if (offset <= start) continue;
+        controller.enqueue(value.subarray(Math.max(0, start - base), end + 1 - base));
+        if (offset > end) {
+          controller.close();
+          await reader.cancel();
+        }
+        return;
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  }, { highWaterMark: 0 });
+  // Workers 只为已知长度的流保留 Content-Length。Node 的离线测试使用标准流。
+  return typeof FixedLengthStream === 'function'
+    ? stream.pipeThrough(new FixedLengthStream(end - start + 1))
+    : stream;
+}
+
 export default {
   async fetch(request, env) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -64,7 +98,7 @@ export default {
     }
 
     if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
-      return new Response('Assets binding unavailable', {
+      return new Response(request.method === 'HEAD' ? null : 'Assets binding unavailable', {
         status: 503,
         headers: withSecurityHeaders({}, { 'Content-Type': 'text/plain; charset=utf-8' })
       });
@@ -73,72 +107,43 @@ export default {
     // 向 ASSETS 取完整静态文件（剥离 Range 以防未来底层行为变化产生双重切片）
     const cleanHeaders = new Headers(request.headers);
     cleanHeaders.delete('range');
+    cleanHeaders.delete('if-range');
     const upstreamReq = new Request(request.url, { method: 'GET', headers: cleanHeaders });
     const assetResp = await env.ASSETS.fetch(upstreamReq);
 
-    if (!assetResp.ok) {
-      return new Response(request.method === 'HEAD' ? null : assetResp.body, {
-        status: assetResp.status,
-        headers: withSecurityHeaders(assetResp.headers)
-      });
+    const head = request.method === 'HEAD';
+    const headers = withSecurityHeaders(assetResp.headers);
+    const isMedia = /\.(?:mp4|m4a|ogg)$/i.test(new URL(request.url).pathname);
+    if (assetResp.status !== 200 || !isMedia) {
+      if (head) await assetResp.body?.cancel();
+      return new Response(head ? null : assetResp.body, { status: assetResp.status, headers });
     }
 
-    const url = new URL(request.url);
-    const isRangeMedia = /\.(?:mp4|m4a|ogg)$/i.test(url.pathname);
-    const rangeHeader = request.headers.get('range');
-
-    if (!isRangeMedia) {
-      return new Response(request.method === 'HEAD' ? null : assetResp.body, {
-        status: assetResp.status,
-        headers: withSecurityHeaders(assetResp.headers)
-      });
+    headers.set('Accept-Ranges', 'bytes');
+    const range = request.headers.get('range');
+    if (!range || !matchesVersion(request.headers.get('if-range'), headers)) {
+      if (head) await assetResp.body?.cancel();
+      return new Response(head ? null : assetResp.body, { headers });
     }
 
-    if (!rangeHeader) {
-      const knownLen = assetResp.headers.get('content-length');
-      if (knownLen && /^\d+$/.test(knownLen)) {
-        return new Response(request.method === 'HEAD' ? null : assetResp.body, {
-          status: 200,
-          headers: withSecurityHeaders(assetResp.headers, {
-            'Accept-Ranges': 'bytes',
-            'Content-Length': knownLen
-          })
-        });
-      }
-      const fullBuffer = await assetResp.arrayBuffer();
-      return new Response(request.method === 'HEAD' ? null : fullBuffer, {
-        status: 200,
-        headers: withSecurityHeaders(assetResp.headers, {
-          'Accept-Ranges': 'bytes',
-          'Content-Length': String(fullBuffer.byteLength)
-        })
-      });
-    }
-
-    const fullBuffer = await assetResp.arrayBuffer();
-    const totalSize = fullBuffer.byteLength;
-
-    const span = parseSingleByteRange(rangeHeader, totalSize);
+    // 仅在上游没有提供可用长度时才缓冲，以便计算尾段和 416 的完整大小。
+    const length = headers.get('content-length');
+    const known = /^\d+$/.test(length) && Number.isSafeInteger(Number(length));
+    const buffer = known && assetResp.body ? null : await assetResp.arrayBuffer();
+    const totalSize = buffer?.byteLength ?? Number(length);
+    const span = parseSingleByteRange(range, totalSize);
+    if (!buffer && (head || !span)) await assetResp.body.cancel();
     if (!span) {
-      return new Response(null, {
-        status: 416,
-        headers: withSecurityHeaders(assetResp.headers, {
-          'Accept-Ranges': 'bytes',
-          'Content-Range': `bytes */${totalSize}`,
-          'Content-Length': '0'
-        })
-      });
+      headers.set('Content-Range', `bytes */${totalSize}`);
+      headers.set('Content-Length', '0');
+      return new Response(null, { status: 416, headers });
     }
 
     const [start, end] = span;
-    const chunk = fullBuffer.slice(start, end + 1);
-    return new Response(request.method === 'HEAD' ? null : chunk, {
-      status: 206,
-      headers: withSecurityHeaders(assetResp.headers, {
-        'Accept-Ranges': 'bytes',
-        'Content-Range': `bytes ${start}-${end}/${totalSize}`,
-        'Content-Length': String(end - start + 1)
-      })
-    });
+    headers.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+    headers.set('Content-Length', String(end - start + 1));
+    const body = head ? null : buffer ? new Uint8Array(buffer, start, end - start + 1)
+      : readSpan(assetResp.body, start, end);
+    return new Response(body, { status: 206, headers });
   }
 };
