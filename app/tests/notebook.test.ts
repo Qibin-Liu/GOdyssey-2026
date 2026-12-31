@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blankPage, checkedNotebook, replacePage } from '../src/manual/notebook.ts'
-import { canCombine, filterEntries, groupedList, suggestLinks, workOptions } from '../src/manual/organize.ts'
+import { canCombine, filterEntries, findNotebook, groupedList, notebookIndex, suggestLinks, workOptions } from '../src/manual/organize.ts'
 import { personalReport } from '../src/manual/report.ts'
 import { careerHistory } from '../src/chronicle/career.ts'
 import { example, platform, sample } from './manual-data.ts'
@@ -16,6 +16,31 @@ test('私人心选与按月文字可分别保存、修改和移除，不产生�
   next.pages[0].game = '改名'
   assert.equal(book.pages[0].game, '长夜')
   assert.equal(book.pages.length, 2)
+})
+
+test('目录按年倒序并优先全年心选，按年月、正文和四项心选组合查找，不改原页', () => {
+  const pages = [
+    { ...blankPage('2025-01'), text: '海边' },
+    { ...blankPage('2026-03'), text: '海边\n山谷' },
+    { ...blankPage('2026-11'), text: '🌙'.repeat(60) },
+    { ...blankPage('2026'), game: 'Ｐａｐｅｒ Isles', completion: '密室', character: '白鲸', regret: '通关太晚' }
+  ]
+  const original = structuredClone(pages)
+  const index = notebookIndex(pages)
+  assert.deepEqual(index.map(row => row.period), ['2026', '2026-11', '2026-03', '2025-01'])
+  assert.equal(index[1].excerpt, '🌙'.repeat(48) + '…')
+  assert.equal(index[2].excerpt, '海边 山谷')
+  assert.equal(index[0].excerpt, 'Ｐａｐｅｒ Isles')
+  for (const term of ['密室', 'paper  ＩＳＬＥＳ', '白鲸 太晚', '2026年全年心选']) {
+    assert.deepEqual(findNotebook(index, term).map(row => row.period), ['2026'])
+  }
+  assert.deepEqual(findNotebook(index, '海边 ２０２６年3月').map(row => row.period), ['2026-03'])
+  assert.deepEqual(findNotebook(index, '2026-03').map(row => row.period), ['2026-03'])
+  assert.deepEqual(findNotebook(index, '2025 山谷'), [])
+  assert.deepEqual(findNotebook(index, '.*'), [])
+  assert.deepEqual(findNotebook([], ''), [])
+  assert.equal(findNotebook(index, '   ').length, pages.length)
+  assert.deepEqual(pages, original)
 })
 
 test('拒绝来历不明字段、无效月份、未配对字符和不明确的编号', () => {

@@ -7,10 +7,32 @@ dialog.records.memories {
   border:1px solid #e2ca9155; font-size:clamp(14px,1vw,16px); line-height:1.6;
 }
 .memories .sheet > h2 { font-family:var(--serif); letter-spacing:.1em; }
+.notebook .sheet {
+  display:grid; max-height:calc(100dvh - 38px); grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr);
+}
+.notebook .sheet > h2 { grid-area:1 / 1; align-self:center; margin:0; }
+.notebook .sheet > .close { grid-area:1 / 2; min-width:44px; min-height:44px; }
+.memories .memory-body {
+  grid-column:1 / -1; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:.6rem; margin:0 -.6rem -.6rem; scroll-padding-block:.75rem;
+}
+.memories .memory-body fieldset { margin:0; }
 .memory-body, .memory-body fieldset { min-width:0; overflow-wrap:anywhere; }
 .memory-tabs,.memory-period,.memory-awards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
 .memory-tabs { border-bottom:1px solid var(--line); margin:0 0 1.2em; }
-.memory-tabs button { color:var(--ink); border-radius:0; min-height:44px; border-bottom:2px solid transparent; }
+.notebook .memory-tabs { grid-template-columns:1.2fr 1fr 1fr; gap:.25rem; }
+.memory-directory ul { display:grid; list-style:none; padding:0; margin:0; gap:.4rem; }
+.memory-directory li { min-width:0; }
+.memory-directory li button {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-content:stretch; gap:.25rem;
+  width:100%; min-height:54px; padding:.75rem; text-align:left;
+  border:1px solid var(--line); background:var(--tint); border-radius:.65em; overflow-wrap:anywhere; white-space:normal;
+}
+.memory-directory li button:hover { background:var(--hover); border-color:var(--accent); }
+.memory-directory strong { color:var(--accent); font-family:var(--serif); }
+.memory-directory span { display:block; color:var(--ink); font-size:.96em; line-height:1.6; }
+.memory-tabs button { padding-inline:0; min-width:0; color:var(--ink); border-radius:0; min-height:44px; border-bottom:2px solid transparent; }
 .memory-tabs button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
 .memory-body :is(input,select,textarea), .record-filter :is(input,select) {
   height:auto; min-width:0; width:100%; padding:.55em .65em; min-height:44px; background:var(--tint); color:inherit;

@@ -2,8 +2,29 @@ import { platforms, type Platform } from '../evidence.ts'
 import { needsTitle } from '../chronicle/coverage.ts'
 import { manualPlatform } from './ledger.ts'
 import type { Entry, ManualList, Work } from './model.ts'
+import { notebookFields, type NotebookPage } from './notebook.ts'
 
 export const keyOfTitle = (value: string) => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ')
+
+// 只在打开回忆录目录时生成，避免把私人文字带进作品、统计、诊断或公开投影。
+export function notebookIndex(pages: readonly NotebookPage[]) {
+  return pages.map(page => {
+    const [year, month] = page.period.split('-')
+    const label = year + ' 年 ' + (month ? Number(month) + ' 月手记' : '全年心选')
+    const content = [page.text, ...notebookFields.map(field => page[field])].filter(item => item.trim())
+    const line = Array.from(content[0]?.trim().replace(/\s+/gu, ' ') ?? '')
+    return {
+      period: page.period, label, order: Number(year) * 13 + (Number(month) || 13),
+      excerpt: line.slice(0, 48).join('') + (line.length > 48 ? '…' : ''),
+      query: keyOfTitle([page.period, label.replaceAll(' ', ''), ...content].join(' '))
+    }
+  }).sort((a, b) => b.order - a.order)
+}
+
+export function findNotebook(index: ReturnType<typeof notebookIndex>, query: string) {
+  const words = keyOfTitle(query).split(' ').filter(Boolean)
+  return words.length ? index.filter(row => words.every(w => row.query.includes(w))) : index
+}
 
 // 只有能归到明确平台的作品可以跨平台合看。匹配仅用于建议，不凭同名或设备改动档案。
 export type Candidate = { work: Work, platforms: Set<Platform>, label: string }

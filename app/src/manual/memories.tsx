@@ -3,7 +3,7 @@ import { Dialog } from './editor.tsx'
 import { commandError } from './archive.ts'
 import { localMonth, type ManualList } from './model.ts'
 import { blankPage, checkedNotebook, notebookFields, replacePage, type Notebook, type NotebookClient, type NotebookContent, type NotebookPage } from './notebook.ts'
-import { canCombine, keyOfTitle, suggestLinks, workOptions } from './organize.ts'
+import { canCombine, findNotebook, keyOfTitle, notebookIndex, suggestLinks, workOptions } from './organize.ts'
 import type { PersonalReport } from './report.ts'
 
 const labels = { game: '我的年度游戏', completion: '最难忘的通关', character: '最喜欢的角色', regret: '年度遗憾' }
@@ -96,6 +96,40 @@ function WorkLinks({ list, book, save }: { list: ManualList, book: Notebook, sav
   </div>
 }
 
+function Directory({ pages, open }: { pages: NotebookPage[], open: (period: string) => void }) {
+  const [filter, setFilter] = useState('')
+  const [offset, setOffset] = useState(0)
+  const index = useMemo(() => notebookIndex(pages), [pages])
+  const found = useMemo(() => findNotebook(index, filter), [index, filter])
+  const size = 12
+  const start = useRef<HTMLInputElement>(null)
+  const turn = (next: number) => {
+    setOffset(next)
+    start.current?.focus()
+  }
+  if (!pages.length) return <p class="memory-muted">还没有保存的手记。回到「手记与心选」，写下第一段回忆吧。</p>
+  return <div class="memory-directory">
+    <input type="search" ref={start} aria-label="搜索私人手记" placeholder="年份、月份、文字或心选"
+      autoComplete="off" spellcheck={false} maxLength={96} value={filter}
+      onInput={e => { setFilter(e.currentTarget.value); setOffset(0) }} />
+    <p class="memory-muted" role="status">{found.length
+      ? '找到 ' + found.length + ' 页 · 仅搜索已保存的手记'
+      : '没找到匹配的手记，试试年份或更短的关键词。'}</p>
+    <ul>{found.slice(offset, offset + size).map(item => <li key={item.period}>
+      <button type="button" aria-label={'打开 ' + item.label} onClick={() => open(item.period)}>
+        <strong>{item.label}</strong><span>{item.excerpt}</span>
+      </button>
+    </li>)}</ul>
+    {found.length > size && <div class="actions">
+      <button class="secondary" type="button" disabled={!offset} onClick={() => turn(offset - size)}>上一页</button>
+      <button class="secondary" type="button" disabled={offset + size >= found.length} onClick={() => turn(offset + size)}>下一页</button>
+      <span>{offset / size + 1} / {Math.ceil(found.length / size)}</span>
+    </div>}
+  </div>
+}
+
+type Section = 'notes' | 'index' | 'links'
+
 type Props = {
   client: NotebookClient, list: ManualList, report: PersonalReport, initial?: string, links?: boolean,
   temporary: boolean, close: () => void, career: () => void
@@ -104,19 +138,20 @@ type Props = {
 function Memories({ list, report, initial, links, temporary, close, career, client }: Props) {
   const { book, set, failure, reload } = useNotebook(client)
   const [page, edit] = useState<NotebookPage>()
-  const [linking, setLinking] = useState(!!links)
+  const [section, setSection] = useState<Section>(links ? 'links' : 'notes')
+  const [period, setPeriod] = useState(() => initial ?? localMonth().slice(0, 4))
   const [message, say] = useState(''), [err, fail] = useState('')
   const [busy, saving] = useState(false)
   const [leave, pending] = useState<() => void>()
   const [deleting, remove] = useState(false)
   const guard = useRef(false)
   const area = useRef<HTMLDivElement>(null)
-  const period = page?.period ?? initial ?? localMonth().slice(0, 4)
+  const focusAfter = useRef<string>()
   const key = period.slice(0, 4)
   const current = book?.pages.find(p => p.period === period)
   const saved = current ?? blankPage(period)
   const draft = page ?? saved
-  const dirty = !linking && (draft.text !== saved.text || notebookFields.some(k => draft[k] !== saved[k]))
+  const dirty = section === 'notes' && (draft.text !== saved.text || notebookFields.some(k => draft[k] !== saved[k]))
   const years = [...new Set([key, localMonth().slice(0, 4), ...report.years.map(y => y.key),
     ...book?.pages.map(p => p.period.slice(0, 4)) ?? []])].sort().reverse()
   const year = report.years.find(y => y.key === key)
@@ -131,15 +166,18 @@ function Memories({ list, report, initial, links, temporary, close, career, clie
 
   function request(action: () => void) {
     if (guard.current) return
-    if (deleting) { remove(false); return }
-    if (leave) { pending(undefined); return }
+    if (deleting || leave) { keepEditing(); return }
     if (dirty) { pending(() => action); return }
     action()
   }
-  function select(next: string, group = false) {
+  function select(next: string, view: Section = 'notes') {
     request(() => {
-      edit(book?.pages.find(p => p.period === next) ?? blankPage(next))
-      setLinking(group)
+      // 保存并继续后从最新的 book 取值，不能复用切换前捕获的页面。
+      edit(undefined)
+      setPeriod(next)
+      setSection(view)
+      if (section !== view) focusAfter.current = view === 'index'
+        ? '.memory-directory input' : '.memory-tabs button[aria-pressed=true]'
       fail('')
       say('')
     })
@@ -165,25 +203,52 @@ function Memories({ list, report, initial, links, temporary, close, career, clie
     }
   }
   async function write(empty = false) {
-    if (!book) return
+    if (!book || guard.current) return false
     const next = empty ? blankPage(period) : { ...draft, text: draft.text.trim() }
     for (const k of notebookFields) next[k] = next[k].trim()
     if (!empty && !next.text && !notebookFields.some(k => next[k])) {
       fail('请写下要保留的内容。清除已存手记请用“删除本页”。')
-      return
+      return false
     }
     try {
       const content = replacePage(book, next)
-      if (await persist(content, empty ? '已删除这一页。' : temporary ? '已存到当前页面。离开前记得下载私人工程。' : '已保存到本机私人档案。')) edit(next)
-    } catch { fail('请检查文字长度，移除特殊控制字符后再保存。') }
+      const ok = await persist(content, empty ? '已删除这一页。' : temporary ? '已存到当前页面。离开前记得下载私人工程。' : '已保存到本机私人档案。')
+      if (ok) edit(undefined)
+      return ok
+    } catch {
+      fail('请检查文字长度，移除特殊控制字符后再保存。')
+      return false
+    } finally { remove(false) }
+  }
+  async function saveAndContinue() {
+    if (!leave || guard.current) return
+    const ok = await write()
+    pending(undefined)
+    if (ok) leave()
+    else focusAfter.current = '.memory-reply[role=alert]'
+  }
+  function keepEditing() {
+    pending(undefined)
     remove(false)
+    focusAfter.current = '.memory-text textarea'
   }
   const has = (period: string) => book?.pages.some(p => p.period === period)
   useLayoutEffect(() => {
     if (leave || deleting) area.current?.querySelector<HTMLButtonElement>('[data-keep]')?.focus()
-  }, [!!leave, deleting])
-  return <Dialog title="私人回忆录" className="memories" busy={busy} close={() => request(close)}>
-    <div class="memory-body" ref={area}>
+    else if (focusAfter.current) {
+      const target = area.current?.querySelector<HTMLElement>(focusAfter.current)
+        ?? area.current?.querySelector<HTMLElement>('.memory-tabs button[aria-pressed=true]')
+      target?.focus()
+      focusAfter.current = undefined
+    }
+  }, [!!leave, deleting, section, period])
+  return <Dialog title="私人回忆录" className="memories notebook" busy={busy} close={() => request(close)}>
+    <div class="memory-body" ref={area} onKeyDown={event => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+          !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's' || section !== 'notes') return
+      event.preventDefault()
+      if (!event.repeat && !busy && !leave && !deleting && dirty) void write()
+    }}>
       {failure ? <div class="actions"><p role="alert">暂时读不到手记，未覆盖旧版本。</p>
         <button class="secondary" onClick={reload}>重新读取</button></div>
         : !book ? <p role="status">正在打开私人回忆录…</p>
@@ -191,17 +256,20 @@ function Memories({ list, report, initial, links, temporary, close, career, clie
           <h3>{leave ? '这页手记还没保存' : '删除 ' + period + ' 的手记？'}</h3>
           <p>{leave ? '继续离开会丢失刚才的修改。' : '只删除这一页的文字和心选，不会删除游戏记录。'}</p>
           <div class="actions">
-            <button class="action" data-keep disabled={busy} onClick={() => { pending(undefined); remove(false) }}>继续编辑</button>
+            <button class="action" data-keep disabled={busy} onClick={keepEditing}>继续编辑</button>
+            {leave && <button class="secondary" disabled={busy} onClick={() => void saveAndContinue()}>保存并继续</button>}
             <button class="secondary" disabled={busy} onClick={() => {
               if (leave) { pending(undefined); leave() } else void write(true)
             }}>{leave ? '放弃修改' : '确认删除本页'}</button>
           </div>
         </div> : <fieldset disabled={busy}>
           <div class="memory-tabs" role="group" aria-label="私人回忆录分区">
-            <button type="button" aria-pressed={!linking} onClick={() => linking && select(period)}>手记与心选</button>
-            <button type="button" aria-pressed={linking} onClick={() => !linking && select(period, true)}>作品关联</button>
+            <button type="button" aria-pressed={section === 'notes'} onClick={() => section !== 'notes' && select(period)}>手记与心选</button>
+            <button type="button" aria-pressed={section === 'index'} onClick={() => section !== 'index' && select(period, 'index')}>手记目录</button>
+            <button type="button" aria-pressed={section === 'links'} onClick={() => section !== 'links' && select(period, 'links')}>作品关联</button>
           </div>
-          {linking ? <WorkLinks list={list} book={book} save={persist} /> : <>
+          {section === 'links' ? <WorkLinks list={list} book={book} save={persist} />
+            : section === 'index' ? <Directory pages={book.pages} open={select} /> : <>
             <div class="memory-period">
               <select aria-label="手记年份" value={key} onChange={e => {
                 const next = e.currentTarget.value
@@ -236,7 +304,8 @@ function Memories({ list, report, initial, links, temporary, close, career, clie
               <datalist id="memory-titles">{titles.map(t => <option value={t} />)}</datalist>
             </div>}
             <div class="actions">
-              <button class="action" disabled={!dirty} onClick={() => void write()}>保存手记</button>
+              <button class="action" disabled={!dirty} aria-keyshortcuts="Control+S Meta+S"
+                title="Ctrl + S / ⌘ + S" onClick={() => void write()}>保存手记</button>
               {current && <button class="secondary" onClick={() => remove(true)}>删除本页</button>}
               <span>{draft.text.length} / 2000</span>
             </div>
@@ -247,7 +316,7 @@ function Memories({ list, report, initial, links, temporary, close, career, clie
           </div>
         </fieldset>}
       {message && <p class="memory-reply" role="status">{message}</p>}
-      {err && <div class="memory-reply" role="alert">{err} <button class="secondary" type="button" onClick={() => request(() => {
+      {err && <div class="memory-reply" role="alert" tabIndex={-1}>{err} <button class="secondary" type="button" onClick={() => request(() => {
         edit(undefined); fail(''); reload()
       })}>重新读取</button></div>}
     </div>
