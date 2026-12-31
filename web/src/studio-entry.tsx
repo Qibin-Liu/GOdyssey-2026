@@ -17,6 +17,7 @@ declare const __SHARE_HOME_PATH__: string | undefined
 function StudioApp({ studio }: { studio: BrowserStudioController }) {
   const [revision, forceTick] = useState(0)
   const draft = useRef<ShareDraft>()
+  const reportYear = useRef<string>()
   const [exportOpen, setExportOpen] = useState(false)
   const [sharePreview, setSharePreview] = useState<ShareReportV1>()
   const [toast, setToast] = useState('')
@@ -28,6 +29,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
   const shareHome = typeof __SHARE_HOME_PATH__ === 'string' && __SHARE_HOME_PATH__ ? __SHARE_HOME_PATH__ : undefined
 
   const handleWipe = () => {
+    reportYear.current = undefined
     setSharePreview(undefined)
     setExportOpen(false)
     draft.current = undefined
@@ -36,6 +38,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
   }
 
   const handleSample = () => {
+    reportYear.current = undefined
     setSharePreview(undefined)
     draft.current = undefined
     studio.loadSyntheticSample()
@@ -105,6 +108,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
       <Personal
         key={summary.epoch}
         client={studio.client} sharing={exportOpen} openShare={openShare}
+        onReportYear={year => { reportYear.current = year }}
         demo={() => {
           if (shareHome) location.assign(shareHome)
           else handleSample()
@@ -112,7 +116,7 @@ function StudioApp({ studio }: { studio: BrowserStudioController }) {
       />
       {exportOpen && (
         <ShareDialog
-          draft={draft} scopes={summary.scopesByYear} project={studio.exportSanitizedShare}
+          draft={draft} initialYear={reportYear.current} scopes={summary.scopesByYear} project={studio.exportSanitizedShare}
           close={() => setExportOpen(false)}
           onPreviewShare={report => { setExportOpen(false); setSharePreview(report) }}
         />

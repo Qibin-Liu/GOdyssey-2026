@@ -72,8 +72,9 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
   </div>
 }
 
-export function Personal({ client, demo, initialMonth, openShare, sharing }: {
+export function Personal({ client, demo, initialMonth, openShare, sharing, onReportYear }: {
   client: Client, demo?: () => void, initialMonth?: string, openShare?: () => void, sharing?: boolean
+  onReportYear?: (year?: string) => void
 }) {
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
@@ -109,6 +110,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing }: {
   })
   const selected = rail[reader.selected]
   const year = view?.year
+  useLayoutEffect(() => { onReportYear?.(year?.key) }, [year?.key, onReportYear])
   const marks = useMemo(() => year && yearMarks(year.months), [year])
   const insights = useMemo(() => year && computeYearInsights(year.key, year.months, year), [year])
   const career = data?.report.career

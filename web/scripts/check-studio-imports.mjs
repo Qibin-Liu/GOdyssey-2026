@@ -38,6 +38,14 @@ export async function checkStudioImports(page) {
   await read('steam', pack, /新增 2 款 · 更新 0 款/)
   await read('steam', replay(2024, [[980003, '另一个年份', { seconds: 3600 }]]), /合并后共 3 款/)
   await read('steam', pack, /新增 0 款 · 更新 0 款/, true)
+  await page.getByLabel('报告范围').selectOption('2024')
+  for (const entry of ['分享我的年度回顾', '导出脱敏分享']) {
+    await btn(entry).click()
+    assert.equal(await share.getByLabel('分享年份').inputValue(), '2024')
+    assert.doesNotMatch(await share.locator('.share-preview').innerText(), /雾港远航|仅有占比的隐私作品/)
+    await btn('取消').click()
+  }
+  await page.getByLabel('报告范围').selectOption('2025')
   await btn('导出脱敏分享').click()
   assert.deepEqual(await share.locator('select option').allTextContents(), ['2025 年', '2024 年'])
   await share.getByRole('button', { name: '公开 · 仅有占比的隐私作品' }).click()
