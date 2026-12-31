@@ -33,7 +33,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'web tsc --noEmit failed' }
 
   Write-Host '[3/5] Running web privacy projector, Worker Range & Studio unit tests...'
-  & node --test --test-concurrency=1 'web/tests/*.test.ts'
+  & node --test --test-concurrency=1 'web/tests/*.test.ts' 'web/tests/*.test.mjs'
   if ($LASTEXITCODE -ne 0) { throw 'web unit tests failed' }
 
   Write-Host '[4/5] Building web/dist/share and web/dist/studio (--demo)...'

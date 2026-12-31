@@ -70,7 +70,7 @@ function ensureAacCompanion(oggName, oggBytes, cacheDir) {
   return m4aBytes
 }
 
-function loadVerifiedWebMedia() {
+function loadVerifiedWebMedia(aacCacheDir = join(appDir, '.checks', 'web-aac-cache')) {
   const mediaFiles = new Map()
   const demoArt = JSON.parse(readFileSync(join(appDir, 'demo-art.json'), 'utf8'))
   for (const [name, entry] of Object.entries(demoArt)) {
@@ -82,7 +82,6 @@ function loadVerifiedWebMedia() {
 
   const topics = loadReleaseTopicMedia(repoRoot)
   assert.equal(topics.size, 43, '正式发行清单应包含 43 项已批准月景与原声资产')
-  const aacCacheDir = join(appDir, '.checks', 'web-aac-cache')
   let oggCount = 0
 
   for (const [mediaPath, data] of topics) {
@@ -174,7 +173,7 @@ export async function buildWebSites(options = {}) {
     assert(isSitePath(link),
       '双站跳转只接受不带查询参数及锚点的相对路径或 HTTPS 地址。')
   }
-  const { mediaFiles, bladeOpus, bladeAac } = loadVerifiedWebMedia()
+  const { mediaFiles, bladeOpus, bladeAac } = loadVerifiedWebMedia(options.aacCacheDir)
   const headersBuf = buildHeadersFile()
   const indexHtmlBuf = readFileSync(join(appDir, 'src', 'index.html'))
 
