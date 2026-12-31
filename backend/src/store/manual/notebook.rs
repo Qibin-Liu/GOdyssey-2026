@@ -6,8 +6,8 @@ use std::{
     path::Path,
 };
 
-use serde::{Deserialize, Serialize};
 use super::{ManualError, ManualStore, Result, digest, files};
+use serde::{Deserialize, Serialize};
 
 pub(crate) const FILE: &str = "memories.v1.json";
 const LIMIT: usize = 4 * 1024 * 1024;
@@ -47,18 +47,26 @@ struct Document {
 }
 
 fn period(value: &str) -> bool {
-    let Some(year) = value.get(..4) else { return false };
+    let Some(year) = value.get(..4) else {
+        return false;
+    };
     if !year.bytes().all(|c| c.is_ascii_digit()) || year == "0000" {
         return false;
     }
-    value.len() == 4 || (value.len() == 7 && value.as_bytes()[4] == b'-' &&
-        value[5..].bytes().all(|c| c.is_ascii_digit()) &&
-        value[5..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)))
+    value.len() == 4
+        || (value.len() == 7
+            && value.as_bytes()[4] == b'-'
+            && value[5..].bytes().all(|c| c.is_ascii_digit())
+            && value[5..]
+                .parse::<u8>()
+                .is_ok_and(|n| (1..=12).contains(&n)))
 }
 
 fn clean(text: &str, max: usize, multi: bool) -> bool {
-    text.chars().count() <= max &&
-        !text.chars().any(|c| c.is_control() && !(multi && matches!(c, '\n' | '\r' | '\t')))
+    text.chars().count() <= max
+        && !text
+            .chars()
+            .any(|c| c.is_control() && !(multi && matches!(c, '\n' | '\r' | '\t')))
 }
 
 impl NotebookContent {
@@ -76,9 +84,12 @@ impl NotebookContent {
         for page in &self.pages {
             let awards = [&page.game, &page.completion, &page.character, &page.regret];
             let max = if page.period.len() == 4 { 200 } else { 0 };
-            if !period(&page.period) || !periods.insert(&page.period) || !clean(&page.text, 2000, true)
+            if !period(&page.period)
+                || !periods.insert(&page.period)
+                || !clean(&page.text, 2000, true)
                 || !awards.iter().all(|s| clean(s, max, false))
-                || (page.text.trim().is_empty() && awards.iter().all(|s| s.trim().is_empty())) {
+                || (page.text.trim().is_empty() && awards.iter().all(|s| s.trim().is_empty()))
+            {
                 return Err(invalid);
             }
         }
@@ -87,9 +98,13 @@ impl NotebookContent {
                 return Err(invalid);
             }
             for id in group {
-                if id.len() > 320 || !id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-                    || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
-                    || !works.insert(id) {
+                if id.len() > 320
+                    || !id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+                    || !id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
+                    || !works.insert(id)
+                {
                     return Err(invalid);
                 }
             }
@@ -112,14 +127,26 @@ fn load(directory: &Path, instance: &[u8; 16]) -> Result<Document> {
     if !path.try_exists()? {
         let content = NotebookContent::default();
         let checksum = revision(instance, 0, &content)?;
-        return Ok(Document { format: 1, generation: 0, content, checksum });
+        return Ok(Document {
+            format: 1,
+            generation: 0,
+            content,
+            checksum,
+        });
     }
     let mut bytes = Vec::new();
-    File::open(path)?.take((LIMIT + 1024) as u64).read_to_end(&mut bytes)?;
-    if bytes.len() >= LIMIT + 1024 { return Err(ManualError::Unavailable); }
+    File::open(path)?
+        .take((LIMIT + 1024) as u64)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() >= LIMIT + 1024 {
+        return Err(ManualError::Unavailable);
+    }
     let doc: Document = serde_json::from_slice(&bytes)?;
-    if doc.format != 1 || doc.generation == 0 || doc.content.validate().is_err() ||
-        doc.checksum != revision(instance, doc.generation, &doc.content)? {
+    if doc.format != 1
+        || doc.generation == 0
+        || doc.content.validate().is_err()
+        || doc.checksum != revision(instance, doc.generation, &doc.content)?
+    {
         return Err(ManualError::Unavailable);
     }
     Ok(doc)
@@ -129,7 +156,10 @@ impl ManualStore {
     pub fn notebook(&self) -> Result<Notebook> {
         self.archive.verify_live(&self.instance)?;
         let doc = load(&self.archive.directory, &self.instance)?;
-        Ok(Notebook { revision: doc.checksum, content: doc.content })
+        Ok(Notebook {
+            revision: doc.checksum,
+            content: doc.content,
+        })
     }
 
     pub fn save_notebook(&self, expected: &str, content: NotebookContent) -> Result<Notebook> {
@@ -141,9 +171,17 @@ impl ManualStore {
         if before.checksum != expected {
             return Err(ManualError::VersionConflict);
         }
-        let generation = before.generation.checked_add(1).ok_or(ManualError::Unavailable)?;
+        let generation = before
+            .generation
+            .checked_add(1)
+            .ok_or(ManualError::Unavailable)?;
         let checksum = revision(&self.instance, generation, &content)?;
-        let doc = Document { format: 1, generation, content, checksum };
+        let doc = Document {
+            format: 1,
+            generation,
+            content,
+            checksum,
+        };
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
         tmp.write_all(&serde_json::to_vec(&doc)?)?;
         tmp.as_file().sync_all()?;
@@ -154,7 +192,10 @@ impl ManualStore {
         tmp.persist(dir.join(FILE)).map_err(|err| err.error)?;
         #[cfg(unix)]
         File::open(dir)?.sync_all()?;
-        Ok(Notebook { revision: doc.checksum, content: doc.content })
+        Ok(Notebook {
+            revision: doc.checksum,
+            content: doc.content,
+        })
     }
 }
 
@@ -178,8 +219,10 @@ mod tests {
         let before = first.notebook().unwrap();
         assert!(!first.archive.directory.join(FILE).exists());
         first.save_notebook(&before.revision, sample()).unwrap();
-        assert!(matches!(second.save_notebook(&before.revision, NotebookContent::default()),
-            Err(ManualError::VersionConflict)));
+        assert!(matches!(
+            second.save_notebook(&before.revision, NotebookContent::default()),
+            Err(ManualError::VersionConflict)
+        ));
         drop(first);
         drop(second);
         let mut store = ManualStore::open(tmp.path(), "a").unwrap();
@@ -196,7 +239,15 @@ mod tests {
 
     #[test]
     fn refuse_invalid_notes_and_ambiguous_links() {
-        for p in ["2026-00","2026-13","0000","26-01","2026中","2026-+2","2034-03\n"] {
+        for p in [
+            "2026-00",
+            "2026-13",
+            "0000",
+            "26-01",
+            "2026中",
+            "2026-+2",
+            "2034-03\n",
+        ] {
             let mut val = sample();
             val.pages[0].period = p.to_owned();
             assert!(val.validate().is_err());
@@ -211,6 +262,9 @@ mod tests {
         val.links.clear();
         val.pages[0].text = "文".repeat(2001);
         assert!(val.validate().is_err());
-        assert!(serde_json::from_value::<NotebookContent>(json!({"pages":[],"links":[],"path":"x"})).is_err());
+        assert!(
+            serde_json::from_value::<NotebookContent>(json!({"pages":[],"links":[],"path":"x"}))
+                .is_err()
+        );
     }
 }
