@@ -29,11 +29,11 @@ try {
   }
 
   Write-Host '[2/5] Running web TypeScript strict type-check...'
-  & (Join-Path $repoRoot 'app/node_modules/.bin/tsc.cmd') -p (Join-Path $repoRoot 'web/tsconfig.json') --noEmit
+  & node (Join-Path $repoRoot 'app/node_modules/typescript/bin/tsc') -p (Join-Path $repoRoot 'web/tsconfig.json') --noEmit
   if ($LASTEXITCODE -ne 0) { throw 'web tsc --noEmit failed' }
 
   Write-Host '[3/5] Running web privacy projector, Worker Range & Studio unit tests...'
-  & node --test (Join-Path $repoRoot 'web/tests/share-projector.test.ts')
+  & node --test --test-concurrency=1 'web/tests/*.test.ts'
   if ($LASTEXITCODE -ne 0) { throw 'web unit tests failed' }
 
   Write-Host '[4/5] Building web/dist/share and web/dist/studio (--demo)...'
