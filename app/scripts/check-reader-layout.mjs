@@ -1,3 +1,4 @@
+import { visitFixture } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { checkSelection, filmFrame } from './check-annual.mjs'
 import { readerClick } from './check-reader-actions.mjs'
@@ -12,7 +13,7 @@ export async function checkReaderLayout(page) {
   let largest = 0
   for (const [width, height] of [[960,600], [1280,720], [1600,900], [1920,1080], [2560,1080], [390,844]]) {
     await page.setViewportSize({ width, height })
-    await page.goto(new URL('../preview/index.html', import.meta.url).href)
+    await visitFixture(page, new URL('../preview/index.html', import.meta.url).href)
     await page.locator('.gi-year').waitFor()
     await page.evaluate(() => document.fonts.ready)
     const trace = await page.evaluateHandle(selectors => {

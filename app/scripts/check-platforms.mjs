@@ -1,4 +1,4 @@
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
@@ -27,9 +27,9 @@ try {
   page.setDefaultTimeout(4500)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('unexpected network') })
+  page.on('request', r => { if (!isFixtureAsset(r.url())) errors.push('unexpected network') })
 
-  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#platform-hub')
+  await visitFixture(page, pathToFileURL(resolve('.checks/manual/index.html')).href + '#platform-hub')
   await page.getByRole('button', { name: '我的报告', exact: true }).click()
   await readerClick(page, '平台与导入')
 
@@ -127,6 +127,45 @@ try {
   // MHTML 路径只用合成归档。包含脚本、远程样式和图片的主部件不得执行或联网。
   const replayInput = field('steamReplayFile')
   const syntheticPage = makeReplayPage()
+  // 把第一块读操作停在异步边界。旧文件即使最后才返回，也不能覆盖新预览或解除新任务的锁。
+  async function beginSlowRead() {
+    await page.evaluate(() => {
+      const original = Blob.prototype.arrayBuffer
+      Blob.prototype.arrayBuffer = function () {
+        Blob.prototype.arrayBuffer = original
+        return new Promise(resolve => { window.finishReplayRead = () => resolve(original.call(this)) })
+      }
+    })
+    await replayInput.setInputFiles(archiveFile('slow.mhtml', mhtml()))
+    await button('取消读取').waitFor()
+    await page.waitForFunction(() => typeof window.finishReplayRead === 'function')
+  }
+  async function finishSlowRead() {
+    await page.evaluate(() => {
+      window.finishReplayRead()
+      delete window.finishReplayRead
+    })
+  }
+  await beginSlowRead()
+  await button('取消读取').click()
+  await finishSlowRead()
+  await modal.getByText(/已取消读取/).waitFor()
+  assert.equal(await modal.locator('.replay-review').count(), 0)
+  await beginSlowRead()
+  await replayInput.setInputFiles(archiveFile('latest.mhtml', mhtml(2025,
+    makeReplayPage(2025, monthGroup(7, [[980300, '晚到的夏夜', '3%']])))))
+  await discard.waitFor()
+  await finishSlowRead()
+  assert.match(await modal.innerText(), /晚到的夏夜/)
+  assert.doesNotMatch(await modal.innerText(), /合成流星|已取消读取/)
+  await discard.click()
+  await beginSlowRead()
+  await page.keyboard.press('Escape')
+  await modal.waitFor({ state: 'detached' })
+  await finishSlowRead()
+  await readerClick(page, '平台与导入')
+  await replayInput.waitFor()
+  assert.equal(await modal.locator('.replay-review').count(), 0)
   for (const [bad, hint] of [
     [mhtml().slice(0, -7), /归档不完整/],
     [mhtml(2025, syntheticPage.replace('12 月 14 日', '12 月 32 日')), /截止日/],
@@ -401,7 +440,7 @@ try {
     latest: sample([example({ title: '新年岛', minutes: null })], true),
     library: platform
   })
-  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
+  await visitFixture(page, pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
   await page.getByRole('button', { name: '我的报告', exact: true }).click()
   const openHub = () => readerClick(page, '平台与导入')
   const calls = () => page.evaluate(() => window.platformProbe.calls)

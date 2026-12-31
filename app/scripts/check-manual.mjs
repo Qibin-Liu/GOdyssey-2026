@@ -1,4 +1,4 @@
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -21,7 +21,7 @@ try {
   page.setDefaultTimeout(3500)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('unexpected network') })
+  page.on('request', r => { if (!isFixtureAsset(r.url())) errors.push('unexpected network') })
   const btn = (name, scope = page) => scope.getByRole('button', { name, exact: true })
   const click = (name, scope) => readerClick(page, name, scope)
   const modal = page.getByRole('dialog')
@@ -34,7 +34,7 @@ try {
   }
   const launch = async (scenario = '') => {
     await page.goto('about:blank')
-    await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#' + scenario)
+    await visitFixture(page, pathToFileURL(resolve('.checks/manual/index.html')).href + '#' + scenario)
     await click('我的报告')
   }
   const submit = () => click('保存记录', modal)

@@ -1,5 +1,5 @@
 // 仅使用离线只读演示。分析器在页面内读取应用自己的数字输出，浏览器始终禁用外放。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { topics } from '../src/topics.ts'
@@ -15,7 +15,7 @@ try {
   const page = await browser.newPage({ offline:true, reducedMotion:'no-preference', viewport:{width:1280,height:720} })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('网络请求') })
+  page.on('request', r => { if (!isFixtureAsset(r.url())) errors.push('网络请求') })
   page.setDefaultTimeout(6500)
   await page.addInitScript(installDuelMeter)
   await page.addInitScript(() => {
@@ -51,7 +51,7 @@ try {
       return play.apply(this,args)
     }
   })
-  await page.goto(new URL('../preview/index.html',import.meta.url).href)
+  await visitFixture(page, new URL('../preview/index.html',import.meta.url).href)
   const btn = name => page.getByRole('button',{name,exact:true})
   const press = name => btn(name).click()
   const motionDone = () => page.locator('[data-crossing],[data-passage]').waitFor({state:'detached'})

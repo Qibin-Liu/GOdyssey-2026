@@ -1,5 +1,5 @@
 // 使用已有的只读合成预览。仅在隔离的无头页面里测量 WebAudio 缓冲与已批准的三段触点录音。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { topics, monthCodes } from '../src/topics.ts'
@@ -20,7 +20,7 @@ try {
   const errors = []
   page.setDefaultTimeout(7500)
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('意外网络请求') })
+  page.on('request', r => { if (!isFixtureAsset(r.url())) errors.push('意外网络请求') })
   await page.addInitScript(installDuelMeter)
   await page.addInitScript(() => {
     const probe = window.soundProbe = { sources: [], media: [], faults: [] }
@@ -111,7 +111,7 @@ try {
       return +hz.toFixed(2)
     })
   })
-  await page.goto(new URL('../preview/index.html', import.meta.url).href)
+  await visitFixture(page, new URL('../preview/index.html', import.meta.url).href)
   const button = name => page.getByRole('button', { name, exact: true })
   const series = actions => page.evaluate(list => window.soundProbe.series(list), actions)
   const quiet = () => page.evaluate(() => window.soundProbe.media.every(n => n.paused && !n.getAttribute('src')))

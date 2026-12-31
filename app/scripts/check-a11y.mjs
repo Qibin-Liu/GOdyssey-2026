@@ -1,5 +1,5 @@
 // 全站无头离线静音 WCAG 2.2 AA 对比度与 DOM 无障碍巡检（年度 总览、12 个月景、动态字幕坞、四大核心弹窗）。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -31,7 +31,7 @@ try {
   page.setDefaultTimeout(4500)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push('unexpected network') })
+  page.on('request', r => { if (!isFixtureAsset(r.url())) errors.push('unexpected network') })
 
   const assertAccessible = async (label, options = {}) => {
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
@@ -46,7 +46,7 @@ try {
   }
 
   // 1. 只读离线预览：年度总览与足迹
-  await page.goto(pathToFileURL(resolve('preview/index.html')).href)
+  await visitFixture(page, pathToFileURL(resolve('preview/index.html')).href)
   await assertAccessible('preview:annual-horizon')
   await page.getByRole('button', { name: '年度足迹', exact: true }).click()
   const yearPanel = page.getByRole('dialog', { name: '年度足迹', exact: true })
@@ -95,7 +95,7 @@ try {
   }
 
   // 3. 个人报告与核心模态弹窗（手动补录、平台与导入四标签及批量粘贴抽屉、预览核对页）
-  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#platform-hub')
+  await visitFixture(page, pathToFileURL(resolve('.checks/manual/index.html')).href + '#platform-hub')
   await page.getByRole('button', { name: '我的报告', exact: true }).click()
   await assertAccessible('personal:empty-state')
 
@@ -138,7 +138,7 @@ try {
   await page.keyboard.press('Escape')
 
   await page.goto('about:blank')
-  await page.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#monthly-fixture-only')
+  await visitFixture(page, pathToFileURL(resolve('.checks/manual/index.html')).href + '#monthly-fixture-only')
   await readerClick(page, '我的报告')
   await page.locator('.gi-year').waitFor()
   await assertAccessible('personal:annual')
@@ -175,7 +175,7 @@ try {
       }
     }
   }, { state: backupFixtures.saved, list: listFixture })
-  await archivePage.goto(pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
+  await visitFixture(archivePage, pathToFileURL(resolve('.checks/manual/index.html')).href + '#backup-fixture-only')
   await archivePage.getByRole('button', { name: '我的报告', exact: true }).click()
   await archivePage.getByRole('button', { name: '备份与恢复', exact: true }).click()
   const archiveReport = await archivePage.evaluate(auditDocumentAccessibility, {})

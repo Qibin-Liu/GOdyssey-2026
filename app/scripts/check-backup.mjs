@@ -1,5 +1,5 @@
 // 只运行隔离测试页。合成状态由测试器临时传入，不生成文件适配器或持久存储。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -30,7 +30,7 @@ async function open(name, mode = '') {
   const page = await browser.newPage({ viewport:{width:1280,height:720}, offline:true, reducedMotion:'reduce' })
   page.setDefaultTimeout(4800)
   page.on('pageerror', error => errors.push(error.message))
-  page.on('request', request => { if (!request.url().startsWith('file:')) network.push(new URL(request.url()).protocol) })
+  page.on('request', request => { if (!isFixtureAsset(request.url())) network.push(new URL(request.url()).protocol) })
   await page.addInitScript(({states, name, mode, lists, platform}) => {
     const log = []
     window.calls = log
@@ -148,7 +148,7 @@ async function open(name, mode = '') {
   }
   const panel = async () => { await click('备份与恢复');await ui('dialog.archive .archive-health') }
   const dismiss = async () => { await click('关闭',dialog);await page.locator('dialog.archive').waitFor({state:'detached'}) }
-  await page.goto(url)
+  await visitFixture(page, url)
   await button('我的报告').waitFor()
   assert.deepEqual(await ledger(),[])
   assert.equal(await button('备份与恢复').count(),0)

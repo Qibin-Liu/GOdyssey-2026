@@ -197,6 +197,8 @@ export type PlatformPreviewPayload =
     }
 
 export type PlatformClient = {
+  /** 浏览器制作站只允许离线导入，确认结果限本页内存。 */
+  offlineOnly?: boolean,
   localSteamCatalog?: boolean,
   status: () => Promise<PlatformHubStatus>,
   open?: (target: OfficialTarget) => Promise<void>,

@@ -1,5 +1,5 @@
 // 只读现有全年演示。所有输入均发往临时无头页面，不构建、不保存截图或用户配置。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { checkOverview, checkSelection, filmFrame } from './check-annual.mjs'
@@ -102,7 +102,7 @@ async function roundTrip(page, code, topic, activate, reduced = false) {
 
 async function checkDesktop(page, width, height, code) {
   await page.setViewportSize({ width, height })
-  await page.goto(new URL('index.html', preview).href)
+  await visitFixture(page, new URL('index.html', preview).href)
   await page.locator('.horizon.overview[data-motion=on]').waitFor()
   await page.evaluate(() => document.fonts.ready)
   await checkOverview(page)
@@ -127,7 +127,7 @@ async function checkDesktop(page, width, height, code) {
 
 async function checkWindowResize(page) {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto(new URL('index.html', preview).href)
+  await visitFixture(page, new URL('index.html', preview).href)
   await filmFrame(page, '10').hover()
   await selected(page, '10')
   // 在视频挂载的同一帧发出两个同名事件。只有窗口缩放可以取消穿门。
@@ -159,7 +159,7 @@ async function checkWindowResize(page) {
 
 async function checkFilmFallback(page) {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto(new URL('index.html', preview).href)
+  await visitFixture(page, new URL('index.html', preview).href)
   await filmFrame(page, '12').hover()
   await selected(page, '12')
   // 强制走无 View Transitions 的路径。在门内显影到一半时点击，同一渲染帧采集快照。
@@ -196,7 +196,7 @@ async function checkFilmFallback(page) {
 }
 
 async function checkReduced(page) {
-  await page.goto(new URL('index.html', preview).href)
+  await visitFixture(page, new URL('index.html', preview).href)
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('.horizon.overview[data-motion=off]').waitFor()
@@ -234,7 +234,7 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
-    if (!request.url().startsWith(preview.href)) errors.push('请求超出只读预览范围')
+    if (!isFixtureAsset(request.url(), 'preview')) errors.push('请求超出只读预览范围')
   })
   await checkDesktop(page, 1280, 720, '03')
   await checkDesktop(page, 960, 600, '09')

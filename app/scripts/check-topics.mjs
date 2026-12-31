@@ -1,5 +1,5 @@
 // 只使用构建后的离线预览和合成内存适配器。独立临时上下文中进行静音无头检查。
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
@@ -22,13 +22,13 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{
-    if(!r.url().startsWith('file:') || /\/(review|assets_review|assets_raw)\/|\/(ruins|field)\.webp|\.(wav|ogg|mp4|webm)$/.test(r.url()))
+    if(!isFixtureAsset(r.url()) || /\/(review|assets_review|assets_raw)\/|\/(ruins|field)\.webp|\.(wav|ogg|mp4|webm)$/.test(r.url()))
       errors.push('unexpected media or network request')
   })
   const launch=async(scenario='')=>{
     await page.goto('about:blank')
     const file=scenario?'.checks/manual/index.html':'preview/index.html'
-    await page.goto(pathToFileURL(resolve(file)).href+(scenario?'#'+scenario+'-fixture-only':''))
+    await visitFixture(page, pathToFileURL(resolve(file)).href+(scenario?'#'+scenario+'-fixture-only':''))
   }
   const button=name=>page.getByRole('button',{name,exact:true})
   const click = (name, scope) => readerClick(page, name, scope)

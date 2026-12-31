@@ -1,4 +1,4 @@
-import { launchQuiet } from './quiet-edge.mjs'
+import { launchQuiet, visitFixture, isFixtureAsset } from './quiet-edge.mjs'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
@@ -21,8 +21,8 @@ try {
   const errors = []
   const requests = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', r => { if (!r.url().startsWith('file:')) requests.push(r.url()) })
-  const visit = kind => page.goto(pathToFileURL(resolve(kind, 'index.html')).href)
+  page.on('request', r => { if (!isFixtureAsset(r.url())) requests.push(r.url()) })
+  const visit = kind => visitFixture(page, pathToFileURL(resolve(kind, 'index.html')).href)
   const button = name => page.getByRole('button', { name, exact: true })
   const text = () => page.locator('body').innerText()
   const assertNoOverflow = async () => {
