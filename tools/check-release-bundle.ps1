@@ -124,6 +124,10 @@ $ReviewContentMarkers = @(
     'isolated-test-data',
     'backup-fixture-only',
     '__archiveHarness',
+    '__steamSample',
+    '__newDevice',
+    'SYNTHETIC_PRIVATE_',
+    '合成手记 · 月台旁的萤火',
     'manual-backup-fixtures.json'
 )
 

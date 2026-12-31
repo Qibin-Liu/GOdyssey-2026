@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -171,7 +172,23 @@ test('rejects empty directory and missing directory cleanly', t => {
   assert.equal(missing.status, 2);
 });
 
-test('detects UTF-16LE review markers and secret prefixes embedded in .exe binaries and blocks directory junctions', t => {
+test('迁移驱动与合成手记不能进入发行版，检查 UTF-8 和 UTF-16LE', t => {
+  const { root, put } = makeBundle(t);
+  put('GOdyssey.exe', Buffer.concat([
+    Buffer.from('MZ\0__newDevice\0'),
+    Buffer.from('SYNTHETIC_PRIVATE_LETTER', 'utf16le'),
+    Buffer.from('合成手记 · 月台旁的萤火', 'utf8'),
+  ]));
+  const { res, byId } = runCheckerJson(root);
+  assert.equal(res.status, 1);
+  const check = byId.NO_REVIEW_MODULES;
+  assert.equal(check.status, 'FAIL');
+  for (const marker of ['__newDevice', 'SYNTHETIC_PRIVATE_', '合成手记 · 月台旁的萤火']) {
+    assert(check.findings.some(row => row.includes('GOdyssey.exe') && row.includes(marker)));
+  }
+});
+
+test('detects UTF-16LE review markers and secret prefixes embedded in .exe binaries and blocks directory links', t => {
   const { root, put } = makeBundle(t);
   const exePayload = Buffer.concat([
     Buffer.from('MZ'),
@@ -184,12 +201,7 @@ test('detects UTF-16LE review markers and secret prefixes embedded in .exe binar
   const externalDir = mkdtempSync(join(here, 'bundle-ext-'));
   t.after(() => rmSync(externalDir, { recursive: true, force: true }));
   writeFileSync(join(externalDir, 'secret.txt'), 'outside');
-  const junctionRes = spawnSync(
-    'pwsh',
-    ['-NoProfile', '-NonInteractive', '-Command', `New-Item -ItemType Junction -Path '${join(root, 'linked-out')}' -Target '${externalDir}' | Out-Null`],
-    { windowsHide: true, encoding: 'utf8' },
-  );
-  assert.equal(junctionRes.status, 0, junctionRes.stderr);
+  symlinkSync(externalDir, join(root, 'linked-out'), process.platform === 'win32' ? 'junction' : 'dir');
 
   const { res, byId } = runCheckerJson(root);
   assert.equal(res.status, 1);

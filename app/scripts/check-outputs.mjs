@@ -13,7 +13,7 @@ const expected = ['app.js', 'index.html', 'app.css',
 assert.equal(expected.length, topics.size === 0 ? 39 : 82, '前端白名单数量不符')
 const markers = ['纸月航行', '自定义甲', '虚构备注', 'fixture-only', 'isolated-test-data', 'test-token',
   'manual-backup-fixtures.json', 'bothAutosUnusable', 'backup-fixture-only', '__archiveHarness', 'manual_backup.exe',
-  '__steamSample', '合成灯塔', '明灯试作', 'a1'.repeat(16), 'A1'.repeat(16), '76561199000000001']
+  '__steamSample', '__newDevice', 'SYNTHETIC_PRIVATE_', '合成手记 · 月台旁的萤火', '合成灯塔', '明灯试作', 'a1'.repeat(16), 'A1'.repeat(16), '76561199000000001']
 function check(file, entry) {
   const data = readFileSync(file)
   if (entry) verifyReleaseTopicBytes(entry, data)
@@ -29,7 +29,14 @@ for (const dir of ['dist', 'preview']) {
   for (const file of expected) check(dir + '/' + file, topics.get(file))
 }
 const release = process.argv.includes('--release')
-check('src-tauri/target/' + (release ? 'release' : 'debug') + '/godyssey-demo.exe')
+const executable = 'src-tauri/target/' + (release ? 'release' : 'debug') + '/godyssey-demo.exe'
+check(executable)
+// -UI、-Journey 和 -ReleaseUI 可以合并执行。若程序与隔离构建不一致，在启动浏览器前报告。
+if (release) {
+  const { readReleaseExecutable } = await import('./release-executable.mjs')
+  const { files, sha256 } = readReleaseExecutable(executable)
+  console.log('PASS 发行程序内嵌的 ' + files.size + ' 个前端文件和全年演示均与本次构建匹配，SHA-256 ' + sha256)
+}
 // 读取 Tauri 构建器已解析的权限，避免把“业务检查拒绝”误当成“窗口没有权限”。
 const regular = ['read_demo', 'read_library', 'manual_list', 'manual_apply', 'manual_backup_status',
   'manual_backup', 'manual_restore', 'private_notebook', 'private_profile', 'platform_status', 'platform_steam_key', 'platform_preview', 'platform_apply',
