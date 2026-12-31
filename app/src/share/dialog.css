@@ -208,6 +208,21 @@ dialog.publication {
 .mom-send { flex: none; min-height: 46px; padding-inline: .9em; font-size: .93em; border-radius: 9px;
   color: var(--pub-gold); border: 1px solid var(--pub-gold); }
 .mom-send:hover { background: #ffdf9f12; }
+.mom-video {
+  width: min(92vw, 25rem); max-height: 95dvh; padding: clamp(16px, 4vw, 26px);
+  background: #122125; color: #fcf4e6; border: 1px solid var(--pub-line); border-radius: 18px;
+}
+.mom-video::backdrop { background: #040809d6; }
+.mom-video[open] { display: grid; gap: .8rem; }
+.mom-video h2 { font: 600 1.5rem/1.4 var(--pub-serif); }
+.mom-video .mom-spec { color: var(--pub-note); font-size: .86rem; }
+.mom-progress { display: flex; gap: 1rem; align-items: center; font-variant-numeric: tabular-nums; }
+.mom-progress progress { flex: 1; min-width: 0; accent-color: var(--pub-gold); }
+.mom-progress span { min-width: 4ch; text-align: right; }
+@media (max-width: 380px) {
+  .mom-output .mom-save { font-size: .92rem; gap: .3rem; padding-inline: .28rem; }
+  .mom-output .mom-send { font-size: .87rem; padding-inline: .68rem; }
+}
 .mom-save, .mom-player button[data-play] {
   width: 100%;
   min-height: 50px;
@@ -288,7 +303,7 @@ button.mom-stage { cursor: zoom-in; }
   .mom-modes button { min-height: 39px; }
   .mom-preview { grid-row: 2; --mom-bottom: 246px; }
   .mom-preview[data-state] { --mom-bottom: 326px; }
-  .mom-stage { width: min(100%,max(174px,calc((100dvh - var(--mom-bottom)) * .5625)),410px); }
+  .mom-stage { width: min(100%,max(140px,calc((100dvh - var(--mom-bottom)) * .5625)),410px); }
   .mom-tools { position: relative; padding: .1rem 0 .3rem; }
   .mom-edit { display: inline-flex; }
   .mom-save { min-height: 46px; font-size: .95rem; }

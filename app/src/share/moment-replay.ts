@@ -14,9 +14,22 @@ export function replayShots(book: MomentBook): ReplayShot[] {
   })]
 }
 
+// 预览、离线 HTML 和 MP4 共用同一条时间轴。与播放器一同内嵌时保持无外部依赖。
+export function replayFrame(starts: number[], elapsed: number, quiet: boolean) {
+  const outro = 27
+  const index = elapsed >= outro ? 0 : starts.reduce((found, at, i) => elapsed >= at ? i : found, 0)
+  const from = elapsed >= outro ? outro : starts[index]
+  const until = elapsed >= outro ? 30 : starts[index + 1] ?? outro
+  const previous = elapsed >= outro ? starts.length - 1 : index - 1
+  const opacity = quiet || previous < 0 ? 1 : Math.min(1, (elapsed - from) / .55)
+  const scale = quiet || !index ? 1 : 1 + .028 * (elapsed - from) / (until - from)
+  const behindScale = quiet || previous <= 0 ? 1 : 1.028
+  return { index, previous, opacity, scale, behindScale }
+}
+
 // 这段播放器也原样放入单文件。只依赖浏览器标准接口和已绘制的画幅，不读取报告、文件或网络。
 // 不捕获模块变量，生产压缩版也需能独立运行（check-moments.mjs）。
-export function installReplay(root: HTMLElement) {
+export function installReplay(root: HTMLElement, frameAt: typeof replayFrame) {
   const frames = Array.from(root.querySelectorAll<HTMLElement>('[data-shot]'))
   const starts = frames.map(el => Number(el.dataset.shot))
   const play = root.querySelector<HTMLButtonElement>('[data-play]')!
@@ -25,26 +38,21 @@ export function installReplay(root: HTMLElement) {
   const quiet = root.querySelector<HTMLInputElement>('input[type=checkbox]')!
   const time = root.querySelector<HTMLElement>('[data-clock]')!
   const preference = matchMedia('(prefers-reduced-motion: reduce)')
-  const duration = 30, outro = 27
+  const duration = 30
   let elapsed = 0, origin = 0, running = false, handle = 0
   let requested = quiet.checked
   const host = root.closest('.book') ?? root.closest('.studio-shell')?.querySelector('.book')
   function paint() {
-    const index = elapsed >= outro ? 0 : starts.reduce((found, at, i) => elapsed >= at ? i : found, 0)
-    const from = elapsed >= outro ? outro : starts[index]
-    const until = elapsed >= outro ? duration : starts[index + 1] ?? outro
-    const previous = elapsed >= outro ? frames.length - 1 : index - 1
-    const mix = quiet.checked || previous < 0 ? 1 : Math.min(1, (elapsed - from) / .55)
+    const { index, previous, opacity, scale, behindScale } = frameAt(starts, elapsed, quiet.checked)
     frames.forEach((frame, i) => {
-      const active = index === i, behind = previous === i && mix < 1
+      const active = index === i, behind = previous === i && opacity < 1
       const visible = active || behind
       if (frame.hidden !== !visible) frame.hidden = !visible
       if (!visible) return
       frame.setAttribute('aria-hidden', String(!active))
       frame.style.zIndex = active ? '1' : '0'
-      frame.style.opacity = String(active ? mix : 1)
-      const phase = active ? (elapsed - from) / (until - from) : 1
-      frame.style.transform = quiet.checked || !i ? 'none' : 'scale(' + (1 + .028 * phase) + ')'
+      frame.style.opacity = String(active ? opacity : 1)
+      frame.style.transform = quiet.checked || !i ? 'none' : 'scale(' + (active ? scale : behindScale) + ')'
     })
     seek.value = String(elapsed)
     const label = '00:' + String(Math.floor(elapsed)).padStart(2, '0') + ' / 00:30'
@@ -134,22 +142,30 @@ async function digest(text: string) {
 const escapeAttribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 
-export async function offlineReplay(book: MomentBook, player: HTMLElement) {
+export function selectedFrames(book: MomentBook, player: HTMLElement) {
   const shots = replayShots(book)
   const frames = player.querySelectorAll<HTMLCanvasElement>('canvas[data-shot]')
   if (frames.length !== shots.length) throw new Error('回放尚未就绪')
-  // 仅嵌入预览已画好的画幅及其无障碍文字。缩略图、未入选月景、整份报告均不打包。
-  const pictures = shots.map(({ label, start }, index) => {
+  shots.forEach(({ label, start }, index) => {
     const frame = frames[index]
-    if (frame.getAttribute('aria-label') !== label || frame.dataset.shot !== String(start)) {
+    if (frame.width !== (index ? 810 : 1080) || frame.height !== (index ? 1440 : 1920) ||
+        frame.getAttribute('aria-label') !== label || frame.dataset.shot !== String(start)) {
       throw new Error('回放已更改，请重新确认。')
     }
-    const src = frame.toDataURL('image/jpeg', .94)
+  })
+  const quiet = player.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked
+  return { shots, frames, quiet }
+}
+
+export async function offlineReplay(book: MomentBook, player: HTMLElement) {
+  const { shots, frames, quiet } = selectedFrames(book, player)
+  // 仅嵌入预览已画好的画幅及其无障碍文字。缩略图、未入选月景、整份报告均不打包。
+  const pictures = shots.map(({ label, start }, index) => {
+    const src = frames[index].toDataURL('image/jpeg', .94)
     if (!src.startsWith('data:image/jpeg;base64,')) throw new Error('回放画幅生成失败')
     return `<img data-shot="${start}" alt="${escapeAttribute(label)}" ${index ? 'hidden ' : ''}src="${src}">`
   }).join('\n')
-  const quiet = player.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked
-  const script = '(' + installReplay.toString() + ')(document.querySelector("main"))'
+  const script = '(' + installReplay.toString() + ')(document.querySelector("main"),' + replayFrame.toString() + ')'
   const policy = "default-src 'none'; img-src data:; style-src 'sha256-" + await digest(offlineStyle) +
     "'; script-src 'sha256-" + await digest(script) + "'; connect-src 'none'; base-uri 'none'; form-action 'none'"
   return `<!doctype html>

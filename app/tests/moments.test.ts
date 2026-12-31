@@ -5,7 +5,7 @@ import { parse } from 'parse5'
 import annual from '../../docs/contracts/annual.synthetic.json' with { type: 'json' }
 import type { Snapshot } from '../src/evidence.ts'
 import { describeBook, momentTheme, selectMoments, suggestMoments } from '../src/share/moments.ts'
-import { offlineReplay, replayShots } from '../src/share/moment-replay.ts'
+import { offlineReplay, replayFrame, replayShots } from '../src/share/moment-replay.ts'
 import { topicMedia } from '../src/media.ts'
 import { projectSyntheticDemoShare, verifiedPersonalShare } from '../../web/projector/redact.ts'
 import { example, sample } from './manual-data.ts'
@@ -98,6 +98,31 @@ test('一至三幕保持月序，镜头时间单调，静态片头和片尾均�
   }
 })
 
+test('回放和视频的淡入、画面推进、末尾回封及精简动效使用一致时间轴', () => {
+  const report = projectSyntheticDemoShare(fixture)
+  for (const months of [[4], [1, 9], [6, 7, 12]]) {
+    const starts = replayShots(selectMoments(report, months)).map(shot => shot.start)
+    for (const [i, at] of [...starts, 27].entries()) {
+      const first = replayFrame(starts, at, false)
+      assert.equal(first.index, i % starts.length)
+      assert.equal(first.previous, i - 1)
+      assert.equal(first.opacity, i ? 0 : 1)
+      assert.equal(first.scale, 1)
+      const blend = replayFrame(starts, at + .275, false)
+      assert(Math.abs(blend.opacity - (i ? .5 : 1)) < 1e-8)
+      const visible = replayFrame(starts, at + .8, false)
+      assert.equal(visible.opacity, 1)
+      assert(visible.index ? visible.scale > 1 && visible.scale < 1.028 : visible.scale === 1)
+      const still = replayFrame(starts, at + .2, true)
+      assert.equal(still.index, first.index)
+      assert.equal(still.scale, 1)
+      assert.equal(still.behindScale, 1)
+      assert.equal(still.opacity, 1)
+    }
+    assert.equal(replayFrame(starts, 30, false).index, 0)
+  }
+})
+
 test('离线回放只嵌入入选画幅和转义文字，样式和播放器受 CSP 摘要约束', async () => {
   const report = projectSyntheticDemoShare(fixture)
   const title = '秘境"><img src=x onerror="run()"><script>run()</script>'
@@ -106,6 +131,7 @@ test('离线回放只嵌入入选画幅和转义文字，样式和播放器受 C
     const book = selectMoments(report, [1], names)
     const player = {
       querySelectorAll: () => replayShots(book).map(shot => ({
+        width: shot.row ? 810 : 1080, height: shot.row ? 1440 : 1920,
         dataset: { shot: String(shot.start) },
         getAttribute: () => stale ? '上一次绘制的画幅' : shot.label,
         toDataURL: () => 'data:image/jpeg;base64,/9j/2Q=='

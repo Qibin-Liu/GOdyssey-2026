@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core'
 import { STRICT_WEB_CSP } from '../../web/worker/media-range-worker.mjs'
 import { launchQuiet } from './quiet-edge.mjs'
 import { readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
+import { checkMovie } from './check-movie.mjs'
 import { auditDocumentAccessibility } from './a11y-dom-auditor.mjs'
 import { checkShareDownloads, downloadBytes } from './check-share-downloads.mjs'
 
@@ -79,6 +80,14 @@ try {
   page.on('pageerror', e => faults.push(e.message))
   page.on('console', msg => { if (msg.type() === 'error' && !noArt) faults.push(msg.text()) })
   await page.addInitScript(() => {
+    if (location.hash === '#unsupported') Object.defineProperty(window, 'VideoEncoder', { value: undefined })
+    if (location.hash === '#busy') {
+      window.VideoFrame ??= class {}
+      window.VideoEncoder = class {
+        static async isConfigSupported() { return { supported: true } }
+        constructor() { throw new Error('模拟设备编码资源占用') }
+      }
+    }
     if (location.hash === '#phone') {
       window.systemCalls = []
       Object.defineProperty(navigator, 'canShare', { value: ({ files }) => files?.[0].type === 'image/png' })
@@ -170,6 +179,10 @@ try {
   const replay = () => downloadBytes(page, share, '保存离线回放', /^godyssey-replay-2026\.html$/)
   const film = await replay()
   if (samples) writeFileSync(out + '/replay.html', film)
+  if (process.argv.includes('--video')) {
+    const video = await checkMovie(page)
+    if (samples) writeFileSync(out + '/replay.mp4', video)
+  }
   await button('竖版图片').click()
   await button('放大查看图片').click()
   await page.getByRole('dialog', { name: '大图预览' }).waitFor()
@@ -356,9 +369,32 @@ try {
   await button('30 秒回放').click()
   assert(await share.getByLabel('精简动效').isDisabled())
   assert(await share.getByLabel('精简动效').isChecked())
+  if (process.argv.includes('--video')) {
+    await button('生成 MP4').click()
+    await button('保存 MP4').waitFor({ timeout: 125000 })
+    assert.equal(await button('系统分享').count(), 0)
+    await button('保存 MP4').click()
+    await page.getByText('已保存视频。').waitFor()
+    const [name, mime, length] = await page.evaluate(() => window.saved)
+    assert.equal(name, 'godyssey-replay-2026.mp4')
+    assert.equal(mime, 'video/mp4')
+    assert(length > 10000)
+    await button('返回回放').click()
+  }
   await page.evaluate(() => { window.showSaveFilePicker = async () => { throw new DOMException('cancel', 'AbortError') } })
   await button('保存离线回放').click()
   await page.getByText('已取消保存。').waitFor()
+  await open('#unsupported')
+  await button('30 秒回放').click()
+  assert.equal(await button('生成 MP4').count(), 0)
+  assert((await replay()).length > 1024)
+  await open('#busy')
+  await button('30 秒回放').click()
+  await button('生成 MP4').click()
+  await page.getByText('暂时无法生成 MP4').waitFor()
+  assert.equal(await button('保存 MP4').count(), 0)
+  await button('返回回放').click()
+  assert((await replay()).length > 1024)
   noArt = true
   await open()
   await page.getByText(/缺失月景已用主题色代替/).waitFor()

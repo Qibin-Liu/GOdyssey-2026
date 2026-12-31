@@ -38,6 +38,11 @@ export function saveMoments(book: MomentBook, preview: HTMLElement, format: Mome
   return saveFile(base + '.png', '我的三个瞬间', 'image/png', '.png', desktop, () => momentPng(book, preview))
 }
 
+// 视频已在本机生成。保存按钮保留用户手势，取消生成不会在磁盘上留下空文件。
+export function saveVideoFile(file: File, desktop: boolean) {
+  return saveFile(file.name, '静音精选视频', 'video/mp4', '.mp4', desktop, async () => file)
+}
+
 export function momentPng(book: MomentBook, preview: HTMLElement) {
   return new Promise<Blob>((resolve, reject) => {
     assertNoPrivacyCanaries(JSON.stringify(book))

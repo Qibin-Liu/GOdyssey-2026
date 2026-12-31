@@ -7,7 +7,9 @@ import type { TopicId } from '../topics.ts'
 import { monthNumber } from './display.ts'
 import { prepareMomentFile, saveMoments, type MomentFormat } from './download.ts'
 import { drawMomentCard, drawMomentScene, loadMomentArt, type MomentArt } from './moment-art.ts'
-import { installReplay, replayShots } from './moment-replay.ts'
+import { installReplay, replayFrame, replayShots } from './moment-replay.ts'
+import { supportsVideo } from './moment-video.ts'
+import { VideoDialog } from './video-dialog.tsx'
 import { describeBook, momentCaption, momentTheme, selectMoments, suggestMoments, type MomentBook } from './moments.ts'
 
 type Props = {
@@ -25,6 +27,8 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
   const [format, setFormat] = useState<MomentFormat>('moments')
   const [chosen, setChosen] = useState(() => selections.get(report.year))
   const [draft, edit] = useState<number[]>([])
+  const [mp4, support] = useState(false)
+  const [video, openVideo] = useState(false)
   const [message, notify] = useState('')
   const [hint, advise] = useState('')
   const [withTitles, expose] = useState<ShareReportV1>()
@@ -35,6 +39,12 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
   const preview = useRef<HTMLDivElement>(null)
   const playback = useRef<ReturnType<typeof installReplay>>()
   const movie = format === 'replay'
+
+  useLayoutEffect(() => {
+    let stale = false
+    void supportsVideo().then(ok => { if (!stale) support(ok) })
+    return () => { stale = true }
+  }, [])
 
   // 改动公开范围后需要重新许可作品名。没有交集时留空等玩家选择，不能悄悄加入别的月份。
   const selected = useMemo(() => chosen
@@ -78,7 +88,7 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
         }).catch(() => {}) // 系统禁用文件分享时仍可保存图片。
         return () => { stale = true }
       }
-      const player = playback.current = installReplay(node)
+      const player = playback.current = installReplay(node, replayFrame)
       const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) player.pause() })
       observer.observe(node)
       return () => {
@@ -169,11 +179,13 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
     }
   }
 
+  const replayType = mp4 ? ' · MP4 或 HTML · 静音' : ' · 本机可保存 HTML · 静音'
   const tip = !book ? '请重新选择精选月份。' : !ready ? '正在准备月景…'
     : failed ? '无法绘制画面，请重新打开分享。'
-    : (names ? '精选含作品名' : '精选不含作品名') + (movie ? ' · 单文件 HTML · 静音' : ' · 1080 × 1920 PNG')
+    : (names ? '精选含作品名' : '精选不含作品名') + (movie ? replayType : ' · 1080 × 1920 PNG')
   const title = book && describeBook(book)
-  return <fieldset class="mom-studio" disabled={busy} aria-label="我的三个瞬间">
+  return <>
+    <fieldset class="mom-studio" disabled={busy} aria-label="我的三个瞬间">
     <div class="mom-config">
       <div class="mom-intro">
         <p>{report.year}　/　我的游戏年鉴</p>
@@ -204,6 +216,14 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
           stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
         {movie ? '保存离线回放' : '保存竖版图片'}
       </button>
+      {mp4 && movie && <button type="button" class="mom-send" disabled={!ready || failed}
+        onClick={() => {
+          if (!book || busy || !preview.current) return
+          playback.current?.pause()
+          notify('')
+          publishing('replay')
+          openVideo(true)
+        }}>生成 MP4</button>}
       {file && <button type="button" class="mom-send" disabled={!ready || failed}
         onClick={() => void sendImage()}>系统分享</button>}
       </div>
@@ -244,5 +264,8 @@ export function MomentStudio({ report, includeDuration, selections, desktop, lig
       <canvas role="img" aria-label={title} />
       <button class="round" type="button" aria-label="关闭大图"><Icon name="close" /></button>
     </dialog>
-  </fieldset>
+    </fieldset>
+    {video && book && preview.current && <VideoDialog book={book} preview={preview.current} desktop={!!desktop}
+      names={names} close={() => { openVideo(false); publishing() }} />}
+  </>
 }

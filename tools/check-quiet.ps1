@@ -37,7 +37,7 @@ function Invoke-QuietBrowserChecks {
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
         if ($UI) {
             # 精选回放在浏览器工作台和桌面共用公开投影。只带走所需的源码和静态策略。
-            $files += 'web/worker/media-range-worker.mjs', 'web/src/web.css'
+            $files += 'web/worker/media-range-worker.mjs', 'web/src/web.css', 'app/scripts/check-movie.mjs'
             $files += Get-ChildItem -LiteralPath (Join-Path $root 'web/src') -Filter 'studio-*.ts' -File |
                 ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName) }
         }
