@@ -426,7 +426,7 @@ test('嵌套隐私、交易和不支持的成就字段在签发票据前拦截',
 test('同一手填作品多月关联后，改较早一条也同步标题，隐藏时不会漏出后录的旧名', async () => {
   const { client, studio } = session()
   const entry = { ...manualInput, title: 'CANARY_旧名' }
-  const first = await client.apply({ action: 'create', entry, requestId: 'one', expectedVersion: 'studio-v0' })
+  const first = await client.apply({ action: 'create', entry, requestId: 'one', expectedVersion: (await client.list()).version })
   const { workId, id } = first.entries[0]
   const second = await client.apply({ action: 'create', entry: { ...entry, date: '2024-09', workId },
     requestId: 'two', expectedVersion: first.version })
@@ -440,7 +440,7 @@ test('同一手填作品多月关联后，改较早一条也同步标题，隐�
 
 test('手填与平台独立、累计已含明细须分别确认，撤销或删除累计时恢复独立明细', async () => {
   const { client, save, report } = session()
-  const detail = await client.apply({ action: 'create', requestId: 'detail', expectedVersion: 'studio-v0', entry: manualInput })
+  const detail = await client.apply({ action: 'create', requestId: 'detail', expectedVersion: (await client.list()).version, entry: manualInput })
   const workId = detail.entries[0].workId
   await save(xbox(manualInput.title, '2024-09-01', 10))
   const total: Input = { source: manualInput.source, device: manualInput.device, title: manualInput.title,

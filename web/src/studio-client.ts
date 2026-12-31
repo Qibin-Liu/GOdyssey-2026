@@ -55,7 +55,8 @@ export function createBrowserStudioClient(): BrowserStudioController {
   const notify = () => {
     for (const fn of listeners) fn()
   }
-  const version = () => 'studio-v' + versionNum
+  // 清空或切换示例后，本轮的 v0 不能再接受上一轮尚未提交的手填、删除或撤销。
+  const version = () => 'studio-e' + epoch + '-v' + versionNum
   const currentList = (): ManualList => ({
     version: version(), canUndo: !!undoFrame,
     entries: structuredClone(manual.entries), works: structuredClone(manual.works)

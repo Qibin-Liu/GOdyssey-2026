@@ -933,20 +933,28 @@ test('wipeAll 推进世代锁拒绝旧世代 previewToken 跨世代复活，并�
   const platform = studio.client.platform!
 
   assert.equal(studio.getSummary().epoch, 1)
-  assert.equal((await studio.client.list()).version, 'studio-v0')
+  const oldVersion = (await studio.client.list()).version
 
   const oldPreview = await platform.preview({
     kind: 'psnGameplay',
     rows: [{ title: 'EPOCH1_PRIVATE_GAME', playedAt: '2026-04-10', durationSeconds: 3600 }]
   })
 
-  // 清空内存推进到新世代：虽然新世代 version 同样从 studio-v0 起步，旧 previewToken 仍须以 stalePreview 拒绝
+  // 清空后同为 0 次编辑，上一轮的预览和手填请求都必须失效。
   studio.wipeAll()
   assert.equal(studio.getSummary().epoch, 2)
-  assert.equal((await studio.client.list()).version, 'studio-v0')
+  const newVersion = (await studio.client.list()).version
+  assert.notEqual(newVersion, oldVersion)
+  await assert.rejects(
+    () => studio.client.apply({
+      action: 'create', requestId: 'old-request', expectedVersion: oldVersion,
+      entry: { title: '旧档案合成样本', source: 'Steam', device: 'PC', date: '2026-04', precision: 'month', minutes: 0 }
+    }),
+    (err: { code?: string }) => err.code === 'versionConflict'
+  )
 
   await assert.rejects(
-    () => platform.apply({ previewToken: oldPreview.previewToken, expectedManualVersion: 'studio-v0' }),
+    () => platform.apply({ previewToken: oldPreview.previewToken, expectedManualVersion: newVersion }),
     (err: { code?: string }) => err.code === 'stalePreview'
   )
   assert.equal((await studio.client.list()).entries.length, 0)
@@ -957,7 +965,7 @@ test('wipeAll 推进世代锁拒绝旧世代 previewToken 跨世代复活，并�
   // 非空未绑号状态首次预览 Steam Replay MHTML 时，应提示绑定账号尾号且绝不输出完整 17 位 SteamID64
   await studio.client.apply({
     requestId: 'unbound-local-1',
-    expectedVersion: 'studio-v0',
+    expectedVersion: newVersion,
     action: 'create',
     entry: {
       title: '本页既有手填作',

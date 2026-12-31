@@ -114,6 +114,10 @@ export type YearScope = {
 }
 
 export function shareScopes(input: ShareInput) {
+  return scopesFromLedger(input, reportLedger(input).ledger)
+}
+
+function scopesFromLedger(input: ShareInput, ledger: Ledger) {
   const scopes = new Map<string, YearScope>()
   const names = new Map<string, Set<string>>()
   const scope = (period: string) => {
@@ -124,7 +128,6 @@ export function shareScopes(input: ShareInput) {
     }
     return scopes.get(year)!
   }
-  const ledger = reportLedger(input).ledger
   for (const f of ledger.facts) {
     if (!f.period) continue
     const current = scope(f.period)
@@ -150,8 +153,12 @@ export function shareCatalog(input: ShareInput): Map<string, string[]> {
 }
 
 export function verifiedPersonalShare(input: ShareInput, options: ShareSelectionOptions) {
-  const report = projectShareReport({ ...input, mode: 'personal' }, options)
-  assertShareSelection(report, options, shareCatalog(input))
+  // 一次点击只生成一份个人账本，公开结果与复核清单都以同一份证据为准。
+  const personal = { ...input, mode: 'personal' as const }
+  const ledger = reportLedger(personal).ledger
+  const report = projectLedger(personal, options, ledger)
+  const scopes = scopesFromLedger(personal, ledger)
+  assertShareSelection(report, options, new Map([...scopes].map(([year, scope]) => [year, scope.titles])))
   const notes = (input.list?.entries ?? []).map(entry => entry.note?.trim() ?? '').filter(note => note.length >= 4)
   assertNoPrivacyCanaries(JSON.stringify(report), notes)
   return report
@@ -190,6 +197,10 @@ export function assertShareSelection(report: ShareReportV1, options: ShareSelect
 
 /** 先裁剪、后重聚合。生涯、备注、未选择的来源均不能成为分享统计的输入。 */
 export function projectShareReport(input: ShareInput, options: ShareSelectionOptions): ShareReportV1 {
+  return projectLedger(input, options, reportLedger(input).ledger)
+}
+
+function projectLedger(input: ShareInput, options: ShareSelectionOptions, rawLedger: Ledger): ShareReportV1 {
   const year = options.year.trim()
   if (!/^(?!0000)\d{4}$/.test(year)) throw new Error('Invalid target year')
   const includeDuration = options.includeDuration !== false
@@ -200,7 +211,6 @@ export function projectShareReport(input: ShareInput, options: ShareSelectionOpt
   const excludedNorm = options.excludedTitles && new Set([...options.excludedTitles].map(normalizeTitleKey))
   const includedNorm = options.includedTitles && new Set([...options.includedTitles].map(normalizeTitleKey))
   const mode = input.mode ?? 'personal'
-  const rawLedger = reportLedger(input).ledger
   // 1) 仅提取目标年份的月度事实，记录每个月份和每个来源是否发生了作品或月份遮罩裁剪
   const yearPrefix = year + '-'
   const allYearFacts = rawLedger.facts.filter(f => f.period?.startsWith(yearPrefix))
