@@ -274,3 +274,33 @@
   .platform-hub .platform-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platform-hub .precision button { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* 本机导入回执与私人换机档案。 */
+.profile-tools .sheet, .move-in { overflow-wrap:anywhere; }
+.profile-tools p, .profile-tools ol { line-height:1.7; margin-block:.75em; }
+.profile-tools ol { padding-inline-start:1.4em; }
+.profile-tools h3 { font-size:1.17em; margin:.5em 0; }
+.profile-private, .profile-tools strong { color:var(--accent); }
+.move-summary dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(8.1em,1fr)); gap:.6em; margin:1em 0; }
+.move-summary dl div { border:1px solid var(--line); background:var(--panel); padding:.7em .85em; border-radius:10px; }
+.move-summary dd { font:600 1.7em/1.3 var(--serif); margin:.15em 0 0; font-variant-numeric:tabular-nums; }
+.move-summary dt, .move-summary small { font-size:.94em; }
+.move-summary details { margin:1em 0; }
+.move-summary summary, .receipt-link { cursor:pointer; color:var(--accent); min-height:42px; padding:.6em .1em; }
+.receipt-link { margin-inline:.7em; text-decoration:underline; text-underline-offset:.28em; }
+.move-summary ul { list-style:none; padding:0; }
+.move-summary li { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.4em; border-top:1px solid var(--line); padding:.65em 0; }
+.move-summary li small { color:#c1d3d6; }
+.move-in .move-summary p { font-size:.9em; }
+.archive-rescue.move-in h1 { font-size:clamp(1.9em,3.2vw,3em); }
+.archive-rescue.move-in .actions { margin-top:1em; }
+@media (max-width:600px) {
+  .personal:not([data-reader]) .intro.move-intro { padding-block:1em; align-items:flex-start; }
+  .personal .move-in { padding:.95em; background:rgb(var(--surface) / .85); border:1px solid var(--line); border-radius:14px; }
+  .archive-rescue.move-in p { line-height:1.52; }
+  .archive-rescue.move-in h1 { margin:.4em 0; font-size:1.75em; }
+  .move-in .move-summary dl { margin:.6em 0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4em; }
+  .move-in .move-summary dl div { padding:.32em .58em; }
+  .move-in .move-summary dd { font-size:1.3em; }
+  .archive-rescue.move-in .actions { margin-top:.65em; }
+}

@@ -20,6 +20,7 @@ import { stamp, type Action, type Client, type Library, type ManualList, type Re
 import { reportSnapshot } from './ledger.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
 import { Memories } from './memories.tsx'
+import { Incoming, ProfileTools } from './profile-tools.tsx'
 import type { ReviewFilter } from './organize.ts'
 import { current, Timeline, type Cursor } from './timeline.tsx'
 import { PeriodFigures, Ranking } from './chronicle.tsx'
@@ -82,7 +83,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
   const [toolsOpen, showTools] = useState(false)
-  const [section, showSection] = useState<'coverage' | 'career' | 'share' | 'notebook' | 'links'>()
+  const [section, showSection] = useState<'coverage' | 'career' | 'share' | 'notebook' | 'links' | 'receipt' | 'transfer'>()
   const [filter, changeFilter] = useState<ReviewFilter>({ kind: 'all' })
   const notebook = !onStartOwn ? client.notebook : undefined
   const shareDraft = useRef<ShareDraft>()
@@ -92,6 +93,9 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(true)
   const [unboundRoot, setUnboundRoot] = useState(false)
+  const [incoming, pending] = useState(false)
+  const [justImported, imported] = useState(false)
+  const profile = !onStartOwn ? client.profile : undefined
   const [health, setHealth] = useState<ArchiveStatus>()
   const [archive, showArchive] = useState<'report' | 'manage' | 'rescue'>()
   const [platformOpen, setPlatformOpen] = useState(false)
@@ -132,6 +136,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   function changePanel(next?: Panel) {
     setIssue(undefined)
     setNotice('')
+    imported(false)
     setPanel(next)
   }
 
@@ -191,10 +196,12 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
     const next = await readHealth(client)
     if (sequence.current === id) setHealth(next)
   }
-  async function reload(stale = false, message = '') {
+  async function reload(stale = false, message = '', batch = false) {
+    imported(batch)
     const id = ++sequence.current
     setBusy(true)
     setUnboundRoot(false)
+    pending(false)
     setIssue(undefined)
     setData(undefined)
     setHealth(undefined)
@@ -218,6 +225,13 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
       if (message) setNotice(message)
       else if (stale) setNotice('记录已发生变化。已重新读取，请核对后再操作。')
     } catch (error) {
+      if (profile && commandError(error) === 'transferPending') {
+        if (sequence.current === id) {
+          discard()
+          pending(true)
+        }
+        return
+      }
       const isUnbound = commandError(error) === 'unbound'
       if (sequence.current === id) setUnboundRoot(isUnbound)
       const hint = isUnbound
@@ -299,6 +313,10 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
     <ArchiveCenter client={client.archive} temporary={!!client.temporary} update={archiveStatus}
       close={closeArchive} restored={restored} />
   </Book>
+  if (incoming && profile) return <Book chapter={false} motion={motion} personal>
+    <header><Mark />{back}</header>
+    <main class="intro move-intro"><Incoming client={profile} reload={restored} /></main>
+  </Book>
   if (!view || !data) return <Book chapter={false} motion={motion} personal>
     <header><Mark />{back}</header>
     <main class="intro"><div class="archive-rescue">
@@ -320,7 +338,10 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   const review = issue && 'overlap' in issue ? issue : undefined
   const failed = issue && 'message' in issue ? issue : undefined
   const retry = failed?.retry
-  const respond = <>{notice && <p role="status" class="result">{notice}</p>}
+  const respond = <>{notice && <p role="status" class="result">{notice}
+      {profile && justImported && !panel && <button type="button" class="receipt-link" aria-haspopup="dialog"
+        onClick={() => showSection('receipt')}>查看导入回执</button>}
+    </p>}
     {failed && <div class="warning" role="alert">{failed.message}
       {retry && <div class="actions">
         <button type="button" class="secondary" disabled={busy} onClick={() => void reload(true)}>重新读取</button>
@@ -427,7 +448,9 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
             onEnterMonth={key => reader.open(months.findIndex(m => m.key === key))} />}
         {!chapter && !noRecords && !firstReport && explore}
         {journal && (firstReport || noRecords || chapter && !reader.done && !reader.tour.active) &&
-          <nav class="report-shortcuts" aria-label="写下回忆">{journal}</nav>}
+          <nav class="report-shortcuts" aria-label="写下回忆">{journal}
+            {firstReport && profile && <button type="button" aria-haspopup="dialog" onClick={() => showSection('transfer')}>档案迁移</button>}
+          </nav>}
       </div>
     </main>
     {annual && <ReaderActionRow reader={reader} month={rail[reader.summaryIndex]} stage={topics.resolved?.stage}
@@ -456,10 +479,13 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
         {client.platform && !!data.switchCards?.length &&
           <button type="button" class="secondary" disabled={busy} onClick={openSwitchCards}>Switch 约数卡</button>}
         {notebook && <button class="secondary" onClick={() => showSection('notebook')}>私人回忆录</button>}
+        {profile && <button class="secondary" onClick={() => showSection('receipt')}>导入回执与迁移</button>}
         {backup}
         {list.canUndo && <UndoManual busy={busy} undo={undo} />}
       </nav>
     </Dialog>}
+    {profile && (section === 'receipt' || section === 'transfer') &&
+      <ProfileTools initial={section} client={profile} version={list.version} close={() => showSection(undefined)} reload={restored} />}
     {section === 'share' && <LocalShareDialog lightweight={motion.lightweight} input={{ list, snapshot: reportSnapshot(data.library) }}
       initialYear={year?.key} desktop={!client.temporary} draft={shareDraft} close={() => showSection(undefined)} />}
     {notebook && (section === 'notebook' || section === 'links') &&
@@ -489,9 +515,9 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
       replayCount={list.entries.filter(e => e.source === 'Steam Replay' && e.counting === 'include' && e.precision === 'month').length}
       cards={data.psnCards} switchCards={data.switchCards} startAt={landing}
       temporary={!!client.temporary} close={() => setPlatformOpen(false)}
-      refresh={message => {
+      refresh={(message, batch) => {
         setPlatformOpen(false)
-        void reload(false, message)
+        void reload(false, message, batch)
       }} />}
     {panel && <Dialog key={panel.kind} title={review ? '核对重叠记录' : panelTitle(panel, view)} busy={busy} close={close}>
       {panel.kind !== 'edit' && respond}

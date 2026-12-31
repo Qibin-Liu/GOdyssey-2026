@@ -34,7 +34,7 @@ type Props = {
   switchCards?: LocalSwitchCard[],
   startAt?: 'steam' | 'psn' | 'nintendo',
   close: () => void,
-  refresh: (message: string) => void
+  refresh: (message: string, imported?: boolean) => void
 }
 
 const ALL_PLATFORMS: PlatformKind[] = ['steam', 'psn', 'xbox', 'nintendo']
@@ -136,7 +136,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   function close() {
     cancelReading()
     if (busyRef.current) return
-    if (lastApplied.current) refresh(lastApplied.current)
+    if (lastApplied.current) refresh(lastApplied.current, true)
     else dismiss()
   }
 
@@ -418,12 +418,14 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     setBusy(true)
     setError('')
     let message: string
+    let imported = false
     try {
       const saved = await client.apply({
         previewToken: preview.previewToken,
         expectedManualVersion: currentVersion.current
       })
       ticket.current = undefined
+      imported = !preview.summary.unchanged
       message = preview.summary.unchanged ? '核对完成，本次没有新增记录。'
         : preview.replay ? '已合并 ' + preview.summary.periodPlayRows + ' 条 Steam 回顾足迹。' +
             (temporary ? '刷新后清空。' : '可在“档案工具 → 管理记录”查看备注。')
@@ -448,7 +450,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     }
     // 一次确认只提交一次。关闭面板前不解锁，下一次预览须使用重读后的手填版本。
     setPreview(undefined)
-    refresh(message)
+    refresh(message, imported)
   }
 
   async function clearSteamKey() {
