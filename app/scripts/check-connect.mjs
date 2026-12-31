@@ -321,9 +321,11 @@ try {
   await click('查看已有 Key')
   assert.deepEqual(gates, ['steamReplay', 'psnAccount', 'psnExport', 'psnWrap', 'xboxAccount', 'xboxStats',
     'xboxPlayHistory', 'xboxPrivacy', 'nintendoAccount', 'nintendoActivity', 'nintendoActivityJp', 'steamIdHelp', 'steamKey'])
-  await fill('steamAppId', 'https://store.steampowered.com/app/980001/test/?data=discard-me')
+  const storeUrl = 'https://store.steampowered.com/app/980001/test/?data=discard-me'
+  await fill('steamAppId', storeUrl)
+  assert.equal(await field('steamAppId').inputValue(), storeUrl, '切换回顾与直连后仍应能输入完整商店链接')
   await click(read)
-  await dialog.getByRole('alert').getByText(/请填写本人已有/).waitFor()
+  await dialog.getByRole('alert').filter({ hasText: /请填写本人已有的 32 位官方 Web API Key/ }).waitFor()
   assert(!calls.includes('platform_preview'))
   await fill('steamApiKey', fakeKey)
   await click('换个 Steam 账号')
@@ -332,7 +334,7 @@ try {
   assert.equal(await field('steamAppId').inputValue(), '')
   await capture('steam')
   await visible(button(read))
-  await fill('steamAppId', 'https://store.steampowered.com/app/980001/test/?data=discard-me')
+  await fill('steamAppId', storeUrl)
   await fill('steamApiKey', fakeKey)
   fetch = 'wrongAccount'
   await click(read)

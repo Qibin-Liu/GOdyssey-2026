@@ -690,7 +690,8 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
           <OfficialLinks open={open} targets={['steamReplay']} login={login} verified={verified}
             hint={(verified ? 'Steam 身份已核对 · 尾号 ' + steamId.slice(-4) + '。' : '') +
               '展开各月“显示更多”，用 Chrome 或 Edge 按 Ctrl+S 保存为“网页，单个文件”。请确认回顾属于本档案。'} />
-          <div class="fields">
+          {/* 分离两种输入表单，避免切换时年份框的 maxLength 重置为 0 并沿用到 AppID。 */}
+          <div class="fields" key="steam-replay">
             <label class={'wide replay-file' + (dragging ? ' is-dragging' : '')}
               onDragOver={e => { e.preventDefault(); if (!busyRef.current || readingRef.current) setDragging(true) }}
               onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
@@ -726,7 +727,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
           <OfficialLinks open={open} targets={['steamIdHelp', 'steamKey']} login={login} verified={verified}
             hint={verified ? '已通过 Valve 核对身份。请选择读取范围，点击「只读拉取并预览」后才会使用 Key。'
               : '在官网完成 Steam Guard，或填写 SteamID。登录仅核对身份，读库另需本人已有的 Key。'} />
-          <div class="fields">
+          <div class="fields" key="steam-api">
             <label>{verified ? '已核对的 SteamID' : '本人 SteamID（17 位数字）'}
               <input name="steamId" value={steamId} autoComplete="off" inputMode="numeric" maxLength={17}
                 onInput={e => {
