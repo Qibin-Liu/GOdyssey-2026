@@ -23,6 +23,17 @@ const appDir = join(repoRoot, 'app')
 const appRequire = createRequire(join(appDir, 'package.json'))
 const { build } = appRequire('esbuild')
 
+// 保留共享界面的手填和文件解析，排除依赖桌面档案或本机日志的视图。
+const browserHost = {
+  name: 'browser-host',
+  setup(builder) {
+    const shared = new Set(['personal.tsx', 'platform-hub.tsx'].map(name => join(appDir, 'src', 'manual', name)))
+    builder.onResolve({ filter: /^(?:\.\.\/diagnostics|\.\/(?:profile-tools|archive-view))\.tsx$/ }, args => {
+      if (shared.has(args.importer)) return { path: join(webDir, 'src', 'studio-host.ts') }
+    })
+  }
+}
+
 function buildHeadersFile() {
   const lines = ['/*']
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
@@ -161,6 +172,27 @@ function cloudflareBuildOutput(workerName, files, workersDev = false) {
 }
 
 export async function buildWebSites(options = {}) {
+  return compileSites(options)
+}
+
+// 双击版只用合成报告和空白工作台。没有接收用户报告、覆盖站点或发起部署的入口。
+export async function buildOfflineBrowser(aacCacheDir) {
+  const { fileResources, filePage } = await import('./browser-files.mjs')
+  const { share, studio } = await compileSites({ aacCacheDir }, fileResources)
+  const contents = new Map([
+    ['index.html', filePage(share, 'GOdyssey · 合成年报')],
+    ['studio.html', filePage(studio, 'GOdyssey · 离线工作台')]
+  ])
+  for (const [name, data] of share) {
+    if (!name.startsWith('media/')) continue
+    assert(data.equals(studio.get(name)), '双击版的两页必须共享同一份正式媒体')
+    contents.set(name, data)
+  }
+  assert.equal(contents.size, 98)
+  return contents
+}
+
+async function compileSites(options, fileResources) {
   const target = options.target ?? 'all'
   assert(['share', 'studio', 'all'].includes(target), '网页构建目标无效。')
   const standard = join(webDir, 'dist')
@@ -196,6 +228,10 @@ export async function buildWebSites(options = {}) {
   const prepared = []
   function prepareSite(name, files) {
     checkSiteFiles(files)
+    if (fileResources) {
+      outputs[name] = files
+      return
+    }
     const dir = join(outRoot, name)
     const bytes = [...files.values()].reduce((sum, data) => sum + data.length, 0)
     outputs[name] = { dir, files: files.size, bytes }
@@ -222,6 +258,7 @@ export async function buildWebSites(options = {}) {
 
     const shareBuild = await build({
       absWorkingDir: webDir,
+      plugins: fileResources ? [fileResources(mediaFiles)] : [],
       entryPoints: ['src/share-entry.tsx'],
       format: 'iife',
       bundle: true,
@@ -243,6 +280,7 @@ export async function buildWebSites(options = {}) {
     })
 
     const inputs = Object.keys(shareBuild.metafile.inputs).map(p => p.replaceAll('\\', '/'))
+    assert.equal(inputs.some(p => p.endsWith('src/offline-links.ts')), !!fileResources)
     assert(!inputs.some(p => p.includes('app/src/manual/')), '分享站严禁打入个人档案与导入模块')
     assert(!inputs.some(p => p.includes('studio-client') || p.includes('studio-entry')), '分享站严禁打入工作台模块')
     assert(!inputs.some(p => p.includes('/tests/') || p.includes('src/review/')), '分享站严禁打入测试或试演模块')
@@ -270,6 +308,7 @@ export async function buildWebSites(options = {}) {
   if (target === 'all' || target === 'studio') {
     const studioBuild = await build({
       absWorkingDir: webDir,
+      plugins: fileResources ? [browserHost, fileResources(mediaFiles)] : [browserHost],
       entryPoints: ['src/studio-entry.tsx'],
       format: 'iife',
       bundle: true,
@@ -291,6 +330,11 @@ export async function buildWebSites(options = {}) {
     })
 
     const inputs = Object.keys(studioBuild.metafile.inputs).map(p => p.replaceAll('\\', '/'))
+    assert.equal(inputs.some(p => p.endsWith('src/offline-links.ts')), !!fileResources)
+    assert.equal(inputs.includes('offline-browser:moment-images'), !!fileResources)
+    assert(inputs.some(p => p.endsWith('src/studio-host.ts')))
+    assert(!inputs.some(p => /app\/src\/(?:desktop|diagnostics|local-journal|manual\/(?:profile|profile-tools|archive-view))\.tsx?$/.test(p)),
+      '浏览器工作台不允许依赖桌面日志、备份或换机模块')
     assert(!inputs.some(p => p.endsWith('annual.synthetic.json') || p.endsWith('example.synthetic.json')),
       '朋友自助工作台严禁内置个人或合成整年快照 JSON')
     assert(!inputs.some(p => p.includes('/tests/') || p.includes('src/review/')), '工作台严禁打入测试或试演模块')
@@ -299,7 +343,8 @@ export async function buildWebSites(options = {}) {
 
     const jsBuf = Buffer.from(studioBuild.outputFiles[0].contents)
     const jsText = jsBuf.toString('utf8')
-    assert(!/__TAURI_INTERNALS__|__archiveHarness/.test(jsText), '工作台产物包含桌面私有内部符号')
+    assert(!/__TAURI_INTERNALS__|__archiveHarness|__GO_LOCAL_DIAGNOSTICS__|GOdyssey-Data|private_profile|private_notebook|manual_apply|platform_steam_key/.test(jsText),
+      '工作台产物包含桌面专用标记')
 
     const studioCss = [
       ...baseCssPaths.map(p => readFileSync(p, 'utf8')),
@@ -320,6 +365,7 @@ export async function buildWebSites(options = {}) {
     prepareSite('studio', studioFiles)
   }
 
+  if (fileResources) return outputs
   publishWebOutputs(prepared)
   for (const [name, { dir, files, bytes }] of Object.entries(outputs)) {
     console.log(`web-${name} · ${dir} · ${files} 个文件 · ${(bytes / 1048576).toFixed(2)} MiB`)
