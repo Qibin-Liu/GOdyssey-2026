@@ -23,7 +23,7 @@ export function Duel({ motion, active, strike }: Props) {
     img.src = src
     plate.current = img
     void img.decode().catch(() => { /* 静帧保底 */ })
-    return () => { plate.current = undefined }
+    return () => { plate.current = undefined; img.removeAttribute?.('src') }
   }, [src])
 
   // 在月页空闲时准备纸纹和岸边遮罩，给点击后的第一段刀声留出主线程。

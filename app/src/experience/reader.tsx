@@ -35,7 +35,8 @@ export function useReader({ chapter, index, months, enabled, blocked = false, na
   const tour = useTour(index, count - 1, turn)
   const done = chapter && tour.state === 'complete'
   const raw = chapter && !done && view === 'raw'
-  const idle = useIdle(raw)
+  const cinema = chapter && tour.state === 'playing' && tour.immersive
+  const idle = useIdle(raw || cinema, blocked)
   const open = (i: number, play = false) => {
     if (!valid(i) || blocked) return
     transition(chapter ? 'backward' : 'enter', () => {

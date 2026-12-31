@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { MotionButton } from '../book.tsx'
+import { LightweightButton, MotionButton } from '../book.tsx'
 import { Icon, Mark } from '../common.tsx'
 import type { Reader } from '../experience/reader.tsx'
 import { ModePicker } from '../experience/viewer.tsx'
@@ -33,10 +33,10 @@ function HeaderGroup({ compact, label, children, disabled, closeOnPick, pause }:
   </>
 }
 
-export function ReaderHeader({ reader, range, topics, sound, motion, info, host }: {
+export function ReaderHeader({ reader, range, topics, sound, motion, info, host, quick }: {
   reader: Reader, range: ComponentChildren, topics: ReturnType<typeof useTopics>,
   sound: ReturnType<typeof useListening>, motion: ReturnType<typeof useMotion>,
-  info: ComponentChildren, host?: ComponentChildren
+  info: ComponentChildren, host?: ComponentChildren, quick?: ComponentChildren
 }) {
   const [query] = useState(() => matchMedia('(max-width: 959.98px)'))
   const [compact, resize] = useState(query.matches)
@@ -45,15 +45,18 @@ export function ReaderHeader({ reader, range, topics, sound, motion, info, host 
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)
   }, [query])
+  const quickAdd = compact && !!quick
   const disabled = !reader.chapter || reader.done || reader.blocked
   const group = { compact, pause: reader.tour.pause }
   return <header class="reader-header" data-compact={compact || undefined} data-host={!!host || undefined}>
     <Mark />
     <div class="reader-range">{range}</div>
-    <div data-slot="mode" title={disabled ? hint : undefined}>
+    <div data-slot="mode" title={!quickAdd && disabled ? hint : undefined}>
+      {quickAdd ? quick : <>
       <HeaderGroup {...group} label="观赏" disabled={disabled} closeOnPick>
         <ModePicker mode={reader.view} choose={reader.choose} disabled={disabled} />
       </HeaderGroup>
+      </>}
     </div>
     <div data-slot="topic" role="group" aria-label={disabled ? '画境' : '画境 · ' + topics.resolved?.stage.title}
       title={disabled ? hint : undefined}>
@@ -66,10 +69,17 @@ export function ReaderHeader({ reader, range, topics, sound, motion, info, host 
       <HeaderGroup {...group} label="声画">
         <Listening sound={sound} />
         <MotionButton motion={motion} />
+        <LightweightButton motion={motion} />
       </HeaderGroup>
     </div>
     <div data-slot="more">
       <HeaderGroup {...group} label="更多">
+        {quickAdd && !disabled && <div class="quick-modes">
+          <ModePicker mode={reader.view} choose={mode => {
+            reader.choose(mode)
+            document.querySelector<HTMLDialogElement>('.reader-header dialog[open]')?.close()
+          }} />
+        </div>}
         <div data-slot="info" onClickCapture={reader.tour.pause}>{info}</div>
         <div data-slot="host">{host}</div>
       </HeaderGroup>

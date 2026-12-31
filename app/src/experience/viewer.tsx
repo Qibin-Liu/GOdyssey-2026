@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
 import { createPassage } from './threshold.ts'
+import { advanceChapter, chapterDuration, chapterSeconds, defaultSeconds, type ChapterSeconds } from './cinema.ts'
+
+export { chapterDuration } from './cinema.ts'
 
 export type Reading = 'full' | 'short' | 'raw'
 const labels = { full: '完整', short: '简版', raw: '纯画面' }
@@ -25,30 +28,31 @@ export function ModePicker({ mode, choose, disabled = false }: {
 }
 
 // 保留键盘路径，移动指针、轻触或 Tab 即恢复工具栏。静置后不遮挡原画。
-export function useIdle(raw: boolean, hold = false) {
+export function useIdle(immersive: boolean, hold = false) {
   const [idle, setIdle] = useState(false)
   useLayoutEffect(() => {
     setIdle(false)
-    if (!raw || hold) return
+    if (!immersive || hold) return
     let timer: number
     const show = () => {
       window.clearTimeout(timer)
       setIdle(false)
       timer = window.setTimeout(() => {
         const active = document.activeElement
-        if (active?.matches('button:focus-visible, select:focus-visible, input:focus-visible')) return
+        if (document.querySelector('dialog[open]') ||
+          active?.matches(':is(button,select,input,a,textarea,summary):focus-visible')) return
         setIdle(true)
       }, 2400)
     }
-    const events = ['pointerdown', 'pointermove', 'keydown', 'focusin']
+    const events = ['pointerdown', 'pointermove', 'keydown', 'focusin', 'focusout', 'wheel']
     events.forEach(e => window.addEventListener(e, show, true))
     show()
     return () => {
       window.clearTimeout(timer)
       events.forEach(e => window.removeEventListener(e, show, true))
     }
-  }, [raw, hold])
-  return raw && !hold && idle
+  }, [immersive, hold])
+  return immersive && !hold && idle
 }
 
 export function RawBar({ restore, prev, next }: {
@@ -105,12 +109,13 @@ export function useSwipes(active: boolean, go: (step: number) => void) {
 }
 
 export type TourState = 'idle' | 'playing' | 'paused' | 'complete'
-export const chapterDuration = 9000
 
 // 只计页面可见的播放时间。手动暂停、对话框和切到后台都不消耗当前章节。
 export function useTour(index: number, last: number, turn: (next: number) => void) {
   const [state, setState] = useState<TourState>('idle')
   const [progress, setProgress] = useState(0)
+  const [seconds, setSeconds] = useState<ChapterSeconds>(defaultSeconds)
+  const [immersive, setImmersive] = useState(true)
   const elapsed = useRef(0)
   const next = useRef(turn)
   next.current = turn
@@ -121,14 +126,14 @@ export function useTour(index: number, last: number, turn: (next: number) => voi
   const pause = () => setState(s => s === 'playing' ? 'paused' : s)
   const toggle = () => setState(s => s === 'playing' ? 'paused' : s === 'paused' ? 'playing' : s)
   useLayoutEffect(() => { reset() }, [index])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state !== 'playing') return
     let t = performance.now()
     const hold = () => { if (document.hidden) pause() }
     const timer = window.setInterval(() => {
       if (document.hidden || document.querySelector('dialog[open]')) { pause(); return }
       const now = performance.now()
-      elapsed.current += Math.min(500, now - t)
+      elapsed.current = advanceChapter(elapsed.current, now - t, seconds)
       t = now
       setProgress(Math.min(1, elapsed.current/chapterDuration))
       if (elapsed.current >= chapterDuration) {
@@ -139,8 +144,40 @@ export function useTour(index: number, last: number, turn: (next: number) => voi
     }, 100)
     document.addEventListener('visibilitychange', hold)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', hold) }
-  }, [state, index, last])
-  return {state, progress, active, stop, toggle, start, pause}
+  }, [state, index, last, seconds])
+  return { state, progress, active, stop, toggle, start, pause, seconds, setSeconds, immersive, setImmersive }
+}
+
+export function TourSettings({ tour }: { tour: ReturnType<typeof useTour> }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => dialog.current?.close()
+  const title = '回顾设置 · 每章 ' + tour.seconds + ' 秒'
+  return <>
+    <button type="button" class="tour-settings" aria-haspopup="dialog" aria-label={title} title={title}
+      onClick={() => { tour.pause(); dialog.current?.showModal() }}>
+      <span>每章</span>{tour.seconds} 秒<Icon name="down" />
+    </button>
+    <dialog class="tour-dialog" aria-label="回顾设置" ref={dialog}
+      onClick={e => { if (e.target === e.currentTarget) close() }}>
+      <div class="sheet">
+        <button type="button" class="round close" aria-label="关闭" onClick={close}><Icon name="close" /></button>
+        <h2>回顾设置</h2>
+        <p>每章停留时间</p>
+        <div class="tour-speeds" role="group" aria-label="每章停留时间">
+          {chapterSeconds.map(value => <button type="button" key={value} aria-pressed={tour.seconds === value}
+            onClick={() => tour.setSeconds(value)}>{value} 秒</button>)}
+        </div>
+        <button type="button" class="tour-immersive" aria-pressed={tour.immersive}
+          aria-label="沉浸观影" onClick={() => tour.setImmersive(!tour.immersive)}>
+          沉浸观影<span>{tour.immersive ? '已开启' : '已关闭'}</span>
+        </button>
+        <p>沉浸观影时，工具栏会自动收起。轻触画面、移动鼠标或按 Tab 可唤回。</p>
+        <button type="button" class="enter" onClick={() => { close(); tour.toggle() }}>
+          <Icon name="play" />继续回顾
+        </button>
+      </div>
+    </dialog>
+  </>
 }
 
 // 翻章直接用常驻时间轴的前后箭头，末章保留禁用的下一章按钮。

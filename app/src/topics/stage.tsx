@@ -1,4 +1,5 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { createContext } from 'preact'
+import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { project } from '../experience/layout.ts'
 import { prewarm } from '../experience/passage.ts'
 import { topicMedia as files } from '../media.ts'
@@ -14,10 +15,15 @@ import { Midnight } from './midnight.tsx'
 import { Duel } from './duel.tsx'
 import { sceneEvents } from '../scene-events.ts'
 
-function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = []) {
+export const Lightweight = createContext(false)
+
+function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = [], lightweight = false) {
   const available = new Set(files.keys())
   for (const item of failed) available.delete(item)
-  return stageLayers(stage, available, { motion, sound: false })
+  // 轻量模式下缩略图缺失时只回退到内置占位画，胶片和选景页也不能改用大图。
+  if (lightweight) available.delete(stage.assets.background)
+  const layers = stageLayers(stage, available, { motion: motion && !lightweight, sound: false })
+  return lightweight ? { ...layers, still: layers.thumbnail } : layers
 }
 
 export function warmNeighbours(periods: (string | undefined)[], choices: TopicChoices) {
@@ -32,7 +38,7 @@ export function warmNeighbours(periods: (string | undefined)[], choices: TopicCh
 
 export function TopicThumbnail({ stage }: { stage: TopicStage }) {
   const [failed, fail] = useState<string[]>([])
-  const { thumbnail } = resolveLayers(stage, false, failed)
+  const { thumbnail } = resolveLayers(stage, false, failed, useContext(Lightweight))
   return <span class="topic-thumb" aria-hidden="true" data-thumb={stage.id} style={{ backgroundColor: stage.palette[0] }}>
     {thumbnail ? <img key={thumbnail} alt="" src={files.get(thumbnail)} onError={() => fail(ids => [...ids, thumbnail])} />
       : <TopicPlaceholder stage={stage} thumbnail />}
@@ -70,6 +76,7 @@ type Props = {
 export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, stopCue }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const film = useRef<HTMLVideoElement>(null)
   const control = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const dishesRef = useRef<HTMLDivElement>(null)
@@ -82,7 +89,17 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
   const [step, setStep] = useState(() =>
     stage.touch?.dishes ? stage.touch.dishes.length - 1 : stage.touch?.cards ? 3 : 0
   )
-  const { still, loop } = resolveLayers(stage, motion, failed)
+  const lightweight = useContext(Lightweight)
+  const { still, loop } = resolveLayers(stage, motion, failed, lightweight)
+  useLayoutEffect(() => {
+    const video = film.current
+    if (!video) return
+    return () => {
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    }
+  }, [loop])
   const touch = stage.touch
   const raw = mode === 'raw'
   const channels = touch?.channels
@@ -115,11 +132,13 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
       const area = panel.getBoundingClientRect()
       const copy = panel.querySelector<HTMLElement>('.reader-body')?.getBoundingClientRect()
       const top = raw ? 0 : Math.max(header.getBoundingClientRect().bottom, area.top) - rect.top
-      const bottom = raw ? rect.height : Math.min(area.bottom,
-        actions.getBoundingClientRect().top, rail.getBoundingClientRect().top) - rect.top
+      const stacked = !raw && rect.width <= stackedWidth
+      // 沉浸时放宽横向舞台的下边界。窄屏只展开正文，避免收起工具栏时插图把正文推下去。
+      const boundary = !stacked && book.dataset.idle ? rect.bottom
+        : Math.min(actions.getBoundingClientRect().top, rail.getBoundingClientRect().top)
+      const bottom = raw ? rect.height : Math.min(area.bottom, boundary) - rect.top
       const copyBottom = copy && !raw ? copy.bottom - rect.y : undefined
       const dockEl = dock.current
-      const stacked = !raw && rect.width <= stackedWidth
       const split = stage.layout.mode === 'split'
       let dockReserve = 0
       if (playing && dockEl && !raw && !stacked && split) {
@@ -280,7 +299,7 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
     setPlaying(true)
     setStep(idx)
     if (dishes?.length) setTastedMask(mask => mask | (1 << (idx % dishes.length)))
-    cue?.(stage.id, idx)
+    if (!lightweight) cue?.(stage.id, idx)
   }
 
   const trigger = () => {
@@ -311,12 +330,12 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
         {still && stillSrc ? <img key={still} data-still={still} alt="" src={stillSrc}
           onError={() => fail(ids => [...ids, still])} />
           : <TopicPlaceholder stage={stage} />}
-        {loop && <video key={loop} src={files.get(loop)} muted loop autoPlay playsInline disablePictureInPicture
+        {loop && <video ref={film} key={loop} src={files.get(loop)} muted loop autoPlay playsInline disablePictureInPicture
           onPlaying={e => { e.currentTarget.dataset.ready = 'true' }}
           onError={() => fail(ids => [...ids, loop])} />}
         {dishes
           ? <Midnight motion={motion} active={playing ? activeDish : undefined} strike={strike} feastComplete={fullFeast} />
-          : <>
+          : !lightweight && <>
             {stillSrc && <AmbientLayer stage={stage} motion={motion} playing={playing} />}
             {stage.id === 'ink-rain'
               ? <Duel motion={motion} active={playing} strike={strike} />

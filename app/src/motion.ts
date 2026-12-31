@@ -7,6 +7,7 @@ export function useMotion(allowOptIn = false) {
   const [hidden, setHidden] = useState(document.hidden)
   const [off, setOff] = useState(false)
   const [optIn, setOptIn] = useState(false)
+  const [lightweight, setLightweight] = useState(false)
   useEffect(() => {
     const preference = () => { setReduced(system.matches); setOptIn(false) }
     const visibility = () => setHidden(document.hidden)
@@ -18,7 +19,8 @@ export function useMotion(allowOptIn = false) {
     }
   }, [system])
   const blocked = reduced && !optIn
-  return { enabled: !hidden && !blocked && !off, reduced, hidden, allowOptIn, optIn, off,
+  return { enabled: !hidden && !blocked && !off && !lightweight, reduced, hidden, allowOptIn, optIn, off,
+    lightweight, toggleLightweight: () => setLightweight(value => !value),
     toggle: () => {
       if (allowOptIn && reduced) { setOff(false); setOptIn(value => !value) }
       else setOff(value => !value)

@@ -522,3 +522,7 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
 @media (max-height: 500px) {
   .book[data-reader].overview .reader-content { padding-top: 0; }
 }
+
+.reader-header .quick-add { color: var(--accent, #f5d398); border-color: currentColor; }
+.reader-header .header-options:has(.quick-modes) { flex-wrap: wrap; }
+.reader-header .quick-modes { display: grid; justify-content: center; flex-basis: 100%; }

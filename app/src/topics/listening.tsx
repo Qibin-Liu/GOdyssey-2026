@@ -6,10 +6,11 @@ import { Soundtrack } from './soundtrack.ts'
 
 export type { StageSfxEvent } from './stage-sfx.tsx'
 
-export function useListening(scene?: SceneId, stageKey?: string, onSfx?: (event: StageSfxEvent) => void) {
+export function useListening(requested?: SceneId, stageKey?: string, onSfx?: (event: StageSfxEvent) => void, lightweight = false) {
+  const scene = lightweight ? undefined : requested
   const report = useRef(onSfx)
   report.current = onSfx
-  const effects = useStageSfx(stageKey, { onSfx: event => report.current?.(event) })
+  const effects = useStageSfx(stageKey, { onSfx: event => report.current?.(event) }, lightweight)
   const [music] = useState(() => new Soundtrack())
   const [enabled,setEnabled] = useState(false)
   const [failed,setFailed] = useState(false)

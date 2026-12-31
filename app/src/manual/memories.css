@@ -1,0 +1,75 @@
+/* 仅挂在个人档案入口。手记内容从不作为阅读器或海报的背景。 */
+dialog.records.memories {
+  --ink:#f7f4e8; --paper:#0e2029; --line:#b5d3d438; --panel:#102833; --accent:#f4d498;
+  --hover:#cdeeea13; --tint:#06171c77;
+  width:min(736px,95vw); color:var(--ink); color-scheme:dark;
+  background:radial-gradient(ellipse at 90% 0,#244649,transparent 55%),linear-gradient(145deg,#102933,#0b1928);
+  border:1px solid #e2ca9155; font-size:clamp(14px,1vw,16px); line-height:1.6;
+}
+.memories .sheet > h2 { font-family:var(--serif); letter-spacing:.1em; }
+.memory-body, .memory-body fieldset { min-width:0; overflow-wrap:anywhere; }
+.memory-tabs,.memory-period,.memory-awards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.memory-tabs { border-bottom:1px solid var(--line); margin:0 0 1.2em; }
+.memory-tabs button { color:var(--ink); border-radius:0; min-height:44px; border-bottom:2px solid transparent; }
+.memory-tabs button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+.memory-body :is(input,select,textarea), .record-filter :is(input,select) {
+  height:auto; min-width:0; width:100%; padding:.55em .65em; min-height:44px; background:var(--tint); color:inherit;
+  border-radius:8px; font:inherit; font-size:1rem; border:1px solid var(--line); text-align:left;
+}
+.memory-body textarea { min-height:8em; resize:vertical; line-height:1.9; }
+.memory-body :is(input,textarea)::placeholder { color:#a0b3b7; }
+.memory-muted,.memory-links p,.memory-choice p,.memory-links small,.memory-footer,.memory-body .actions span {
+  display:block; color:#c1d3d6; font-size:.91em; margin:.65em 0;
+}
+.memory-body label { min-width:0; display:grid; gap:.35em; }
+.memory-text,.memory-awards { margin-top:1em; }
+.memory-body .actions,.memory-choice,.memory-footer,.gc-tasks,.gc-organize {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.6rem;
+}
+.memory-body .actions { margin-block:1em; }
+.memory-body .actions span { margin-left:auto; }
+.memory-confirm { padding:1em 0; }
+.memory-footer,.gc-organize { justify-content:space-between; }
+.memory-footer { border-top:1px solid var(--line); padding-top:1em; margin:1em 0 0; }
+.memory-body h3 { font:600 1.08rem/1.6 var(--serif); color:var(--accent); }
+.memory-links section { margin-block:1em; }
+.memory-links ul { list-style:none; padding:0; margin:0; }
+.memory-links li {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem;
+  padding:.7em 0; border-bottom:1px solid var(--line);
+}
+.memory-links li small { margin:0; }
+.memory-links li > span { min-width:0; flex:1 1 9em; }
+.memory-links button { white-space:normal; overflow-wrap:anywhere; min-width:0; max-width:100%; }
+.memory-choice { padding:1em; background:var(--tint); border-radius:.7em; }
+.memory-choice :is(p,.actions) { margin:0; width:100%; }
+.memory-results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45em; }
+.memory-results button { border-radius:.6em; text-align:left; justify-content:flex-start; }
+.memory-results button[aria-pressed=true] { color:var(--accent); border-color:currentColor; }
+.memory-body .memory-reply {
+  display:block; position:sticky; bottom:0; padding:.7em; background:#0d242e; color:var(--accent);
+  box-shadow:0 -8px 15px #0d242e55; margin:.5em 0 0; border-left:2px solid currentColor;
+}
+.memory-reply[role=alert] { color:#ffc6aa; }
+.gc-organize { color:var(--gc-muted); font-size:.9em; margin-bottom:.6em; }
+.gc-tasks { margin-top:.5em; }
+.gc-panel .gc-calendar button:disabled { cursor:default; opacity:.7; }
+.records .record-filter {
+  display:grid; align-items:center; gap:.45rem; grid-template-columns:minmax(7rem,.8fr) minmax(8.8rem,.9fr) minmax(7rem,1.1fr) auto;
+}
+.record-filter legend { font-size:.85rem; margin-bottom:.4rem; }
+.record-filter > span { grid-column:1/-1; font-size:.9em; }
+.record-filter .secondary { padding:.5em .65em; white-space:nowrap; }
+@media(max-width:720px) {
+  .records .record-filter { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .record-filter :is(input,select) { padding-inline:.4em; }
+}
+@media(max-width:480px) {
+  .memory-awards, .memory-results { grid-template-columns:1fr; }
+  .memories .sheet { padding:17px 14px; }
+  .memory-body .actions span { margin-left:0; }
+  .memory-period { grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr); gap:.35em; }
+  .memory-period select { padding-inline:.35em; }
+  .memory-body .memory-reply { position:static; }
+  .records .record-filter { grid-template-columns:1fr; }
+}

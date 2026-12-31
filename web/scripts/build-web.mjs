@@ -187,7 +187,8 @@ export async function buildWebSites(options = {}) {
     'src/topics/ambient.css',
     'src/topics/duel.css',
     'src/topics/midnight.css',
-    'src/insights/insights.css'
+    'src/insights/insights.css',
+    'src/experience/cinema.css'
   ].map(p => join(appDir, p))
   const webExtraCss = readFileSync(join(webDir, 'src', 'web.css'), 'utf8')
 
@@ -304,6 +305,8 @@ export async function buildWebSites(options = {}) {
       ...baseCssPaths.map(p => readFileSync(p, 'utf8')),
       readFileSync(join(appDir, 'src/manual/archive.css'), 'utf8'),
       readFileSync(join(appDir, 'src/chronicle/chronicle.css'), 'utf8'),
+      readFileSync(join(appDir, 'src/chronicle/crest.css'), 'utf8'),
+      readFileSync(join(appDir, 'src/manual/memories.css'), 'utf8'),
       readFileSync(join(appDir, 'src/share/dialog.css'), 'utf8'),
       readFileSync(join(appDir, 'src/share/exports.css'), 'utf8'),
       webExtraCss

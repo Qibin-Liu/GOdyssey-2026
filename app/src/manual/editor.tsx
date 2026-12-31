@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
+import { filterEntries, reviewFilters, type ReviewFilter } from './organize.ts'
 import { platforms } from '../report.ts'
 import { conflictOrigin, type PersonalReport } from './report.ts'
 import {
@@ -54,8 +55,8 @@ function workText(work: Work, list: ManualList) {
   return [work.title, ...sources].join(' · ')
 }
 
-export function Editor({ entry, month, list, busy, temporary, submit, cancel, feedback, clearError, reviewing }: {
-  entry?: Entry, month?: string, list: ManualList, busy: boolean, temporary: boolean, reviewing: boolean,
+export function Editor({ entry, month, list, busy, temporary, studio, submit, cancel, feedback, clearError, reviewing }: {
+  entry?: Entry, month?: string, list: ManualList, busy: boolean, temporary: boolean, studio?: boolean, reviewing: boolean,
   submit: (a: Action) => void, cancel: () => void, feedback: ComponentChildren, clearError: () => void
 }) {
   const [draft, setDraft] = useState(() => makeDraft(month, entry))
@@ -93,7 +94,7 @@ export function Editor({ entry, month, list, busy, temporary, submit, cancel, fe
     w.id !== draft.workId && w.platformGames.some(p => entry.conflicts.some(c =>
       c.kind === 'platform' && p.sourceId === c.sourceId && p.gameId === c.gameId))) : []
   return <>
-    <p class="subtle">{temporary ? '隔离预览 · 仅供虚构数据测试，刷新后清空。' : '仅保存到本机个人档案。演示只读，无需连接平台。'}</p>
+    <p class="subtle">{studio ? '记录只在当前页面编辑。保存私人工程后可下次继续。' : temporary ? '隔离预览 · 仅供虚构数据测试，刷新后清空。' : '仅保存到本机个人档案。演示只读，无需连接平台。'}</p>
     <form ref={form} autoComplete="off" spellcheck={false} noValidate onSubmit={e => { e.preventDefault(); save() }}>
       <fieldset disabled={busy}>
         {matches.map(work => <div key={work.id} class="match">
@@ -219,10 +220,17 @@ export function UndoManual({ busy, undo }: { busy: boolean, undo: () => void }) 
     title="撤销当前档案最近一次手填操作，可能涉及其他年份。平台导入保持不变。">撤销上次手填</button>
 }
 
-export function Entries({ list, report, edit, remove, undo, busy, archive }: {
+export function Entries({ list, report, edit, remove, undo, busy, archive, filter, changeFilter }: {
   list: ManualList, report: PersonalReport, edit: (e?: Entry) => void, remove: (e: Entry) => void,
-  undo: () => void, busy: boolean, archive?: ComponentChildren
+  undo: () => void, busy: boolean, archive?: ComponentChildren,
+  filter: ReviewFilter, changeFilter: (next: ReviewFilter) => void
 }) {
+  const [take, more] = useState(60)
+  const entries = filterEntries(list.entries, filter)
+  function refine(value: ReviewFilter) {
+    more(60)
+    changeFilter(value)
+  }
   return <>
     <div class="save-hint">
       <span>手填 · {list.entries.length} 条记录</span>
@@ -231,7 +239,21 @@ export function Entries({ list, report, edit, remove, undo, busy, archive }: {
     </div>
     {archive}
     {!list.entries.length && <p class="subtle">还没有手填记录。</p>}
-    <ol class="entry-list">{list.entries.map(e => <li key={e.id}>
+    {!!list.entries.length && <fieldset class="record-filter" disabled={busy}>
+      <legend>筛选记录</legend>
+      <select aria-label="记录状态" value={filter.kind}
+        onChange={e => refine({ ...filter, kind: e.currentTarget.value as ReviewFilter['kind'] })}>
+        {Object.entries(reviewFilters).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      <input aria-label="记录月份筛选" type="month" value={filter.month ?? ''}
+        onChange={e => refine({ ...filter, month: e.currentTarget.value })} />
+      <input aria-label="搜索记录" type="search" value={filter.query ?? ''} placeholder="作品、设备或来源" autoComplete="off"
+        onInput={e => refine({ ...filter, query: e.currentTarget.value })} />
+      <button class="secondary" type="button" onClick={() => refine({ kind: 'all' })}>清除筛选</button>
+      <span role="status">{entries.length ? '符合 ' + entries.length + ' 条' : '当前筛选无记录'}
+        {filter.kind === 'time' && ' · 回顾占比不能折算时长'}</span>
+    </fieldset>}
+    <ol class="entry-list">{entries.slice(0, take).map(e => <li key={e.id}>
       <div class="entry-summary">
         <EntryLabel entry={e} />
         <span class={e.counting === 'include' ? 'accent' : 'flag'}>{countNames[e.counting]}
@@ -247,5 +269,8 @@ export function Entries({ list, report, edit, remove, undo, busy, archive }: {
         <button class="secondary" disabled={busy} onClick={() => remove(e)}>删除</button>
       </div>
     </li>)}</ol>
+    {entries.length > take && <button class="secondary" onClick={() => more(n => n + 60)}>
+      继续显示 · 还有 {entries.length - take} 条
+    </button>}
   </>
 }

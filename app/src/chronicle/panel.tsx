@@ -2,7 +2,10 @@ import { useMemo, useState } from 'preact/hooks'
 import { Icon } from '../common.tsx'
 import { Dialog } from '../manual/editor.tsx'
 import { localMonth, type Library, type ManualList } from '../manual/model.ts'
-import type { PersonalReport } from '../manual/report.ts'
+import { personalReport, type PersonalReport } from '../manual/report.ts'
+import { useNotebook } from '../manual/memories.tsx'
+import type { NotebookClient } from '../manual/notebook.ts'
+import { filterEntries, groupedList, type ReviewFilter } from '../manual/organize.ts'
 import { formatTime } from '../metric-text.ts'
 import { channelNames, coverageForYear, coverageYears, type CoverageChannel } from './coverage.ts'
 import { Career } from './journey.tsx'
@@ -11,7 +14,8 @@ import { readingLabel, Sun } from './shared.tsx'
 export type ChronicleProps = {
   section: 'coverage' | 'career', report: PersonalReport, list: ManualList, library?: Library, year?: string,
   close: () => void, jump: (month: string) => void, fill: (month: string) => void,
-  manage: () => void, importData?: () => void
+  openYear: (year: string) => void, readOnly?: boolean,
+  manage: (filter?: ReviewFilter) => void, importData?: () => void, notebook?: NotebookClient, link?: () => void
 }
 
 const notices = {
@@ -61,10 +65,12 @@ function Channel({ row, jump }: { row: CoverageChannel, jump: ChronicleProps['ju
   </li>
 }
 
-function Coverage({ report, list, library, year, jump, fill, manage, importData }: ChronicleProps) {
+function Coverage({ report, list, library, year, jump, fill, manage, importData, readOnly }: ChronicleProps) {
   const available = useMemo(() => coverageYears(report, list, library), [report, list, library])
   const [selected, setYear] = useState(year ?? available[0] ?? localMonth().slice(0, 4))
   const view = useMemo(() => coverageForYear(report, list, selected, library), [report, list, selected, library])
+  const untimed = filterEntries(list.entries, { kind: 'time' }).length
+  const untitled = filterEntries(list.entries, { kind: 'title' }).length
   const choices = [...new Set([...available, selected])].sort().reverse()
   const step = (n: number) => setYear(String(Number(selected) + n).padStart(4, '0'))
   return <>
@@ -81,14 +87,14 @@ function Coverage({ report, list, library, year, jump, fill, manage, importData 
     {view.status && <p class="gc-notice">{notices[view.status]}</p>}
     <div class="gc-calendar" role="group" aria-label={selected + ' 年月度证据'}>
       {view.months.map(({ key, reading, pending }) => {
-        const label = reading ? readingLabel(reading) : pending ? '待核对' : '空白 · 补录'
-        const action = reading ? '查看' : pending ? '核对' : '补录'
+        const label = reading ? readingLabel(reading) : pending ? '待核对' : readOnly ? '空白' : '空白 · 补录'
+        const action = pending && !readOnly ? '核对' : reading ? '查看' : readOnly ? '暂无记录' : '补录'
         const detail = (reading?.shareDetail ? ' · ' + reading.shareDetail : '') +
           (pending && reading ? ' · 另有 ' + pending + ' 条待核对' : '')
         const subtotal = reading?.kind === 'subtotal'
-        return <button key={key} data-reading={reading?.kind ?? (pending ? 'review' : 'empty')}
+        return <button key={key} disabled={readOnly && !reading} data-reading={reading?.kind ?? (pending ? 'review' : 'empty')}
           aria-label={action + ' ' + key + ' · ' + label + detail} title={key + ' · ' + label + detail}
-          onClick={() => reading ? jump(key) : pending ? manage() : fill(key)}>
+          onClick={() => pending && !readOnly ? manage({ kind: 'review', month: key }) : reading ? jump(key) : fill(key)}>
           <span>{key.slice(5)}<small> 月</small>
             {reading && (!!pending ? <i>待核对</i> : subtotal && <small class="gc-part">小计</small>)}
           </span>
@@ -96,21 +102,44 @@ function Coverage({ report, list, library, year, jump, fill, manage, importData 
         </button>
       })}
     </div>
-    <p class="gc-note">点有记录的月份回看，点空白月份补录。空白月的游玩情况未知。小计只含已知时长。</p>
+    <p class="gc-note">点有记录的月份回看。{!readOnly && '点空白月份补录，点待核对月份只看当月冲突。'}空白月的游玩情况未知。小计只含已知时长。</p>
     <p class="gc-note">总览石印越亮，当月确认玩过的作品越多。胶片上沿标出作品数最多的平台，青色为 Steam、蓝色为 PSN、绿色为 Xbox、红色为 Switch。并列或证据不足时不标色。</p>
     <div class="gc-subhead"><h3>各平台的记录</h3>
       {importData && <button class="gc-link" onClick={importData}>平台与导入<Icon name="next" /></button>}
     </div>
     <ul>{view.channels.map(row => <Channel row={row} key={row.channel} jump={jump} />)}</ul>
     <p class="gc-note">展开平台可核对月份。生涯累计、年度卡和约数卡单独保留。占比和解锁不换算时长。</p>
-    <div class="gc-review">
+    {!readOnly && <div class="gc-review">
       <div>
-        <h3>已存记录核对</h3>
+        <h3>待办 · 全部年份</h3>
         <p>待核对冲突 <b>{view.review}</b> 条 · 缺名或仅有编号 <b>{view.missingTitles}</b> 款</p>
-        <p class="gc-note">未导入的月卡不计入以上数量。重新预览 Steam 回顾可核对漏卡和补名。</p>
+        <div class="gc-tasks">
+          {untimed > 0 && <button class="gc-link" onClick={() => manage({ kind: 'time' })}>时长未知 · {untimed} 条</button>}
+          {untitled > 0 && <button class="gc-link" onClick={() => manage({ kind: 'title' })}>待补名记录 · {untitled} 条</button>}
+          {view.missingTitles > 0 && importData && <button class="gc-link" onClick={importData}>从平台补名</button>}
+        </div>
+        <p class="gc-note">待办按已存记录统计。时长可留空。平台作品可重新导入核对，回顾月卡不换算小时。</p>
       </div>
-      <button class="gc-action" onClick={manage}>{view.review ? '去核对记录' : '管理记录'}<Icon name="next" /></button>
-    </div>
+      <button class="gc-action" onClick={() => manage({ kind: view.review ? 'review' : 'all' })}>{view.review ? '去核对记录' : '管理记录'}<Icon name="next" /></button>
+    </div>}
+  </>
+}
+
+function LinkedCareer(props: ChronicleProps) {
+  const { book, failure } = useNotebook(props.notebook)
+  const result = useMemo(() => {
+    const grouped = groupedList(props.list, book?.links ?? [])
+    if (grouped === props.list) return { report: props.report }
+    try { return { report: personalReport(grouped, props.library), linked: true } }
+    catch { return { report: props.report, unavailable: true } }
+  }, [book, props.list, props.report, props.library])
+  return <>
+    {props.link && <div class="gc-organize">
+      <span>{failure || result.unavailable ? '关联信息暂不可用，按原记录展示。'
+        : result.linked ? '已按确认的关联合看跨平台作品。' : '跨平台版本可在这里关联。'}</span>
+      <button type="button" class="gc-link" onClick={props.link}>作品关联<Icon name="next" /></button>
+    </div>}
+    <Career {...props} report={result.report} />
   </>
 }
 
@@ -118,7 +147,7 @@ export function ChroniclePanel(props: ChronicleProps) {
   return <Dialog className="gc-panel" title={props.section === 'coverage' ? '数据完整度' : '生涯编年史'} close={props.close}>
     <Sun />
     <div class="gc-content" key={props.section}>
-      {props.section === 'coverage' ? <Coverage {...props} /> : <Career {...props} />}
+      {props.section === 'coverage' ? <Coverage {...props} /> : <LinkedCareer {...props} />}
     </div>
   </Dialog>
 }

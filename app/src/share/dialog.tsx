@@ -32,6 +32,7 @@ type Props = {
   draft: { current: ShareDraft | undefined }
   onPreviewShare?: (report: ShareReportV1) => void
   desktop?: boolean
+  lightweight?: boolean
 }
 function toggle<T>(before: Set<T>, key: T) {
   const next = new Set(before)
@@ -54,7 +55,7 @@ export function LocalShareDialog({ input, ...props }: Omit<Props, 'scopes' | 'pr
   return <ShareDialog {...props} scopes={scopes} project={project} />
 }
 
-export function ShareDialog({ scopes, project, close, initialYear, draft, onPreviewShare, desktop }: Props) {
+export function ShareDialog({ scopes, project, close, initialYear, draft, onPreviewShare, desktop, lightweight }: Props) {
   const years = [...scopes.keys()].sort().reverse()
   const [year, setYear] = useState((initialYear && scopes.has(initialYear) ? initialYear : years.find(y => scopes.get(y)!.months.size)) ?? years[0] ?? '')
   const [settings, change] = useState(draft.current ?? defaults)
@@ -163,7 +164,7 @@ export function ShareDialog({ scopes, project, close, initialYear, draft, onPrev
       <button class="round" type="button" aria-label="关闭" disabled={!!building} onClick={close}><Icon name="close" /></button>
     </header>
     <div class="pub-scroll" tabIndex={-1} ref={scroll}>
-      {report && !previewOnly && <MomentStudio key={year} report={report} desktop={desktop}
+      {report && !previewOnly && <MomentStudio lightweight={lightweight} key={year} report={report} desktop={desktop}
         includeDuration={settings.includeDuration} selections={selections.current} busy={!!building} publishing={setBuilding} />}
       <section class="pub-yearbook" ref={annual} tabIndex={-1} aria-label="年度全册">
         <div class="pub-guide">

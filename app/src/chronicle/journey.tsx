@@ -3,7 +3,9 @@ import { Icon } from '../common.tsx'
 import { formatTime } from '../metric-text.ts'
 import { localMonth } from '../manual/model.ts'
 import { careerHistory, type CareerHistory, type WorkTrail } from './career.ts'
+import { YearComparison } from './comparison.tsx'
 import { channelNames, monthKeys } from './coverage.ts'
+import { Bookshelf, Collection } from './editions.tsx'
 import type { ChronicleProps } from './panel.tsx'
 import { readingLabel, Sun } from './shared.tsx'
 
@@ -45,7 +47,8 @@ function Timeline({ years, jump }: Jump & { years: Year[] }) {
 function AnnualHero({ year, jump }: Jump & { year: Year }) {
   const [index, choose] = useState(0)
   const heroes = year.heroes
-  const hero = heroes?.winners[index]
+  const selected = heroes?.winners[index] ? index : 0
+  const hero = heroes?.winners[selected]
   if (!heroes || !hero?.key) return <li class="gc-stamp gc-blank">
     <span>{year.key}</span>
     <b>暂缺主角依据</b>
@@ -64,7 +67,7 @@ function AnnualHero({ year, jump }: Jump & { year: Year }) {
       <small>{criterion}</small>
       <span>回看 {key.slice(5)} 月<Icon name="next" /></span>
     </button>
-    {heroes.winners.length > 1 && <select class="gc-tie" value={index} aria-label={'切换 ' + year.key + ' 年并列主角'}
+    {heroes.winners.length > 1 && <select class="gc-tie" value={selected} aria-label={'切换 ' + year.key + ' 年并列主角'}
       onChange={e => choose(Number(e.currentTarget.value))}>
       {heroes.winners.map((w, i) => <option key={i} value={i}>
         并列 {i + 1} / {heroes.winners.length} · {w.title}
@@ -103,8 +106,8 @@ function WorkList({ trails, jump, acrossYears }: Jump & { trails: WorkTrail[], a
   const [query, search] = useState('')
   const [limit, show] = useState(10)
   const text = query.trim().toLowerCase()
-  const results = trails.filter(t => t.title.toLowerCase().includes(text) && (filter === '全部' ||
-    (filter === '跨年游玩' ? t.years : filter === '跨平台' ? t.platforms : t.devices).length > 1))
+  const results = trails.flatMap((t, index) => t.title.toLowerCase().includes(text) && (filter === '全部' ||
+    (filter === '跨年游玩' ? t.years : filter === '跨平台' ? t.platforms : t.devices).length > 1) ? [index] : [])
   return <>
     <div class="gc-find">
       <input type="search" placeholder="搜索作品名" aria-label="搜索作品名" autoComplete="off" spellcheck={false}
@@ -115,34 +118,38 @@ function WorkList({ trails, jump, acrossYears }: Jump & { trails: WorkTrail[], a
       <span role="status">{results.length} 款</span>
     </div>
     <p class="gc-note">只合并已关联的作品。平台和设备按记录标签显示，跨机合计不拆分，自定义设备用编号代替。</p>
-    {results.slice(0, limit).map((t, i) => <Work key={trails.indexOf(t)} trail={t} jump={jump} expanded={i === 0} />)}
+    {results.slice(0, limit).map((index, i) => <Work key={index} trail={trails[index]} jump={jump} expanded={i === 0} />)}
     {!results.length && <p class="gc-empty">当前条件下暂无作品轨迹。</p>}
     {results.length > limit && <button class="gc-link" onClick={() => show(limit + 10)}>再看 10 款<Icon name="down" /></button>}
   </>
 }
 
-const sections = ['跨年时间轴', '年度主角收藏墙', '作品轨迹'] as const
+const sections = ['历年书架', '年份比较', '年度收藏馆', '跨年时间轴', '作品轨迹', '年度主角收藏墙'] as const
 type Section = typeof sections[number]
 
-export function Career({ report, library, jump, fill, year, importData }: ChronicleProps) {
+export function Career({ report, library, jump, openYear, fill, year, importData, readOnly }: ChronicleProps) {
   const data = useMemo(() => careerHistory(report, library), [report, library])
-  const [current, select] = useState<Section>('跨年时间轴')
+  const [current, select] = useState<Section>('历年书架')
   const [acrossYears, setAcross] = useState(false)
+  const [showFacts, toggleFacts] = useState(false)
   const { first, returning, apart, enduring, years, trails } = data
   const lead = enduring[0]
   if (!first) return <div class="gc-empty">
     <p>还没有可以排入时间轴的月份。</p>
-    <p class="gc-note">保留生涯累计。补一条有年月的记录，就能开始编年史。</p>
-    <button class="gc-action" onClick={() => fill(year ? year + '-01' : localMonth())}>补录月份<Icon name="next" /></button>
+    <p class="gc-note">{readOnly ? '生涯累计不计入月份。' : '保留生涯累计。补一条有年月的记录，就能开始编年史。'}</p>
+    {!readOnly && <button class="gc-action" onClick={() => fill(year ? year + '-01' : localMonth())}>补录月份<Icon name="next" /></button>}
     {importData && <button class="gc-link" onClick={importData}>平台与导入<Icon name="next" /></button>}
   </div>
   return <>
+    <button class="gc-facts-toggle" aria-expanded={showFacts} onClick={() => toggleFacts(!showFacts)}>
+      生涯摘要 · {years.length} 个年份 · {data.monthCount} 个月<Icon name="down" />
+    </button>
     <div class="gc-facts">
       <button onClick={() => jump(first.key)} title={data.firstTitle}>
         <small>最早有记录 · {first.key}</small><b>{data.firstTitle ?? '平台时间占比'}</b>
         <span>共 {years.length} 个年份 · {data.monthCount} 个月</span>
       </button>
-      {lead && <button onClick={() => { setAcross(true); select('作品轨迹') }} title={lead.title}>
+      {lead && <button onClick={() => { setAcross(true); select('作品轨迹'); toggleFacts(false) }} title={lead.title}>
         <small>游玩覆盖年份最多</small><b>{lead.title}</b>
         <span>{lead.years.length} 年有记录{enduring.length > 1 && ' · 并列 ' + enduring.length + ' 款'}</span>
       </button>}
@@ -159,9 +166,14 @@ export function Career({ report, library, jump, fill, year, importData }: Chroni
       {sections.map(item => <button key={item} aria-pressed={current === item}
         onClick={() => { setAcross(false); select(item) }}>{item}</button>)}
     </div>
-    {current === '跨年时间轴' ? <Timeline years={years} jump={jump} /> : current === '年度主角收藏墙' ? <>
+    {current === '历年书架' && <Bookshelf years={years} year={year} openYear={openYear} />}
+    {current === '年份比较' && <YearComparison history={data} report={report} year={year} jump={jump} />}
+    {current === '年度收藏馆' && <Collection history={data} report={report} jump={jump} openYear={openYear} />}
+    {current === '跨年时间轴' && <Timeline years={years} jump={jump} />}
+    {current === '年度主角收藏墙' && <>
       <p class="gc-note">依次按已知时长、游玩月数、已知解锁选出主角。印章上的星标对应入选月份。点印章回看读数最高的月份。</p>
       <ol class="gc-wall">{years.map(y => <AnnualHero key={y.key} year={y} jump={jump} />)}</ol>
-    </> : <WorkList key={String(acrossYears)} trails={trails} jump={jump} acrossYears={acrossYears} />}
+    </>}
+    {current === '作品轨迹' && <WorkList key={String(acrossYears)} trails={trails} jump={jump} acrossYears={acrossYears} />}
   </>
 }

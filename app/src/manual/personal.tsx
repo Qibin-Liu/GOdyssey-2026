@@ -11,6 +11,7 @@ import { yearMarks } from '../experience/imprint.ts'
 import { ReaderHeader } from '../reader/header.tsx'
 import { DetailLabel, ReaderActionRow } from '../reader/action-row.tsx'
 import { MonthRail, railMonth } from '../reader/month-rail.tsx'
+import { YearCrest } from '../chronicle/crest.tsx'
 import { ChroniclePanel } from '../chronicle/panel.tsx'
 import { LocalShareDialog, type ShareDraft } from '../share/dialog.tsx'
 import { useMotion } from '../motion.ts'
@@ -18,6 +19,8 @@ import { Deletion, Dialog, Editor, Entries, Review, UndoManual, type Issue, type
 import { stamp, type Action, type Client, type Library, type ManualList, type Request } from './model.ts'
 import { reportSnapshot } from './ledger.ts'
 import { derivePersonal, type PersonalReport } from './report.ts'
+import { Memories } from './memories.tsx'
+import type { ReviewFilter } from './organize.ts'
 import { current, Timeline, type Cursor } from './timeline.tsx'
 import { PeriodFigures, Ranking } from './chronicle.tsx'
 import { automaticNames, blocked, checkedArchive, commandError, primaryHint, primaryNames, type ArchiveStatus } from './archive.ts'
@@ -66,20 +69,22 @@ function FirstReport({ add, fromPlatform, fromSteam, busy, temporary }: {
           <p id="first-import">Steam 回顾 MHTML、PSN 表格，或粘贴主机记录。</p>
         </>}
       </div>
-      <p class="first-note">{temporary ? '保存后生成临时报告，演示内容保持不变。'
+      <p class="first-note">{temporary ? '仅在本页处理。离开前可保存私人工程。'
         : '保存后自动生成报告。个人记录只存本机。'}</p>
     </div>
   </div>
 }
 
-export function Personal({ client, demo, initialMonth, openShare, sharing, onReportYear }: {
+export function Personal({ client, demo, initialMonth, openShare, sharing, onReportYear, onStartOwn }: {
   client: Client, demo?: () => void, initialMonth?: string, openShare?: () => void, sharing?: boolean
-  onReportYear?: (year?: string) => void
+  onReportYear?: (year: string | undefined, lightweight: boolean) => void, onStartOwn?: () => void
 }) {
   const [data, setData] = useState<Data>()
   const [cursor, go] = useState<Cursor>({ key: initialMonth })
   const [toolsOpen, showTools] = useState(false)
-  const [section, showSection] = useState<'coverage' | 'career' | 'share'>()
+  const [section, showSection] = useState<'coverage' | 'career' | 'share' | 'notebook' | 'links'>()
+  const [filter, changeFilter] = useState<ReviewFilter>({ kind: 'all' })
+  const notebook = !onStartOwn ? client.notebook : undefined
   const shareDraft = useRef<ShareDraft>()
   const motion = useMotion()
   const [panel, setPanel] = useState<Panel | undefined>(initialMonth ? { kind: 'edit', month: initialMonth } : undefined)
@@ -110,18 +115,18 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   })
   const selected = rail[reader.selected]
   const year = view?.year
-  useLayoutEffect(() => { onReportYear?.(year?.key) }, [year?.key, onReportYear])
+  useLayoutEffect(() => { onReportYear?.(year?.key, motion.lightweight) }, [year?.key, motion.lightweight, onReportYear])
   const marks = useMemo(() => year && yearMarks(year.months), [year])
   const insights = useMemo(() => year && computeYearInsights(year.key, year.months, year), [year])
   const career = data?.report.career
   const careerInsights = useMemo(() => career && computeCareerInsights(career), [career])
-  const topics = useTopics(months, selected?.key)
+  const topics = useTopics(months, selected?.key, undefined, motion.lightweight)
   const listening = view && !panel && !archive && !platformOpen && !busy && !section && !sharing
   const sound = useListening(
     !listening ? undefined : chapter && !reader.done ? topics.resolved?.stage.id : 'annual',
     listening && chapter && !reader.done && month && topics.resolved
       ? `${month.key}:${topics.resolved.stage.id}:${reader.view}` : undefined,
-    reportSound
+    reportSound, motion.lightweight
   )
 
   function changePanel(next?: Panel) {
@@ -133,6 +138,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   function discard() {
     showTools(false)
     showSection(undefined)
+    changeFilter({ kind: 'all' })
     shareDraft.current = undefined
     setData(undefined)
     setPanel(undefined)
@@ -328,11 +334,20 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
   const cancel = () => changePanel(panel?.kind === 'delete' || (panel?.kind === 'edit' && panel.entry)
     ? { kind: 'manage' } : undefined)
 
+  function manage(next: ReviewFilter = { kind: 'all' }) {
+    if (onStartOwn) return
+    showSection(undefined)
+    changeFilter(next)
+    changePanel({ kind: 'manage' })
+  }
+  const journal = notebook && <button type="button" aria-haspopup="dialog" disabled={busy}
+    onClick={() => showSection('notebook')}>私人回忆录</button>
   const rank = () => changePanel({ kind: 'rank' })
   const share = openShare ?? (() => showSection('share'))
   const explore = <nav class="report-shortcuts" aria-label="探索我的报告">
     <button type="button" aria-haspopup="dialog" onClick={() => showSection('coverage')}>数据完整度</button>
     <button type="button" aria-haspopup="dialog" onClick={() => showSection('career')}>生涯编年史</button>
+    {journal}
     {!!report.years.length && <button type="button" aria-haspopup="dialog" onClick={share}>
       分享我的年度回顾<Icon name="next" />
     </button>}
@@ -347,7 +362,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
     <option value="all">生涯</option>
   </select> : hasStats ? '游戏生涯' : '我的报告'
   const backup = client.archive && <ArchiveLink health={health} open={() => openArchive('report')} disabled={busy} compact />
-  const tools = firstReport ? backup : <button class="badge archive-trigger" aria-haspopup="dialog"
+  const tools = onStartOwn ? <button class="badge" onClick={onStartOwn}>结束示例</button> : firstReport ? backup : <button class="badge archive-trigger" aria-haspopup="dialog"
     aria-label="档案工具" disabled={busy} title={reviews ? `管理记录 · ${reviews} 待核对` : '档案工具'}
     onClick={e => {
       e.currentTarget.closest('dialog')?.close()
@@ -364,16 +379,19 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
       chooseTopic: id => reader.transition('fade', () => topics.choose(id)),
       cue: sound.cue, stopCue: sound.stop
     } : undefined}>
-    <ReaderHeader reader={reader} range={range} topics={topics} sound={sound} motion={motion} info={tools} host={back} />
+    <ReaderHeader reader={reader} range={range} topics={topics} sound={sound} motion={motion} info={tools} host={back}
+      quick={!firstReport && !onStartOwn && <button type="button" class="header-menu quick-add" aria-label="添加记录"
+        disabled={busy} aria-haspopup="dialog" onClick={add}>添加</button>} />
     <main class="intro reader-content">
       <div class="reader-body" key={reader.done ? 'ending' : chapter ? month?.key : view.lifetime ? 'all' : view.year.key}>
-        {client.temporary && <span class="preview-label">临时预览 · 刷新清空</span>}
+        {client.temporary && !openShare && <span class="preview-label">临时预览 · 刷新清空</span>}
         {!panel && respond}
         {data.alert && <p role="status" class="alert-box">{data.alert}</p>}
         {view.lifetime && report.coveredPsnTitles > 0 &&
           <p class="alert-box">{coverageHint(report.coveredPsnTitles)}</p>}
         {health && ['outdated', 'unavailable'].includes(health.automatic) &&
           <p role="status" class="alert-box">{automaticNames[health.automatic]}。已保存的手填记录仍然有效。</p>}
+        {annual && year && (!chapter || reader.done) && <YearCrest year={year} marks={marks} />}
         {reader.done && view.year ? <Ending eyebrow={view.year.key + ' 年 · 已记录 ' + months.length + ' 个月'}
           marks={marks} summary="这一年的个人足迹">
           <div class="ending-figures"><PeriodFigures stats={view.year} /></div>
@@ -408,6 +426,8 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
             selectedMonthKey={selected?.key} onSelectMonth={reader.preview}
             onEnterMonth={key => reader.open(months.findIndex(m => m.key === key))} />}
         {!chapter && !noRecords && !firstReport && explore}
+        {journal && (firstReport || noRecords || chapter && !reader.done && !reader.tour.active) &&
+          <nav class="report-shortcuts" aria-label="写下回忆">{journal}</nav>}
       </div>
     </main>
     {annual && <ReaderActionRow reader={reader} month={rail[reader.summaryIndex]} stage={topics.resolved?.stage}
@@ -416,12 +436,12 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
       </button>} />}
     {annual && <MonthRail reader={reader} months={rail} personal marks={marks} />}
     {reader.controls}
-    {toolsOpen && <Dialog title="档案工具" close={() => showTools(false)}>
+    {toolsOpen && !onStartOwn && <Dialog title="档案工具" close={() => showTools(false)}>
       <nav class="record-tools" aria-label="个人档案" onClickCapture={e => {
         if (e.target instanceof Element && e.target.closest('button')) showTools(false)
       }}>
         <button class="action" onClick={add} disabled={busy}>手动补录</button>
-        <button class="secondary" aria-label="管理记录" disabled={busy} onClick={() => changePanel({ kind: 'manage' })}>
+        <button class="secondary" aria-label="管理记录" disabled={busy} onClick={() => manage()}>
           管理记录{reviews > 0 && ` · ${reviews} 待核对`}
         </button>
         {client.platform && <button type="button" class="secondary" disabled={busy} onClick={openPlatform}>
@@ -435,23 +455,36 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
           <button type="button" class="secondary" disabled={busy} onClick={openCards}>PSN 年度卡</button>}
         {client.platform && !!data.switchCards?.length &&
           <button type="button" class="secondary" disabled={busy} onClick={openSwitchCards}>Switch 约数卡</button>}
+        {notebook && <button class="secondary" onClick={() => showSection('notebook')}>私人回忆录</button>}
         {backup}
         {list.canUndo && <UndoManual busy={busy} undo={undo} />}
       </nav>
     </Dialog>}
-    {section === 'share' && <LocalShareDialog input={{ list, snapshot: reportSnapshot(data.library) }}
+    {section === 'share' && <LocalShareDialog lightweight={motion.lightweight} input={{ list, snapshot: reportSnapshot(data.library) }}
       initialYear={year?.key} desktop={!client.temporary} draft={shareDraft} close={() => showSection(undefined)} />}
-    {section && section !== 'share' && <ChroniclePanel section={section} report={report}
+    {notebook && (section === 'notebook' || section === 'links') &&
+      <Memories client={notebook} report={report} list={list} initial={chapter ? month?.key : year?.key}
+        links={section === 'links'} temporary={!!client.temporary} close={() => showSection(undefined)}
+        career={() => showSection('career')} />}
+    {(section === 'coverage' || section === 'career') && <ChroniclePanel section={section} report={report}
+      notebook={notebook} link={notebook && (() => showSection('links'))}
       list={list} library={data.library} year={year?.key} close={() => showSection(undefined)}
+      readOnly={!!onStartOwn}
+      openYear={key => {
+        reader.tour.stop()
+        reader.preview(undefined)
+        showSection(undefined)
+        go({ key })
+      }}
       jump={key => {
         reader.tour.stop()
         reader.preview(undefined)
         showSection(undefined)
         go({ key, chapter: true })
       }}
-      fill={key => { showSection(undefined); changePanel({ kind: 'edit', month: key }) }}
-      manage={() => { showSection(undefined); changePanel({ kind: 'manage' }) }}
-      importData={client.platform ? () => { showSection(undefined); openPlatform() } : undefined} />}
+      fill={key => { if (!onStartOwn) { showSection(undefined); changePanel({ kind: 'edit', month: key }) } }}
+      manage={manage}
+      importData={!onStartOwn && client.platform ? () => { showSection(undefined); openPlatform() } : undefined} />}
     {platformOpen && client.platform && <PlatformHub client={client.platform} manualVersion={list.version}
       replayCount={list.entries.filter(e => e.source === 'Steam Replay' && e.counting === 'include' && e.precision === 'month').length}
       cards={data.psnCards} switchCards={data.switchCards} startAt={landing}
@@ -465,11 +498,11 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
       {panel.kind === 'rank' && <>
         <div class="save-hint">
           <span>{view.stats.sources} 个来源</span>
-          <button class="action" onClick={add}>手动补录</button>
+          {!onStartOwn && <button class="action" onClick={add}>手动补录</button>}
         </div>
         <Ranking stats={view.stats} />
       </>}
-      {panel.kind === 'manage' && <Entries list={list} report={report} busy={busy || !!retry} undo={undo}
+      {panel.kind === 'manage' && <Entries list={list} report={report} filter={filter} changeFilter={changeFilter} busy={busy || !!retry} undo={undo}
         archive={client.archive && <ArchiveLink health={health} open={() => openArchive('manage')} disabled={busy || !!retry} />}
         edit={entry => changePanel({ kind: 'edit', entry, month: month?.key })}
         remove={entry => changePanel({ kind: 'delete', entry })} />}
@@ -477,7 +510,7 @@ export function Personal({ client, demo, initialMonth, openShare, sharing, onRep
         confirm={() => submit({ action: 'delete', id: panel.entry.id })} />}
       {panel.kind === 'edit' && <>
         <div hidden={!!review || !!retry}>
-          <Editor list={list} entry={panel.entry} month={panel.month} temporary={!!client.temporary} reviewing={!!review}
+          <Editor list={list} entry={panel.entry} month={panel.month} temporary={!!client.temporary} studio={!!openShare} reviewing={!!review}
             submit={submit} busy={busy} feedback={!retry && respond} clearError={() => setIssue(undefined)} cancel={cancel} />
         </div>
         {retry && respond}

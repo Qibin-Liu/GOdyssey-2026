@@ -1,0 +1,24 @@
+/* 年度标题旁预留一方印。只替换个人终章的题头小图，石门和正文继续沿用原布局。 */
+.gc-year-crest {
+  display: block; width: clamp(46px, min(5.3vw, 8vh), 90px); height: auto; max-width: 24%;
+  float: inline-start; margin-inline-end: clamp(7px, 1vw, 17px); color: #ffda89;
+}
+.gc-year-crest [data-crest-platform=steam] { color: #77d2f0; }
+.gc-year-crest [data-crest-platform=psn] { color: #aeaffa; }
+.gc-year-crest [data-crest-platform=xbox] { color: #7bd8ae; }
+.gc-year-crest [data-crest-platform=nintendo] { color: #f29d75; }
+.gc-year-crest[data-crest-season=spring] .gc-crest-heart { color: #ffb9d7; }
+.gc-year-crest[data-crest-season=summer] .gc-crest-heart { color: #8ef0de; }
+.gc-year-crest[data-crest-season=autumn] .gc-crest-heart { color: #ffc178; }
+.gc-year-crest[data-crest-season=winter] .gc-crest-heart { color: #b9dfff; }
+.gc-year-crest + .year-copy > .year-heading { min-height: clamp(46px, min(5.3vw, 8vh), 90px); }
+.gc-year-crest + .end-note > .finale-crest { display: none; }
+.gc-year-crest + .end-note > h1 { clear: inline-start; }
+.gc-year-crest:has(+ .end-note) { width: clamp(64px, 10vh, 102px); margin: 6px .95em .5em 12px; }
+.gc-year-crest + .end-note > .eyebrow { min-height: clamp(58px, calc(10vh - 6px), 96px); }
+@media (max-width: 720px), (max-height: 600px) {
+  .gc-year-crest { width: 40px; }
+  .gc-year-crest + .year-copy > .year-heading { min-height: 40px; }
+  .gc-year-crest:has(+ .end-note) { width: 56px; }
+  .gc-year-crest + .end-note > .eyebrow { min-height: 50px; }
+}

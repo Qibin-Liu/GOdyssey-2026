@@ -39,8 +39,8 @@ assert(!inputs.some(name => /desktop-fixtures|assets_review|assets_raw|\.checks|
 assert(!inputs.some(name => name.startsWith('src/review/')), '候选体验模块不得进入普通构建')
 files.set('app.js', result.outputFiles[0].contents)
 const styles = ['src/app.css', 'src/manual/manual.css', 'src/experience/viewer.css', 'src/experience/dial.css',
-  'src/topics/stage.css', 'src/topics/stage-fx.css', 'src/topics/ambient.css', 'src/topics/duel.css', 'src/topics/midnight.css', 'src/insights/insights.css']
-if (kind !== 'preview') styles.push('src/manual/archive.css', 'src/chronicle/chronicle.css', 'src/share/dialog.css', 'src/share/exports.css')
+  'src/topics/stage.css', 'src/topics/stage-fx.css', 'src/topics/ambient.css', 'src/topics/duel.css', 'src/topics/midnight.css', 'src/insights/insights.css', 'src/experience/cinema.css']
+if (kind !== 'preview') styles.push('src/manual/archive.css', 'src/manual/memories.css', 'src/chronicle/chronicle.css', 'src/chronicle/crest.css', 'src/share/dialog.css', 'src/share/exports.css')
 files.set('app.css', styles.map(path => readFileSync(path, 'utf8')).join('\n'))
 files.set('index.html', readFileSync('src/index.html'))
 // 3 个入口文件、36 个演示文件（含 29 幅专属游戏封面）、24 幅月景、13 首正式原声、1 张拼刀底板与 5 项十月音视频。

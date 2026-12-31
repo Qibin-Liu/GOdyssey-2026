@@ -15,11 +15,12 @@ type Props = {
   includeDuration: boolean
   selections: Map<string, number[]>
   desktop?: boolean
+  lightweight?: boolean
   busy: boolean
   publishing: (format?: MomentFormat) => void
 }
 
-export function MomentStudio({ report, includeDuration, selections, desktop, busy, publishing }: Props) {
+export function MomentStudio({ report, includeDuration, selections, desktop, lightweight = false, busy, publishing }: Props) {
   const [format, setFormat] = useState<MomentFormat>('moments')
   const [chosen, setChosen] = useState(() => selections.get(report.year))
   const [draft, edit] = useState<number[]>([])
@@ -50,9 +51,9 @@ export function MomentStudio({ report, includeDuration, selections, desktop, bus
   useLayoutEffect(() => {
     if (!ids) return
     let stale = false
-    void loadMomentArt(ids.split(' ') as TopicId[]).then(value => { if (!stale) setArt(value) })
+    void loadMomentArt(ids.split(' ') as TopicId[], lightweight).then(value => { if (!stale) setArt(value) })
     return () => { stale = true }
-  }, [ids])
+  }, [ids, lightweight])
 
   useLayoutEffect(() => {
     notify('')
@@ -179,7 +180,7 @@ export function MomentStudio({ report, includeDuration, selections, desktop, bus
         {movie ? '保存离线回放' : '保存竖版图片'}
       </button>
       <p class="mom-status" role="status">{message || tip}{ready && fallback && ' · 缺失月景已用主题色代替'}</p>
-      <p class="mom-note" id="mom-scope">选月和作品名开关仅影响竖图和回放。</p>
+      <p class="mom-note" id="mom-scope">选月和作品名开关仅影响竖图和回放。{lightweight && '轻量模式使用月景缩略图。关闭后再导出可使用原画。'}</p>
     </div>
     <div class="mom-preview" ref={preview} role="region" aria-label={movie ? '静音精选回放' : '精选竖图预览'}>
       {!ready || failed ? <p class="mom-empty">{tip}</p>

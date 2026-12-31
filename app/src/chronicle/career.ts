@@ -1,4 +1,5 @@
 import { compareKey, group, pair, type Fact, type Platform, type ReturnProof } from '../evidence.ts'
+import { yearMarks } from '../experience/imprint.ts'
 import { manualPlatform, reportSnapshot } from '../manual/ledger.ts'
 import type { Library } from '../manual/model.ts'
 import type { PersonalReport, Ranked } from '../manual/report.ts'
@@ -51,25 +52,25 @@ function trackPoint({ key, row }: Visit, deviceOf: ReturnType<typeof deviceNames
 
 // 必须在同一来源、同一游戏的完整日期窗口中同时看到两个端点。
 // 跨设备时，平台局部的重返证明不能推广到整款作品。
-function verifiedReturn(visits: Visit[]): ReturnProof | undefined {
+function verifiedReturns(visits: Visit[]) {
   const facts = visits.flatMap(v => factsOf(v.row))
-  if (!facts.some(f => f.returning)) return
+  if (!facts.some(f => f.returning)) return []
   const first = facts[0]
-  if (facts.some(f => f.manual || f.channel !== first.channel || f.gameId !== first.gameId || f.device !== first.device)) return
+  if (facts.some(f => f.manual || f.channel !== first.channel || f.gameId !== first.gameId || f.device !== first.device)) return []
   const dates = new Set(facts.flatMap(f => f.dates))
   // 完整日期表遇到相矛盾的月度正时长或占比时，不能跨过中间那个月宣称重返。
   const months = visits.filter(v => v.row.confirmed).map(v => v.key)
   const previous = new Map(months.map((key, i) => [key, months[i - 1]]))
-  let best: ReturnProof | undefined
+  const proofs: Omit<ReturnProof, 'window'>[] = []
   for (const f of facts) {
     const r = f.returning
     if (!r || r.days < 30 || !dates.has(r.from) || !f.dates.includes(r.to) ||
       previous.get(r.to.slice(0, 7)) !== r.from.slice(0, 7) ||
       Date.parse(r.to) - Date.parse(r.from) !== r.days * 86400000 ||
       !f.windows.some(w => w.id === r.window && w.coverage === 'complete' && w.from <= r.from && r.to < w.until)) continue
-    if (!best || r.days > best.days) best = r
+    proofs.push({ from: r.from, to: r.to, days: r.days })
   }
-  return best
+  return proofs
 }
 
 const monthNumber = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5))
@@ -78,7 +79,9 @@ function trail(visits: Visit[], deviceOf: ReturnType<typeof deviceNames>) {
   const points = visits.map(v => trackPoint(v, deviceOf))
   const played = points.filter(p => p.confirmed)
   const years = unique(played.map(p => p.key.slice(0, 4)))
-  const proof = verifiedReturn(visits)
+  const returns = verifiedReturns(visits)
+  const returning = returns.reduce<typeof returns[number] | undefined>(
+    (best, r) => !best || r.days > best.days ? r : best, undefined)
   let apart: { from: string, to: string, months: number } | undefined
   for (let i = 1; i < played.length; ++i) {
     const from = played[i - 1].key, to = played[i].key
@@ -88,12 +91,12 @@ function trail(visits: Visit[], deviceOf: ReturnType<typeof deviceNames>) {
   return {
     title: titleOf(visits[0].row), points, years, apart,
     platforms: unique(points.flatMap(p => p.channels)), devices: unique(points.flatMap(p => p.devices)),
-    returning: proof && { from: proof.from, to: proof.to, days: proof.days }
+    returning, returns
   }
 }
 export type WorkTrail = ReturnType<typeof trail>
 
-function preferredPlatforms(year: Year) {
+function annualPlatforms(year: Year) {
   const played = new Map<Platform, Set<string>>()
   const manual = new Set<Platform>()
   for (const m of year.months) for (const f of m.rows.flatMap(factsOf)) {
@@ -105,14 +108,16 @@ function preferredPlatforms(year: Year) {
   }
   const months = Math.max(0, ...[...played.values()].map(set => set.size))
   const leaders = [...played.keys()].filter(p => played.get(p)!.size === months)
-  return { months, leaders, manual: leaders.some(p => manual.has(p)) }
-}
-
-function recordedPlatforms(year: Year) {
-  return unique([
+  const platforms = unique([
     ...year.sourceShares.flatMap(s => manualPlatform(s.source) ?? []),
     ...year.rows.flatMap(factsOf).flatMap(f => f.platform ?? [])
   ])
+  return {
+    preferred: { months, leaders, manual: leaders.some(p => manual.has(p)) },
+    platforms, activity: platforms.map(platform => ({
+      platform, months: [...(played.get(platform) ?? [])], manual: manual.has(platform)
+    }))
+  }
 }
 
 // 与年报先看正时长的口径一致。没有可比较时长时按有游玩依据的月份数，再看已知解锁。
@@ -147,8 +152,9 @@ export function careerHistory(report: PersonalReport, library?: Library) {
   const returning = trails.filter(t => t.returning).sort((a, b) => b.returning!.days - a.returning!.days)[0]
   const apart = trails.filter(t => t.apart).sort((a, b) => b.apart!.months - a.apart!.months)[0]
   const years = chronological.map((y, index) => ({
-    key: y.key, months: y.months.map(monthReading), played: y.played,
-    preferred: preferredPlatforms(y), platforms: recordedPlatforms(y), heroes: heroes(y),
+    key: y.key, months: y.months.map(m => ({ ...monthReading(m), played: m.played })),
+    played: y.played, marks: yearMarks(y.months),
+    ...annualPlatforms(y), heroes: heroes(y),
     missingYears: index ? Number(y.key) - Number(chronological[index - 1].key) - 1 : 0
   }))
   const rows = months[0]?.rows

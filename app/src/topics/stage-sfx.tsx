@@ -860,8 +860,9 @@ export class StageSfxPlayer {
     return true
   }
 
-  disable(): void {
+  disable({ release = false } = {}): void {
     this.setEnabled(false)
+    if (release) this.releaseAudio()
   }
 
   private resolveConstructor(): (() => AudioContextLike) | undefined {
@@ -1036,14 +1037,23 @@ export class StageSfxPlayer {
     this.voices.clear()
   }
 
+  private releaseAudio(): void {
+    this.cache.clear()
+    this.blades = undefined
+    const ctx = this.context
+    this.context = undefined
+    if (ctx && typeof ctx.close === 'function') {
+      void Promise.resolve(ctx.close()).catch(() => {})
+    }
+  }
+
   dispose(): void {
     if (this.closed) return
     this.closed = true
     const wasEnabled = this._enabled
     this._enabled = false
     this.stop()
-    this.cache.clear()
-    this.blades = undefined
+    this.releaseAudio()
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
     }
@@ -1052,17 +1062,13 @@ export class StageSfxPlayer {
     }
     if (wasEnabled) this.notify('dispose')
     this.listeners.clear()
-    const ctx = this.context
-    this.context = undefined
-    if (ctx && typeof ctx.close === 'function') {
-      void Promise.resolve(ctx.close()).catch(() => {})
-    }
   }
 }
 
 export function useStageSfx(
   activeKey?: string,
-  options?: AudioContextConstructor | StageSfxPlayerOptions
+  options?: AudioContextConstructor | StageSfxPlayerOptions,
+  lightweight = false
 ) {
   const [player] = useState(() => new StageSfxPlayer(options))
   const [enabled, setEnabled] = useState(false)
@@ -1084,6 +1090,13 @@ export function useStageSfx(
       player.dispose()
     }
   }, [player])
+
+  useLayoutEffect(() => {
+    if (!lightweight) return
+    generation.current++
+    player.disable({ release: true })
+    setFailed(false)
+  }, [player, lightweight])
 
   useLayoutEffect(() => {
     if (prevKey.current !== activeKey) {
@@ -1118,6 +1131,7 @@ export function useStageSfx(
   }
 
   function toggle(): void {
+    if (lightweight) return
     setFailed(false)
     if (player.enabled) {
       generation.current++

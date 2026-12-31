@@ -18,10 +18,11 @@ const focus: Record<TopicId, number> = {
   'autumn-rise': .62, 'ink-rain': .72, 'sunset-radio': .59, 'twelve-chimes': .68
 }
 
-export async function loadMomentArt(ids: readonly TopicId[]): Promise<MomentArt> {
+export async function loadMomentArt(ids: readonly TopicId[], lightweight = false): Promise<MomentArt> {
   const art = new Map<TopicId, HTMLImageElement | undefined>()
   await Promise.all([...new Set(ids)].map(async id => {
-    const src = topicMedia.get(momentTheme(id).assets.background)
+    const { background, thumbnail } = momentTheme(id).assets
+    const src = topicMedia.get(lightweight ? thumbnail : background)
     if (src) {
       const image = new Image()
       image.src = src

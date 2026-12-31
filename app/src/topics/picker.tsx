@@ -7,14 +7,17 @@ type Resolved = ReturnType<typeof topicRegistry.resolve>
 export function useTopics(
   months: readonly { key: string }[],
   active?: string,
-  initialChoices?: ReadonlyMap<string, TopicId>
+  initialChoices?: ReadonlyMap<string, TopicId>,
+  lightweight = false
 ) {
   const [choices, save] = useState<TopicChoices>(() => initialChoices ? new Map(initialChoices) : new Map())
   const resolved = active ? topicRegistry.resolve(active, choices) : undefined
   const i = months.findIndex(m => m.key === active)
   const prev = i > 0 ? months[i-1].key : undefined
   const next = i >= 0 ? months[i+1]?.key : undefined
-  useEffect(() => warmNeighbours([active, prev, next], choices), [active, prev, next, choices])
+  useEffect(() => {
+    if (!lightweight) return warmNeighbours([active, prev, next], choices)
+  }, [active, prev, next, choices, lightweight])
   return {
     resolved,
     choose: (id: TopicId | 'auto') => {

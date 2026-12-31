@@ -55,10 +55,10 @@ export function Yearbook({
   })
   const { view, idle, done, selected, open, tour, transition } = reader
   const enterMonth = (key: string) => open(months.findIndex(m => m.key === key))
-  const topics = useTopics(months, months[selected].key, initialTopics)
+  const topics = useTopics(months, months[selected].key, initialTopics, motion.lightweight)
   const stageKey = !show && chapter && !done && topics.resolved
     ? `${month.key}:${topics.resolved.stage.id}:${view}` : undefined
-  const sound = useListening(show ? undefined : chapter && !done ? topics.resolved?.stage.id : 'annual', stageKey, reportSound)
+  const sound = useListening(show ? undefined : chapter && !done ? topics.resolved?.stage.id : 'annual', stageKey, reportSound, motion.lightweight)
 
   useEffect(() => {
     if (show) return
@@ -82,7 +82,7 @@ export function Yearbook({
         : `${report.year} 年仅展示${report.range}，统计只涵盖这些月份。`))}</p>
       <p>用 ← 和 → 选择月份，点击胶片进入章节。按 Esc 返回总览。</p>
       {report.annual && <p>沉浸总览里，把鼠标移到石门中央可看清月景，点击门心即可进入选中的月份。</p>}
-      <p>按 M 切换完整、简版与纯画面。连续回顾每章 9 秒，可以暂停或手动切换。切到后台会暂停播放。</p>
+      <p>按 M 切换完整、简版与纯画面。连续回顾默认每章 9 秒，可调节快慢。工具栏会自动收起，轻触、移动鼠标或按键可唤回。切到后台会暂停。轻量模式使用缩略图并静音。</p>
       <p>月景按自然月展示，右上角可换景或恢复本月默认。换景只影响当前年月的画面，胶片和游戏记录保持原样。</p>
       <p>右上角的音符开启配乐，扬声器开启穿门、翻页与触点音效。初次打开和切回前台时保持静音。</p>
       <p>「日落调频」可用 Tab 聚焦换台按钮。十二月可直接点盘沿小食看各月画境。按 Esc 跳过互动。</p>

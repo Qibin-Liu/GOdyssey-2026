@@ -1,0 +1,58 @@
+/* 声画区预留四个触点的位置，切换轻量或静音时保持其余栏位不动。 */
+.book[data-reader] > .reader-header:not([data-compact]) {
+  grid-template-columns: 120px 96px minmax(0, 1fr) 184px clamp(64px, 95vw - 848px, 88px) 184px var(--host-width, 96px);
+}
+.reader-header .lightweight { flex: none; font-size: 13px; white-space: nowrap; }
+.reader-header .lightweight[aria-pressed=true] {
+  width: auto; padding-inline: 1em; color: var(--paper); background: var(--ink);
+}
+.lightweight-note { display: none; }
+.header-dialog .header-options:has(.lightweight) { flex-wrap: wrap; }
+.header-dialog .lightweight-note { display: block; flex-basis: 100%; line-height: 1.7; margin-top: .5em; }
+
+/* 与月份摘要共用左侧余量，翻页和播放键始终在原处。 */
+.reader-summary { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.reader-summary .selected { flex: 1; overflow: hidden; }
+.tour-settings, .tour-dialog button:not(.close) {
+  min-height: 44px; border: 1px solid var(--line); background: var(--tint);
+}
+.tour-settings { flex: none; gap: 4px; padding-inline: 12px; white-space: nowrap; }
+.tour-settings svg { width: 14px; }
+.tour-settings:hover, .tour-dialog button:hover { border-color: var(--accent); }
+.tour-dialog { width: min(25rem, 94vw); font-size: 1rem; }
+.tour-dialog p { line-height: 1.65; font-size: .92em; }
+.tour-speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-block: .65em 1.5em; }
+.tour-dialog .tour-immersive {
+  justify-content: space-between; width: 100%; padding-inline: 1em; margin-bottom: .65em;
+}
+.tour-dialog .tour-immersive span { font-size: .85em; }
+.tour-dialog button.enter { margin-top: 1.5em; width: 100%; }
+.tour-dialog button[aria-pressed=true], .tour-dialog button.enter {
+  color: var(--paper); background: var(--ink); font-weight: 600;
+}
+@media (max-width: 455px) {
+  .reader-summary:has(.tour-settings) .selected {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .tour-settings { width: 100%; gap: 1px; font-size: 13px; padding: 0; }
+}
+@media (max-width: 350px) {
+  .tour-settings span { display: none; }
+}
+
+/* 不从布局或 Tab 顺序中移除控件。键盘聚焦与暂停时立即显现。 */
+.book[data-reader][data-idle=true]:not([data-view=raw]) > :is(.reader-header,.reader-actions,.reader-rail,.stage-dishes) {
+  opacity: 0; pointer-events: none;
+}
+.book[data-reader][data-idle=true]:not([data-view=raw]) .stage-dish { pointer-events: none; }
+.book[data-reader][data-idle=true]:not([data-view=raw]) > .reader-content {
+  margin-bottom: calc(0px - var(--actions-h) - var(--rail-h));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .book[data-reader][data-motion=on]:not([data-view=raw]) > :is(.reader-header,.reader-actions,.reader-rail,.stage-dishes) {
+    transition: opacity .22s ease;
+  }
+  .book[data-reader][data-motion=on]:not([data-view=raw]) > .reader-content {
+    transition: margin-bottom .22s ease;
+  }
+}

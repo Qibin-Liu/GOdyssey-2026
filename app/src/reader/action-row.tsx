@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { Icon } from '../common.tsx'
 import type { Reader } from '../experience/reader.tsx'
-import { TourControls } from '../experience/viewer.tsx'
+import { TourControls, TourSettings } from '../experience/viewer.tsx'
 import { formatTime } from '../metric-text.ts'
 import type { TopicStage } from '../topics.ts'
 import type { RailMonth } from './month-rail.tsx'
@@ -26,11 +26,14 @@ export function ReaderActionRow({ reader, month, stage, detail }: {
   const touch = stage?.touch
   const description = [month.label, month.title, month.summary, month.lead].filter(Boolean).join(' · ')
   return <div class="reader-actions">
-    <div class="selected" aria-live="polite" aria-atomic="true" title={description}>
-      <b>{month.label}</b>
-      <span class="summary">{month.summary}</span>
-      <span class="summary-short" aria-hidden="true">{shortTime(month)}</span>
-      <span class="lead-name">{month.lead ?? month.title}</span>
+    <div class="reader-summary">
+      <div class="selected" aria-live="polite" aria-atomic="true" title={description}>
+        <b>{month.label}</b>
+        <span class="summary">{month.summary}</span>
+        <span class="summary-short" aria-hidden="true">{shortTime(month)}</span>
+        <span class="lead-name">{month.lead ?? month.title}</span>
+      </div>
+      {tour.active && <TourSettings tour={tour} />}
     </div>
     <div data-slot="detail" onClickCapture={tour.pause}>{detail}</div>
     <div data-slot="tour">
