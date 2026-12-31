@@ -1,6 +1,6 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-31 Replay R2 · GitHub `main` 分支，基线 `dd4c033`。本轮同步源码、测试和文档，未改动 Cloudflare 线上版本。详见 [R2 交接与验收](HANDOFF_REPLAY_R2.md)。
+**最后更新**　2026-12-31 Replay R2 · GitHub `main` 分支，基线 `dd4c033`。合成分享站与 Studio 已通过新版离线验收和 `cf` 预演。生产发布待完成，沿用下方历史记录直至取得新版本号。详见 [R2 交接与验收](HANDOFF_REPLAY_R2.md)。
 
 ### 当前本地候选版 · Replay R2
 

@@ -1,12 +1,12 @@
 # GOdyssey 2026 — Cloudflare 网页部署与朋友分享指南
 
-本工程采用 **Cloudflare Workers + Workers Static Assets** 与官方 **`cf` CLI（`cloudflare.config.ts`）** 独立双站点架构，同时满足**「看我的 2026（个人脱敏分享年报）」**与**「生成我的报告（朋友自助纯前端制作站）」**两大场景，且默认在本机完成全部离线构建与隐私金丝雀审计，**不会自动触发云端发布**。
+分享站「看我的 2026」和制作台「生成我的报告」各自使用一个 Cloudflare Worker。两站均由 Workers Static Assets 提供静态资源，使用官方 `cf` 命令行工具部署。默认构建和隐私检查在本机完成，只有显式发布才会更新线上版本。
 
 ---
 
-**Replay R2** 已在本机通过合成演示双站验收，未重新部署。线上版本记录见[上一轮交接](../HANDOFF_2026_12_31.md)。本地打包、导出或更新源码均不会改变现有 Worker。
+**Replay R2** 的合成双站已通过离线验收和官方 `cf deploy --prebuilt --dry-run`。本次尚未取得线上新版本号。[上一轮交接](../HANDOFF_2026_12_31.md)记录的是当时的上线版本。构建、打包和预演都不会更改现有 Worker。
 
-R2 的 Studio 支持同一玩家四平台多批次离线导入，确认后保留其他作品及年份。可以核对新增、更新、重复和手填重叠。Steam 回顾可中途取消或更换文件，个人 Key 与授权入口只在桌面显示。PSN 表结构核对也可单独执行。清空会让旧预览与未提交的手填请求失效。数据只在当前标签页内存中，关闭或刷新前请先保存需要的分享文件。
+R2 的 Studio 支持同一玩家四平台多批次离线导入，确认后保留其他作品及年份。可以核对新增、更新、重复和手填重叠。Steam 回顾可中途取消或更换文件，个人 Key 与授权入口只在桌面显示。PSN 表结构核对也可单独执行。清空会让旧预览与未提交的手填请求失效。数据只在当前标签页内存中，关闭或刷新前请先保存需要的分享文件。已有记录时，点「查看分享年报」或「切回演示」可以选择继续编辑、先导出或离开并清空。离开时会清掉浏览器后退缓存中的工作台内容。切换标签页不触发清空。
 
 ## 1. 架构与安全隐私边界
 
@@ -16,12 +16,12 @@ R2 的 Studio 支持同一玩家四平台多批次离线导入，确认后保留
 | **制作站（生成我的报告）** | `web/deploy/studio/cloudflare.config.ts`<br>Worker: `godyssey-2026-studio` | `web/dist/studio/`<br>（100 个白名单文件） | 朋友在自己的浏览器标签页内存中手动补录或离线导入四平台文件（Steam Replay HTML/JSON、PSN Gameplay `.xlsx`/`.csv`、Xbox、Switch），**`connect-src 'none'` 零上传、零数据库、零本地持久化**，支持一键清空内存与导出脱敏 JSON。 |
 
 ### 关键安全与媒体能力
-- **全浏览器音视频兼容（含 iPhone / iPad / macOS Safari）**：
-  - 静态 HTML / JS / CSS / WebP / WOFF2 由 Workers Static Assets 边缘零开销直出（配合 `_headers` 施加严格 CSP `style-src 'self'; connect-src 'none'`）。
-  - `/media/*.mp4`、`/media/*.m4a`、`/media/*.ogg` 经 `runWorkerFirst` 进入 `web/worker/media-range-worker.mjs`，提供符合 RFC 9110 的 `206 Partial Content` 字节范围流式响应。
-  - Safari / iOS 自动探测并无感切换至无元数据 `+faststart` AAC-LC（`.m4a`）原声与拼刀短采样后备解码。
-- **关闭副入口**：两份 `cloudflare.config.ts` 均显式配置 `workersDev: false` 与 `previewUrls: false`，防止绕过自定义域名或 Cloudflare Access 访问控制。
-- **可观测性就绪**：已按生产最佳实践开启 `observability.enabled: true` 与 `observability.traces.enabled: true`（仅记录边缘状态码与耗时，不含玩家业务载荷）。
+- **浏览器音视频兼容**
+  - 静态 HTML / JS / CSS / WebP / WOFF2 由 Workers Static Assets 直接提供（配合 `_headers` 施加严格 CSP `style-src 'self'; connect-src 'none'`）。
+  - `/media/*.mp4`、`/media/*.m4a`、`/media/*.ogg` 经 `runWorkerFirst` 进入 `web/worker/media-range-worker.mjs`，为单段范围请求返回 `206 Partial Content`。已知长度时按需读取并释放余下的流，`If-Range` 与当前版本不符时传回完整文件。
+  - 不支持 Opus 但支持 AAC 时，网页可使用 `+faststart` AAC-LC（`.m4a`）原声与拼刀短采样后备解码。
+- **关闭副入口**　两份 `cloudflare.config.ts` 均显式配置 `workersDev: false` 与 `previewUrls: false`，防止绕过自定义域名或 Cloudflare Access 访问控制。
+- **边缘日志**　已开启 `observability.enabled: true` 与 `observability.traces.enabled: true`。边缘仍可处理页面和媒体请求的标准网络元数据，制作台不会把填入的记录作为业务请求发送。
 
 ---
 
@@ -38,8 +38,8 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
    node ./tools/export-web-share.mjs `
      --from-share-json D:\path\to\godyssey-share-2026.v1.json `
      --badge "2026 年度分享" `
-     --studio-path "https://studio.你的域名.com/" `
-     --share-home-path "https://2026.你的域名.com/"
+     --studio-path "https://studio.example.org/" `
+     --share-home-path "https://2026.example.org/"
    ```
    若挂载在同一域名的 `/share/` 与 `/studio/`，保留默认的 `--studio-path "../studio/"` 与 `--share-home-path "../share/"` 即可。跨域跳转请填写不带参数、锚点的 HTTPS 地址。已有的 `share.v1` 不能再按原始证据重算，混用隐藏选项将停止构建。要更改公开范围，请重新导出。
 
@@ -66,7 +66,36 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 
 ---
 
-## 3. 部署到 Cloudflare 的步骤（使用官方 `cf` CLI）
+## 3. 更新已有的 workers.dev 合成双站
+
+仅用于已经启用 `workers.dev` 且关闭版本预览的 `godyssey-2026-studio` 和 `godyssey-2026-share`。两站默认入口按正式 Worker 名称和当前站点的同一子域互跳，不复制当前 URL 中的参数或片段。显式设置的 HTTPS 路径仍优先。使用自定义域名或个人内容时请按下一节单独构建，避免把个人分享替换为合成演示。
+
+**在构建机准备发布包**　使用项目的 Node.js 24、前端依赖、FFmpeg、静音无头浏览器和官方 `cf`，指定一个尚不存在的输出目录。
+
+```powershell
+node ./web/scripts/prepare-workers.mjs ./app/.checks/GOdyssey-Cloudflare-R2
+```
+
+命令从合成演示全新构建，重新生成 17 条 AAC 后备音轨，先在断网浏览器中模拟两站往返，再预演两个 Worker。它不读取默认输出目录或个人分享文件。转到另一台发布机时完整复制输出目录即可。发布包仅交给维护者，不能当作静态目录整体上传。
+
+**在发布机上线**　需要 Node.js 22.19 或更新版本和已登录的官方 `cf`。在解压目录运行 `cf auth whoami` 核对目标账户。Windows 双击 `Publish.cmd` 会执行下方的 `--deploy` 命令。无参数只预演，`--verify` 只核对线上状态。
+
+```powershell
+node ./publish-workers.mjs
+node ./publish-workers.mjs --deploy
+node ./publish-workers.mjs --verify
+```
+
+脚本先逐文件校验 SHA-256，再核对两个 Worker 的名称、现有子域和流量。遇到灰度分流、预览入口已开放、两站子域不同或发布前版本发生变化就停止。先部署 Studio，核对接收全部流量的新版本、首页、脚本、样式、隐私响应头和 OGG、M4A、MP4 的前 64 字节，再更新分享站。边缘切换期间只重试读取。两站分开部署，中断后请查看输出中的旧版本和新版本，按需在控制台恢复。脚本不会自动回滚或强制覆盖。
+
+**只验收浏览器交互**　用 `--out-dir` 指向已有的双站构建目录。自定义域名可以同时传入 `--share-url` 和 `--studio-url`。这两个地址只用于内存模拟，不会发起外网请求。可用 2026-12-27 或更新的 Cloudflare `workerd` 额外检查原生定长流。
+
+```powershell
+node ./web/scripts/check-web-sites.mjs --out-dir ./app/.checks/web-try --share-url https://share.example.org/ --studio-url https://studio.example.org/
+workerd test ./web/tests/media-worker.capnp
+```
+
+## 4. 自定义域名、初次配置或手动部署（使用官方 `cf` CLI）
 
 > 本仓库遵循 Cloudflare 新工程规范，统一使用 `cf` CLI 与 `cloudflare.config.ts`，不创建 `wrangler.*` 配置文件。
 
@@ -104,11 +133,9 @@ Pop-Location
 
 ---
 
-## 4. 上线后 30 秒冒烟核对与快速回滚
+## 5. 上线核对与回滚
 
 - **上线核对**：
   1. 用电脑浏览器与手机 Safari 打开分享链接，确认右上角音符开启后 12 个月配乐流畅播放、十月雨夜视频与拼刀互动正常、点击**「生成我的报告」**跳转 URL 不带任何查询参数。
-  2. 确认默认 `*.workers.dev` 地址处于关闭不可达状态（`workersDev: false`）。
-- **一键下线或回滚**：
-  - 回滚至上一版本：在 `web/deploy/share` 下运行 `cf workers versions list` 查看历史版本并回切，或重新导出后 `cf deploy`。
-  - 立即撤下分享站：`cf workers delete godyssey-2026-share --force`（或先用 `--dry-run` 预览）。
+  2. 自定义域名模式需核对默认 `*.workers.dev` 地址已关闭。使用免费子域时核对两个正式地址已开放。两种模式均需确认版本预览地址关闭。
+- **回滚**　分别核对两个 Worker 的 `Deployments` 记录。使用 Cloudflare 控制台将出问题的 Worker 切回部署前记录的版本，随后重新核对页面和媒体。不要删除 Worker 来回滚。

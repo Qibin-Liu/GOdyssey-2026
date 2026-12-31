@@ -10,7 +10,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 - **回看**　「生涯编年史」记录最早月份、跨年重逢、同作的设备轨迹和历年主角。个人年度的石印亮度与胶片标色来自记录，终章只点亮有记录的月份。
 - **分享**　在[「分享我的年度回顾」](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)选择公开月份、作品、平台和指标，预览后可导出长图、单文件离线网页、透明星盘纪念章或脱敏 JSON。转发程序请使用原始空白 ZIP，不要重新打包使用过的目录。
 
-**网页路线**　[双站部署与分享](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。R2 的只读分享站与零上传制作站各 100 个文件，已在本机完成离线验收。此次没有重新部署，之前上线的合成演示与 Studio 版本见[上一轮交接](HANDOFF_2026_12_31.md)。
+**网页路线**　[双站部署与分享](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。R2 的只读分享站和零上传 Studio 各 100 个文件。支持 `workers.dev` 双站自动互跳，离开制作台前可先导出，媒体按需分段读取。合成双站已通过离线验收及 `cf` 预演，生产部署待完成。[发布包生成与核对](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站) · [前次线上版本](HANDOFF_2026_12_31.md)。
 
 **2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [历史版 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
