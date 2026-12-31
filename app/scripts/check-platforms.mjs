@@ -329,8 +329,27 @@ try {
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: Buffer.from(xlsxBytes)
   }
+  await field('psnStructureOnly').check()
+  const probe = await buildSyntheticXlsx([{ name: 'Gameplay Online', rows: [
+    ['Name', 'Date Of Play', 'Session Duration', 'Title ID', 'System'],
+    ['PRIVATE_NAME_XLSX', '2025-06-01', '37777', 'TEST111111', 'PS4'],
+    ['PRIVATE_NAME_XLSX', '2025-07-02', '38888', 'TEST111111', 'PS5']
+  ] }])
+  await field('psnXlsxFile').setInputFiles({ ...workbook, buffer: Buffer.from(probe) })
+  await modal.getByText(/表结构核对完成/).waitFor()
+  assert.equal(await confirm.count(), 0)
+  const details = modal.locator('.psn-structure')
+  assert.match(await details.innerText(), /同名同号跨月出现[\s\S]+PS4.*PS5/)
+  assert.doesNotMatch(await modal.innerText(), /PRIVATE_NAME_XLSX|TEST111111|2025-06-01|37777|38888/)
+  await field('psnXlsxFile').setInputFiles({ ...workbook, buffer: Buffer.from('invalid') })
+  await modal.getByText(/无法核对表结构/).waitFor()
+  assert.equal(await details.count(), 0)
+  await field('psnStructureOnly').uncheck()
   await field('psnXlsxFile').setInputFiles(workbook)
   await confirm.waitFor()
+  await details.locator('summary').click()
+  assert.match(await details.innerText(), /titleId 未识别列/)
+  assert.doesNotMatch(await details.innerText(), /Glass Harbor|Stars|Transaction Detail|2026-08-15|01:30/)
   assert.match(await modal.innerText(), /忽略工作表：Transaction Detail、Stars/)
   assert.match(await modal.innerText(), /Glass Harbor/)
   await discard.click()
@@ -341,6 +360,7 @@ try {
   await field('psnXlsxFile').setInputFiles({ ...workbook, buffer: Buffer.from('invalid') })
   await error.waitFor()
   assert.equal(await reopenSheet.count(), 0)
+  assert.equal(await details.count(), 0)
   assert.doesNotMatch(await modal.innerText(), /已解析|Glass Harbor|确认写入本机档案/)
   await field('psnXlsxFile').setInputFiles(workbook)
   await confirm.click()

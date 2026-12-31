@@ -70,6 +70,37 @@ test('uses only approved status codes and static hints for the PSN preflight', (
   }
 });
 
+test('structure-only offers enum hints without printing file, title, identifier, dates, minutes or counts', async t => {
+  const dir = makeScratchDir(t);
+  const input = join(dir, 'MY_PRIVATE_FILENAME.xlsx');
+  const bytes = await buildSyntheticXlsx([
+    { name: 'Gameplay Online', rows: [
+      ['Name', 'Date Of Play', 'Session Duration', 'Concept ID', 'Platform', 'Time Zone'],
+      ['SECRET_TITLE_ALPHA', '2025-02-28', '38484', 'SYNTHETIC998877', 'PS4', 'Test/Canary'],
+      ['SECRET_TITLE_ALPHA', '2025-03-03', '77777', 'SYNTHETIC998877', 'PS5', 'Test/Canary']
+    ] },
+    { name: 'PRIVATE_COMPANION', rows: [['SECRET_ORDER']] }
+  ]);
+  writeFileSync(input, bytes);
+  for (const json of [true, false]) {
+    const result = runVerifier(['--file', input, '--structure-only', ...(json ? ['--json'] : [])]);
+    assert.equal(result.status, 0);
+    assertStrictlyRedacted(result, [dir, 'MY_PRIVATE_FILENAME', 'SECRET_TITLE_ALPHA', '2025', 'PRIVATE_COMPANION',
+      '38484', '77777', 'SYNTHETIC998877', 'Test/Canary', 'SECRET_ORDER', 'sessionRowCount', 'monthCount', 'fileBytes']);
+    if (json) {
+      const report = JSON.parse(result.stdout);
+      assert.deepEqual(Object.keys(report).sort(), ['status', 'structure']);
+      assert.equal(report.structure.reuse.conceptId, 'acrossMonths');
+      assert.equal(report.structure.offsets, 'none');
+      assert.equal(report.structure.columns.zone, 'filled');
+    } else {
+      assert.match(result.stdout, /同名同号跨月出现/);
+      assert.match(result.stdout, /PS4.*PS5/);
+    }
+  }
+  assert.deepEqual(readFileSync(input), Buffer.from(bytes));
+});
+
 test('mixed columns and ambiguous playtime stop before reporting any user facts', async t => {
   const dir = makeScratchDir(t);
   for (const [code, name, extra, units, hint] of [

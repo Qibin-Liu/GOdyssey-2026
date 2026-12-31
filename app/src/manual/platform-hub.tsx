@@ -8,7 +8,8 @@ import {
   type PlatformKind, type PlatformPreview, type PlatformPreviewPayload
 } from './platform.ts'
 import { batchPayload, blankImport, editImport, filePayload, manualPayload, positiveId } from './platform-input.ts'
-import { parseGameplayOnlineXlsx, XlsxDurationChoice, type ParseGameplayOnlineResult } from './xlsx-gameplay.ts'
+import { inspectGameplayOnlineXlsx, parseGameplayOnlineXlsx, XlsxDurationChoice, type ParseGameplayOnlineResult } from './xlsx-gameplay.ts'
+import { describeGameplayStructure, type GameplayStructure } from './psn-structure.ts'
 import { PsnFileUnits } from './psn-units.tsx'
 import { personalSteamId, steamApplication } from './connection.ts'
 import { ConnectionProgress, OfficialLinks, useConnection } from './connection-panel.tsx'
@@ -57,6 +58,13 @@ function psnTrophies(counts: Pick<PlatformPreview['summary'], 'datedUnlocks' | '
   ].filter(Boolean).join(' · ')
 }
 
+function StructureSummary({ summary, expanded }: { summary: GameplayStructure, expanded?: boolean }) {
+  return <details class="batch-paste-box psn-structure" open={expanded}>
+    <summary>本机表结构核对</summary>
+    {describeGameplayStructure(summary).map(text => <p key={text} class="subtle">{text}</p>)}
+  </details>
+}
+
 export function PlatformHub({ client, manualVersion, replayCount = 0, temporary, cards = [], switchCards = [], startAt, close: dismiss, refresh }: Props) {
   const [tab, setTab] = useState<PlatformKind>(startAt ?? 'steam')
   const [sources, setSources] = useState<ConnectedSource[]>([])
@@ -89,6 +97,8 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
   const hasDeviceFacts = [draft.nswMinutes, draft.nswDates, draft.nswDailyDate, draft.nswDailyMins].some(s => s.trim())
   const [psnMode, setPsnMode] = useState<'xlsx' | 'wrapup'>(startAt === 'psn' ? 'wrapup' : 'xlsx')
   const [psnSheet, setPsnSheet] = useState<ParseGameplayOnlineResult>()
+  const [structureOnly, setStructureOnly] = useState(false)
+  const [structure, setStructure] = useState<GameplayStructure>()
   const [psnChoice, setPsnChoice] = useState<XlsxDurationChoice>()
   const [review, setReview] = useState<GameplayIssue>()
 
@@ -198,6 +208,8 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     setSteamAutoCatalog(false)
     setDraft(blankImport)
     setPsnSheet(undefined)
+    setStructure(undefined)
+    setStructureOnly(false)
     setPsnChoice(undefined)
     setReview(undefined)
     setPreview(undefined)
@@ -460,11 +472,40 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
     }
   }
 
+  async function inspectOnly(file: File) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setStructure(undefined)
+    setError('')
+    setNotice('')
+    try {
+      if (!/\.xlsx$/i.test(file.name) || file.size > 64 * 1024 * 1024) {
+        setError('仅核对表结构时，请选择 64 MiB 以内的 .xlsx 文件。')
+        return
+      }
+      const summary = await inspectGameplayOnlineXlsx(await file.arrayBuffer())
+      if (mounted.current) {
+        setStructure(summary)
+        setNotice('表结构核对完成。未生成导入预览，未写入档案。')
+      }
+    } catch {
+      if (mounted.current) setError('无法核对表结构。请确认文件内有独立的 Gameplay Online 表，包含 Name、Date Of Play、Session Duration 三列。')
+    } finally {
+      busyRef.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+
   function handleFileSelect(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     const files = Array.from(input.files ?? [])
     if (!files.length || (busyRef.current && !readingRef.current)) return
     input.value = ''
+    if (tab === 'psn' && psnMode === 'xlsx' && structureOnly) {
+      void inspectOnly(files[0])
+      return
+    }
     selectFiles(files)
   }
 
@@ -492,7 +533,9 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
       }
       if (excel) {
         await new Promise<void>(resolve => setTimeout(resolve, 0))
-        const sheet = await instrument('xlsx', async () => parseGameplayOnlineXlsx(await file.arrayBuffer()))
+        const sheet = await instrument('xlsx', async () => parseGameplayOnlineXlsx(await file.arrayBuffer(), {}, summary => {
+          if (!signal.aborted && mounted.current) setStructure(summary)
+        }))
         setPsnSheet(sheet)
         return { kind: 'psnGameplay', ...sheet }
       }
@@ -609,6 +652,7 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
           </p>
         </section>
       </div>
+      {preview.platform === 'psn' && structure && <StructureSummary summary={structure} />}
       {preview.notes.map((n, i) => <p key={i} class="subtle platform-note">{n}</p>)}
       {preview.warnings.map((w, i) => <p key={i} class="warning" role="status">{w}</p>)}
       {preview.games.length > 0 && <>
@@ -820,11 +864,21 @@ export function PlatformHub({ client, manualVersion, replayCount = 0, temporary,
           <OfficialLinks open={open} assist={assist} targets={['psnAccount', 'psnExport', 'psnWrap']}
             hint="已有港服 Excel 可直接选择。新副本需在索尼账号申请，可能等待 7 天。仅读取 Gameplay Online，跳过交易和 Stars。" />
           <div class="fields">
-            <label class="wide">选择 PSN 官方个人导出表格（Gameplay Online `.xlsx` / `.csv`）
-              <input name="psnXlsxFile" type="file" accept=".xlsx,.csv,.json" disabled={busy}
+            {!psnSheet && !psnChoice && !review && <div class="time-option">
+              <label><input name="psnStructureOnly" type="checkbox" checked={structureOnly} disabled={busy}
+                onChange={e => {
+                  setStructureOnly(e.currentTarget.checked)
+                  setStructure(undefined)
+                  setNotice('')
+                  setError('')
+                }} />仅核对 Excel 表结构，不导入</label>
+            </div>}
+            <label class="wide">{structureOnly ? '选择 .xlsx 查看代号、区间与分版线索' : '选择 PSN 官方个人导出表格（Gameplay Online .xlsx / .csv）'}
+              <input name="psnXlsxFile" type="file" accept={structureOnly ? '.xlsx' : '.xlsx,.csv,.json'} disabled={busy}
                 onChange={handleFileSelect} />
             </label>
           </div>
+          {structure && <StructureSummary summary={structure} expanded={structureOnly} />}
           {psnSheet && <p class="subtle">已解析 {psnSheet.rows.length} 条 Gameplay Online 会话
             {psnSheet.ignoredSheets.length > 0 && '，已跳过 ' + psnSheet.ignoredSheets.length + ' 张无关工作表'}
           </p>}

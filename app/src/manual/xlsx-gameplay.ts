@@ -1,5 +1,6 @@
 // 纯本机内存解析 PSN 官方个人数据导出 .xlsx（仅读取 Gameplay Online 工作表，跳过交易与 Stars）
 // 以及四平台离线 JSON / CSV 结构化导出文件。零第三方依赖，不读取或上传任何本机文件路径。
+import { inspectGameplayRows, type GameplayStructure } from './psn-structure.ts'
 
 export type GameplayOnlineRow = {
   title: string,
@@ -742,9 +743,7 @@ function exportLabel(raw: string): string {
   return label.startsWith('"') && label.endsWith('"') ? label.slice(1, -1).trim() : label
 }
 
-export async function parseGameplayOnlineXlsx(
-  buffer: ArrayBuffer | Uint8Array, options: GameplayDurationOptions = {}
-): Promise<ParseGameplayOnlineResult> {
+async function readGameplayWorkbook(buffer: ArrayBuffer | Uint8Array) {
   const zip = new ZipReader(buffer)
   const [workbookXml, relsXml] = await Promise.all([
     zip.extractText('xl/workbook.xml'),
@@ -849,6 +848,48 @@ export async function parseGameplayOnlineXlsx(
   }
 
   const rowNums = [...cellsByRow.keys()].filter(n => n > headerRowNum).sort((a, b) => a - b)
+  return { cellsByRow, rowNums, headerRowNum, nameCol, dateCol, durCol, totalCol, date1904, ignoredSheets }
+}
+
+function inspectWorkbook(workbook: Awaited<ReturnType<typeof readGameplayWorkbook>>) {
+  const { cellsByRow, rowNums, headerRowNum, nameCol, dateCol, date1904 } = workbook
+  const header = new Map<string, string>()
+  for (const [col, cell] of cellsByRow.get(headerRowNum)!) {
+    if (PLAIN_CELL_TYPES.has(cell.type)) header.set(col, exportLabel(cell.text))
+  }
+  function* rows() {
+    let count = 0
+    for (const r of rowNums) {
+      const map = cellsByRow.get(r)!
+      const value = (col: string) => {
+        const cell = map.get(col)
+        return cell && (PLAIN_CELL_TYPES.has(cell.type) || cell.type === 'd') ? cell.text.trim() : ''
+      }
+      if (!value(nameCol) && !value(dateCol)) continue
+      if (++count > MAX_GAMEPLAY_ROWS) throw new XlsxError('GAMEPLAY_MAX_ROWS_EXCEEDED', SMALLER_COPY)
+      let date = ''
+      if (value(dateCol)) {
+        try { date = resolvePlayedAtCell(map.get(dateCol), date1904) }
+        catch { /* 结构核对只报告日期待核，导入仍执行严格校验。 */ }
+      }
+      yield { title: value(nameCol), date, value }
+    }
+  }
+  return inspectGameplayRows(header, rows())
+}
+
+// 体检入口不解析时长，也不创建预览、持久化标识符或返回任何原始行。
+export async function inspectGameplayOnlineXlsx(buffer: ArrayBuffer | Uint8Array): Promise<GameplayStructure> {
+  return inspectWorkbook(await readGameplayWorkbook(buffer))
+}
+
+export async function parseGameplayOnlineXlsx(
+  buffer: ArrayBuffer | Uint8Array, options: GameplayDurationOptions = {},
+  observe?: (summary: GameplayStructure) => void
+): Promise<ParseGameplayOnlineResult> {
+  const workbook = await readGameplayWorkbook(buffer)
+  const { cellsByRow, rowNums, nameCol, dateCol, durCol, totalCol, date1904, ignoredSheets } = workbook
+  if (observe) observe(inspectWorkbook(workbook))
   const rows: PendingGameplayRow[] = []
   for (const r of rowNums) {
     const map = cellsByRow.get(r)!

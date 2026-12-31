@@ -1,11 +1,12 @@
 // 纯本机离线脱敏 PSN 官方个人数据导出 .xlsx 结构体检工具。
-// 用法：node ./tools/verify-psn-xlsx-local.mjs --file <path> [--json]
+// 用法：node ./tools/verify-psn-xlsx-local.mjs --file <path> [--structure-only] [--json]
 // 安全铁律：零网络依赖、只读打开不写改原文件、绝不在 stdout/stderr/JSON 中回显任何游戏标题、订单号、工作表名、单元格原文或本机文件路径。
 
 import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseGameplayOnlineXlsx, XlsxError } from '../app/src/manual/xlsx-gameplay.ts';
+import { inspectGameplayOnlineXlsx, parseGameplayOnlineXlsx, XlsxError } from '../app/src/manual/xlsx-gameplay.ts';
+import { describeGameplayStructure } from '../app/src/manual/psn-structure.ts';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const REPORT_TIME_ZONE = 'Asia/Shanghai';
@@ -15,7 +16,7 @@ const FINANCIAL_OR_STARS_SHEET_RE =
 
 const STATIC_ERROR_MESSAGES = Object.freeze({
   MISSING_FILE_ARG: '请通过 --file <path> 指定本机 .xlsx 文件。',
-  UNKNOWN_ARG: '命令行参数无效，仅支持 --file <path> 与可选的 --json。',
+  UNKNOWN_ARG: '命令行参数无效，仅支持 --file <path> 与可选的 --structure-only、--json。',
   FILE_NOT_FOUND: '未找到指定的本机 .xlsx 文件。',
   NOT_REGULAR_FILE: '目标路径不是普通文件（已拒绝目录或符号链接）。',
   FILE_EMPTY: '目标文件为空（0 字节）。',
@@ -286,13 +287,14 @@ export async function verifyPsnXlsxFile(filePath) {
 
 function parseCliArgs(argv) {
   let filePath = '';
-  let asJson = false;
+  const asJson = argv.includes('--json');
+  const structureOnly = argv.includes('--structure-only');
   let help = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--json') {
-      asJson = true;
+    if (arg === '--json' || arg === '--structure-only') {
+      continue;
     } else if (arg === '--help' || arg === '-h') {
       help = true;
     } else if (arg === '--file') {
@@ -316,7 +318,7 @@ function parseCliArgs(argv) {
 
   if (help) return { asJson, help: true, filePath: '' };
   if (!filePath) return { asJson, help: false, error: new LocalVerifyError('MISSING_FILE_ARG') };
-  return { asJson, help: false, filePath };
+  return { asJson, help: false, filePath, structureOnly };
 }
 
 function formatHumanReport(report) {
@@ -342,7 +344,8 @@ async function runCli(argv) {
   const parsedArgs = parseCliArgs(argv);
   if (parsedArgs.help) {
     process.stdout.write(
-      '用法: node ./tools/verify-psn-xlsx-local.mjs --file <path> [--json]\n' +
+      '用法: node ./tools/verify-psn-xlsx-local.mjs --file <path> [--structure-only] [--json]\n' +
+        '--structure-only 仅核对作品代号、区间时区和分版口径，不显示行数、日期或时长。\n' +
         '说明: 纯本机只读校验 PSN 导出 .xlsx 的 Gameplay Online 表结构，输出严格脱敏统计。\n',
     );
     return 0;
@@ -358,11 +361,14 @@ async function runCli(argv) {
   }
 
   try {
-    const report = await verifyPsnXlsxFile(parsedArgs.filePath);
+    const report = parsedArgs.structureOnly
+      ? { status: 'ok', structure: await inspectGameplayOnlineXlsx(readLocalFileReadOnly(parsedArgs.filePath)) }
+      : await verifyPsnXlsxFile(parsedArgs.filePath);
     if (parsedArgs.asJson) {
       process.stdout.write(JSON.stringify(report, null, 2) + '\n');
     } else {
-      process.stdout.write(formatHumanReport(report) + '\n');
+      const output = parsedArgs.structureOnly ? describeGameplayStructure(report.structure).join('\n') : formatHumanReport(report);
+      process.stdout.write(output + '\n');
     }
     return 0;
   } catch (err) {
