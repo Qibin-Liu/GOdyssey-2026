@@ -1,7 +1,6 @@
 #![windows_subsystem = "windows"]
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
 mod host;
 mod preflight;
 

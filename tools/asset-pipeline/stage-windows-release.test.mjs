@@ -57,6 +57,25 @@ function listAllRegularFiles(rootDir) {
   return out.sort();
 }
 
+test('内嵌检查在组装前拦截双月演示、缺年度的普通版和夹带年度的个人版', t => {
+  const scratch = makeScratch(t);
+  const readDemo = name => readFileSync(join(repoRoot, 'docs', 'contracts', name + '.synthetic.json'));
+  for (const [kind, content, message] of [
+    ['demo', readDemo('example'), '发行程序误打入双月演示'],
+    ['demo', Buffer.from('MZ'), '普通版缺少本次全年演示'],
+    ['personal', readDemo('annual'), '个人版误打入全年演示'],
+  ]) {
+    const source = join(scratch, 'godyssey-' + kind + '.exe');
+    const destination = join(scratch, 'bundle');
+    writeFileSync(source, content);
+    const res = runStage(['-SkipBuild', '-VerifyEmbedded', '-ExeSource', source, '-OutDir', destination,
+      ...(kind === 'personal' ? ['-PersonalOnly'] : [])]);
+    assert.notEqual(res.status, 0);
+    assert.ok(res.stderr.includes(message), res.stderr);
+    assert.equal(existsSync(destination), false);
+  }
+});
+
 test('stages clean synthetic EXE, copies WebView2Loader.dll, excludes .pdb, verifies SHA256SUMS byte-for-byte, and passes 12/12 bundle checks', t => {
   const scratch = makeScratch(t);
   const buildDir = join(scratch, 'target-release');

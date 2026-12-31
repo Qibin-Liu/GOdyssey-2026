@@ -9,15 +9,6 @@ fn bundled_page(url: &Url) -> bool {
     )
 }
 
-pub fn run(root: Option<&Path>) {
-    let mut host = DesktopHost::new().expect("invalid annual demo");
-    if let Some(path) = root {
-        host.enable_official_actions();
-        host.enable_diagnostics(path);
-    }
-    launch(host, root, tauri::generate_context!(), "GOdyssey");
-}
-
 pub fn launch(
     mut host: DesktopHost, root: Option<&Path>,
     context: tauri::Context<tauri::Wry>, title: &'static str,

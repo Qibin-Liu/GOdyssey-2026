@@ -37,3 +37,6 @@ tauri = { version = "2", default-features = false, features = ["test"] }
 
 [profile.dev]
 debug = 0
+
+[profile.release]
+strip = "symbols"

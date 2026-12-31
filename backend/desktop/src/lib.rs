@@ -28,9 +28,6 @@ use tauri::{
     ipc::{InvokeBody, Request},
 };
 
-const ANNUAL: &[u8] = include_bytes!("../../../docs/contracts/annual.synthetic.json");
-const EXHIBITION: &[u8] = include_bytes!("../../../docs/contracts/example.synthetic.json");
-
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 enum LibraryState {
@@ -185,14 +182,17 @@ pub struct DesktopHost {
 }
 
 impl DesktopHost {
+    // 将快照放到实际使用它的入口。MinGW 链接共享对象时会连带保留同一只读段中的其他样本。
     /// 普通版使用完整年度演示，不打开或创建个人目录。
+    #[inline(always)]
     pub fn new() -> Result<Self, DataError> {
-        Self::from_demo(ANNUAL)
+        Self::from_demo(include_bytes!("../../../docs/contracts/annual.synthetic.json"))
     }
 
     /// 独立声画试演沿用八、九月基准，十月声画不算作游玩。
+    #[inline(always)]
     pub fn exhibition() -> Result<Self, DataError> {
-        Self::from_demo(EXHIBITION)
+        Self::from_demo(include_bytes!("../../../docs/contracts/example.synthetic.json"))
     }
 
     fn from_demo(bytes: &[u8]) -> Result<Self, DataError> {

@@ -3,55 +3,19 @@
 import { launchQuiet } from './quiet-edge.mjs'
 import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { installDuelMeter } from './duel-meter.mjs'
 import { chromium } from 'playwright-core'
-import media from '../demo-art.json' with { type: 'json' }
-import { assertNoReviewMedia, readReleaseTopicManifest, verifyReleaseTopicBytes } from './release-media.mjs'
+import { readReleaseExecutable } from './release-executable.mjs'
 import { checkOverview, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
 import { example, sample } from '../tests/manual-data.ts'
 import { topics } from '../src/topics.ts'
 
 process.chdir(import.meta.dirname + '/..')
 
-const exe = readFileSync('src-tauri/target/release/godyssey-demo.exe')
-const digest = createHash('sha256').update(exe).digest('hex')
-
-// 只从二进制里取与本次构建的白名单文件完全相同的字节，绝不执行未知脚本。
-function embedded(name, expected) {
-  const at = exe.indexOf(expected)
-  assert(at >= 0, 'Release 缺少本次构建内容或版本不匹配，请先重建桌面程序。文件 ' + name)
-  return exe.subarray(at, at + expected.length)
-}
-
-function renderedHTML(bytes) {
-  // Tauri 会按 HTML 规范序列化入口，统一 doctype、空属性和末尾换行。
-  const html = bytes.toString('utf8').replaceAll('\r\n', '\n')
-    .replace(/^<!doctype html>\n<html lang="zh-CN">\n  <head>/, '<!DOCTYPE html><html lang="zh-CN"><head>')
-    .replace(' defer></script>', ' defer=""></script>')
-    .replace(/<\/body>\n<\/html>\n$/, '\n\n</body></html>')
-  return Buffer.from(html)
-}
-
-const releaseMedia = new Map(readReleaseTopicManifest().map(entry => [entry.mediaPath, entry]))
-const paths = ['index.html', 'app.js', 'app.css', ...Object.keys(media).map(k => 'media/' + k),
-  ...releaseMedia.keys()]
-const files = new Map()
-assertNoReviewMedia(exe, 'Release EXE')
-for (const path of paths) {
-  const bytes = readFileSync('dist/' + path)
-  if (releaseMedia.has(path)) verifyReleaseTopicBytes(releaseMedia.get(path), bytes)
-  assert(exe.includes('/' + path), '缺少本地资源键 ' + path)
-  files.set('/' + path, embedded(path, path === 'index.html' ? renderedHTML(bytes) : bytes))
-}
-assert.equal(files.size, 82)
-const annual = embedded('annual.synthetic.json', readFileSync('../docs/contracts/annual.synthetic.json'))
-assert(!exe.includes(readFileSync('../docs/contracts/example.synthetic.json')), '普通版误打入双月演示')
-const demo = JSON.parse(annual.toString('utf8'))
-assert.equal(demo.mode, 'synthetic')
-console.log(`Release ${files.size} 个前端文件、全年快照与构建匹配。SHA-256 ` + digest)
+const { files, demo, sha256 } = readReleaseExecutable('src-tauri/target/release/godyssey-demo.exe')
+console.log(`Release ${files.size} 个前端文件、全年快照与构建匹配。SHA-256 ` + sha256)
 
 // 保留随包页面使用的来源和 CSP。请求由 Playwright 在内存响应，未命中一律拒绝。
 const origin = 'http://tauri.localhost'

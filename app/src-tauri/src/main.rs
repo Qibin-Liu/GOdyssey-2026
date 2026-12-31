@@ -12,5 +12,10 @@ fn main() {
         eprintln!("{reason}");
         std::process::exit(3);
     }
-    host::run(root.as_deref());
+    let mut profile = godyssey_desktop::DesktopHost::new().expect("invalid annual demo");
+    if let Some(path) = root.as_deref() {
+        profile.enable_official_actions();
+        profile.enable_diagnostics(path);
+    }
+    host::launch(profile, root.as_deref(), tauri::generate_context!(), "GOdyssey");
 }

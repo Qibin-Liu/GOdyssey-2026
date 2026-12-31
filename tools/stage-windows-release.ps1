@@ -13,6 +13,10 @@ GOdyssey Windows x64 便携候选包一键组装与净机白名单自检脚本�
 - SHA256SUMS.txt（候选包全文件 SHA-256 校验清单）
 并在组装末尾强制调用 check-release-bundle.ps1 执行 12/12 净机白名单体检。
 
+.PARAMETER VerifyEmbedded
+使用 Node.js 核对 EXE 内嵌的 82 个前端文件、正式媒体和对应版本的演示范围。
+正常构建自动执行。使用 -SkipBuild 时需显式传入，并保留与程序对应的 app/dist。
+
 .PARAMETER ZipPath
 在指定的全新 .zip 路径生成空白便携包。逐项校验解压后的字节与 SHA-256，不覆盖已有文件。
 
@@ -28,6 +32,8 @@ param(
     [switch] $PersonalOnly,
 
     [switch] $SkipBuild,
+
+    [switch] $VerifyEmbedded,
 
     [string] $ExeSource,
 
@@ -493,6 +499,17 @@ $destination = $outFull
 if (Test-IsSameOrDescendantPath -Candidate $resolvedExe -Base $destination) {
     Fail-Stage '可执行文件来源不能位于输出目录内。'
 }
+$embedded = $null
+if (-not $SkipBuild -or $VerifyEmbedded) {
+    $verifier = Join-Path $repoRoot 'app/scripts/release-executable.mjs'
+    $result = & node $verifier $targetName $resolvedExe
+    if ($LASTEXITCODE -ne 0) { Fail-Stage '程序内嵌内容与本次构建或所选版本不符，已停止组装。' 1 }
+    $embedded = $result | ConvertFrom-Json -ErrorAction Stop
+    if ($embedded.frontendFiles -ne 82 -or $embedded.annualDemo -ne (-not $PersonalOnly)) {
+        Fail-Stage '程序内嵌内容核对结果不符。' 1
+    }
+    Write-StageLog "已验证 $targetName 内嵌的 82 个前端文件和演示范围。"
+}
 # 先组装和体检，再替换上一份通过验证的空包。旧包检查失败、拷贝失败或体检失败时均保留原目录。
 Write-StageLog "[3/4] 组装候选便携文件 -> $destination"
 $parentDir = Split-Path -Parent $destination
@@ -547,6 +564,9 @@ $sumLines = [System.Collections.Generic.List[string]]::new()
 $fileEntries = [System.Collections.Generic.List[object]]::new()
 foreach ($f in $stagedFiles) {
     $digest = Get-FileSha256Lower -Path $f.FullName
+    if ($embedded -and $f.RelPath -eq 'GOdyssey.exe' -and $digest -ne $embedded.sha256) {
+        Fail-Stage '组装过程中的程序与内嵌核对时不同，已停止替换。' 1
+    }
     $sumLines.Add("$digest  $($f.RelPath)")
     $fileEntries.Add([pscustomobject]@{
         path   = $f.RelPath
@@ -622,6 +642,7 @@ $summary = [pscustomobject]@{
     webview2LoaderDll  = [bool]$copiedLoader
     files              = $fileEntries.ToArray()
     bundleCheck        = $bundleReport
+    embedded           = $embedded
     zip                = $zipReport
 }
 

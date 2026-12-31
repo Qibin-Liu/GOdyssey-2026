@@ -58,7 +58,7 @@ function Invoke-QuietBrowserChecks {
             $exeDest = Join-Path $work $relExe
             $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $exeDest))
             [IO.File]::Copy($exeItem.FullName, $exeDest)
-            $files += 'app/scripts/check-outputs.mjs',
+            $files += 'app/scripts/check-outputs.mjs','app/scripts/release-executable.mjs',
                 'app/src-tauri/gen/schemas/acl-manifests.json', 'app/src-tauri/review/tauri.conf.json'
         }
         foreach ($suite in $suites) { $files += "app/scripts/check-$suite.mjs" }
