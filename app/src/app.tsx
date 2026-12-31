@@ -4,6 +4,7 @@ import { Chapter, MonthDetail } from './chapter.tsx'
 import { Icon, Mark, Modal, monthLabel, Time } from './common.tsx'
 import { computeYearInsights } from './insights/compute.ts'
 import { Book } from './book.tsx'
+import { yearMarks } from './experience/imprint.ts'
 import { useTopics } from './topics/picker.tsx'
 import type { TopicId } from './topics.ts'
 import { useListening } from './topics/listening.tsx'
@@ -41,6 +42,7 @@ export function Yearbook({
   }), [input])
   const insights = useMemo(() => computeYearInsights(report.year, report.months, report, report.breakdown), [report])
   const months = useMemo(() => report.months.map(m => railMonth(m)), [report])
+  const marks = useMemo(() => report.months.length < 12 ? yearMarks(report.months) : undefined, [report])
   const [chapter, setChapter] = useState(false)
   const [index, select] = useState(0)
   const [show, exhibit] = useState(false)
@@ -88,7 +90,7 @@ export function Yearbook({
   </Modal>
   const host = openPersonal
     ? <button class="action my-report" onClick={() => openPersonal()}>我的报告</button> : extraAction
-  return <Book reader="year" chapter={chapter} motion={motion} view={view} idle={idle} finale={done}
+  return <Book reader="year" chapter={chapter} motion={motion} view={view} idle={idle} finale={done} marks={marks}
     preview={!chapter && report.annual && topics.resolved
       ? { period: months[selected].key, stage: topics.resolved.stage, enter: () => open(selected) } : undefined}
     topic={chapter && !done && topics.resolved ? {
@@ -100,7 +102,7 @@ export function Yearbook({
       info={info} host={host} />
     <main class="intro reader-content">
       <div class="reader-body" key={done ? 'ending' : chapter ? month.key : report.year}>
-        {done ? <Ending eyebrow={`${report.year} 年 · ${report.range}`}
+        {done ? <Ending marks={marks} eyebrow={`${report.year} 年 · ${report.range}`}
           summary={report.footprintCount ? `这 ${count} 个月，共有 ${report.footprintCount} 款游戏的足迹。` +
             (report.footprintCount === report.played ? '' : `已证实游玩 ${report.played} 款。`) : '平台时间占比'}>
           {report.duration.kind === 'subtotal' && <span>已知时长小计</span>}

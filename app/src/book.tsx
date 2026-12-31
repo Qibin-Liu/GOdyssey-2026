@@ -3,13 +3,16 @@ import { useState } from 'preact/hooks'
 import { Icon } from './common.tsx'
 import { stills } from './media.ts'
 import { FinaleArch, PortalEntry, YearWindow, type DialPreview } from './experience/dial.tsx'
+import { YearWeather } from './experience/weather.tsx'
+import type { YearMarks } from './experience/imprint.ts'
 import type { Reader } from './experience/reader.tsx'
 import type { TopicId, TopicStage } from './topics.ts'
 import { Stage, stageStyle } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
-export function Book({ reader, chapter, motion, children, personal = false, view = 'full', idle = false, finale = false, topic, preview }: {
+export function Book({ reader, chapter, motion, children, personal = false, view = 'full', idle = false, finale = false, topic, preview, year, marks }: {
+  year?: string, marks?: YearMarks,
   reader?: 'year' | 'standalone', chapter: boolean, motion: ReturnType<typeof useMotion>, children: ComponentChildren, personal?: boolean,
   view?: Reading, idle?: boolean, finale?: boolean, preview?: DialPreview,
   topic?: {
@@ -34,8 +37,9 @@ export function Book({ reader, chapter, motion, children, personal = false, view
       action={topic.action} pause={topic.pause} mode={view} motion={motion.enabled} chooseTopic={topic.chooseTopic}
       cue={topic.cue} stopCue={topic.stopCue} /> : <div class="art" aria-hidden="true">
       {!missing && <img alt="" src={stills.horizon} onError={() => setMissing(true)} />}
-      {dial && <YearWindow {...dial} />}
-      {finale && !missing && <FinaleArch />}
+      {personal && year && !missing && <YearWeather key={year} year={year} />}
+      {dial && <YearWindow {...dial} marks={marks} />}
+      {finale && !missing && <FinaleArch marks={marks} />}
     </div>}
     {dial && <PortalEntry {...dial} />}
     {children}

@@ -1,9 +1,10 @@
 // 静默离线双站点无头浏览器端到端验收（web/dist/share + web/dist/studio）：
 // - 所有请求在内存经过真实的 web/worker/media-range-worker.mjs 处理（含 206 Range 切片与严格 CSP 响应头）
 // - 离线沙盒（offline: true, --mute-audio, MAP * ~NOTFOUND），零端口监听、零外网请求、零屏幕抢焦
-// - 覆盖：100 文件白名单核验、A1/A2 双版本总览、十月 206 视频流、二月/十二月彩蛋、Safari .m4a 后备回放、
+// - 覆盖 100 文件白名单核验、年度总览、十月 206 视频流、二月/十二月彩蛋、Safari .m4a 后备回放、
 //   零参数跳转 Studio、纯内存补录+脱敏裁剪预览+JSON 导出下载、双用户一键清空零残留隔离、390×844 移动端适配。
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
+import { checkStudioImports } from './check-studio-imports.mjs'
 import { archiveFile, mhtml } from '../../app/tests/replay-fixture.ts'
 import assert from 'node:assert/strict'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
@@ -241,6 +242,7 @@ try {
   await page.getByRole('heading', { name: '从一款游戏开始' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '导出脱敏分享', exact: true }).count(), 0)
   console.log('Studio MHTML 离线补名、确认、零持久化及刷新隔离通过。')
+  await checkStudioImports(page)
 
   // 用户 A：手动录入两款 2026 作品（含私人备注金丝雀）
   const form = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '保存记录' }) })

@@ -316,6 +316,9 @@ export async function buildWebSites(options = {}) {
     const studioCss = [
       ...baseCssPaths.map(p => readFileSync(p, 'utf8')),
       readFileSync(join(appDir, 'src/manual/archive.css'), 'utf8'),
+      readFileSync(join(appDir, 'src/chronicle/chronicle.css'), 'utf8'),
+      readFileSync(join(appDir, 'src/share/dialog.css'), 'utf8'),
+      readFileSync(join(appDir, 'src/share/exports.css'), 'utf8'),
       webExtraCss
     ].join('\n')
     const studioFiles = new Map(mediaFiles)

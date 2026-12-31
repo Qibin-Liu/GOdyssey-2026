@@ -13,6 +13,18 @@ const scenario = location.hash.slice(1)
 const withPlatform = scenario === 'platform'
 const hubScenario = scenario === 'platform-hub'
 const initial: Record<string, Entry[]> = {
+  'chronicle-fixture-only': [
+    example({ id: 'f1', date: '2024-05', title: '月光邮局', workId: 'post', source: 'Steam', minutes: 720 }),
+    example({ id: 'f2', date: '2025-01', title: '潮声列车', workId: 'train', source: 'PSN', device: 'PS4', minutes: 650 }),
+    example({ id: 'f3', date: '2025-12', title: '月光邮局', workId: 'post', source: 'PSN', device: 'PS5', minutes: 300 }),
+    example({ id: 'f4', date: '2026-01', title: '风过钟楼', workId: 'chime', source: 'Xbox', minutes: 85 }),
+    example({ id: 'f5', date: '2026-03', title: '纸船航线', workId: 'boat', source: 'Switch', device: 'Switch 2', minutes: 720, days: 5 }),
+    example({ id: 'f6', date: '2026-03', title: '潮声列车', workId: 'train', source: 'PSN', device: 'PS5', minutes: 90 }),
+    example({ id: 'f7', date: '2026-07', title: '萤火剧场', workId: 'scene', source: 'PSN', device: 'PS5', minutes: null }),
+    example({ id: 'f8', date: '2026-09', title: '不公开的港湾', workId: 'bay', source: 'Steam', minutes: 400 }),
+    example({ id: 'f9', date: '2026-09', title: '月光邮局', workId: 'post', source: 'Steam', device: 'Steam Deck', minutes: 1500, days: 11, note: 'SYNTHETIC_NOTE_PRIVATE' }),
+    example({ id: 'f10', date: '2026-11', title: '风过钟楼', workId: 'chime', source: 'Xbox', minutes: 0 })
+  ],
   'topics-fixture-only': [
     example({ date: '2026-03', minutes: null, title: '三月信箱', workId: 'march' }),
     example({ id: 'n2', date: '2026-08', minutes: 90, title: '纸月航行', workId: 'aug' }),

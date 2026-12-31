@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import type { YearMarks } from './imprint.ts'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { cycleReading, RawBar, useIdle, usePassage, useSwipes, useTour, type Reading } from './viewer.tsx'
 
@@ -131,8 +132,8 @@ export function useReader({ chapter, index, months, enabled, blocked = false, na
 
 const finaleTicks = Array.from({ length: 12 }, (_, i) => i * 30)
 
-export function Ending({ eyebrow, summary, children }: {
-  eyebrow: string, summary: string, children: ComponentChildren
+export function Ending({ eyebrow, summary, children, marks }: {
+  eyebrow: string, summary: string, children: ComponentChildren, marks?: YearMarks
 }) {
   return <div class="end-note">
     <svg class="finale-crest" viewBox="-40 -40 80 80" aria-hidden="true" focusable="false">
@@ -141,7 +142,7 @@ export function Ending({ eyebrow, summary, children }: {
       {finaleTicks.map(deg => <line key={deg} transform={`rotate(${deg})`}
         x1="0" y1="-24" x2="0" y2={deg % 90 === 0 ? '-31' : '-28'}
         stroke="currentColor" stroke-width={deg % 90 === 0 ? '1.5' : '1.05'} stroke-linecap="round"
-        opacity={deg % 90 === 0 ? '.94' : '.62'} />)}
+        opacity={marks ? marks.has(deg / 30 || 12) ? 1 : .15 : deg % 90 === 0 ? '.94' : '.62'} />)}
       <path class="finale-crest-needle" d="M0-17L2.3-2.3 17 0 2.3 2.3 0 17-2.3 2.3-17 0-2.3-2.3Z" fill="currentColor" />
       <circle r="2.6" fill="var(--paper)" stroke="currentColor" stroke-width="1.2" />
     </svg>

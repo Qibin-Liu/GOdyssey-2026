@@ -464,6 +464,14 @@ dialog::backdrop { background: #020b1499; backdrop-filter: blur(8px); }
   font-weight: 500; text-shadow: 0 1px 3px #02080d; text-overflow: ellipsis; overflow: hidden;
 }
 .reader-rail .frame-code { font-weight: 600; }
+.rail-platform {
+  position: absolute; z-index: 2; top: 4px; left: 5px; width: min(24px,45%); height: 3px;
+  background: currentColor; border-radius: 4px; box-shadow: 0 1px 3px #03101b;
+}
+.rail-platform[data-platform=steam] { color: #80e6ed; }
+.rail-platform[data-platform=psn] { color: #8ca4ff; }
+.rail-platform[data-platform=nintendo] { color: #ff8571; }
+.rail-platform[data-platform=xbox] { color: #9be284; }
 .reader-rail [aria-current] .frame-code::before {
   content: ""; position: absolute; right: 6px; top: 6px; width: 6px; height: 6px;
   background: #ffdb86; border-radius: 50%; box-shadow: 0 0 0 2px #06111799;

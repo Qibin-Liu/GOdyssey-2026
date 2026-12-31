@@ -41,6 +41,18 @@ dialog.records.journal {
 .save-hint { margin-top: 1rem; justify-content: space-between; flex-wrap: wrap; }
 .save-hint > span { margin-right: auto; }
 .record-tools { flex-wrap: wrap; padding-top: 1.2rem; gap: .65rem; }
+.report-shortcuts { display: flex; gap: .45rem; flex-wrap: wrap; margin: .8rem 0 .25rem; }
+.report-shortcuts button {
+  min-height: 38px; padding: .4rem .88rem; font-size: .88rem; border: 1px solid #cbded947;
+  background: #0a202bb0; color: #eef6f4;
+}
+.report-shortcuts button:last-child[aria-haspopup]:has(svg) { border-color: #efcf8b88; color: #ffe29f; }
+.report-shortcuts button:hover { border-color: #fff1d4; }
+.report-shortcuts button svg { width: 14px; }
+@media (max-width: 1080px), (max-height: 710px) {
+  .report-shortcuts { margin-top: .5rem; }
+  .report-shortcuts button { font-size: .81rem; padding-inline: .6rem; }
+}
 .review-count {
   border-radius: 1rem; padding: 1px 6px; font-size: 12px; font-weight: 600;
   background: var(--ink); color: var(--paper);

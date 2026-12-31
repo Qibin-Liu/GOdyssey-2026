@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks'
 import { Icon } from '../common.tsx'
-import type { Duration } from '../evidence.ts'
+import { platforms, type Duration } from '../evidence.ts'
+import type { YearMarks } from '../experience/imprint.ts'
 import type { Reader } from '../experience/reader.tsx'
 import { shareText, summaryText, timeText } from '../metric-text.ts'
 import type { MonthEvidence } from '../monthly.ts'
@@ -35,8 +36,8 @@ function reveal(button?: HTMLButtonElement) {
   else if (frame.right > band.right) strip.scrollLeft += frame.right - band.right
 }
 
-export function MonthRail({ reader, months, personal = false }: {
-  reader: Reader, months: readonly RailMonth[], personal?: boolean
+export function MonthRail({ reader, months, personal = false, marks }: {
+  reader: Reader, months: readonly RailMonth[], personal?: boolean, marks?: YearMarks
 }) {
   const { chapter, blocked, selected, frames, tour, preview, turn, open } = reader
   const active = months[selected].key
@@ -84,10 +85,13 @@ export function MonthRail({ reader, months, personal = false }: {
         const cell = byNumber.get(offset + 1)
         if (!cell) return <span key={offset} class="rail-tick" aria-hidden="true" />
         const { m, i } = cell
+        const lead = marks?.get(offset + 1)?.platform
+        const platformNote = lead ? '确认游玩的作品数最多 · ' + platforms[lead] : undefined
         return <button key={m.key} ref={bind[i]} data-month-key={m.key} style={{ gridColumn: Number(m.key.slice(-2)) }}
           aria-current={active === m.key ? 'true' : undefined} disabled={blocked}
           data-preview={chapter && m.key !== active && reader.previewKey === m.key || undefined}
-          aria-label={`打开 ${m.label} · ${m.title}`} title={`${m.label} · ${m.title} · ${m.summary}`}
+          aria-label={`打开 ${m.label} · ${m.title}`} aria-description={platformNote}
+          title={`${m.label} · ${m.title} · ${m.summary}` + (platformNote ? ' · ' + platformNote : '')}
           onPointerMove={e => { if (e.pointerType === 'mouse' && !blocked) chapter ? queue(m.key) : preview(m.key) }}
           onPointerLeave={() => { cancel(); if (chapter) preview(undefined) }}
           onFocus={e => {
@@ -97,6 +101,7 @@ export function MonthRail({ reader, months, personal = false }: {
           onBlur={() => { if (chapter) preview(undefined) }}
           onClick={() => { cancel(); if (chapter) turn(i); else open(i) }}>
           <MonthlyThumbnail period={m.key} />
+          {lead && <i class="rail-platform" aria-hidden="true" data-platform={lead} />}
           <span class="frame-code">{m.label}</span><strong>{m.title}</strong>
           <Heat duration={m.duration} peak={peak} />
         </button>

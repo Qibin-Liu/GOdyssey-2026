@@ -16,7 +16,7 @@ function Invoke-QuietBrowserChecks {
     $work = Join-Path $checks ('quiet-' + [guid]::NewGuid().ToString('N'))
     $scratch = Join-Path $work 'app'
     $suites = @()
-    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'sound-response', 'platforms', 'connect', 'a11y' }
+    if ($UI) { $suites += 'ui', 'portal', 'manual', 'monthly', 'backup', 'topics', 'listening', 'sound-response', 'platforms', 'chronicle', 'connect', 'a11y' }
     if ($Journey) { $suites += 'journey' }
     if ($ReleaseUI) { $suites += 'release-ui' }
     $saved = @{}
@@ -28,9 +28,10 @@ function Invoke-QuietBrowserChecks {
         }
         # 布局矩阵复用 topics 已打开的离线页面，不单独启动浏览器。
         $files = @('app/tsconfig.json','app/package.json','app/demo-art.json','app/scripts/build.mjs',
+            'web/contracts/share-report.v1.ts','web/projector/redact.ts',
             'app/scripts/release-media.mjs','app/scripts/check-topic-layout.mjs',
             'app/scripts/quiet-edge.mjs','app/scripts/check-reader-layout.mjs','app/scripts/check-reader-actions.mjs',
-            'app/scripts/check-annual.mjs','app/scripts/duel-meter.mjs','docs/contracts/annual.synthetic.json',
+            'app/scripts/check-annual.mjs','app/scripts/check-share-downloads.mjs','app/scripts/duel-meter.mjs','docs/contracts/annual.synthetic.json',
             'app/scripts/a11y-dom-auditor.mjs','app/scripts/a11y-dom-auditor.d.mts','manifests/assets.json',
             'docs/contracts/example.synthetic.json','docs/backend/manual-backup-fixtures.json',
             'docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json')
@@ -113,6 +114,7 @@ try {
     node ./tools/generate-annual.mjs
     node --test docs/platforms/check.synthetic.mjs
     node --test tools/summarize-diagnostics.test.mjs
+    node --test tools/asset-pipeline/verify-psn-xlsx-local.test.mjs
     Push-Location -LiteralPath $app
     try {
         node node_modules/typescript/bin/tsc --noEmit

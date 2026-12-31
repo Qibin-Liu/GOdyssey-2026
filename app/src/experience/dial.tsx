@@ -1,6 +1,7 @@
 import { topicMedia } from '../media.ts'
 import { ArcadiaTart } from '../topics/arcadia-tart.tsx'
 import type { TopicStage } from '../topics.ts'
+import type { YearMarks } from './imprint.ts'
 
 export type DialPreview = { period: string, stage: TopicStage, enter: () => void }
 
@@ -39,14 +40,17 @@ const notches = [
   [1085,210, 10, .86], [1106,270,  1, .82], [1093,346, -9, .84]
 ] as const
 
-function SealRing({ index }: { index: number }) {
+function SealRing({ index, marks }: { index: number, marks?: YearMarks }) {
   return <g fill="none" stroke-linecap="round" stroke-linejoin="round">
     {seals.map((path, i) => {
       const [x,y,tilt,scale] = notches[i]
       const bearing = Math.atan2(x - 909, 289 - y) * 180 / Math.PI
       const lit = i === index
+      const mark = marks?.get(i + 1)
       const sunward = i >= 8
-      return <g key={i} transform={`translate(${x} ${y})`}>
+      return <g key={i} transform={`translate(${x} ${y})`} data-month={i + 1} data-activity={mark?.level}>
+        {mark && <ellipse rx={16 + mark.level * 3} ry={13 + mark.level * 2}
+          fill="url(#sun-on-stone)" opacity={.16 + mark.level * .14} />}
         {lit && <g transform={`rotate(${bearing})`}>
           <g class="seal-light">
             <ellipse rx="36" ry="20" fill="url(#sun-on-stone)" opacity=".7"/>
@@ -61,7 +65,10 @@ function SealRing({ index }: { index: number }) {
           {sunward && <path d={path} stroke="#051011" stroke-width={lit ? 4.4 : 3.4} opacity={lit ? .72 : .48}/>}
           <path d={path} transform="translate(-.55 1)" stroke="#f5e6be" stroke-width="2.2" opacity={lit ? .72 : sunward ? .56 : .4}/>
           <path d={path} stroke="#0b1918" stroke-width={lit ? 3.4 : 2.2} opacity={lit ? .94 : sunward ? .64 : .62}/>
-          {lit && <path d={path} stroke="#fff0c6" stroke-width="1.76"/>}
+          {(lit || mark) && <path d={path} stroke={lit ? '#fff0c6' : glazes[i]}
+            stroke-width={lit ? 1.76 : 1.45} opacity={lit || !mark ? 1 : .38 + mark.level * .15} />}
+          {mark && <circle cy="14" r={1.15 + .28 * mark.level} fill={glazes[i]}
+            stroke="#0b1918" stroke-width=".7" opacity={.46 + mark.level * .13}/>}
         </g>
       </g>
     })}
@@ -77,7 +84,7 @@ const dust = Array.from({ length: 43 }, (_, i) => {
 })
 
 // 贴合 horizon.webp 的石门内缘。海天留在底层，只在门心短暂看清远方的月景。
-export function YearWindow({ period, stage }: DialPreview) {
+export function YearWindow({ period, stage, marks }: DialPreview & { marks?: YearMarks }) {
   const src = topicMedia.get(stage.assets.background)
   const index = Number(period.slice(-2)) - 1
   const color = glazes[index]
@@ -181,12 +188,12 @@ export function YearWindow({ period, stage }: DialPreview) {
       <ellipse cx="806" cy="321" rx="50" ry="17" transform="rotate(62 806 321)" fill="url(#sea-glass)"/>
       <ellipse cx="958" cy="186" rx="55" ry="16" transform="rotate(30 958 186)" fill="url(#sea-glass)"/>
     </g>
-    <SealRing index={index}/>
+    <SealRing index={index} marks={marks}/>
   </svg>
 }
 
-// 连续回顾抵达终章（回顾至此）时，石门十二枚月份刻印满环同辉，金丝向门心星芒收束。
-export function FinaleArch() {
+// 终章沿用同一组自然月槽位。个人档案及裁剪后的回顾只点亮实际保留的月份。
+export function FinaleArch({ marks }: { marks?: YearMarks }) {
   return <svg class="year-window finale-arch" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice"
     aria-hidden="true">
     <defs>
@@ -231,9 +238,13 @@ export function FinaleArch() {
         const bearing = Math.atan2(x - 909, 289 - y) * 180 / Math.PI
         const dist = Math.hypot(x - 909, 289 - y)
         const sunward = i >= 8
-        return <g key={i} class="finale-seal" transform={`translate(${x} ${y})`}>
+        const mark = marks?.get(i + 1)
+        if (marks && !mark) return <g key={i} transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale} .94)`}>
+          <path d={path} stroke="#0d1b20" stroke-width="2" opacity=".38" />
+        </g>
+        return <g key={i} class="finale-seal" data-month={i + 1} data-activity={mark?.level} transform={`translate(${x} ${y})`}>
           <g transform={`rotate(${bearing})`}>
-            <ellipse rx="28" ry="16" fill="url(#finale-stone-glow)" opacity=".74"/>
+            <ellipse rx="28" ry="16" fill="url(#finale-stone-glow)" opacity={mark ? .34 + .14 * mark.level : .74}/>
             <line class="finale-thread" x1="0" y1="20" x2="0" y2={Math.max(46, Math.round(dist - 36))}
               stroke={glazes[i]} stroke-width=".95" stroke-dasharray="2.2 4.2" opacity=".52"/>
           </g>
