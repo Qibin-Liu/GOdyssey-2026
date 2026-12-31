@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Dialog } from './editor.tsx'
 import {
   changeDescription, checkedTransfer, profileMessage, receiptFacts,
@@ -26,6 +26,16 @@ export function Incoming({ client, reload }: TransferProps) {
   const [busy, block] = useState(false)
   const [error, explain] = useState('')
   const running = useRef(false)
+  const inspect = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const reviewed = useRef(false)
+  useLayoutEffect(() => {
+    if (busy) return
+    if (preview) cancel.current?.focus()
+    else if (reviewed.current || error) inspect.current?.focus()
+    reviewed.current = !!preview
+  }, [busy, preview, error])
+
   async function run() {
     if (running.current) return
     running.current = true
@@ -55,11 +65,17 @@ export function Incoming({ client, reload }: TransferProps) {
     {preview && <p>确认后在这个空白目录建立个人档案，原迁移文件仍会保留。</p>}
     {error && <p class="warning" role="alert">{error}</p>}
     <div class="actions">
-      <button type="button" class="action" disabled={busy} onClick={() => void run()}>
-        {busy ? preview ? '正在接收…' : '正在核对…' : preview ? '确认接收档案' : '核对迁移文件'}
-      </button>
-      {preview ? <button class="secondary" disabled={busy} onClick={() => choose(undefined)}>取消</button>
-        : <button class="secondary" disabled={busy} onClick={() => reload('')}>重新读取</button>}
+      {preview ? <>
+        <button type="button" class="secondary" ref={cancel} disabled={busy} onClick={() => choose(undefined)}>取消</button>
+        <button type="button" class="action" disabled={busy} onClick={() => void run()}>
+          {busy ? '正在接收…' : '确认接收档案'}
+        </button>
+      </> : <>
+        <button type="button" class="action" ref={inspect} disabled={busy} onClick={() => void run()}>
+          {busy ? '正在核对…' : '核对迁移文件'}
+        </button>
+        <button type="button" class="secondary" disabled={busy} onClick={() => reload('')}>重新读取</button>
+      </>}
     </div>
   </div>
 }
@@ -94,6 +110,27 @@ export function ProfileTools({ client, version, initial, close, reload }: Transf
   const [saved, done] = useState<TransferPreview>()
   const running = useRef(false)
   const receipt = tab === 'receipt'
+  const trigger = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const result = useRef<HTMLHeadingElement>(null)
+  const warning = useRef<HTMLParagraphElement>(null)
+  const wasConfirming = useRef(false)
+  useLayoutEffect(() => {
+    if (busy) return
+    if (confirm) {
+      cancel.current?.focus({ preventScroll: true })
+      cancel.current?.closest('.archive-compare')?.scrollIntoView({ block: 'nearest' })
+    } else if (wasConfirming.current) {
+      // 反馈替换了发起按钮，窄窗下不能把新标题或错误留在可见范围外。
+      if (error) warning.current?.focus()
+      else if (saved && !receipt) {
+        const dialog = result.current?.closest('dialog')
+        if (dialog) dialog.scrollTop = 0
+        result.current?.focus({ preventScroll: true })
+      } else trigger.current?.focus()
+    }
+    wasConfirming.current = confirm
+  }, [busy, confirm, error, saved, receipt])
   useEffect(() => {
     if (!receipt) return
     let live = true
@@ -139,12 +176,13 @@ export function ProfileTools({ client, version, initial, close, reload }: Transf
         : last === null ? <p class="archive-health">没有可撤回的导入。单条手填可通过「撤销上次手填」处理。</p>
           : <>
             <Receipt last={last} />
-            {!confirm && <button type="button" class="secondary" onClick={() => ask(true)}>撤回上次导入</button>}
+            {!confirm && <button type="button" ref={trigger} class="secondary" onClick={() => { explain(''); ask(true) }}>撤回上次导入</button>}
           </>}
     </> : <>
-      <h3>{saved ? '迁移文件已核对' : '把这份档案带到另一台电脑'}</h3>
+      <h3 ref={result} tabIndex={-1}>{saved ? '迁移文件已核对' : '把这份档案带到另一台电脑'}</h3>
+      {saved && <p role="status">可以复制了。核对新档案后，请妥善移存两端的迁移文件。</p>}
       <p>便携版位置　<strong>{locationLabel}</strong></p>
-      <p class="memory-muted">未保留便携数据目录时，文件位于 %LOCALAPPDATA%\GOdyssey。</p>
+      <p class="memory-muted">普通版未启用便携目录时，文件位于 %LOCALAPPDATA%\GOdyssey。</p>
       {saved ? <TransferInfo data={saved} /> : <p>包含已保存的平台数据、手填与回顾月卡、私人手记、作品关联和手填还原点。登录凭据、Key、原始文件和诊断日志不随迁。</p>}
       <p class="profile-private">迁移文件未加密，仅供本人使用。不要发送给朋友或上传到分享站。</p>
       <ol>
@@ -152,19 +190,19 @@ export function ProfileTools({ client, version, initial, close, reload }: Transf
         <li>把文件复制进新程序的 GOdyssey-Data，保留原文件名。</li>
         <li>打开「我的报告」，核对后确认接收。已有档案不合并、不覆盖。</li>
       </ol>
-      {!confirm && !saved && <button type="button" class="action" onClick={() => ask(true)}>导出迁移文件</button>}
-      {saved && <p role="status">可以复制了。核对新档案后，请把两端的迁移文件移到自己的安全目录。</p>}
+      {!confirm && !saved && <button type="button" ref={trigger} class="action"
+        onClick={() => { explain(''); ask(true) }}>导出迁移文件</button>}
     </>}
     {confirm && <div class="archive-compare" role="group" aria-label="确认操作">
       <p>{receipt ? '整批恢复到本次导入前，包括本批新增和修改的记录。此操作无法重做。'
         : '将在本机写入一份含私人内容的文件。已有同名文件时停止导出。'}</p>
       <div class="actions">
-        <button type="button" class="secondary" disabled={busy} onClick={() => ask(false)}>取消</button>
+        <button type="button" ref={cancel} class="secondary" disabled={busy} onClick={() => ask(false)}>取消</button>
         <button type="button" class="action" disabled={busy} onClick={() => void commit()}>
           {busy ? '正在核对…' : receipt ? '确认整批撤回' : '确认导出私人档案'}
         </button>
       </div>
     </div>}
-    {error && <p class="warning" role="alert">{error}</p>}
+    {error && <p class="warning" ref={warning} tabIndex={-1} role="alert">{error}</p>}
   </Dialog>
 }

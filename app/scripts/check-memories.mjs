@@ -108,6 +108,14 @@ try {
     const esc = () => page.keyboard.press('Escape')
     const events = () => page.evaluate(() => window.__profileEvents)
     const visible = value => page.getByText(value).first().waitFor()
+    async function focused(control) {
+      assert(await control.evaluate(element => {
+        const rect = element.getBoundingClientRect()
+        const bounds = element.closest('dialog')?.getBoundingClientRect()
+        return element === document.activeElement && rect.top >= (bounds?.top ?? 0) &&
+          rect.bottom <= (bounds?.bottom ?? innerHeight)
+      }), '焦点未落到可见的安全操作或反馈上')
+    }
     async function sample(key) {
       await page.evaluate(() => document.fonts.ready)
       const state = await page.evaluate(auditDocumentAccessibility, {})
@@ -128,7 +136,9 @@ try {
     await button('确认接收档案').waitFor()
     await sample('incoming')
     assert(await button('确认接收档案').evaluate(b => b.getBoundingClientRect().bottom <= innerHeight))
-    await click('取消')
+    await focused(button('取消'))
+    await page.keyboard.press('Enter')
+    await focused(button('核对迁移文件'))
     assert.deepEqual(await events(), ['inspect'])
     await click('核对迁移文件')
     await click('确认接收档案')
@@ -139,7 +149,9 @@ try {
     await visible('更新 · 生涯 0 分钟 → 1 分钟')
     await sample('receipt')
     await click('撤回上次导入')
+    await focused(button('取消'))
     await esc()
+    await focused(button('撤回上次导入'))
     assert.equal((await events()).includes('undo'), false)
     await click('撤回上次导入')
     await click('确认整批撤回')
@@ -213,11 +225,16 @@ try {
     await visible(/没有可撤回的导入/)
     await click('档案迁移')
     await click('导出迁移文件')
-    await click('取消')
+    await focused(button('取消'))
+    await page.keyboard.press('Enter')
+    await focused(button('导出迁移文件'))
     assert.equal((await events()).includes('export'), false)
     await click('导出迁移文件')
     await click('确认导出私人档案')
     await visible('迁移文件已核对')
+    await focused(page.getByRole('heading', { name: '迁移文件已核对' }))
+    assert(await page.getByText('可以复制了。', { exact: false }).evaluate(el =>
+      el.getBoundingClientRect().bottom <= el.closest('dialog').getBoundingClientRect().bottom))
     await sample('export')
     await esc()
     await tool('导入回执与迁移')
@@ -225,6 +242,7 @@ try {
     await click('导出迁移文件')
     await click('确认导出私人档案')
     await visible(/已有 GOdyssey.transfer/)
+    await focused(page.getByRole('alert').filter({ hasText: '已有 GOdyssey.transfer' }))
     await esc()
     if (width === 320) {
       await button('添加记录').click()

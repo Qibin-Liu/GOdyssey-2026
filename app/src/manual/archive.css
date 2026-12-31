@@ -299,8 +299,8 @@
   .personal .move-in { padding:.95em; background:rgb(var(--surface) / .85); border:1px solid var(--line); border-radius:14px; }
   .archive-rescue.move-in p { line-height:1.52; }
   .archive-rescue.move-in h1 { margin:.4em 0; font-size:1.75em; }
-  .move-in .move-summary dl { margin:.6em 0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4em; }
-  .move-in .move-summary dl div { padding:.32em .58em; }
-  .move-in .move-summary dd { font-size:1.3em; }
+  :is(.move-in,.profile-tools) .move-summary dl { margin:.6em 0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4em; }
+  :is(.move-in,.profile-tools) .move-summary dl div { padding:.32em .58em; }
+  :is(.move-in,.profile-tools) .move-summary dd { font-size:1.3em; }
   .archive-rescue.move-in .actions { margin-top:.65em; }
 }
