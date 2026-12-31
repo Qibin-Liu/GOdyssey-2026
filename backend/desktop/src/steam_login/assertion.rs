@@ -108,7 +108,7 @@ fn individual_id(identity: &str) -> Option<&str> {
     if id.len() != 17 || !id.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    (BASE + 1..=BASE + u64::from(u32::MAX)).contains(&id.parse().ok()?).then_some(id)
+    (BASE + 1..=BASE + u64::from(u32::MAX)).contains(&id.parse::<u64>().ok()?).then_some(id)
 }
 
 fn fresh(nonce: &str) -> bool {

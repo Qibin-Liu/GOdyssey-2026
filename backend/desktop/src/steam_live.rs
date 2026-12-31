@@ -370,8 +370,7 @@ fn decode_curl(exit: Option<i32>, mut bytes: Vec<u8>) -> Result<(u16, String), F
     Ok((status, String::from_utf8(bytes).map_err(|_| Failure::InvalidData)?))
 }
 
-// 读取标准输出时同步看守子进程，旧版 curl 的未知长度响应也有硬上限。
-// 子进程仅接收短配置或 32 字节 Key。所有异常路径都回收进程，错误中不附带子进程原文。
+#[cfg(windows)]
 fn run_piped(
     command: Command,
     input: &[u8],
@@ -381,6 +380,8 @@ fn run_piped(
     run_while_active(command, input, limit, timeout, &|| true)
 }
 
+// 读取标准输出时同步看守子进程，旧版 curl 的未知长度响应也有硬上限。
+// 子进程仅接收短配置或 32 字节 Key。所有异常路径都回收进程，错误中不附带子进程原文。
 fn run_while_active(
     mut command: Command,
     input: &[u8],
