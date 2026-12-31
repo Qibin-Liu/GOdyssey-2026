@@ -1,14 +1,16 @@
-import { stills, topicMedia } from '../media.ts'
+import { embeddedMedia, stills, topicMedia } from '../media.ts'
 
 declare const __READ_ONLY_WEB__: boolean
 
 export type PassageKind = 'enter' | 'return' | 'forward' | 'backward' | 'fade'
 type Box = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>
-const local = new Set([...Object.values(stills), ...[...topicMedia.values()].filter(src => /^\.\/media\/[a-z0-9-]+\.webp$/.test(src))])
+const local = new Set([...Object.values(stills), ...[...topicMedia.values()].filter(src => embeddedMedia
+  ? src.startsWith('data:image/webp;base64,') : /^\.\/media\/[a-z0-9-]+\.webp$/.test(src))])
 
 // 白名单仅包含应用内置底图。即使文档设置了外部 base，也不会从那里预取资源。
 function artwork(src: string | null) {
   if (!src || !local.has(src) || typeof document === 'undefined') return
+  if (embeddedMedia) return src
   let url: URL
   try { url = new URL(src, document.URL) } catch { return }
   if ((url.protocol === 'file:' && !url.host) || url.origin === 'http://tauri.localhost') return url.href

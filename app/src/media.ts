@@ -1,5 +1,8 @@
 import type { Scene } from './theme.ts'
 
+// 单文件试用版的构建器会提供内嵌的正式图片。普通发行版继续只认清单内的相对路径。
+export const embeddedMedia = false
+
 export const stills: Record<Scene, string> = {
   horizon: './media/horizon.webp',
   ruins: './media/ruins.webp', field: './media/field.webp'

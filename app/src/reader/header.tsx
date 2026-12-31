@@ -33,10 +33,10 @@ function HeaderGroup({ compact, label, children, disabled, closeOnPick, pause }:
   </>
 }
 
-export function ReaderHeader({ reader, range, topics, sound, motion, info, host, quick }: {
+export function ReaderHeader({ reader, range, topics, sound, motion, info, host, quick, showHostOnCover }: {
   reader: Reader, range: ComponentChildren, topics: ReturnType<typeof useTopics>,
   sound: ReturnType<typeof useListening>, motion: ReturnType<typeof useMotion>,
-  info: ComponentChildren, host?: ComponentChildren, quick?: ComponentChildren
+  info: ComponentChildren, host?: ComponentChildren, quick?: ComponentChildren, showHostOnCover?: boolean
 }) {
   const [query] = useState(() => matchMedia('(max-width: 959.98px)'))
   const [compact, resize] = useState(query.matches)
@@ -46,25 +46,26 @@ export function ReaderHeader({ reader, range, topics, sound, motion, info, host,
     return () => query.removeEventListener('change', change)
   }, [query])
   const quickAdd = compact && !!quick
+  // 分享页在窄屏总览用两个尚未启用的位置展示制作入口，章节里仍可从「更多」打开。
+  const primary = compact && !reader.chapter && !quickAdd && showHostOnCover && !!host
   const disabled = !reader.chapter || reader.done || reader.blocked
   const group = { compact, pause: reader.tour.pause }
   return <header class="reader-header" data-compact={compact || undefined} data-host={!!host || undefined}>
     <Mark />
     <div class="reader-range">{range}</div>
-    <div data-slot="mode" title={!quickAdd && disabled ? hint : undefined}>
-      {quickAdd ? quick : <>
-      <HeaderGroup {...group} label="观赏" disabled={disabled} closeOnPick>
-        <ModePicker mode={reader.view} choose={reader.choose} disabled={disabled} />
-      </HeaderGroup>
-      </>}
+    <div data-slot="mode" data-primary={primary || undefined} title={!primary && !quickAdd && disabled ? hint : undefined}>
+      {primary ? host : quickAdd ? quick :
+        <HeaderGroup {...group} label="观赏" disabled={disabled} closeOnPick>
+          <ModePicker mode={reader.view} choose={reader.choose} disabled={disabled} />
+        </HeaderGroup>}
     </div>
-    <div data-slot="topic" role="group" aria-label={disabled ? '画境' : '画境 · ' + topics.resolved?.stage.title}
+    {!primary && <div data-slot="topic" role="group" aria-label={disabled ? '画境' : '画境 · ' + topics.resolved?.stage.title}
       title={disabled ? hint : undefined}>
       {disabled || !topics.resolved
         ? <button class="skin topic-picker" aria-label="月度主题" disabled title={hint}><Icon name="down" /></button>
         : <TopicPicker current={topics.resolved} pause={reader.tour.pause}
             choose={id => reader.transition('fade', () => topics.choose(id))} />}
-    </div>
+    </div>}
     <div data-slot="sound">
       <HeaderGroup {...group} label="声画">
         <Listening sound={sound} />
@@ -81,7 +82,7 @@ export function ReaderHeader({ reader, range, topics, sound, motion, info, host,
           }} />
         </div>}
         <div data-slot="info" onClickCapture={reader.tour.pause}>{info}</div>
-        <div data-slot="host">{host}</div>
+        <div data-slot="host">{!primary && host}</div>
       </HeaderGroup>
     </div>
   </header>

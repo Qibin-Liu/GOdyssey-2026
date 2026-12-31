@@ -81,7 +81,8 @@ function ensureAacCompanion(oggName, oggBytes, cacheDir) {
   return m4aBytes
 }
 
-function loadVerifiedWebMedia(aacCacheDir = join(appDir, '.checks', 'web-aac-cache')) {
+// 所有网页发行入口都从清单锁定的字节开始，不能扫描已有发布目录或读取玩家资料。
+export function loadApprovedMedia() {
   const mediaFiles = new Map()
   const demoArt = JSON.parse(readFileSync(join(appDir, 'demo-art.json'), 'utf8'))
   for (const [name, entry] of Object.entries(demoArt)) {
@@ -93,11 +94,17 @@ function loadVerifiedWebMedia(aacCacheDir = join(appDir, '.checks', 'web-aac-cac
 
   const topics = loadReleaseTopicMedia(repoRoot)
   assert.equal(topics.size, 43, '正式发行清单应包含 43 项已批准月景与原声资产')
-  let oggCount = 0
-
   for (const [mediaPath, data] of topics) {
     assert(!mediaFiles.has(mediaPath), `Duplicate media path: ${mediaPath}`)
     mediaFiles.set(mediaPath, data)
+  }
+  return mediaFiles
+}
+
+function loadVerifiedWebMedia(aacCacheDir = join(appDir, '.checks', 'web-aac-cache')) {
+  const mediaFiles = loadApprovedMedia()
+  let oggCount = 0
+  for (const [mediaPath, data] of [...mediaFiles]) {
     if (mediaPath.endsWith('.ogg')) {
       oggCount++
       const m4aPath = mediaPath.slice(0, -4) + '.m4a'
@@ -192,6 +199,70 @@ export async function buildOfflineBrowser(aacCacheDir) {
   return contents
 }
 
+export function siteStyles(studio) {
+  const sources = [
+    'src/app.css',
+    'src/manual/manual.css',
+    'src/experience/viewer.css',
+    'src/experience/dial.css',
+    'src/topics/stage.css',
+    'src/topics/stage-fx.css',
+    'src/topics/ambient.css',
+    'src/topics/duel.css',
+    'src/topics/midnight.css',
+    'src/insights/insights.css',
+    'src/experience/cinema.css'
+  ]
+  if (studio) sources.push('src/manual/archive.css', 'src/chronicle/chronicle.css', 'src/chronicle/crest.css',
+    'src/manual/memories.css', 'src/share/dialog.css', 'src/share/exports.css')
+  return [...sources.map(p => readFileSync(join(appDir, p), 'utf8')),
+    readFileSync(join(webDir, 'src', 'web.css'), 'utf8')].join('\n')
+}
+
+export async function studioScript({ bladeOpus, bladeAac, plugins = [], define, offline = false, friends = false }) {
+  const studioBuild = await build({
+    absWorkingDir: webDir,
+    plugins: [browserHost, ...plugins],
+    entryPoints: [friends ? 'src/friends-entry.tsx' : 'src/studio-entry.tsx'],
+    format: 'iife',
+    bundle: true,
+    target: ['chrome105', 'safari16'],
+    jsx: 'automatic',
+    jsxImportSource: 'preact',
+    nodePaths: [join(appDir, 'node_modules')],
+    define: {
+      __READ_ONLY_WEB__: 'false',
+      __DUEL_OPUS__: JSON.stringify(bladeOpus),
+      __DUEL_AAC__: JSON.stringify(bladeAac),
+      ...define
+    },
+    outfile: 'app.js',
+    write: false,
+    minify: true,
+    metafile: true,
+    charset: 'utf8'
+  })
+
+  const inputs = Object.keys(studioBuild.metafile.inputs).map(p => p.replaceAll('\\', '/'))
+  assert.equal(inputs.some(p => p.endsWith('src/offline-links.ts')), offline)
+  assert.equal(inputs.includes('offline-browser:moment-images'), offline)
+  assert.equal(inputs.some(p => p.endsWith('src/friends-media.ts')), friends)
+  assert(inputs.some(p => p.endsWith('src/studio-host.ts')))
+  assert(!inputs.some(p => /app\/src\/(?:desktop|diagnostics|local-journal|manual\/(?:profile|profile-tools|archive-view))\.tsx?$/.test(p)),
+    '浏览器工作台不允许依赖桌面日志、备份或换机模块')
+  assert(!inputs.some(p => p.endsWith('annual.synthetic.json') || p.endsWith('example.synthetic.json')),
+    '朋友自助工作台严禁内置个人或合成整年快照 JSON')
+  assert(!inputs.some(p => p.includes('/tests/') || p.includes('src/review/')), '工作台严禁打入测试或试演模块')
+  assert(!inputs.some(p => /desktop-fixtures|assets_review|assets_raw|\.checks|profiles\/|@tauri-apps/.test(p)),
+    '工作台检测到禁止依赖输入')
+
+  const jsBuf = Buffer.from(studioBuild.outputFiles[0].contents)
+  const jsText = jsBuf.toString('utf8')
+  assert(!/__TAURI_INTERNALS__|__archiveHarness|__GO_LOCAL_DIAGNOSTICS__|GOdyssey-Data|private_profile|private_notebook|manual_apply|platform_steam_key/.test(jsText),
+    '工作台产物包含桌面专用标记')
+  return jsBuf
+}
+
 async function compileSites(options, fileResources) {
   const target = options.target ?? 'all'
   assert(['share', 'studio', 'all'].includes(target), '网页构建目标无效。')
@@ -208,21 +279,6 @@ async function compileSites(options, fileResources) {
   const { mediaFiles, bladeOpus, bladeAac } = loadVerifiedWebMedia(options.aacCacheDir)
   const headersBuf = buildHeadersFile()
   const indexHtmlBuf = readFileSync(join(appDir, 'src', 'index.html'))
-
-  const baseCssPaths = [
-    'src/app.css',
-    'src/manual/manual.css',
-    'src/experience/viewer.css',
-    'src/experience/dial.css',
-    'src/topics/stage.css',
-    'src/topics/stage-fx.css',
-    'src/topics/ambient.css',
-    'src/topics/duel.css',
-    'src/topics/midnight.css',
-    'src/insights/insights.css',
-    'src/experience/cinema.css'
-  ].map(p => join(appDir, p))
-  const webExtraCss = readFileSync(join(webDir, 'src', 'web.css'), 'utf8')
 
   const outputs = {}
   const prepared = []
@@ -295,7 +351,7 @@ async function compileSites(options, fileResources) {
     )
     assertNoPrivacyCanaries(jsText, options.customCanaries)
 
-    const shareCss = [...baseCssPaths.map(p => readFileSync(p, 'utf8')), webExtraCss].join('\n')
+    const shareCss = siteStyles(false)
     const shareFiles = new Map(mediaFiles)
     shareFiles.set('index.html', indexHtmlBuf)
     shareFiles.set('app.css', Buffer.from(shareCss, 'utf8'))
@@ -306,56 +362,12 @@ async function compileSites(options, fileResources) {
   }
 
   if (target === 'all' || target === 'studio') {
-    const studioBuild = await build({
-      absWorkingDir: webDir,
-      plugins: fileResources ? [browserHost, fileResources(mediaFiles)] : [browserHost],
-      entryPoints: ['src/studio-entry.tsx'],
-      format: 'iife',
-      bundle: true,
-      target: ['chrome105', 'safari16'],
-      jsx: 'automatic',
-      jsxImportSource: 'preact',
-      nodePaths: [join(appDir, 'node_modules')],
-      define: {
-        __READ_ONLY_WEB__: 'false',
-        __DUEL_OPUS__: JSON.stringify(bladeOpus),
-        __DUEL_AAC__: JSON.stringify(bladeAac),
-        __SHARE_HOME_PATH__: JSON.stringify(shareHomePath)
-      },
-      outfile: 'app.js',
-      write: false,
-      minify: true,
-      metafile: true,
-      charset: 'utf8'
+    const jsBuf = await studioScript({
+      bladeOpus, bladeAac, offline: !!fileResources,
+      plugins: fileResources ? [fileResources(mediaFiles)] : [],
+      define: { __SHARE_HOME_PATH__: JSON.stringify(shareHomePath) }
     })
-
-    const inputs = Object.keys(studioBuild.metafile.inputs).map(p => p.replaceAll('\\', '/'))
-    assert.equal(inputs.some(p => p.endsWith('src/offline-links.ts')), !!fileResources)
-    assert.equal(inputs.includes('offline-browser:moment-images'), !!fileResources)
-    assert(inputs.some(p => p.endsWith('src/studio-host.ts')))
-    assert(!inputs.some(p => /app\/src\/(?:desktop|diagnostics|local-journal|manual\/(?:profile|profile-tools|archive-view))\.tsx?$/.test(p)),
-      '浏览器工作台不允许依赖桌面日志、备份或换机模块')
-    assert(!inputs.some(p => p.endsWith('annual.synthetic.json') || p.endsWith('example.synthetic.json')),
-      '朋友自助工作台严禁内置个人或合成整年快照 JSON')
-    assert(!inputs.some(p => p.includes('/tests/') || p.includes('src/review/')), '工作台严禁打入测试或试演模块')
-    assert(!inputs.some(p => /desktop-fixtures|assets_review|assets_raw|\.checks|profiles\/|@tauri-apps/.test(p)),
-      '工作台检测到禁止依赖输入')
-
-    const jsBuf = Buffer.from(studioBuild.outputFiles[0].contents)
-    const jsText = jsBuf.toString('utf8')
-    assert(!/__TAURI_INTERNALS__|__archiveHarness|__GO_LOCAL_DIAGNOSTICS__|GOdyssey-Data|private_profile|private_notebook|manual_apply|platform_steam_key/.test(jsText),
-      '工作台产物包含桌面专用标记')
-
-    const studioCss = [
-      ...baseCssPaths.map(p => readFileSync(p, 'utf8')),
-      readFileSync(join(appDir, 'src/manual/archive.css'), 'utf8'),
-      readFileSync(join(appDir, 'src/chronicle/chronicle.css'), 'utf8'),
-      readFileSync(join(appDir, 'src/chronicle/crest.css'), 'utf8'),
-      readFileSync(join(appDir, 'src/manual/memories.css'), 'utf8'),
-      readFileSync(join(appDir, 'src/share/dialog.css'), 'utf8'),
-      readFileSync(join(appDir, 'src/share/exports.css'), 'utf8'),
-      webExtraCss
-    ].join('\n')
+    const studioCss = siteStyles(true)
     const studioFiles = new Map(mediaFiles)
     studioFiles.set('index.html', indexHtmlBuf)
     studioFiles.set('app.css', Buffer.from(studioCss, 'utf8'))

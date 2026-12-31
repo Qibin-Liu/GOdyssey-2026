@@ -7,7 +7,7 @@ import { extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
 import { topicMedia } from '../../app/src/media.ts'
-import { downloadBytes } from '../../app/scripts/check-share-downloads.mjs'
+import { checkOfflineShare } from './check-offline-share.mjs'
 import { checkStudioImports } from './check-studio-imports.mjs'
 import { checkProject, projectOption } from './check-project.mjs'
 import { browserKit } from './prepare-browser.mjs'
@@ -128,37 +128,7 @@ try {
   assert.equal(page.url(), studio)
   await checkProject(page)
   await checkStudioImports(page)
-  await click('载入虚构示例')
-  // 同源模拟也要证明真的画了内嵌原图，防止静默走到纯色后备，或误用同目录的外部文件。
-  await page.evaluate(() => {
-    const original = CanvasRenderingContext2D.prototype.drawImage
-    const painted = new Set()
-    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
-      if (source instanceof HTMLImageElement && this.canvas.width === 1080) painted.add(source)
-      return original.call(this, source, ...args)
-    }
-    window.endImageTrace = () => {
-      CanvasRenderingContext2D.prototype.drawImage = original
-      return [...painted].map(image => [image.src.startsWith('data:image/webp;base64,'), image.naturalWidth, image.naturalHeight])
-    }
-  })
-  await click('导出脱敏分享')
-  const dialog = page.getByRole('dialog', { name: '脱敏分享设置与导出' })
-  const card = dialog.locator('button.mom-stage canvas')
-  await card.waitFor()
-  assert.equal(await dialog.getByRole('switch', { name: '公开作品名' }).getAttribute('aria-checked'), 'false')
-  const picture = await downloadBytes(page, dialog, '保存竖版图片', /^godyssey-moments-2026\.png$/)
-  assert.equal(picture.readUInt32BE(16), 1080)
-  assert.equal(picture.readUInt32BE(20), 1920)
-  assert(picture.equals(Buffer.from(await card.evaluate(c => c.toDataURL().split(',')[1]), 'base64')))
-  await click('30 秒回放')
-  const movie = (await downloadBytes(page, dialog, '保存离线回放', /^godyssey-replay-2026\.html$/)).toString('utf8')
-  assert.equal((movie.match(/data:image\/jpeg;base64,/g) ?? []).length, 7)
-  assert(!/星港回声|风与纸帆|冬夜旧电台|私人手记|file:\/|https?:\/\//.test(movie))
-  const painted = await page.evaluate(() => window.endImageTrace())
-  assert(painted.length >= 3)
-  for (const frame of painted) assert.deepEqual(frame, [true, 2560, 1440])
-  await click('取消')
+  await checkOfflineShare(page)
   await projectOption(page, '查看分享年报')
   await click('离开并清空')
   await page.waitForURL(index)
