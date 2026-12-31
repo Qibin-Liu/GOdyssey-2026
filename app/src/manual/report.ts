@@ -1,40 +1,12 @@
-import { group, pair, platformLedger, type Duration } from '../evidence.ts'
+import { group } from '../evidence.ts'
 import { careerEvidence, monthEvidence, yearEvidence } from '../monthly.ts'
-import { guardCareer } from './psn-career.ts'
-import type { Client, Conflict, Entry, Input, Library, ManualList, Work } from './model.ts'
+import { reportLedger, reportSnapshot } from './ledger.ts'
+import type { Client, Conflict, Input, Library, ManualList, Work } from './model.ts'
 
 export type { Origin, Ranked, Totals, MonthEvidence as Period } from '../monthly.ts'
 
-function manualDuration(e: Entry): Duration {
-  if (e.minutes === null && (e.precision === 'day' || e.precision === 'month')) return { kind: 'unknown' }
-  if (e.minutes === null || !Number.isSafeInteger(e.minutes) || e.minutes < 0) throw new Error('invalid minutes')
-  return { kind: e.precision === 'day' ? 'subtotal' : 'complete', seconds: e.minutes * 60 }
-}
-
-// 备注、自述状态、版本、请求与确认令牌均不进入报告。
 export function personalReport(list: ManualList, library?: Library) {
-  const links = new Map<string, Work>()
-  const works = new Map(list.works.map(work => [work.id, work]))
-  for (const work of list.works) {
-    for (const p of work.platformGames) links.set(pair(p.sourceId, p.gameId), work)
-  }
-  const available = library && ['ready', 'stale', 'recovery'].includes(library.status.state)
-  const snapshot = available && library.snapshot ? library.snapshot : undefined
-  const ledger = platformLedger(snapshot, 'personal', links)
-  const coveredPsnTitles = guardCareer(ledger, snapshot)
-  for (const e of list.entries) {
-    if (e.counting !== 'include') continue
-    const confirmed = e.minutes === null || e.minutes > 0 || !!e.days
-    ledger.facts.push({
-      work: 'work:' + e.workId, title: works.get(e.workId)?.title ?? e.title,
-      channel: 'manual:' + e.source.trim().replace(/\s+/gu, ' ').toLowerCase(),
-      source: e.source, device: e.device, manual: true, tags: [], confirmed,
-      duration: manualDuration(e), period: e.precision === 'lifetime' ? undefined : e.date?.slice(0, 7),
-      manualDate: e.date, dates: e.precision === 'day' && confirmed ? [e.date!] : [],
-      days: e.precision === 'month' ? e.days : undefined, lifetime: e.includeLifetime,
-      windows: [], timed: [], shares: []
-    })
-  }
+  const { ledger, coveredPsnTitles } = reportLedger({ list, snapshot: reportSnapshot(library) })
   const months = monthEvidence(ledger)
   const years = [...group(months, m => m.key.slice(0, 4))].reverse().map(([key, items]) => ({
     key, months: items, ...yearEvidence(ledger, items)
@@ -64,7 +36,7 @@ export async function derivePersonal(client: Pick<Client, 'library'>, list: Manu
     const local = library && ['ready', 'recovery'].includes(library.status.state) ? library : undefined
     if (library?.psnCardsUnavailable) alert += '部分 PSN 年度卡暂时无法读取，游戏记录仍可查看。'
     if (library?.switchCardsUnavailable) alert += '部分 Switch 约数卡暂时无法读取，游戏记录仍可查看。'
-    return { list, report: personalReport(list, library), alert, psnCards: local?.psnCards, switchCards: local?.switchCards }
+    return { list, library, report: personalReport(list, library), alert, psnCards: local?.psnCards, switchCards: local?.switchCards }
   } catch {
     // 统计超出安全整数范围等情况不能伪装成写入失败，也不能锁死记录管理。
     const report = personalReport({ ...list, entries: [], works: [] })

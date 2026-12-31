@@ -14,6 +14,9 @@ import {
 } from '../contracts/share-report.v1.ts'
 import {
   assertNoPrivacyCanaries,
+  assertShareSelection,
+  shareScopes,
+  shareCatalog,
   projectShareReport,
   projectSyntheticDemoShare
 } from '../projector/redact.ts'
@@ -493,6 +496,54 @@ function projectionFixture(): Snapshot {
     }]
   }
 }
+
+test('分享清单与导出共用月度证据，纯占比、仅解锁、已知零可裁剪，生涯及未核对项不进入', () => {
+  const snapshot = projectionFixture()
+  const steam = snapshot.sources[0]
+  steam.games = [
+    { id: '01', title: '占比专属' }, { id: '02', title: '无时长成就', unlocks: [{ window: 'aug', events: [{ id: 'ev' }] }] },
+    { id: '03', title: '仅生涯', lifetimeSeconds: 88000 }
+  ]
+  steam.timeShares = [
+    { gameId: '01', window: 'aug', ofWindow: 'full', denominator: 'game', fraction: 0 },
+    { window: 'sep', ofWindow: 'full', denominator: 'source', fraction: 0.125 }
+  ]
+  snapshot.sources.push({ id: 'box', platform: 'xbox', games: [
+    { id: '04', title: '确认零', play: [{ window: 'sep', seconds: 0 }] }
+  ] })
+  const list: ManualList = { version: '0', works: [], canUndo: false, entries: [
+    { id: '4', workId: '55', title: '待复核', date: '2026-09', device: 'Steam Deck', precision: 'month', source: 'Steam',
+      minutes: 120, counting: 'review', includeLifetime: false, conflicts: [] },
+    { id: '5', workId: '56', title: '未知来源', date: '2026-09', device: 'Steam Deck', precision: 'month', source: '其他',
+      minutes: 240, counting: 'include', includeLifetime: true, conflicts: [] }
+  ] }
+  const input = { snapshot, list }
+  const scope = shareScopes(input).get('2026')!
+  assert.deepEqual(new Set(scope.titles), new Set(['占比专属', '无时长成就', '确认零']))
+  assert.deepEqual(scope.months, new Set(['2026-08', '2026-09']))
+  assert.deepEqual(scope.platforms, new Set(['steam', 'xbox']))
+  assert.equal(scope.skipped, 1)
+  const catalog = shareCatalog(input)
+  const all = projectShareReport(input, { year: '2026' })
+  assert.equal(all.months[0].games.find(g => g.title === '占比专属')!.shares[0].fraction, 0)
+  assertShareSelection(all, { year: '2026' }, catalog)
+  for (const change of [
+    { includedPlatforms: new Set(['xbox' as const]) }, { includedMonths: new Set(['2026-09']) },
+    { excludedTitles: new Set(['占比专属']) }, { includeShares: false }, { includeUnlocks: false },
+    { includeDuration: false }, { includePlatformBreakdown: false }
+  ]) {
+    const options = { ...change, year: '2026' }
+    assert.throws(() => assertShareSelection(all, options, catalog), /公开范围/)
+    assertShareSelection(projectShareReport(input, options), options, catalog)
+  }
+  assert.throws(() => assertShareSelection(all, { year: '2026' }, new Map([['2026', ['确认零']]])), /公开范围/)
+  const only = projectShareReport(input, { year: '2026', includedPlatforms: new Set(['xbox']) })
+  assert.deepEqual(only.duration, { kind: 'subtotal', seconds: 0 })
+  assert.equal(only.months.length, 1)
+  assert.equal(only.months[0].key, '2026-09')
+  assertNoPrivacyCanaries(JSON.stringify(only), ['待复核', '未知来源', '仅生涯', '占比专属', '无时长成就', 'steam', '0.125'])
+  assert.throws(() => projectShareReport(input, { year: '2026', includedPlatforms: new Set() }), /No exportable/)
+})
 
 test('关闭时长先重选主角，关闭全部数值后按公开标题中性排列，编号不依赖隐藏时长', () => {
   const snapshot = projectionFixture()

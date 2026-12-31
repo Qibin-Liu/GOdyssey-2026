@@ -2,10 +2,10 @@
 // 1. 仅从选定的年份、月份、作品与允许公开的指标维度提取事实
 // 2. 彻底剥离账号 ID、来源 ID、精确日期（YYYY-MM-DD）、时间戳、个人备注、文件路径与确认令牌
 // 3. 任何被排除的作品或月份都会在聚合前移除，并自动降级完整度（complete -> subtotal）与来源占比（防差额反推）
-import { compareKey, fullMonth, group, pair, platformLedger, platforms, total,
+import { compareKey, fullMonth, group, platforms, total,
   type Duration, type Fact, type Ledger, type Platform, type ShareEvidence, type Snapshot } from '../../app/src/evidence.ts'
-import type { Entry, ManualList, Work } from '../../app/src/manual/model.ts'
-import { guardCareer } from '../../app/src/manual/psn-career.ts'
+import type { ManualList } from '../../app/src/manual/model.ts'
+import { manualPlatform, reportLedger } from '../../app/src/manual/ledger.ts'
 import { monthEvidence, storyFor, yearEvidence } from '../../app/src/monthly.ts'
 import { derive, hasPlatinum } from '../../app/src/report.ts'
 import { topicRegistry, type TopicId } from '../../app/src/topics.ts'
@@ -26,6 +26,7 @@ export type ShareSelectionOptions = {
   badgeLabel?: string
   studioPath?: string
   includedMonths?: ReadonlySet<string>
+  includedPlatforms?: ReadonlySet<Platform>
   excludedTitles?: ReadonlySet<string>
   includedTitles?: ReadonlySet<string>
   includeDuration?: boolean
@@ -38,7 +39,7 @@ export type ShareSelectionOptions = {
 
 const EMBLEM_KEYS = ['soup', 'post', 'parry', 'flat', 'stars', 'mini', 'dusk', 'card', 'snow'] as const
 
-function normalizeTitleKey(title: string): string {
+export function normalizeTitleKey(title: string): string {
   return title.trim().replace(/\s+/gu, ' ').toLowerCase()
 }
 
@@ -53,24 +54,9 @@ function deterministicCoverId(rawId: string | undefined, title: string): string 
   return EMBLEM_KEYS[(h >>> 0) % EMBLEM_KEYS.length]!
 }
 
-// v1 必须提供四选一的平台。只认可明确的来源或硬件名，不公开自定义设备文本。
-function manualPlatform(name: string): Platform | undefined {
-  const label = normalizeTitleKey(name)
-  if (/^steam(?: deck)?$/.test(label)) return 'steam'
-  if (/^(?:psn|ps[345]|playstation(?: [345])?)$/.test(label)) return 'psn'
-  if (/^(?:xbox(?: (?:one|360|series [xs]))?|xcloud)$/.test(label)) return 'xbox'
-  if (/^(?:nintendo|(?:nintendo )?switch(?: 2)?|任天堂)$/.test(label)) return 'nintendo'
-}
-
 function publicDevice(fact: Fact) {
   const name = fact.device.trim().replace(/\s+/gu, ' ')
   return manualPlatform(name) === fact.platform && fact.platform ? name : platforms[fact.platform!]
-}
-
-function manualDuration(e: Entry): Duration {
-  if (e.minutes === null && (e.precision === 'day' || e.precision === 'month')) return { kind: 'unknown' }
-  if (e.minutes === null || !Number.isSafeInteger(e.minutes) || e.minutes < 0) throw new Error('invalid minutes')
-  return { kind: e.precision === 'day' ? 'subtotal' : 'complete', seconds: e.minutes * 60 }
 }
 
 function toShareDuration(dur: Duration, includeDuration: boolean, forceSubtotal = false): ShareDurationV1 {
@@ -91,7 +77,7 @@ export function projectSyntheticDemoShare(
   if (snapshot.mode !== 'synthetic') {
     throw new Error('projectSyntheticDemoShare only accepts mode="synthetic"')
   }
-  const filtered = options.includedMonths || options.excludedTitles || options.includedTitles ||
+  const filtered = options.includedMonths || options.includedPlatforms || options.excludedTitles || options.includedTitles ||
     options.includeDuration === false || options.includeDays === false ||
     options.includeUnlocks === false || options.includeShares === false
   const demo = filtered ? undefined : derive(snapshot)
@@ -113,17 +99,97 @@ export function projectSyntheticDemoShare(
   return validateShareReportV1(result)
 }
 
-/**
- * 通用“先裁剪、后重聚合”脱敏投影器：支持个人档案（手填 + 平台快照）或仅平台快照。
- */
-export function projectShareReport(
-  input: {
-    list?: ManualList
-    snapshot?: Snapshot
-    mode?: 'personal' | 'synthetic'
-  },
-  options: ShareSelectionOptions
-): ShareReportV1 {
+export type ShareInput = {
+  list?: ManualList
+  snapshot?: Snapshot
+  mode?: 'personal' | 'synthetic'
+}
+
+// 选择器与导出器只从这份账本取数。仅有占比、仅有解锁的作品也有月份。
+export type YearScope = {
+  titles: string[]
+  months: Set<string>
+  platforms: Set<Platform>
+  skipped: number
+}
+
+export function shareScopes(input: ShareInput) {
+  const scopes = new Map<string, YearScope>()
+  const names = new Map<string, Set<string>>()
+  const scope = (period: string) => {
+    const year = period.slice(0, 4)
+    if (!scopes.has(year)) {
+      scopes.set(year, { titles: [], months: new Set(), platforms: new Set(), skipped: 0 })
+      names.set(year, new Set())
+    }
+    return scopes.get(year)!
+  }
+  const ledger = reportLedger(input).ledger
+  for (const f of ledger.facts) {
+    if (!f.period) continue
+    const current = scope(f.period)
+    if (!f.platform) { current.skipped++; continue }
+    current.months.add(f.period)
+    current.platforms.add(f.platform)
+    names.get(f.period.slice(0, 4))!.add(f.title.trim())
+  }
+  const bySource = new Map(input.snapshot?.sources.map(s => [s.id, s.platform]))
+  for (const share of ledger.sourceShares) {
+    const platform = bySource.get(share.sourceId)
+    if (!platform) continue
+    const current = scope(share.period)
+    current.months.add(share.period)
+    current.platforms.add(platform)
+  }
+  for (const [year, bucket] of scopes) bucket.titles = [...names.get(year)!].sort(compareKey)
+  return scopes
+}
+
+export function shareCatalog(input: ShareInput): Map<string, string[]> {
+  return new Map([...shareScopes(input)].map(([y, s]) => [y, s.titles]))
+}
+
+export function verifiedPersonalShare(input: ShareInput, options: ShareSelectionOptions) {
+  const report = projectShareReport({ ...input, mode: 'personal' }, options)
+  assertShareSelection(report, options, shareCatalog(input))
+  const notes = (input.list?.entries ?? []).map(entry => entry.note?.trim() ?? '').filter(note => note.length >= 4)
+  assertNoPrivacyCanaries(JSON.stringify(report), notes)
+  return report
+}
+
+// 最后一道检查与界面当时展示的清单比对，出现未供选择的作品就停止导出。
+export function assertShareSelection(report: ShareReportV1, options: ShareSelectionOptions,
+  catalog: ReadonlyMap<string, string[]>): void {
+  const fail = () => { throw new Error('公开范围已发生变化，请重新核对分享设置。') }
+  if (report.year !== options.year || !catalog.has(report.year)) fail()
+  const titles = new Set(catalog.get(report.year)!.map(normalizeTitleKey))
+  const allowed = options.includedTitles && new Set([...options.includedTitles].map(normalizeTitleKey))
+  const hidden = new Set([...(options.excludedTitles ?? [])].map(normalizeTitleKey))
+  const keep = (platform: Platform) => !options.includedPlatforms || options.includedPlatforms.has(platform)
+  if (report.breakdown.some(item => !keep(item.platform)) ||
+      options.includeDuration === false && (report.duration.kind !== 'unknown' || report.breakdown.length) ||
+      options.includePlatformBreakdown === false && report.breakdown.length ||
+      options.includeUnlocks === false && report.unlocks !== undefined) fail()
+  for (const month of report.months) {
+    if (options.includedMonths && !options.includedMonths.has(month.key) ||
+        options.includeDuration === false && month.duration.kind !== 'unknown' ||
+        options.includeUnlocks === false && month.unlocks !== undefined ||
+        options.includeShares === false && month.sourceShares.length ||
+        month.sourceShares.some(s => !keep(s.platform))) fail()
+    for (const game of month.games) {
+      const title = normalizeTitleKey(game.title)
+      if (!titles.has(title) || allowed && !allowed.has(title) || hidden.has(title) ||
+          !keep(game.platform) || game.shares.some(s => !keep(s.platform)) ||
+          options.includeDuration === false && game.duration.kind !== 'unknown' ||
+          options.includeDays === false && game.days !== undefined ||
+          options.includeUnlocks === false && (game.unlocks !== undefined || game.hasPlatinum) ||
+          options.includeShares === false && game.shares.length) fail()
+    }
+  }
+}
+
+/** 先裁剪、后重聚合。生涯、备注、未选择的来源均不能成为分享统计的输入。 */
+export function projectShareReport(input: ShareInput, options: ShareSelectionOptions): ShareReportV1 {
   const year = options.year.trim()
   if (!/^(?!0000)\d{4}$/.test(year)) throw new Error('Invalid target year')
   const includeDuration = options.includeDuration !== false
@@ -131,53 +197,10 @@ export function projectShareReport(
   const includeUnlocks = options.includeUnlocks !== false
   const includeShares = options.includeShares !== false
   const includeBreakdown = includeDuration && options.includePlatformBreakdown !== false
-
-  const excludedNorm = options.excludedTitles
-    ? new Set([...options.excludedTitles].map(normalizeTitleKey))
-    : undefined
-  const includedNorm = options.includedTitles
-    ? new Set([...options.includedTitles].map(normalizeTitleKey))
-    : undefined
-
+  const excludedNorm = options.excludedTitles && new Set([...options.excludedTitles].map(normalizeTitleKey))
+  const includedNorm = options.includedTitles && new Set([...options.includedTitles].map(normalizeTitleKey))
   const mode = input.mode ?? 'personal'
-  const links = new Map<string, Work>()
-  const works = new Map((input.list?.works ?? []).map(w => [w.id, w]))
-  for (const w of input.list?.works ?? []) {
-    for (const p of w.platformGames) links.set(pair(p.sourceId, p.gameId), w)
-  }
-
-  const rawLedger: Ledger = input.snapshot
-    ? platformLedger(input.snapshot, mode, links)
-    : { facts: [], sourceShares: [], channels: new Map(), tags: new Map() }
-  if (mode === 'personal') guardCareer(rawLedger, input.snapshot)
-
-  for (const e of input.list?.entries ?? []) {
-    if (e.counting !== 'include') continue
-    const confirmed = e.minutes === null || e.minutes > 0 || !!e.days
-    // 设备不能代替来源，例如 Steam Deck 上也能运行其他商店的游戏。
-    const platform = e.source === 'Steam Replay' ? 'steam' : manualPlatform(e.source)
-    rawLedger.facts.push({
-      work: 'work:' + e.workId,
-      title: works.get(e.workId)?.title ?? e.title,
-      channel: 'manual:' + e.source.trim().replace(/\s+/gu, ' ').toLowerCase(),
-      source: e.source,
-      device: e.device,
-      platform,
-      manual: true,
-      tags: [],
-      confirmed,
-      duration: manualDuration(e),
-      period: e.precision === 'lifetime' ? undefined : e.date?.slice(0, 7),
-      manualDate: e.date,
-      dates: e.precision === 'day' && confirmed ? [e.date!] : [],
-      days: e.precision === 'month' ? e.days : undefined,
-      lifetime: e.includeLifetime,
-      windows: [],
-      timed: [],
-      shares: []
-    })
-  }
-
+  const rawLedger = reportLedger(input).ledger
   // 1) 仅提取目标年份的月度事实，记录每个月份和每个来源是否发生了作品或月份遮罩裁剪
   const yearPrefix = year + '-'
   const allYearFacts = rawLedger.facts.filter(f => f.period?.startsWith(yearPrefix))
@@ -193,13 +216,14 @@ export function projectShareReport(
     return true
   }
   const keepMonth = (period: string) => !options.includedMonths || options.includedMonths.has(period)
+  const keepPlatform = (p?: Platform) => !!p && (!options.includedPlatforms || options.includedPlatforms.has(p))
 
   // 第一遍只决定可见集合。一个来源的分母可能覆盖后面才遇到的作品和月份。
   const maskedMonths = new Set<string>()
   const maskedChannels = new Set<string>()
   const anyYearMonthExcluded = [...allYearMonths].some(key => !keepMonth(key))
   const retained = allYearFacts.filter(f => {
-    const visible = keepMonth(f.period!) && keepTitle(f.title) && f.platform !== undefined
+    const visible = keepMonth(f.period!) && keepTitle(f.title) && keepPlatform(f.platform)
     if (!visible) {
       maskedChannels.add(f.channel)
       if (keepMonth(f.period!)) maskedMonths.add(f.period!)
@@ -216,7 +240,7 @@ export function projectShareReport(
     includeShares && !anyYearMonthExcluded && keepMonth(s.period) && s.period.startsWith(yearPrefix) &&
     s.whole.from >= yearStart && s.whole.until <= yearEnd &&
     !omitted.some(key => key >= s.whole.from.slice(0, 7) && key + '-01' < s.whole.until) &&
-    !maskedChannels.has('platform:' + s.sourceId) && sourcePlatforms.has(s.sourceId)
+    !maskedChannels.has('platform:' + s.sourceId) && keepPlatform(sourcePlatforms.get(s.sourceId))
   const toFractionV1 = (s: ShareEvidence): ShareFractionV1 => ({
     platform: sourcePlatforms.get(s.sourceId)!,
     period: s.period,
@@ -246,6 +270,7 @@ export function projectShareReport(
   })
   const prunedChannels = new Map<string, Set<string>>()
   for (const [channel, covered] of rawLedger.channels) {
+    if (channel.startsWith('platform:') && !keepPlatform(sourcePlatforms.get(channel.slice(9)))) continue
     prunedChannels.set(channel, new Set([...covered].filter(key =>
       key.startsWith(yearPrefix) && keepMonth(key) && !maskedMonths.has(key))))
   }
