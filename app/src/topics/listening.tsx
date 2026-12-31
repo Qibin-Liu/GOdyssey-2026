@@ -61,7 +61,7 @@ export function useListening(requested?: SceneId, stageKey?: string, onSfx?: (ev
   }, [scene,pageKey,stageKey,effects.enabled])
 
   function cue(id: TopicId, step: number) {
-    if (effects.enabled && id === scene) effects.cue(id,step)
+    if (effects.enabled && id === scene) return effects.cue(id,step)
   }
   function toggle() {
     if (enabled) { mute(); return }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Point } from '../src/experience/layout.ts'
-import { actorAt, beats, cameraAt, contact, moon, phaseAt, reflected, splash, threadAt, world } from '../src/topics/duel-pose.ts'
+import { actorAt, beats, cameraAt, contact, duelTimeline, moon, phaseAt, reflected, splash, threadAt, world } from '../src/topics/duel-pose.ts'
 import { paintDuel } from '../src/topics/duel-water.ts'
 import { stageArt, Element } from './stage-art.ts'
 
@@ -15,6 +15,35 @@ test('十月单次激活按动作时钟在 1500 毫秒碰刃，停住后落穗�
   assert.equal(beats.end-beats.drop,1420)
   assert.equal(phaseAt(beats.end+1e6),'idle')
   assert.equal(phaseAt(0),'draw')
+})
+
+test('声画同源，静音接续，冷启动和音频停滞时不倒放、不无限等候', () => {
+  const muted = duelTimeline()
+  assert.deepEqual([0, 540, 1500, 3960].map(muted), [0, 540, 1500, 3960])
+  let audio: number | undefined
+  const progress = duelTimeline(() => audio)
+  assert.equal(progress(90), 90)
+  audio = 60
+  assert.equal(progress(100), 90)
+  audio = 1420
+  assert.equal(progress(1505), 1420)
+  audio = 1500
+  assert.equal(progress(1585), 1500)
+  audio = undefined
+  assert.equal(progress(1670), 1585)
+  assert.equal(progress(2100), 2015)
+  audio = 0
+  const blocked = duelTimeline(() => audio)
+  assert.equal(blocked(0), 0)
+  assert.equal(blocked(140), 0)
+  assert.ok(blocked(200) > 0)
+  assert.ok(blocked(4600) >= beats.end)
+  const slow = duelTimeline(() => audio)
+  for (let wall = 0; wall <= 4600; wall += 100) {
+    audio = wall / 2
+    const t = slow(wall)
+    assert.ok(t >= wall - 500 && t <= wall)
+  }
 })
 
 test('两把刀以各自的真刃相抵，姿势、发束和腕部停在同一帧', () => {
@@ -133,7 +162,7 @@ test('无声模拟宿主中按下、重播、减动、隐藏与移除均只保�
   assert.equal(requests.size,0)
   const warmed=contexts
   duel(root,true,1,true)
-  const canvas = root.firstChild
+  let canvas = root.firstChild
   assert.equal(canvas.dataset.phase,'draw')
   advance(135)
   assert.equal(contexts,warmed)
@@ -170,7 +199,20 @@ test('无声模拟宿主中按下、重播、减动、隐藏与移除均只保�
   scene.hidden=false
   duel(root,false,4,true)
   assert.equal(root.childNodes.length,0)
-  duel(root,true,5,true)
+  let sample: number | undefined = beats.clash-100
+  duel(root,true,5,true,() => sample)
+  canvas = root.firstChild
+  advance(beats.clash)
+  assert.equal(canvas.dataset.phase,'approach')
+  sample = beats.clash
+  advance(100)
+  assert.equal(canvas.dataset.phase,'locked')
+  sample = beats.drop - 1
+  advance(1040)
+  assert.equal(canvas.dataset.phase,'fall')
+  sample = undefined
+  advance(16)
+  assert.equal(canvas.dataset.phase,'splash')
   assert.equal(requests.size,1)
   close(root)
   assert.equal(requests.size,0)

@@ -7,7 +7,7 @@ import { YearWeather } from './experience/weather.tsx'
 import type { YearMarks } from './experience/imprint.ts'
 import type { Reader } from './experience/reader.tsx'
 import type { TopicId, TopicStage } from './topics.ts'
-import { Lightweight, Stage, stageStyle } from './topics/stage.tsx'
+import { Lightweight, Stage, stageStyle, type StageCue } from './topics/stage.tsx'
 import type { useMotion } from './motion.ts'
 import type { Reading } from './experience/viewer.tsx'
 
@@ -21,7 +21,7 @@ export function Book({ reader, chapter, motion, children, personal = false, view
     action: Reader['action']
     pause: () => void
     chooseTopic?: (id: TopicId) => void
-    cue?: (id: TopicId, step: number) => void
+    cue?: StageCue
     stopCue?: () => void
   }
 }) {

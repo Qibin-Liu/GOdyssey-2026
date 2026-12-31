@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { topics } from '../src/topics.ts'
 import { filmFrame } from './check-annual.mjs'
-import { installDuelMeter } from './duel-meter.mjs'
+import { checkDuelSync, installDuelMeter } from './duel-meter.mjs'
 
 delete process.env.PWDEBUG
 const browser = await launchQuiet(chromium, {
@@ -112,12 +112,7 @@ try {
   await page.waitForFunction(() => window.tracks.filter(n =>
     /\/topic-ink-rain-(?:bgm|sfx-rain)\.ogg$/.test(n.src) && n.loop && !n.paused && n.currentTime > .15 && n.volume > 0).length === 2)
   await press('水下拼刀')
-  const reflection = page.locator('.duel-canvas[data-plate=ready]')
-  await reflection.waitFor()
-  await page.locator('.duel-canvas[data-phase=locked]').waitFor()
-  assert.deepEqual(await page.evaluate(() => window.duelMeter.inspect().map(row=>row[0])),['draw','clash','drop'])
-  await page.locator('.duel-canvas[data-phase=splash]').waitFor()
-  assert(await page.evaluate(() => window.duelMeter.clips.every(c => c.ctx.currentTime >= c.when - .055)))
+  await checkDuelSync(page)
   assert.equal(await page.locator('.water-cut').count(),1)
   await press('跳过')
   await press('关闭触点音效')

@@ -939,6 +939,32 @@ test('十月三声与合成层共用采样时钟。快速重播和迟到解码�
   stopPartial()
 })
 
+test('拼刀时钟隔离各次触发，重播、换景与停用后旧画面不再取得进度', async () => {
+  const sfx = await sfxPromise
+  const clock = new MockAudioClock()
+  const player = new sfx.StageSfxPlayer({ createContext: () => clock })
+  assert.equal(player.duelClock(), undefined)
+  await player.enable()
+  clock.currentTime = 5
+  assert.equal(await player.play('ink-rain'), true)
+  const first = player.duelClock()!
+  assert.equal(first(), 0)
+  clock.currentTime += 1.5
+  assert.equal(first(), 1500)
+  assert.equal(await player.play('ink-rain'), true)
+  const second = player.duelClock()!
+  assert.equal(first(), undefined)
+  assert.equal(second(), 0)
+  await player.play('chapter-turn')
+  assert.equal(second(), undefined)
+  assert.equal(player.duelClock(), undefined)
+  await player.play('ink-rain')
+  const third = player.duelClock()!
+  player.disable()
+  assert.equal(third(), undefined)
+  player.dispose()
+})
+
 test('十月冷解码晚于开头时切到相应采样位置。异常只报告备用状态',async () => {
   const clock = new MockAudioClock()
   await clock.resume()

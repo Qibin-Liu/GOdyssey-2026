@@ -46,7 +46,7 @@ export async function stageArt() {
         import { Duel } from '../src/topics/duel.tsx'
         export { chimeAt } from '../src/topics/midnight.tsx'
         export const plate = (root, active, strike, motion) => render(h(Midnight,{active,strike,motion}),root)
-        export const duel = (root, active, strike, motion) => render(h(Duel,{active,strike,motion}),root)
+        export const duel = (root, active, strike, motion, clock) => render(h(Duel,{active,strike,motion,clock}),root)
         export const close = root => render(null,root)`,
       resolveDir: fileURLToPath(new URL('.',import.meta.url)),
       loader:'tsx'
@@ -56,7 +56,7 @@ export async function stageArt() {
   })
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')) as Promise<{
     plate(root:Element, active:StageDish|undefined, strike:number, motion:boolean): void
-    duel(root:Element, active:boolean, strike:number, motion:boolean):void
+    duel(root:Element, active:boolean, strike:number, motion:boolean, clock?:()=>number|undefined):void
     close(root:Element):void
     chimeAt:typeof MidnightModule.chimeAt
   }>

@@ -5,7 +5,7 @@ import { readerClick } from './check-reader-actions.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
-import { installDuelMeter } from './duel-meter.mjs'
+import { checkDuelSync, installDuelMeter } from './duel-meter.mjs'
 import { chromium } from 'playwright-core'
 import { readReleaseExecutable } from './release-executable.mjs'
 import { checkOverview, checkSelection, filmFrame, months, openMonth } from './check-annual.mjs'
@@ -171,9 +171,7 @@ try {
   await page.waitForFunction(() => window.musicTracks.filter(t => t.currentTime > 0 && t.loop).length === 2)
   await click('开启触点音效')
   await click('水下拼刀')
-  await page.locator('.duel-canvas[data-phase=locked][data-plate=ready]').waitFor()
-  await page.locator('.duel-canvas[data-phase=splash]').waitFor()
-  assert.deepEqual(await page.evaluate(() => window.duelMeter.inspect().map(x=>x[0])), ['draw','clash','drop'])
+  await checkDuelSync(page)
   await click('我的报告')
   // 到落水帧时，拔刀和刀击已自然结束。切页时仍在播放的水声必须被主动停止。
   await page.waitForFunction(() => window.musicTracks.every(t => t.paused) &&

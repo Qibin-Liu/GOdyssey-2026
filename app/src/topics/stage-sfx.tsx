@@ -691,6 +691,7 @@ type CueRun = {
   readonly cue: CueId
   readonly at: number
   kind: StageSfxEvent['kind']
+  audioStart?: number
   stopTracks?: () => void
 }
 
@@ -959,6 +960,17 @@ export class StageSfxPlayer {
     try { this.getOrCreateBuffer(this.context, topicId, step) } catch { /* 触发时重试。 */ }
   }
 
+  // 只读本次拼刀的采样时钟。重播、关闭、切页后旧画面不能借用下一次的起点。
+  duelClock() {
+    if (this.current?.cue !== 'ink-rain') return
+    const generation = this.playGeneration
+    return () => {
+      const start = this.current?.audioStart
+      if (generation !== this.playGeneration || start === undefined || this.context?.state !== 'running') return
+      return (this.context.currentTime - start) * 1000
+    }
+  }
+
   async play(topicId: CueId, step = 0): Promise<boolean> {
     if (this.closed) return false
     if (this.checkHidden()) {
@@ -1005,6 +1017,7 @@ export class StageSfxPlayer {
       source.onended = () => this.disconnectVoice(next)
       source.start(now)
       if (topicId === 'ink-rain') {
+        run.audioStart = now
         const failed = () => {
           if (this.current !== run || run.kind === 'fallback') return
           run.kind = 'fallback'
@@ -1120,9 +1133,10 @@ export function useStageSfx(
     })
   }
 
-  function cue(topicId: CueId, step = 0): void {
+  function cue(topicId: CueId, step = 0) {
     if (!player.enabled) return
     void play(topicId, step)
+    if (topicId === 'ink-rain') return player.duelClock()
   }
 
   function stop(): void {

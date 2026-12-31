@@ -12,9 +12,11 @@ import { StageFx } from './stage-fx.tsx'
 import { ArcadiaTart } from './arcadia-tart.tsx'
 import { AmbientLayer } from './ambient.tsx'
 import { Midnight } from './midnight.tsx'
+import type { CueClock } from './duel-pose.ts'
 import { Duel } from './duel.tsx'
 import { sceneEvents } from '../scene-events.ts'
 
+export type StageCue = (id: TopicId, step: number) => CueClock | undefined
 export const Lightweight = createContext(false)
 
 function resolveLayers(stage: TopicStage, motion: boolean, failed: readonly string[] = [], lightweight = false) {
@@ -69,7 +71,7 @@ type Props = {
   motion: boolean
   pause: () => void
   chooseTopic?: (id: TopicId) => void
-  cue?: (id: TopicId, step: number) => void
+  cue?: StageCue
   stopCue?: () => void
 }
 
@@ -83,7 +85,7 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
   const button = useRef<HTMLButtonElement>(null)
   const [failed, fail] = useState<string[]>([])
   const [playing, setPlaying] = useState(false)
-  const [strike, setStrike] = useState(0)
+  const [{ strike, clock }, setStrike] = useState<{ strike: number, clock?: CueClock }>({ strike: 0 })
   const [tastedMask, setTastedMask] = useState(0)
   const gestureAt = useRef(0)
   const [step, setStep] = useState(() =>
@@ -295,11 +297,11 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
     }
     pause()
     // 同一次手势同时重启动作与声音。常驻环境不重建。
-    setStrike(n => n + 1)
+    const nextClock = lightweight ? undefined : cue?.(stage.id, idx)
+    setStrike(previous => ({ strike: previous.strike + 1, clock: nextClock }))
     setPlaying(true)
     setStep(idx)
     if (dishes?.length) setTastedMask(mask => mask | (1 << (idx % dishes.length)))
-    if (!lightweight) cue?.(stage.id, idx)
   }
 
   const trigger = () => {
@@ -338,7 +340,7 @@ export function Stage({ action, stage, mode, motion, pause, chooseTopic, cue, st
           : !lightweight && <>
             {stillSrc && <AmbientLayer stage={stage} motion={motion} playing={playing} />}
             {stage.id === 'ink-rain'
-              ? <Duel motion={motion} active={playing} strike={strike} />
+              ? <Duel motion={motion} active={playing} strike={strike} clock={clock} />
               : <StageFx stage={stage} stillSrc={stillSrc} playing={playing} step={step} strike={strike} />}
           </>}
       </div>

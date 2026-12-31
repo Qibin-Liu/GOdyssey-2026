@@ -105,6 +105,31 @@ export function threadAt(t: number): Point {
   return [mix(knot[0],splash[0],u) + 16 * Math.sin(Math.PI * u),mix(knot[1],splash[1],u*u)]
 }
 
+export type CueClock = () => number | undefined
+
+// 有声时用本次触点的采样进度。迟到的时钟不能导致动作倒放，
+// 静音、暂停或时钟停滞时从最后一帧继续。为舞台 4600 ms 自动收尾留余量。
+export function duelTimeline(clock?: CueClock) {
+  let elapsed = 0, previous = 0, lastTick = 0, sample = -1
+  return (wall: number) => {
+    const audio = clock?.()
+    const delta = Math.max(0, wall - previous)
+    previous = wall
+    if (audio === undefined || !Number.isFinite(audio) || audio < 0) {
+      elapsed += delta
+    } else {
+      if (audio > sample) { sample = audio; lastTick = wall }
+      if (wall - lastTick > 180 || wall - audio > 500) {
+        clock = undefined
+        elapsed += delta
+      } else {
+        elapsed = Math.max(elapsed, audio)
+      }
+    }
+    return elapsed
+  }
+}
+
 export function phaseAt(t: number) {
   if (t < 0 || t >= beats.end) return 'idle'
   if (t >= beats.drop) return 'splash'
