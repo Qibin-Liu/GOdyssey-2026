@@ -4,6 +4,15 @@
   white-space: nowrap;
 }
 
+.reader-header .cover-label {
+  display: block;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .reader-header[data-compact] [data-slot=mode][data-primary] {
   grid-column: 2 / span 2;
 }

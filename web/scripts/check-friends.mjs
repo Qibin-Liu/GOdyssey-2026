@@ -1,8 +1,9 @@
 // 仅在重新构建并比对完全相同的单文件上验收。断网，静音，不打开玩家浏览器配置。
 import assert from 'node:assert/strict'
-import { lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
 import { topicMedia } from '../../app/src/media.ts'
@@ -11,10 +12,15 @@ import { checkProject, projectOption } from './check-project.mjs'
 import { checkOfflineShare } from './check-offline-share.mjs'
 import { buildFriends } from './prepare-friends.mjs'
 
-const memory = process.argv[3] === '--memory'
-assert(process.argv.length === (memory ? 4 : 3) && process.argv[2]?.endsWith('.html') && !process.argv[2].startsWith('-'),
-  '用法 node web/scripts/check-friends.mjs 朋友版.html [--memory]')
-const input = resolve(process.argv[2])
+const { values: { memory, video, sample }, positionals } = parseArgs({
+  allowPositionals: true, options: { memory: { type: 'boolean' }, video: { type: 'boolean' }, sample: { type: 'string' } }
+})
+assert(positionals.length === 1 && positionals[0].endsWith('.html') && !positionals[0].startsWith('-'),
+  '用法 node web/scripts/check-friends.mjs 朋友版.html [--memory] [--video [--sample 新文件.mp4]]')
+if (sample !== undefined) {
+  assert(video && sample.endsWith('.mp4') && !existsSync(sample), '样片要求启用 --video 并指定全新的 .mp4。')
+}
+const input = resolve(positionals[0])
 const stat = lstatSync(input)
 assert(stat.isFile() && stat.size < 20 * 1024 * 1024)
 const expected = await buildFriends()
@@ -29,6 +35,7 @@ const browser = await launchQuiet(chromium, {
     '--no-first-run', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND']
 })
 const faults = []
+let clip
 try {
   const wide = { width: 1280, height: 760 }
   const context = await browser.newContext({
@@ -98,6 +105,7 @@ try {
     await page.setViewportSize({ width, height: width < 400 ? 568 : 760 })
     await page.locator(width < 960 ? '.reader-header[data-compact]' : '.reader-header:not([data-compact])').waitFor()
     assert.equal(await start.count(), 1)
+    if (width < 960) assert.equal(await page.locator('.reader-range .cover-label').innerText(), '合成演示')
     assert(await start.evaluate(el => {
       const box = el.getBoundingClientRect()
       return !el.closest('dialog') && box.left >= 0 && box.right <= innerWidth && box.height >= 44 &&
@@ -132,7 +140,8 @@ try {
   await page.setViewportSize(wide)
   await checkProject(page)
   await checkStudioImports(page)
-  await checkOfflineShare(page, { compact: true })
+  if (video) await page.emulateMedia({ reducedMotion: 'no-preference' })
+  clip = await checkOfflineShare(page, { compact: true, video })
   await projectOption(page, '查看分享年报')
   await click('离开并清空')
   await overview.waitFor()
@@ -155,4 +164,10 @@ try {
 } finally {
   await browser.close()
   if (faults.length) console.error(faults.slice(0, 8))
+}
+if (sample) {
+  assert(clip?.length)
+  writeFileSync(sample, clip, { flag: 'wx' })
+  assert(readFileSync(sample).equals(clip))
+  console.log('已保存虚构示例的隐名 MP4，共 ' + clip.length + ' 字节。')
 }

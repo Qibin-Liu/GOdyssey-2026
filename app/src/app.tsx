@@ -99,7 +99,7 @@ export function Yearbook({
       cue: sound.cue, stopCue: sound.stop
     } : undefined}>
     <ReaderHeader reader={reader} range={report.year + ' 年'} topics={topics} sound={sound} motion={motion}
-      info={info} host={host} showHostOnCover={!!extraAction} />
+      info={info} host={host} coverLabel={extraAction ? badgeLabel : undefined} />
     <main class="intro reader-content">
       <div class="reader-body" key={done ? 'ending' : chapter ? month.key : report.year}>
         {done ? <Ending marks={marks} eyebrow={`${report.year} 年 · ${report.range}`}

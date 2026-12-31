@@ -33,10 +33,10 @@ function HeaderGroup({ compact, label, children, disabled, closeOnPick, pause }:
   </>
 }
 
-export function ReaderHeader({ reader, range, topics, sound, motion, info, host, quick, showHostOnCover }: {
+export function ReaderHeader({ reader, range, topics, sound, motion, info, host, quick, coverLabel }: {
   reader: Reader, range: ComponentChildren, topics: ReturnType<typeof useTopics>,
   sound: ReturnType<typeof useListening>, motion: ReturnType<typeof useMotion>,
-  info: ComponentChildren, host?: ComponentChildren, quick?: ComponentChildren, showHostOnCover?: boolean
+  info: ComponentChildren, host?: ComponentChildren, quick?: ComponentChildren, coverLabel?: string
 }) {
   const [query] = useState(() => matchMedia('(max-width: 959.98px)'))
   const [compact, resize] = useState(query.matches)
@@ -47,12 +47,12 @@ export function ReaderHeader({ reader, range, topics, sound, motion, info, host,
   }, [query])
   const quickAdd = compact && !!quick
   // 分享页在窄屏总览用两个尚未启用的位置展示制作入口，章节里仍可从「更多」打开。
-  const primary = compact && !reader.chapter && !quickAdd && showHostOnCover && !!host
+  const primary = compact && !reader.chapter && !quickAdd && !!coverLabel && !!host
   const disabled = !reader.chapter || reader.done || reader.blocked
   const group = { compact, pause: reader.tour.pause }
   return <header class="reader-header" data-compact={compact || undefined} data-host={!!host || undefined}>
     <Mark />
-    <div class="reader-range">{range}</div>
+    <div class="reader-range">{range}{primary && <small class="cover-label" title={coverLabel}>{coverLabel}</small>}</div>
     <div data-slot="mode" data-primary={primary || undefined} title={!primary && !quickAdd && disabled ? hint : undefined}>
       {primary ? host : quickAdd ? quick :
         <HeaderGroup {...group} label="观赏" disabled={disabled} closeOnPick>
