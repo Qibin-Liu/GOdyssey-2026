@@ -8,9 +8,61 @@ import { pathToFileURL } from 'node:url'
 import { launchQuiet } from '../../app/scripts/quiet-edge.mjs'
 import { topicMedia } from '../../app/src/media.ts'
 import { checkStudioImports } from './check-studio-imports.mjs'
-import { checkProject, projectOption } from './check-project.mjs'
+import { annualSettings, checkProject, projectOption } from './check-project.mjs'
+import { downloadBytes } from '../../app/scripts/check-share-downloads.mjs'
 import { checkOfflineShare } from './check-offline-share.mjs'
 import { buildFriends } from './prepare-friends.mjs'
+
+// 旧年份的单文件可以继续记录新年。只改测试页的时间，保留真实浏览器的时区换日行为。
+async function checkNewYear(page) {
+  const click = name => page.getByRole('button', { name, exact: true }).click()
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '保存记录' }) })
+  const rows = [
+    { month: '2027-01', title: '新年山风', device: 'PC', source: 'Steam', minutes: 20 },
+    { month: '2026-12', title: '岁末繁星', device: 'PS5', source: 'PSN', minutes: 61 }
+  ]
+  await page.clock.setFixedTime(new Date('2026-12-31T16:00:01Z'))
+  for (const [i, row] of rows.entries()) {
+    if (i) await click('档案工具')
+    await page.getByRole('button', { name: /手动补录/ }).click()
+    const month = form.getByLabel('记录月份')
+    if (i) await month.fill(row.month)
+    else assert.equal(await month.inputValue(), row.month)
+    await form.getByLabel('游戏名').fill(row.title)
+    await form.getByLabel('设备').fill(row.device)
+    await form.getByLabel('来源').fill(row.source)
+    await form.getByLabel('小时').fill(String(Math.floor(row.minutes / 60)))
+    await form.getByLabel('分钟').fill(String(row.minutes % 60))
+    await form.getByLabel('备注').fill('CANARY_NOTE_' + i)
+    await form.getByRole('button', { name: '保存记录' }).click()
+    await form.waitFor({ state: 'detached' })
+  }
+  await click('导出脱敏分享')
+  const dialog = await annualSettings(page)
+  const select = dialog.getByLabel('分享年份')
+  assert.deepEqual(await select.locator('option').allTextContents(), ['2027 年', '2026 年'])
+  for (const [i, { month, title, minutes }] of rows.entries()) {
+    const year = month.slice(0, 4)
+    await select.selectOption(year)
+    const data = await downloadBytes(page, dialog, '下载脱敏 JSON', new RegExp('^godyssey-share-' + year + '\\.v1\\.json$'))
+    const report = JSON.parse(data)
+    assert.deepEqual(report.months.map(m => m.key), [month])
+    assert.equal(report.duration.seconds, minutes * 60)
+    assert.equal(report.months[0].games[0].title, title)
+    assert(!data.includes(rows[1 - i].title) && !data.includes('CANARY_'))
+    await click('精选瞬间')
+    const card = dialog.locator('.mom-stage canvas')
+    const label = await card.getAttribute('aria-label')
+    assert(label.includes(year) && !label.includes(rows[1 - i].month.slice(0, 4)) && !label.includes(title))
+    const png = await downloadBytes(page, dialog, '保存竖版图片', new RegExp('^godyssey-moments-' + year + '\\.png$'))
+    assert(png.equals(Buffer.from(await card.evaluate(c => c.toDataURL().split(',')[1]), 'base64')))
+    await click('范围与年鉴')
+  }
+  await click('取消')
+  await projectOption(page, '清空本页数据')
+  await click('确认清空')
+  console.log('跨年零点的默认月份、年底补录、两个年度的隐名竖图和脱敏 JSON 分别核对通过。')
+}
 
 const { values: { memory, video, sample }, positionals } = parseArgs({
   allowPositionals: true, options: { memory: { type: 'boolean' }, video: { type: 'boolean' }, sample: { type: 'string' } }
@@ -40,7 +92,7 @@ try {
   const wide = { width: 1280, height: 760 }
   const context = await browser.newContext({
     offline: true, serviceWorkers: 'block', acceptDownloads: true,
-    viewport: wide, reducedMotion: 'no-preference'
+    viewport: wide, reducedMotion: 'no-preference', timezoneId: 'Asia/Shanghai'
   })
   await context.routeWebSocket(/.*/, socket => { faults.push('WebSocket'); return socket.close() })
   const page = await context.newPage()
@@ -154,7 +206,11 @@ try {
   await button('开始我的报告').waitFor()
   await page.reload()
   await overview.waitFor()
+  await page.clock.setFixedTime(new Date('2026-12-31T15:59:59Z'))
   await start.click()
+  await empty.waitFor()
+  assert.equal(await button('保存工程').count(), 0)
+  await checkNewYear(page)
   await empty.waitFor()
   assert.equal(await page.evaluate(() => sessionStorage.length), 0)
   assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] })
