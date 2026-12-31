@@ -15,7 +15,8 @@ GOdyssey Windows x64 便携候选包一键组装与净机白名单自检脚本�
 
 .PARAMETER VerifyEmbedded
 使用 Node.js 核对 EXE 内嵌的 82 个前端文件、正式媒体和对应版本的演示范围。
-正常构建自动执行。使用 -SkipBuild 时需显式传入，并保留与程序对应的 app/dist。
+同步核对 x64 图形程序、导入表和 WebView2Loader.dll。正常构建自动执行。
+使用 -SkipBuild 时需显式传入，并保留与程序对应的 app/dist。
 
 .PARAMETER ZipPath
 在指定的全新 .zip 路径生成空白便携包。逐项校验解压后的字节与 SHA-256，不覆盖已有文件。
@@ -517,6 +518,8 @@ if (-not $SkipBuild -or $VerifyEmbedded) {
         Fail-Stage '程序内嵌内容核对结果不符。' 1
     }
     Write-StageLog "已验证 $targetName 内嵌的 82 个前端文件和演示范围。"
+} else {
+    Write-StageLog '仅检查目录和文件内容。正式组装请加 -VerifyEmbedded，核对内嵌前端、架构和 WebView2 加载器。'
 }
 # 先组装和体检，再替换上一份通过验证的空包。旧包检查失败、拷贝失败或体检失败时均保留原目录。
 Write-StageLog "[3/4] 组装候选便携文件 -> $destination"
@@ -594,7 +597,7 @@ $fileEntries.Add([pscustomobject]@{
 # 7) 强制串联 check-release-bundle.ps1 执行 12/12 净机白名单体检
 Write-StageLog '[4/4] 执行净机白名单体检 (check-release-bundle.ps1)...'
 $global:LASTEXITCODE = 0
-$rawCheckOutput = & $checkScript -BundleDir $outFull -Json
+$rawCheckOutput = & $checkScript -BundleDir $outFull -Json -VerifyWindowsRuntime:($null -ne $embedded)
 $checkExit = $LASTEXITCODE
 $rawJsonText = ($rawCheckOutput -join "`n").Trim()
 if ([string]::IsNullOrWhiteSpace($rawJsonText)) {

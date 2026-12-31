@@ -210,3 +210,77 @@ test('detects UTF-16LE review markers and secret prefixes embedded in .exe binar
   assert.equal(byId.NO_REVIEW_MODULES.status, 'FAIL');
   assert.equal(byId.NO_SUSPECTED_SECRETS.status, 'FAIL');
 });
+
+// 仅构造供 .NET PEReader 读取的表头、目录和字符串。无机器指令、无入口点，不运行程序。
+function importMetadata(loader = 'static') {
+  const data = Buffer.alloc(1024);
+  const u16 = (pos, value) => data.writeUInt16LE(value, pos);
+  const u32 = (pos, value) => data.writeUInt32LE(value, pos);
+  data.write('MZ');
+  u32(0x3c, 0x80);
+  data.write('PE\0\0', 0x80);
+  u16(0x84, 0x8664); // AMD64
+  u16(0x86, 1);
+  u16(0x94, 240);
+  u16(0x96, 0x22);
+  const optional = 0x98;
+  u16(optional, 0x20b);
+  u16(optional + 68, 2); // Windows GUI
+  u32(optional + 108, 16);
+  const directory = optional + 112;
+  u32(directory + 8, 0x1000);
+  u32(directory + 12, 40);
+  const section = optional + 240;
+  data.write('.idata', section);
+  u32(section + 8, 512);
+  u32(section + 12, 0x1000);
+  u32(section + 16, 512);
+  u32(section + 20, 512);
+  u32(512 + 12, 0x1100);
+  data.write(loader === 'direct' ? 'webview2loader.DLL\0' : 'kernel32.dll\0', 768);
+  // 静态构建也可能保留可读文件名。只能按实际导入判断。
+  data.write('WebView2Loader.dll\0', 800);
+  if (loader === 'delay') {
+    u32(directory + 13 * 8, 0x1040);
+    u32(directory + 13 * 8 + 4, 64);
+    u32(576, 1);
+    u32(576 + 4, 0x1120);
+  }
+  return data;
+}
+
+test('独立核对 x64 图形程序，按普通与延迟导入判断 WebView2 加载器，拒绝不匹配的 DLL', t => {
+  const { root, put } = makeBundle(t);
+  const verify = () => runCheckerJson(root, ['-VerifyWindowsRuntime']);
+  const blocked = pattern => {
+    const { res, byId } = verify();
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(byId.WHITELIST_CLEANLINESS.findings.join('\n'), pattern);
+  };
+  put('GOdyssey.exe', importMetadata());
+  blocked(/与已核对的 x64 依赖不一致/);
+  rmSync(join(root, 'WebView2Loader.dll'));
+  const { res, byId } = verify();
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.match(byId.WHITELIST_CLEANLINESS.detail, /x64.*WebView2/);
+  for (const variant of ['direct', 'delay']) {
+    put('GOdyssey.exe', importMetadata(variant));
+    blocked(/需要同目录的 WebView2Loader\.dll/);
+  }
+});
+
+test('指定 Windows 运行文件检查后，缺失、非 x64、控制台程序及损坏的导入表均须失败', t => {
+  const { root, put } = makeBundle(t);
+  rmSync(join(root, 'GOdyssey.exe'));
+  rmSync(join(root, 'WebView2Loader.dll'));
+  const verify = () => runCheckerJson(root, ['-VerifyWindowsRuntime']);
+  assert.equal(verify().res.status, 1);
+  for (const [offset, value] of [[0x84, 0xaa64], [0x98 + 68, 3], [512 + 12, 0xffff], [0x98 + 112 + 12, 20]]) {
+    const image = importMetadata();
+    image.writeUInt16LE(value, offset);
+    put('GOdyssey.exe', image);
+    const { res, byId } = verify();
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(byId.WHITELIST_CLEANLINESS.findings.join('\n'), /无法核对 Windows x64/);
+  }
+});

@@ -16,8 +16,11 @@ GOdyssey Windows 候选包净机白名单体检工具（离线只读）。
 - 独立 manifests/assets.json 清单结构与资产哈希不一致
 - 媒体体积超过 150 MiB 软预算或候选包总体积超限
 
+.PARAMETER VerifyWindowsRuntime
+在净机白名单检查中核对 x64 图形程序和所需的 WebView2Loader.dll，只读文件，不运行 EXE。
+
 .EXAMPLE
-pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir ./dist-candidate
+pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir ./dist-candidate -VerifyWindowsRuntime
 
 .EXAMPLE
 pwsh -NoProfile -File ./tools/check-release-bundle.ps1 ./dist-candidate -MaxMediaBytes 157286400 -MaxTotalBytes 262144000 -Json
@@ -35,7 +38,9 @@ param(
 
     [switch] $Json,
 
-    [string] $ReportPath
+    [string] $ReportPath,
+
+    [switch] $VerifyWindowsRuntime
 )
 
 $ErrorActionPreference = 'Stop'
@@ -201,6 +206,53 @@ function Get-FileSha256Hex([string] $Path) {
         $stream.Dispose()
         $sha.Dispose()
     }
+}
+
+# 使用 PowerShell 自带的 PE 读取器，不启动程序也不加载 DLL。静态链接不要求旁置 DLL。
+function Test-ImportsWebViewLoader([string] $Exe) {
+    $stream = [System.IO.File]::OpenRead($Exe)
+    try {
+        $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            $h = $pe.PEHeaders
+            if ($h.IsDll -or $h.CoffHeader.Machine -ne 'Amd64' -or $h.PEHeader.Magic -ne 'PE32Plus' -or
+                $h.PEHeader.Subsystem -ne 'WindowsGui' -or $h.PEHeader.ImportTableDirectory.Size -eq 0) {
+                throw 'Invalid Windows x64 application'
+            }
+            $required = $false
+            # 普通导入项长 20 字节，名称 RVA 在第 12 字节。延迟加载使用 32 字节项，第 4 字节。
+            foreach ($delay in @($false, $true)) {
+                $table = if ($delay) { $h.PEHeader.DelayImportTableDirectory } else { $h.PEHeader.ImportTableDirectory }
+                if ($table.Size -eq 0) { continue }
+                $size = if ($delay) { 32 } else { 20 }
+                $nameOffset = if ($delay) { 4 } else { 12 }
+                $block = $pe.GetSectionData($table.RelativeVirtualAddress)
+                $reader = $block.GetReader(0, $table.Size)
+                for ($at = 0; ; $at += $size) {
+                    if ($at + $size -gt $reader.Length -or $at -gt 4096 * $size) { throw 'Invalid import table' }
+                    $reader.Offset = $at + $nameOffset
+                    $rva = $reader.ReadInt32()
+                    if ($rva -eq 0) {
+                        $reader.Offset = $at
+                        if ((-not $delay -and $at -eq 0) -or ($reader.ReadBytes($size) -ne 0).Count -ne 0) { throw 'Invalid import terminator' }
+                        break
+                    }
+                    if ($delay) {
+                        $reader.Offset = $at
+                        if ($reader.ReadInt32() -ne 1) { throw 'Invalid delay import format' }
+                    }
+                    $name = $pe.GetSectionData($rva).GetReader()
+                    $bytes = $name.ReadBytes([Math]::Min(260, $name.RemainingBytes))
+                    $end = [Array]::IndexOf($bytes, [byte]0)
+                    if ($end -lt 1) { throw 'Invalid import name' }
+                    if ([Text.Encoding]::ASCII.GetString($bytes, 0, $end) -ieq 'WebView2Loader.dll') {
+                        $required = $true
+                    }
+                }
+            }
+            return $required
+        } finally { $pe.Dispose() }
+    } finally { $stream.Dispose() }
 }
 
 function Add-CheckResult {
@@ -460,6 +512,27 @@ foreach ($file in $allFiles) {
     }
 }
 
+if ($VerifyWindowsRuntime) {
+    $programs = @($allFiles | Where-Object { $_.RelPath -ieq 'GOdyssey.exe' })
+    $loaders = @($allFiles | Where-Object { $_.RelPath -ieq 'WebView2Loader.dll' })
+    if ($programs.Count -ne 1 -or $loaders.Count -gt 1) {
+        $whitelistFindings.Add('根目录必须有一个 GOdyssey.exe，至多一个 WebView2Loader.dll')
+    } else {
+        try {
+            $required = Test-ImportsWebViewLoader $programs[0].FullName
+            if ($required -and $loaders.Count -eq 0) {
+                $whitelistFindings.Add('GOdyssey.exe 需要同目录的 WebView2Loader.dll')
+            }
+            # 与 app/src-tauri/Cargo.lock 中 webview2-com-sys 0.39.1 的 x64 文件同步更新。
+            if ($loaders.Count -and (Get-FileSha256Hex $loaders[0].FullName) -ne '86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5') {
+                $whitelistFindings.Add('WebView2Loader.dll 与已核对的 x64 依赖不一致')
+            }
+        } catch {
+            $whitelistFindings.Add('无法核对 Windows x64 图形程序的 PE 头、导入表或 WebView2 加载器')
+        }
+    }
+}
+
 # --- 规则 10: 独立 manifests/assets.json 清单与文件哈希一致性核验 ---
 $manifestDetail = '未包含独立 manifests/assets.json（跳过外部清单哈希核验）'
 if ($manifestCandidates.Count -gt 0) {
@@ -569,9 +642,16 @@ Add-CheckResult -List $checks -Id 'NO_REVIEW_MODULES' -Title '拦截 src/review/
     -Detail $(if ($reviewModuleFindings.Count -eq 0) { '未发现审阅模块或测试夹具残留' } else { "拦截到 $($reviewModuleFindings.Count) 项" }) `
     -Findings $reviewModuleFindings.ToArray()
 
-Add-CheckResult -List $checks -Id 'WHITELIST_CLEANLINESS' -Title 'Windows 净机白名单扩展名与开发目录检查' `
+$whitelistDetail = if ($whitelistFindings.Count -gt 0) {
+    "拦截到 $($whitelistFindings.Count) 项发行文件问题"
+} elseif ($VerifyWindowsRuntime) {
+    '发行白名单、x64 图形程序与 WebView2 加载器核对通过'
+} else {
+    '全部文件位于净机发行白名单内'
+}
+Add-CheckResult -List $checks -Id 'WHITELIST_CLEANLINESS' -Title 'Windows 净机发行白名单检查' `
     -Passed ($whitelistFindings.Count -eq 0) `
-    -Detail $(if ($whitelistFindings.Count -eq 0) { '全部文件位于净机发行白名单内' } else { "拦截到 $($whitelistFindings.Count) 项白名单外文件或目录" }) `
+    -Detail $whitelistDetail `
     -Findings $whitelistFindings.ToArray()
 
 Add-CheckResult -List $checks -Id 'RELEASE_MANIFEST_INTEGRITY' -Title '正式资产清单结构与哈希自洽' `
