@@ -191,6 +191,13 @@ try {
   async function enter(reopen = false) {
     await page.goto('about:blank')
     if (reopen) await host.read('__reopen')
+    else {
+      // 进程启动单独受命令超时约束。页面加载前先确认这一轮确实是无预览、无账号的空白宿主。
+      const initial = await host.read('platform_status')
+      assert.equal(initial.hasStagedPreview, false)
+      assert.deepEqual(initial.sources, [])
+      assert.equal(initial.steamKeySaved, null)
+    }
     const from = calls.length
     await page.goto(origin + '/index.html')
     await checkOverview(page)
@@ -846,6 +853,19 @@ try {
     assert.doesNotMatch(await dialog.innerText(), /忽略封面|忽略交易|忽略积分/)
   }
   await enter()
+  // 三项表结构线索可在选择时长单位之前核对。仅结构模式不应把行、标题或线索发给宿主。
+  await click('平台与导入')
+  await click('PSN', dialog)
+  const inspected = calls.length
+  await field('psnStructureOnly').check()
+  await field('psnXlsxFile').setInputFiles({ name: 'fourth.synthetic.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(fourth) })
+  await dialog.getByText(/表结构核对完成/).waitFor()
+  assert.doesNotMatch(await dialog.innerText(), /合成月台|合成车票|忽略交易|2025-12-09/)
+  assert.deepEqual(calls.slice(inspected).filter(c => c !== 'platform_status'), [])
+  assert.equal((await host.read('platform_status')).hasStagedPreview, false)
+  await dialog.getByText('关闭', { exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
   await previewFourth()
   await discardAndClose()
   await enter(true)
@@ -896,6 +916,49 @@ try {
   assert.deepEqual(calls.slice(start).filter(cmd => cmd === 'platform_apply'), Array(3).fill('platform_apply'))
   assert.deepEqual(errors, [])
   console.log('空档案先 PSN 第四表、再 Steam 单作。放弃无写入，补单位后分年 30 和 90 分钟，生涯 270 分钟，重导无新增。')
+
+  // 真正重开 SQLite 后使用同一报表验证完整度、跨年轨迹和保存。内存代替系统文件选择器。
+  const beforeShare = calls.length
+  await range.selectOption('2025')
+  await click('数据完整度')
+  assert.equal(await dialog.getByLabel('完整度年份').inputValue(), '2025')
+  assert.equal(await dialog.locator('.gc-calendar button').count(), 12)
+  assert.match(await dialog.locator('[data-channel=psn]').innerText(), /1 个月/)
+  await page.keyboard.press('Escape')
+  await click('生涯编年史')
+  assert.match(await dialog.innerText(), /最早有记录 · 2025-12/)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const written = []
+    window.getSyntheticWrites = () => written
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: async options => ({
+      createWritable: async () => {
+        let content
+        return {
+          async write(blob) { content = await blob.text() },
+          async close() { written.push({ name: options.suggestedName, content }) },
+          async abort() { throw new Error('不应中止') }
+        }
+      }
+    }) })
+  })
+  await click('分享我的年度回顾')
+  assert.equal(await dialog.getByLabel('分享年份').inputValue(), '2025')
+  await click('下载脱敏 JSON', dialog)
+  await dialog.getByText('已保存所选文件。', { exact: true }).waitFor()
+  const savedShares = await page.evaluate(() => window.getSyntheticWrites())
+  assert.equal(savedShares.length, 1)
+  const [savedShare] = savedShares
+  assert.equal(savedShare.name, 'godyssey-share-2025.v1.json')
+  const publicView = JSON.parse(savedShare.content)
+  assert.equal(publicView.duration.seconds, 1800)
+  assert.deepEqual(publicView.months.map(m => m.key), ['2025-12'])
+  assert.deepEqual(publicView.months[0].games.map(g => g.title), ['合成月台'])
+  assert.doesNotMatch(savedShare.content, /合成车票|2025-12-09|忽略封面|忽略交易|忽略积分|9000|\.xlsx|psn-local|steam-local/)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(calls.slice(beforeShare), [])
+  assert.deepEqual(await snapshot(), finalPair)
+  console.log('仅核对表结构无预览。SQLite 重开后完整度、编年史和指定年脱敏保存通过，零额外宿主调用。')
 
   // 仅在这一段注入正式宿主启用标志，保留上文对未启用时零诊断 IPC 的断言。
   checkingJournal = true
