@@ -13,6 +13,9 @@ GOdyssey Windows x64 便携候选包一键组装与净机白名单自检脚本�
 - SHA256SUMS.txt（候选包全文件 SHA-256 校验清单）
 并在组装末尾强制调用 check-release-bundle.ps1 执行 12/12 净机白名单体检。
 
+.PARAMETER ZipPath
+在指定的全新 .zip 路径生成空白便携包。逐项校验解压后的字节与 SHA-256，不覆盖已有文件。
+
 .PARAMETER PersonalOnly
 使用独立个人窗口，直接进入我的报告。只组装空白便携目录，不接收旧档案。
 #>
@@ -27,6 +30,8 @@ param(
     [switch] $SkipBuild,
 
     [string] $ExeSource,
+
+    [string] $ZipPath,
 
     [switch] $Json
 )
@@ -68,7 +73,8 @@ function Test-IsSameOrDescendantPath([string] $Candidate, [string] $Base) {
     if ([string]::Equals($normCandidate, $normBase, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $true
     }
-    $prefix = if ($normBase.EndsWith('\')) { $normBase } else { $normBase + '\' }
+    $separator = [System.IO.Path]::DirectorySeparatorChar
+    $prefix = if ($normBase.EndsWith($separator)) { $normBase } else { $normBase + $separator }
     return $normCandidate.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
@@ -83,6 +89,8 @@ function Get-FileSha256Lower([string] $Path) {
         $sha.Dispose()
     }
 }
+
+$packageNames = @('GOdyssey.exe','OFL.txt','README-WINDOWS.txt','SHA256SUMS.txt','WebView2Loader.dll')
 
 function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
     if ([string]::IsNullOrWhiteSpace($RawOutDir)) {
@@ -117,6 +125,8 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
         'app/tests',
         'app/demo-art',
         'app/node_modules',
+        'web',
+        'target',
         'backend',
         'manifests',
         'assets_raw',
@@ -167,39 +177,37 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
         Fail-Stage '独立个人版只能输出到全新目录。'
     }
     if (Test-Path -LiteralPath $normOut) {
-        $protectedDirNames = [System.Collections.Generic.HashSet[string]]::new(
-            [string[]]@('profiles', 'user-data', 'diagnostics', 'manual.before-v2'),
-            [System.StringComparer]::OrdinalIgnoreCase
-        )
-        $protectedFileNames = [System.Collections.Generic.HashSet[string]]::new(
-            [string[]]@('manual.id', 'library.id', 'library_snapshot.json'),
-            [System.StringComparer]::OrdinalIgnoreCase
-        )
-        $stack = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
-        $stack.Push([System.IO.DirectoryInfo]::new($normOut))
-        while ($stack.Count -gt 0) {
-            $dir = $stack.Pop()
-            foreach ($child in $dir.EnumerateFileSystemInfos()) {
-                if ($dir.Name -ieq 'GOdyssey-Data') {
+        # 不按扩展名猜测文件能否删除。仅允许空目录或本工具生成、内容未变化的普通空包。
+        $files = @{}
+        foreach ($child in ([IO.DirectoryInfo]::new($normOut)).EnumerateFileSystemInfos()) {
+            if (Test-IsReparsePoint $child) {
+                Fail-Stage '输出目录内有链接或目录联接，已保留原件。'
+            }
+            if ($child -is [IO.DirectoryInfo] -and $child.Name -ceq 'GOdyssey-Data') {
+                if ($child.GetFileSystemInfos().Length -ne 0) {
                     Fail-Stage '输出目录含非空的 GOdyssey-Data，已保留现有档案并停止组装。'
                 }
-                if (Test-IsReparsePoint $child) {
-                    Fail-Stage "现有 OutDir 内部包含符号链接或目录联接，已停止自动清理: $($child.FullName)"
-                }
-                if ($child -is [System.IO.DirectoryInfo]) {
-                    if ($protectedDirNames.Contains($child.Name)) {
-                        Fail-Stage "输出目录含个人归档、数据库或备份文件 ($($child.Name))，已保留现有文件并停止组装。"
-                    }
-                    $stack.Push($child)
-                } else {
-                    if (
-                        $protectedFileNames.Contains($child.Name) -or
-                        ($child.Name -imatch '\.(sqlite3|db|godyssey-backup|mhtml|mht|xlsx|vdf)($|[-.])') -or
-                        ($child.Name -imatch '^\.godyssey-.*\.part')
-                    ) {
-                        Fail-Stage "输出目录含个人归档、数据库或备份文件 ($($child.Name))，已保留现有文件并停止组装。"
-                    }
-                }
+                continue
+            }
+            if ($child -isnot [IO.FileInfo] -or $child.Name -cnotin $packageNames) {
+                Fail-Stage "输出目录含未知文件、个人归档或备份 ($($child.Name))，已保留原目录。请指定新的空目录。"
+            }
+            $files[$child.Name] = $child
+        }
+        if ($files.Count) {
+            foreach ($name in 'GOdyssey.exe','OFL.txt','README-WINDOWS.txt','SHA256SUMS.txt') {
+                if (-not $files.ContainsKey($name)) { Fail-Stage '输出目录不是完整的空白发行包，已停止组装。' }
+            }
+            if ($files['SHA256SUMS.txt'].Length -gt 1024 -or $files['README-WINDOWS.txt'].Length -gt 65536) {
+                Fail-Stage '输出目录内的说明或校验文件大小异常，已停止组装。'
+            }
+            $expected = foreach ($name in ($files.Keys | Sort-Object)) {
+                if ($name -ne 'SHA256SUMS.txt') { "$(Get-FileSha256Lower $files[$name].FullName)  $name" }
+            }
+            $actual = [IO.File]::ReadAllText($files['SHA256SUMS.txt'].FullName)
+            if ($actual -cne (($expected -join "`n") + "`n") -or
+                -not [IO.File]::ReadAllText($files['README-WINDOWS.txt'].FullName).StartsWith('GOdyssey Windows 离线便携版使用说明')) {
+                Fail-Stage '旧包校验不符或属于独立个人版，已保留原件。请指定全新目录。'
             }
         }
     }
@@ -207,7 +215,76 @@ function Assert-SafeOutputDirectory([string] $RawOutDir, [bool] $WasExplicit) {
     return $normOut
 }
 
+# 目录只来自刚组装的临时包。逐项写入和回读，压缩过程中即使目录多出文件也不会被收入。
+function New-VerifiedPortableZip([string] $Path, [string] $Stage, [string] $Folder, $Entries) {
+    if ($Folder -match '[/\\:<>|"?*]' -or $Folder.EndsWith('.') -or $Folder.EndsWith(' ')) {
+        Fail-Stage '便携 ZIP 顶层目录名不能包含 Windows 不支持的字符。'
+    }
+    $data = Get-Item -LiteralPath (Join-Path $Stage 'GOdyssey-Data') -Force
+    if ((Test-IsReparsePoint $data) -or -not $data.PSIsContainer -or $data.GetFileSystemInfos().Length) {
+        Fail-Stage '便携包仅允许空白 GOdyssey-Data。'
+    }
+    $expected = @{}
+    foreach ($entry in $Entries) {
+        if ($entry.path -cnotin $packageNames -or $expected.ContainsKey($entry.path)) {
+            Fail-Stage '组装文件清单与便携包白名单不一致。'
+        }
+        $expected[$entry.path] = $entry
+    }
+    foreach ($required in 'GOdyssey.exe','OFL.txt','README-WINDOWS.txt','SHA256SUMS.txt') {
+        if (-not $expected.ContainsKey($required)) { Fail-Stage '便携包缺少必需的发行文件。' }
+    }
+    $prefix = $Folder + '/'
+    $pending = $Path + '.' + [guid]::NewGuid().ToString('N') + '.part'
+    $timestamp = [DateTimeOffset]::new((Get-Item -LiteralPath (Join-Path $Stage 'GOdyssey.exe')).LastWriteTimeUtc)
+    # 只保留发行件构建时间。ZIP 内不包含开发机的路径、用户名或文件权限。
+    $zip = [IO.Compression.ZipFile]::Open($pending, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $zip.CreateEntry($prefix + 'GOdyssey-Data/').LastWriteTime = $timestamp
+        foreach ($name in ($expected.Keys | Sort-Object)) {
+            $item = Get-Item -LiteralPath (Join-Path $Stage $name) -Force
+            if ((Test-IsReparsePoint $item) -or $item.PSIsContainer) { throw '清单文件被替换，已停止压缩。' }
+            $entry = $zip.CreateEntry($prefix + $name, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = $timestamp
+            $target = $entry.Open()
+            try {
+                $file = [IO.File]::OpenRead($item.FullName)
+                try { $file.CopyTo($target) } finally { $file.Dispose() }
+            } finally { $target.Dispose() }
+        }
+    } finally { $zip.Dispose() }
+
+    $readback = [IO.Compression.ZipFile]::OpenRead($pending)
+    try {
+        $empty = $readback.GetEntry($prefix + 'GOdyssey-Data/')
+        if ($null -eq $empty -or $empty.Length -ne 0 -or $readback.Entries.Count -ne ($expected.Count + 1)) {
+            throw 'ZIP 目录或文件数量与白名单不符。'
+        }
+        foreach ($name in $expected.Keys) {
+            $entry = $readback.GetEntry($prefix + $name)
+            if ($null -eq $entry -or $entry.Length -ne $expected[$name].bytes) { throw 'ZIP 解压长度不符。' }
+            $stream = $entry.Open()
+            try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            if ($hash -ine $expected[$name].sha256) { throw 'ZIP 解压后文件校验不符。' }
+        }
+    } finally { $readback.Dispose() }
+    [IO.File]::Move($pending, $Path, $false)
+    return [pscustomobject]@{
+        path = $Path
+        bytes = (Get-Item -LiteralPath $Path).Length
+        sha256 = Get-FileSha256Lower -Path $Path
+    }
+}
+
 function New-WindowsReadmeText {
+    $explore = @(
+        '   - 进入年度总览，用「数据完整度」按平台查看哪些月份有记录，选择缺月可直接补录。'
+        '   - 在「生涯编年史」查看跨年作品轨迹与年度主角收藏墙。空白月份只表示缺少记录。'
+        '   - 「分享我的年度回顾」可排除作品、平台、月份或指标。先核对预览，再导出长图、离线网页、星盘纪念章或脱敏 JSON。'
+        '   - 分享前请自行检查公开作品名与徽标文字。分享文件不含私人备注，不能用于还原档案。'
+        '   - PSN 个人导出 Excel 可选「仅核对 Excel 表结构，不导入」，查看作品代号、区间时区与分版线索。'
+    )
     if ($PersonalOnly) {
         return @(
             'GOdyssey · 我的报告'
@@ -220,16 +297,19 @@ function New-WindowsReadmeText {
             '在左上角切换年份或「生涯」。游戏库的累计时长只计入生涯。'
             '回顾可以确认玩过的月份。月卡上的百分比留在备注中，无法据此计算小时数。'
             '早于回顾的月份可能来自 Steam 成就的解锁日期。解锁日期本身不代表游玩时长。'
-            '在「档案 → 管理记录」查看导入的 Steam Replay 月卡和原始标签。'
+            '在「档案工具 → 管理记录」查看导入的 Steam Replay 月卡和原始标签。'
+            ''
+            '回顾与分享'
+            $explore
             ''
             '以后补充回顾'
             '用 Chrome 或 Edge 打开本人简中回顾，展开各月「显示更多」，按 Ctrl+S 选择「网页，单个文件」。'
-            '在「档案 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入 .mhtml 文件。'
+            '在「档案工具 → 平台与导入 → Steam → 免 Key 年度回顾」选择或拖入 .mhtml 文件。'
             '核对游戏名、月份和 AppID，再确认合并。已经存在的月卡会跳过。'
             '启动时不会主动连接 Steam。离线查看不需要登录或 API Key。'
             ''
             '备份与恢复'
-            '「档案 → 备份与恢复」中的固定还原点覆盖所有年份的手填记录和回顾月卡。'
+            '「档案工具 → 备份与恢复」中的固定还原点覆盖所有年份的手填记录和回顾月卡。'
             '它不包含平台游戏库。保存新固定还原点会替换旧的固定还原点。'
             '完整备份请退出程序后复制整个 GOdyssey-Data 目录，并妥善保管。'
             ''
@@ -284,6 +364,9 @@ function New-WindowsReadmeText {
         '   - 只看演示不会打开个人档案。首次进入「我的报告」时就可能建立空档案。数据目录为符号链接或目录联接点时只保留演示。'
         '   - 便携目录只隔离档案。新版 Steam Key 由本机当前 Windows 用户的凭据管理器保存，多份程序共用。不同玩家请各用独立空目录，不共享凭据。'
         ''
+        '回顾与分享'
+        $explore
+        ''
         '4. 备份与数据安全提示'
         '   - 按 F8 或从「平台与导入 → 本地诊断」查看近期事件、暂停或清空日志。暂停后重启仍有效。清空日志不影响游戏记录或备份。'
         '   - 诊断默认开启。数据目录的 diagnostics 文件夹最多保留 4 份 128 KiB 的本地文本日志。含时间、操作或场景代号、结果码与耗时，不含账号、游戏名、路径或表格原文，不自动上传。'
@@ -303,6 +386,21 @@ function New-WindowsReadmeText {
 }
 
 $outFull = Assert-SafeOutputDirectory -RawOutDir $OutDir -WasExplicit $PSBoundParameters.ContainsKey('OutDir')
+
+$zipFull = $null
+$zipReport = $null
+if ($PSBoundParameters.ContainsKey('ZipPath')) {
+    if ([IO.Path]::GetExtension($ZipPath) -ine '.zip' -or [string]::IsNullOrWhiteSpace([IO.Path]::GetFileNameWithoutExtension($ZipPath))) {
+        Fail-Stage 'ZipPath 必须是全新的 .zip 文件路径。'
+    }
+    $zipFull = [IO.Path]::GetFullPath($ZipPath, (Get-Location).ProviderPath)
+    if ((Test-Path -LiteralPath $zipFull) -or (Test-IsSameOrDescendantPath -Candidate $zipFull -Base $outFull) -or
+        -not (Test-Path -LiteralPath (Split-Path -Parent $zipFull) -PathType Container)) {
+        Fail-Stage '请在候选目录外的已有目录中指定全新的 ZIP 文件名。'
+    }
+    $null = Assert-SafeOutputDirectory -RawOutDir $zipFull -WasExplicit $true
+    $PortableDataFolder = $true
+}
 
 $targetName = if ($PersonalOnly) { 'godyssey-personal' } else { 'godyssey-demo' }
 if ($PersonalOnly) {
@@ -391,11 +489,16 @@ if (($exeItem.Name -ieq 'godyssey-personal.exe') -ne [bool]$PersonalOnly) {
     Fail-Stage '独立个人入口 godyssey-personal.exe 需要与 -PersonalOnly 一起使用。'
 }
 
-Write-StageLog "[3/4] 重建干净候选目录并组装便携文件 -> $outFull"
-if (-not $PersonalOnly -and (Test-Path -LiteralPath $outFull)) {
-    Remove-Item -LiteralPath $outFull -Recurse -Force
+$destination = $outFull
+if (Test-IsSameOrDescendantPath -Candidate $resolvedExe -Base $destination) {
+    Fail-Stage '可执行文件来源不能位于输出目录内。'
 }
-$null = New-Item -ItemType Directory -Path $outFull -Force:(-not $PersonalOnly)
+# 先组装和体检，再替换上一份通过验证的空包。旧包检查失败、拷贝失败或体检失败时均保留原目录。
+Write-StageLog "[3/4] 组装候选便携文件 -> $destination"
+$parentDir = Split-Path -Parent $destination
+$token = [guid]::NewGuid().ToString('N')
+$outFull = Join-Path $parentDir ".godyssey-stage-$token"
+$null = New-Item -ItemType Directory -Path $outFull
 
 # 1) 拷入 GOdyssey.exe（重命名自 godyssey-demo.exe，不拷任何 .pdb 调试符号）
 $destExe = Join-Path $outFull 'GOdyssey.exe'
@@ -480,6 +583,36 @@ $passed = (
     ([int]$bundleReport.passedChecks -eq 12)
 )
 
+if ($passed) {
+    # 构建耗时可能较长。写入前重新核对目录链和原包，防止期间出现玩家文件。
+    $null = Assert-SafeOutputDirectory -RawOutDir $destination -WasExplicit $true
+    $previous = Join-Path $parentDir ".godyssey-previous-$token"
+    $replace = Test-Path -LiteralPath $destination
+    if ($replace) { [IO.Directory]::Move($destination, $previous) }
+    try {
+        [IO.Directory]::Move($outFull, $destination)
+    } catch {
+        if ($replace -and -not (Test-Path -LiteralPath $destination)) {
+            [IO.Directory]::Move($previous, $destination)
+        }
+        throw
+    }
+    $outFull = $destination
+    if ($replace) {
+        # 只清理核对过的发行文件。不递归清空外部传入的目录或未知文件。
+        $null = Assert-SafeOutputDirectory -RawOutDir $previous -WasExplicit $true
+        foreach ($name in $packageNames) { [IO.File]::Delete((Join-Path $previous $name)) }
+        $emptyData = Join-Path $previous 'GOdyssey-Data'
+        if ([IO.Directory]::Exists($emptyData)) { [IO.Directory]::Delete($emptyData, $false) }
+        [IO.Directory]::Delete($previous, $false)
+    }
+}
+
+if ($passed -and $zipFull) {
+    $null = Assert-SafeOutputDirectory -RawOutDir $zipFull -WasExplicit $true
+    $zipReport = New-VerifiedPortableZip -Path $zipFull -Stage $outFull -Folder ([IO.Path]::GetFileName($outFull)) -Entries $fileEntries
+}
+
 $summary = [pscustomobject]@{
     schemaVersion      = 1
     passed             = [bool]$passed
@@ -489,12 +622,14 @@ $summary = [pscustomobject]@{
     webview2LoaderDll  = [bool]$copiedLoader
     files              = $fileEntries.ToArray()
     bundleCheck        = $bundleReport
+    zip                = $zipReport
 }
 
 if ($Json) {
     $summary | ConvertTo-Json -Depth 8
 } else {
     Write-Output "候选包目录: $outFull"
+    if ($zipReport) { Write-Output "ZIP $($zipReport.path) · SHA-256 $($zipReport.sha256)" }
     Write-Output ("已组装文件: {0} 个 | 便携目录 GOdyssey-Data: {1} | WebView2Loader.dll: {2}" -f `
         $fileEntries.Count, $PortableDataFolder.IsPresent, $copiedLoader)
     Write-Output ("净机白名单体检: {0} ({1}/{2} passed, {3} failed)" -f `

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,10 +33,10 @@ function makeScratch(t) {
   return dir;
 }
 
-function runStage(args = [], cwd = repoRoot) {
+function runStage(args = [], cwd = repoRoot, script = stageScript) {
   return spawnSync(
     'pwsh',
-    ['-NoProfile', '-NonInteractive', '-File', stageScript, ...args],
+    ['-NoProfile', '-NonInteractive', '-File', script, ...args],
     { cwd, windowsHide: true, encoding: 'utf8', timeout: 60_000 },
   );
 }
@@ -111,6 +113,10 @@ test('stages clean synthetic EXE, copies WebView2Loader.dll, excludes .pdb, veri
     '我的报告',
     '手动补录',
     '管理记录',
+    '分享我的年度回顾',
+    '生涯编年史',
+    '数据完整度',
+    '仅核对 Excel 表结构，不导入',
     '平台与导入',
     '备份与恢复',
     '水下拼刀',
@@ -154,21 +160,24 @@ test('stages clean synthetic EXE, copies WebView2Loader.dll, excludes .pdb, veri
   assert.equal(checkReport.failedChecks, 0);
 });
 
-test('creates empty GOdyssey-Data with -PortableDataFolder and rebuilds OutDir cleanly', t => {
+test('rebuilds only an empty or intact release and preserves any unrelated file, even .tmp', t => {
   const scratch = makeScratch(t);
   const buildDir = join(scratch, 'build-no-dll');
   const outDir = join(scratch, 'portable-out');
   mkdirSync(buildDir, { recursive: true });
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, 'stale-leftover.tmp'), 'must-be-cleaned');
 
   const exeSource = join(buildDir, 'godyssey-demo.exe');
   writeFileSync(exeSource, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x11)]));
 
-  const res = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', outDir, '-PortableDataFolder']);
+  const args = ['-SkipBuild', '-ExeSource', exeSource, '-OutDir', outDir, '-PortableDataFolder'];
+  const first = runStage(args);
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  writeFileSync(exeSource, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x33)]));
+  const res = runStage(args);
   assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
   assert.match(res.stdout, /12\/12 passed/);
-  assert.equal(existsSync(join(outDir, 'stale-leftover.tmp')), false);
+  assert.deepEqual(readFileSync(join(outDir, 'GOdyssey.exe')), readFileSync(exeSource));
 
   const portableDir = join(outDir, 'GOdyssey-Data');
   assert.equal(existsSync(portableDir), true);
@@ -182,6 +191,17 @@ test('creates empty GOdyssey-Data with -PortableDataFolder and rebuilds OutDir c
     'README-WINDOWS.txt',
     'SHA256SUMS.txt',
   ]);
+  for (const filename of ['notes.txt', 'stale-leftover.tmp', 'GOdyssey-Data/report.json']) {
+    const note = join(outDir, filename);
+    writeFileSync(note, 'synthetic note');
+    const blocked = runStage(args);
+    assert.notEqual(blocked.status, 0);
+    assert.equal(readFileSync(note, 'utf8'), 'synthetic note');
+    rmSync(note);
+  }
+  writeFileSync(join(outDir, 'README-WINDOWS.txt'), 'synthetic edits');
+  assert.notEqual(runStage(args).status, 0);
+  assert.equal(readFileSync(join(outDir, 'README-WINDOWS.txt'), 'utf8'), 'synthetic edits');
 });
 
 test('refuses to wipe OutDir containing personal archives or backups alongside empty GOdyssey-Data', t => {
@@ -211,27 +231,30 @@ test('refuses to wipe OutDir containing personal archives or backups alongside e
 
 test('refuses to overwrite or delete protected repository directories and directory junctions', t => {
   const scratch = makeScratch(t);
+  // 回归守卫本身也可能失效。目标全部放入临时模拟仓库，绝不拿工作区试清理。
+  const isolated = join(scratch, 'staging-test', 'project');
+  const script = join(isolated, 'tools', 'stage-windows-release.ps1');
+  mkdirSync(dirname(script), { recursive: true });
+  mkdirSync(join(isolated, 'app', 'demo-art'), { recursive: true });
+  copyFileSync(stageScript, script);
+  copyFileSync(checkScript, join(isolated, 'tools', 'check-release-bundle.ps1'));
+  copyFileSync(oflSourcePath, join(isolated, 'app', 'demo-art', 'OFL.txt'));
   const exeSource = join(scratch, 'godyssey-demo.exe');
   writeFileSync(exeSource, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(256, 0x00)]));
 
   const protectedTargets = [
-    repoRoot,
-    dirname(repoRoot),
-    join(repoRoot, 'app'),
-    join(repoRoot, 'app', 'src'),
-    join(repoRoot, 'app', 'src', 'manual'),
-    join(repoRoot, 'backend'),
-    join(repoRoot, 'manifests'),
-    join(repoRoot, 'assets_raw'),
-    join(repoRoot, 'assets_review'),
+    isolated, dirname(isolated), join(isolated, 'app'), join(isolated, 'app', 'src'),
+    join(isolated, 'app', 'src', 'manual'), join(isolated, 'backend'), join(isolated, 'manifests'),
+    join(isolated, 'assets_raw'), join(isolated, 'assets_review'), join(isolated, 'web', 'src'),
+    join(isolated, 'target', 'release'),
   ];
 
   for (const target of protectedTargets) {
-    const res = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', target]);
+    const res = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', target], scratch, script);
     assert.notEqual(res.status, 0, `expected staging into protected path ${target} to fail`);
+    assert.match(res.stderr, /受保护目录|仓库根目录/);
   }
-  assert.equal(existsSync(join(repoRoot, 'app', 'src', 'app.tsx')), true);
-  assert.equal(existsSync(join(repoRoot, 'manifests', 'assets.json')), true);
+  assert.equal(existsSync(script), true);
 
   // OutDir 为 NTFS 目录联接点时同样必须拦截，且不能清空被指向的外部真实目录
   const realExternal = join(scratch, 'external-keep');
@@ -240,21 +263,42 @@ test('refuses to overwrite or delete protected repository directories and direct
   writeFileSync(sentinel, 'do-not-delete');
 
   const junctionOut = join(scratch, 'junction-out');
-  const mkJunc = spawnSync(
-    'pwsh',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      `New-Item -ItemType Junction -Path '${junctionOut}' -Target '${realExternal}' | Out-Null`,
-    ],
-    { windowsHide: true, encoding: 'utf8' },
-  );
-  assert.equal(mkJunc.status, 0, mkJunc.stderr);
+  symlinkSync(realExternal, junctionOut, process.platform === 'win32' ? 'junction' : 'dir');
 
   const juncRes = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', junctionOut]);
   assert.notEqual(juncRes.status, 0, 'expected junction OutDir to be rejected');
   assert.equal(readFileSync(sentinel, 'utf8'), 'do-not-delete');
+  const nested = runStage(['-SkipBuild', '-ExeSource', exeSource, '-OutDir', join(junctionOut, 'nested')]);
+  assert.notEqual(nested.status, 0);
+  assert.equal(existsSync(join(realExternal, 'nested')), false);
+});
+
+test('creates a new ZIP with exactly the verified files and an empty portable folder, never replacing a previous ZIP', t => {
+  const scratch = makeScratch(t);
+  const exe = join(scratch, 'godyssey-demo.exe');
+  const out = join(scratch, 'Play', 'GOdyssey-Test');
+  const zip = join(scratch, 'GOdyssey-Test.zip');
+  writeFileSync(exe, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x44)]));
+  writeFileSync(join(scratch, 'WebView2Loader.dll'), Buffer.from('MZ synthetic loader'));
+  const args = ['-SkipBuild', '-ExeSource', exe, '-OutDir', out, '-ZipPath', zip, '-Json'];
+  const result = runStage(args);
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.portableDataFolder, true);
+  assert.equal(report.zip.sha256, sha256(readFileSync(zip)));
+  assert.equal(report.zip.bytes, lstatSync(zip).size);
+  const inspect = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
+    '$z = [IO.Compression.ZipFile]::OpenRead($env:SYNTHETIC_ZIP); try { $z.Entries | Select-Object FullName, Length | ConvertTo-Json -Compress } finally { $z.Dispose() }'],
+  { windowsHide: true, encoding: 'utf8', env: { ...process.env, SYNTHETIC_ZIP: zip } });
+  assert.equal(inspect.status, 0, inspect.stderr);
+  const names = JSON.parse(inspect.stdout).map(e => [e.FullName, e.Length]);
+  assert.deepEqual(names, [['GOdyssey-Test/GOdyssey-Data/', 0], ...report.files.map(e =>
+    ['GOdyssey-Test/' + e.path, e.bytes]).sort(([a], [b]) => a.localeCompare(b, 'en'))]);
+  assert.notEqual(runStage(args).status, 0);
+  assert.equal(sha256(readFileSync(zip)), report.zip.sha256);
+  const nested = join(out, 'inside.zip');
+  assert.notEqual(runStage(args.map(a => a === zip ? nested : a)).status, 0);
+  assert.equal(existsSync(nested), false);
 });
 
 test('automatically fails with non-zero exit code when input EXE embeds fixture-only review marker', t => {
@@ -278,6 +322,7 @@ test('automatically fails with non-zero exit code when input EXE embeds fixture-
 
   const summary = JSON.parse(res.stdout);
   assert.equal(summary.passed, false);
+  assert.equal(existsSync(outDir), false, '体检失败不能发布为指定的候选目录');
   assert.equal(summary.status, 'FAIL');
   assert.equal(summary.bundleCheck.status, 'FAIL');
   const reviewCheck = summary.bundleCheck.checks.find(c => c.id === 'NO_REVIEW_MODULES');
