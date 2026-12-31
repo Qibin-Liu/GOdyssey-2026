@@ -11,6 +11,9 @@ import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { validateShareReportV1 } from '../contracts/share-report.v1.ts'
+import { assertNoPrivacyCanaries } from '../projector/redact.ts'
 import worker, { STRICT_WEB_CSP } from '../worker/media-range-worker.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -20,8 +23,13 @@ const appDir = join(repoRoot, 'app')
 const appRequire = createRequire(join(appDir, 'package.json'))
 const { chromium } = appRequire('playwright-core')
 
-const shareDir = join(webDir, 'dist', 'share')
-const studioDir = join(webDir, 'dist', 'studio')
+const { values } = parseArgs({ options: { report: { type: 'string' }, 'out-dir': { type: 'string' } } })
+const outDir = resolve(values['out-dir'] ?? join(webDir, 'dist'))
+const deployDir = outDir === join(webDir, 'dist') ? join(webDir, 'deploy') : join(outDir, 'deploy')
+const shareDir = join(outDir, 'share')
+const studioDir = join(outDir, 'studio')
+const selected = values.report ? validateShareReportV1(JSON.parse(readFileSync(values.report, 'utf8'))) : undefined
+if (selected) assertNoPrivacyCanaries(JSON.stringify(selected))
 const shareOrigin = 'https://share.example.invalid'
 const studioOrigin = 'https://studio.example.invalid'
 
@@ -85,6 +93,12 @@ function createWorkerEnv(siteFiles, prefix = '') {
 assert(!process.env.PWDEBUG, '仅允许静默无头验收')
 const shareFiles = loadSiteMap(shareDir, 'web/dist/share')
 const studioFiles = loadSiteMap(studioDir, 'web/dist/studio')
+for (const [site, files] of [['share', shareFiles], ['studio', studioFiles]]) {
+  const bundled = loadSiteMap(join(deployDir, site, '.cloudflare/output/v1/workers/default/assets'), site)
+  for (const [path, data] of files) {
+    assert(data.equals(bundled.get(path)), '预构建包与静态文件不一致，停止验收。')
+  }
+}
 const shareEnv = createWorkerEnv(shareFiles, '/share')
 const studioEnv = createWorkerEnv(studioFiles, '/studio')
 
@@ -107,7 +121,7 @@ const browser = await launchQuiet(chromium, {
   ]
 })
 
-try {
+async function checkSites() {
   // 1) 主流程上下文：在同一个同源父路径 (/share/ <-> /studio/) 验证零参数跳转、Range 206、彩蛋与双用户内存清空隔离
   const baseOrigin = 'https://godyssey.example.invalid'
   const context = await browser.newContext({
@@ -171,6 +185,35 @@ try {
   // 分享页只读边界检查：零表单、零个人管理、零 a[href]、且存在「生成我的报告」按钮
   assert.equal(await page.locator('.personal,.my-report,form,input[type=file],iframe,a[href]').count(), 0)
   assert.equal(await page.getByRole('button', { name: '生成我的报告', exact: true }).count(), 1)
+
+  if (selected) {
+    // 只检查本人明确指定的已脱敏报告。在内存逐月核对，日志不记录标题或数值，不跟随外站入口。
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await page.locator('.year-heading h1 span').textContent(), selected.year)
+    const keys = await page.locator('.frames button').evaluateAll(rows => rows.map(row => row.dataset.monthKey))
+    assert.deepEqual(keys, selected.months.map(m => m.key).sort())
+    for (const month of selected.months) {
+      await page.locator('.frames [data-month-key="' + month.key + '"]').click()
+      await page.locator('.chapter[data-period="' + month.key + '"]').waitFor()
+      await page.locator('button.more').click()
+      await page.locator('dialog[open] .games').waitFor()
+      const rows = await page.locator('dialog[open] .games li').evaluateAll(items => items.map(item => [
+        item.querySelector('strong')?.firstChild?.textContent, !!item.querySelector('.length')
+      ]))
+      const expected = month.games.map(game => [game.title, game.duration.kind !== 'unknown'])
+      assert(JSON.stringify(rows) === JSON.stringify(expected), '公开作品或时长可见性与所选报告不符。')
+      await page.getByRole('button', { name: '关闭', exact: true }).click()
+    }
+    await page.getByRole('button', { name: '年度总览', exact: true }).click()
+    await page.locator('.horizon.overview').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    assert.deepEqual(await page.evaluate(() => window.__cspFaults), [])
+    assert.equal(faults.length, 0, '网页运行异常、资源缺失或存在外发请求。')
+    await context.close()
+    console.log('选定分享报告通过。月份、作品、时长可见性与双站预构建包一致，零外网请求。')
+    return
+  }
 
   assert.equal(await page.locator('.gi-bars button').count(), 12)
   await page.locator('.gi-bars button').nth(1).hover()
@@ -355,6 +398,10 @@ try {
     `网页双站离线验收 PASS · share=100 files, studio=100 files · 206 Range 响应 ${range206Count} 次 · ` +
     `Safari .m4a 后备已验证 · 双用户清空零残留 · 零 CSP 违规 · 零外网请求`
   )
+}
+
+try {
+  await checkSites()
 } finally {
   await browser.close()
 }

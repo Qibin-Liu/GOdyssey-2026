@@ -4,6 +4,10 @@
 
 ---
 
+**Replay R2** 已在本机通过合成演示双站验收，未重新部署。线上版本记录见[上一轮交接](../HANDOFF_2026_12_31.md)。本地打包、导出或更新源码均不会改变现有 Worker。
+
+R2 的 Studio 支持同一玩家四平台多批次离线导入，确认后保留其他作品及年份。可以核对新增、更新、重复和手填重叠。Steam 回顾可中途取消或更换文件，个人 Key 与授权入口只在桌面显示。PSN 表结构核对也可单独执行。清空会让旧预览与未提交的手填请求失效。数据只在当前标签页内存中，关闭或刷新前请先保存需要的分享文件。
+
 ## 1. 架构与安全隐私边界
 
 | 站点 | 部署配置 | 构建产物目录 | 核心职责与隐私边界 |
@@ -29,7 +33,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 ```
 
 ### 方案 B：导出你本人的 2026 脱敏分享年报并构建双站
-1. **方式一（可视化勾选裁剪）**：在桌面版导出或打开自助工作台录入/导入记录后，点击顶部**「导出脱敏分享」**，自由勾选要公开的统计维度或隐藏特定游戏，下载 `godyssey-share-2026.v1.json`，然后执行：
+1. **方式一（可视化勾选裁剪）**　在 R2 桌面版或 Studio 的年度总览选择「分享我的年度回顾」，也可用 Studio 顶部的「导出脱敏分享」。核对年份、平台、作品、月份和指标。在预览中确认不含私人内容后，下载 `godyssey-share-2026.v1.json`。只需发给朋友离线阅读时，可以直接导出网页、长图或星盘纪念章。构建双站使用以下命令。
    ```powershell
    node ./tools/export-web-share.mjs `
      --from-share-json D:\path\to\godyssey-share-2026.v1.json `
@@ -37,7 +41,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
      --studio-path "https://studio.你的域名.com/" `
      --share-home-path "https://2026.你的域名.com/"
    ```
-   *(注：若挂载在同一域名子路径如 `/share/` 与 `/studio/`，保留默认的 `--studio-path "../studio/"` 与 `--share-home-path "../share/"` 即可，无需改动 `connect-src 'none'`。)*
+   若挂载在同一域名的 `/share/` 与 `/studio/`，保留默认的 `--studio-path "../studio/"` 与 `--share-home-path "../share/"` 即可。跨域跳转请填写不带参数、锚点的 HTTPS 地址。已有的 `share.v1` 不能再按原始证据重算，混用隐藏选项将停止构建。要更改公开范围，请重新导出。
 
 2. **方式二（命令行直接从本机 JSON 裁剪导出）**：
    ```powershell
@@ -45,20 +49,24 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
      --year 2026 `
      --snapshot D:\path\to\snapshot.json `
      --manual D:\path\to\manual-list.json `
+     --platforms steam,psn,xbox,nintendo `
      --exclude-title "不想公开的某款游戏" `
-     --badge "Andy 的 2026" `
+     --badge "我的 2026" `
      --save-json ./app/.checks/my-share-2026.v1.json
    ```
-   导出器会自动执行 `assertNoPrivacyCanaries` 金丝雀扫描（拦截任何路径、SteamID64、SQLite 文件名、精确日期、时间戳及被隐藏标题/私人备注）。
+   可用 `--months 2026-01,2026-03` 限定月份。用 `--no-duration`、`--no-days`、`--no-unlocks`、`--no-shares` 或 `--no-breakdown` 隐藏对应指标。`--save-json` 仅创建新文件。导出器会检查公开清单、备注、常见路径和标识，请再亲自核对可见的作品名称及徽标文字。
 
-3. **构建后复跑无头浏览器离线验收**：
+3. **构建后离线核对**　已有的脱敏报告可按实际公开的月份和作品验收。把最后一个参数换成对应的脱敏 JSON。
    ```powershell
-   node ./web/scripts/check-web-sites.mjs
+   node ./web/scripts/check-web-sites.mjs --report ./app/.checks/my-share-2026.v1.json
    ```
+   这条命令逐字节比对静态文件与待发布包，并打开每个公开月份核对作品和时长是否展示。浏览器仅在本机内存中访问模拟地址。无参数的全年灯光、配乐和 Studio 联调仅用于默认合成演示。运行 `check-web-quiet.ps1` 会重建默认合成双站，不能拿它替代个人版构建后的检查。
+
+**保留当前待发布版本**　独立试做时，给导出命令和检查命令加相同的 `--out-dir ./app/.checks/web-try`。静态站和两份预构建包分别写在该目录的 `share/`、`studio/` 与 `deploy/` 下，不改写默认的 `web/deploy/`。构建器在替换前核对两站和预构建目录。发现额外文件、目录链接或缺损时，请保留原目录，换新位置构建。
 
 ---
 
-## 3. 明晚正式部署到 Cloudflare 步骤（使用官方 `cf` CLI）
+## 3. 部署到 Cloudflare 的步骤（使用官方 `cf` CLI）
 
 > 本仓库遵循 Cloudflare 新工程规范，统一使用 `cf` CLI 与 `cloudflare.config.ts`，不创建 `wrangler.*` 配置文件。
 

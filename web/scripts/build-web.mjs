@@ -5,13 +5,14 @@
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadReleaseTopicMedia } from '../../app/scripts/release-media.mjs'
 import { validateShareReportV1 } from '../contracts/share-report.v1.ts'
 import { assertNoPrivacyCanaries, projectSyntheticDemoShare } from '../projector/redact.ts'
+import { publishWebOutputs } from './site-output.mjs'
 import { SECURITY_HEADERS } from '../worker/media-range-worker.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -106,7 +107,7 @@ function loadVerifiedWebMedia() {
   return { mediaFiles, bladeOpus, bladeAac }
 }
 
-function writeCleanSiteDir(siteDir, files) {
+function checkSiteFiles(files) {
   // Expected: index.html, app.js, app.css, _headers (4) + 36 demo-art + 43 formal topics + 17 .m4a twins = 100
   assert.equal(files.size, 100, `网页站点白名单文件数应为 100，实际为 ${files.size}`)
   assert(files.size <= 20_000, '超出 Cloudflare Workers Static Assets 20,000 文件数上限')
@@ -114,43 +115,14 @@ function writeCleanSiteDir(siteDir, files) {
     assert(buf.length > 0, `空文件 ${name}`)
     assert(buf.length <= 25 * 1024 * 1024, `单文件超过 Cloudflare 25 MiB 上限: ${name} (${buf.length} B)`)
   }
-
-  if (existsSync(siteDir)) {
-    rmSync(siteDir, { recursive: true, force: true })
-  }
-  mkdirSync(join(siteDir, 'media'), { recursive: true })
-  for (const [name, data] of files) {
-    writeFileSync(join(siteDir, name), data)
-  }
-
-  // 写后回读目录结构，确认不存在任何白名单外残留文件
-  for (const entry of readdirSync(siteDir, { recursive: true, withFileTypes: true })) {
-    const rel = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/').slice(siteDir.replaceAll('\\', '/').length + 1)
-    assert(
-      entry.isDirectory() ? rel === 'media' : entry.isFile() && files.has(rel),
-      `${siteDir} 中存在白名单外内容: ${rel}`
-    )
-  }
 }
 
-// 同步输出官方 Cloudflare Build Output Specification v1 (.cloudflare/output/v1/)，支持 `cf deploy --prebuilt` 零构建器开销直发
-function writeCloudflareBuildOutputV1(deployDir, workerName, files, workersDev = false) {
-  const cfOutRoot = join(deployDir, '.cloudflare', 'output')
-  if (existsSync(cfOutRoot)) {
-    rmSync(cfOutRoot, { recursive: true, force: true })
-  }
-  const v1Dir = join(cfOutRoot, 'v1')
-  const workerDir = join(v1Dir, 'workers', 'default')
-  const bundleDir = join(workerDir, 'bundle')
-  const assetsDir = join(workerDir, 'assets')
-  mkdirSync(bundleDir, { recursive: true })
-  mkdirSync(join(assetsDir, 'media'), { recursive: true })
-
+// Cloudflare Build Output Specification v1，预构建包与静态站只使用同一份已审定的文件。
+function cloudflareBuildOutput(workerName, files, workersDev = false) {
   const rootConfig = {
     producer: { name: 'godyssey-web-builder', version: '1.0.0' },
     buildContext: { isPreview: false }
   }
-  writeFileSync(join(v1Dir, 'config.json'), JSON.stringify(rootConfig, null, 2) + '\n', 'utf8')
 
   const workerConfig = {
     name: workerName,
@@ -177,21 +149,30 @@ function writeCloudflareBuildOutputV1(deployDir, workerName, files, workersDev =
       }
     }
   }
-  writeFileSync(join(workerDir, 'worker.config.json'), JSON.stringify(workerConfig, null, 2) + '\n', 'utf8')
-
-  const workerEntryBytes = readFileSync(join(webDir, 'worker', 'media-range-worker.mjs'))
-  writeFileSync(join(bundleDir, 'index.mjs'), workerEntryBytes)
-
-  for (const [name, data] of files) {
-    writeFileSync(join(assetsDir, name), data)
-  }
+  const json = value => Buffer.from(JSON.stringify(value, null, 2) + '\n')
+  const worker = 'v1/workers/default/'
+  const contents = new Map([
+    ['v1/config.json', json(rootConfig)],
+    [worker + 'worker.config.json', json(workerConfig)],
+    [worker + 'bundle/index.mjs', readFileSync(join(webDir, 'worker', 'media-range-worker.mjs'))]
+  ])
+  for (const [name, data] of files) contents.set(worker + 'assets/' + name, data)
+  return contents
 }
 
 export async function buildWebSites(options = {}) {
   const target = options.target ?? 'all'
-  const outRoot = resolve(options.outDir ?? join(webDir, 'dist'))
+  assert(['share', 'studio', 'all'].includes(target), '网页构建目标无效。')
+  const standard = join(webDir, 'dist')
+  const outRoot = resolve(options.outDir ?? standard)
+  const deployRoot = outRoot === standard ? join(webDir, 'deploy') : join(outRoot, 'deploy')
+  assert(outRoot !== webDir, '自定义输出不能覆盖默认部署目录。')
   const studioPath = options.studioPath ?? '../studio/'
   const shareHomePath = options.shareHomePath ?? '../share/'
+  for (const link of [studioPath, shareHomePath]) {
+    assert(typeof link === 'string' && /^(?:\.\/|\.\.\/|\/(?!\/)|https:\/\/[a-zA-Z0-9.-]+\/)[a-zA-Z0-9/_-]*$/.test(link),
+      '双站跳转只接受不带查询参数及锚点的相对路径或 HTTPS 地址。')
+  }
   const { mediaFiles, bladeOpus, bladeAac } = loadVerifiedWebMedia()
   const headersBuf = buildHeadersFile()
   const indexHtmlBuf = readFileSync(join(appDir, 'src', 'index.html'))
@@ -211,6 +192,17 @@ export async function buildWebSites(options = {}) {
   const webExtraCss = readFileSync(join(webDir, 'src', 'web.css'), 'utf8')
 
   const outputs = {}
+  const prepared = []
+  function prepareSite(name, files) {
+    checkSiteFiles(files)
+    const dir = join(outRoot, name)
+    const bytes = [...files.values()].reduce((sum, data) => sum + data.length, 0)
+    outputs[name] = { dir, files: files.size, bytes }
+    prepared.push({ dir, files }, {
+      dir: join(deployRoot, name, '.cloudflare', 'output'),
+      files: cloudflareBuildOutput('godyssey-2026-' + name, files, options.workersDev)
+    })
+  }
 
   if (target === 'all' || target === 'share') {
     const syntheticFixture = JSON.parse(
@@ -271,12 +263,7 @@ export async function buildWebSites(options = {}) {
     shareFiles.set('app.js', jsBuf)
     shareFiles.set('_headers', headersBuf)
 
-    const shareDir = join(outRoot, 'share')
-    writeCleanSiteDir(shareDir, shareFiles)
-    writeCloudflareBuildOutputV1(join(webDir, 'deploy', 'share'), 'godyssey-2026-share', shareFiles, options.workersDev)
-    const totalBytes = [...shareFiles.values()].reduce((s, b) => s + b.length, 0)
-    outputs.share = { dir: shareDir, files: shareFiles.size, bytes: totalBytes }
-    console.log(`web-share · ${shareDir} · ${shareFiles.size} 个文件 · ${(totalBytes / 1048576).toFixed(2)} MiB`)
+    prepareSite('share', shareFiles)
   }
 
   if (target === 'all' || target === 'studio') {
@@ -327,14 +314,13 @@ export async function buildWebSites(options = {}) {
     studioFiles.set('app.js', jsBuf)
     studioFiles.set('_headers', headersBuf)
 
-    const studioDir = join(outRoot, 'studio')
-    writeCleanSiteDir(studioDir, studioFiles)
-    writeCloudflareBuildOutputV1(join(webDir, 'deploy', 'studio'), 'godyssey-2026-studio', studioFiles, options.workersDev)
-    const totalBytes = [...studioFiles.values()].reduce((s, b) => s + b.length, 0)
-    outputs.studio = { dir: studioDir, files: studioFiles.size, bytes: totalBytes }
-    console.log(`web-studio · ${studioDir} · ${studioFiles.size} 个文件 · ${(totalBytes / 1048576).toFixed(2)} MiB`)
+    prepareSite('studio', studioFiles)
   }
 
+  publishWebOutputs(prepared)
+  for (const [name, { dir, files, bytes }] of Object.entries(outputs)) {
+    console.log(`web-${name} · ${dir} · ${files} 个文件 · ${(bytes / 1048576).toFixed(2)} MiB`)
+  }
   return outputs
 }
 
@@ -353,6 +339,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else if (a === '--studio-path' && args[i + 1]) studioPath = args[++i]
     else if (a === '--share-home-path' && args[i + 1]) shareHomePath = args[++i]
     else if (a === '--out-dir' && args[i + 1]) outDir = resolve(args[++i])
+    else throw new Error('未知或不完整的网页构建选项。')
   }
 
   const shareReport = shareJsonPath
