@@ -3,7 +3,7 @@ identifier = "local-reports"
 description = "随包主窗口读取演示、本机快照、管理手动补录、固定平台官方入口、Steam 身份与预览入库、本机固定还原点与定长诊断事件。"
 commands.allow = [
   "read_demo", "read_library", "manual_list", "manual_apply",
-  "manual_backup_status", "manual_backup", "manual_restore",
+  "manual_backup_status", "manual_backup", "manual_restore", "private_notebook",
   "platform_status", "platform_steam_key", "platform_preview", "platform_apply", "platform_discard",
   "platform_open", "platform_steam_login", "platform_task", "local_diagnostics"
 ]

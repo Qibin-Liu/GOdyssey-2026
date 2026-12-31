@@ -129,7 +129,7 @@ impl Scan {
 
 /// 仅接受可信 Rust 宿主指定的档案。页面只可使用固定槽位和状态版本。
 pub struct ManualArchive {
-    directory: PathBuf,
+    pub(super) directory: PathBuf,
     alias: String,
     _owner: Option<File>,
 }

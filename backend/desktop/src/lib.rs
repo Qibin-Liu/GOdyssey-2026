@@ -253,7 +253,7 @@ impl DesktopHost {
             .manage(self.cache.clone())
             .invoke_handler(tauri::generate_handler![
                 read_demo, read_library, library_status, manual::manual_list, manual::manual_apply,
-                manual::manual_backup_status, manual::manual_backup, manual::manual_restore,
+                manual::manual_backup_status, manual::manual_backup, manual::manual_restore, manual::private_notebook,
                 platform::platform_status, platform::platform_steam_key,
                 platform::platform_preview, platform::platform_apply, platform::platform_discard,
                 access::platform_open, access::platform_steam_login, access::platform_task,

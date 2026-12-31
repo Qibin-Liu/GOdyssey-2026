@@ -1,5 +1,6 @@
 // 与 docs/backend/manual-ipc.md 对齐。只在显式进入个人视图后持有这些内容。
 import type { Snapshot } from '../report.ts'
+import type { NotebookClient } from './notebook.ts'
 import type { ArchiveClient } from './archive.ts'
 import type { LocalAnnualCard, LocalSwitchCard, PlatformClient } from './platform.ts'
 
@@ -43,6 +44,7 @@ export type Library = {
 }
 export type Client = {
   temporary?: boolean,
+  notebook?: NotebookClient,
   archive?: ArchiveClient,
   platform?: PlatformClient,
   list: () => Promise<ManualList>,

@@ -7,6 +7,7 @@ use godyssey_core::store::{
     ProfileStore, StoreError,
     manual::{
         ArchiveSlot, ArchiveStatus, ManualArchive, ManualError, ManualList, ManualRequest, ManualStore,
+        Notebook, NotebookContent,
     },
     platform::{
         PlatformError, PlatformInput, PlatformPreview, StagedImport, commit_staged,
@@ -432,6 +433,36 @@ pub(super) async fn manual_apply<R: Runtime>(
     let input = ManualRequest::deserialize(value).map_err(|_| ManualError::invalid("request"))?;
     input.validate()?;
     dispatch(cache.inner().clone(), Some(input)).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, tag = "action", rename_all = "camelCase")]
+enum NotesRequest {
+    Read {},
+    Save { #[serde(rename = "expectedRevision")] expected_revision: String, content: NotebookContent },
+}
+
+// 跟随已打开的本机个人档案，不接受路径、档案名或用户标识。
+#[tauri::command]
+pub(super) async fn private_notebook<R: Runtime>(
+    webview: Webview<R>, request: Request<'_>, cache: State<'_, Cache>,
+) -> Result<Notebook, ManualError> {
+    bundled_page(&webview)?;
+    let input: NotesRequest = backup_input(&request)?;
+    let cache = cache.inner().clone();
+    let session = cache.manual.session()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        cache.manual.with_target(&session, |target| {
+            let handle = target.opened.lock().map_err(|_| ManualError::Unavailable)?;
+            let opened = handle.as_ref().ok_or(ManualError::Unbound)?;
+            match input {
+                NotesRequest::Read {} => opened.store.notebook(),
+                NotesRequest::Save { expected_revision, content } => {
+                    opened.store.save_notebook(&expected_revision, content)
+                }
+            }
+        })
+    }).await.map_err(|_| ManualError::Unavailable)?
 }
 
 #[derive(Deserialize)]

@@ -21,6 +21,10 @@ const client: Client = {
   list: () => invoke('manual_list', {}),
   library: () => invoke('read_library', {}),
   apply: request => invoke('manual_apply', request),
+  notebook: {
+    read: () => invoke('private_notebook', { action: 'read' }),
+    save: (expectedRevision, content) => invoke('private_notebook', { action: 'save', expectedRevision, content })
+  },
   archive: {
     status: () => invoke('manual_backup_status', {}),
     backup: ({ expectedVersion }) => invoke('manual_backup', { expectedVersion }),

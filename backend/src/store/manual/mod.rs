@@ -2,6 +2,8 @@
 mod archive;
 mod db;
 mod model;
+pub(crate) mod notebook;
+pub use notebook::{Notebook, NotebookContent};
 mod overlap;
 pub(crate) mod replay;
 

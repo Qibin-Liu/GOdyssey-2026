@@ -104,7 +104,7 @@ mod tests {
         assert!(invoke(&main, "http://localhost:5173/", "read_demo", json!({})).is_err());
         let other = open("secondary");
         for cmd in [
-            "manual_list", "manual_apply", "read_library",
+            "manual_list", "manual_apply", "read_library", "private_notebook",
             "manual_backup_status", "manual_backup", "manual_restore",
             "platform_status", "platform_steam_key", "platform_preview", "platform_apply",
             "platform_open", "platform_steam_login", "platform_task", "platform_discard", "local_diagnostics",
@@ -149,6 +149,16 @@ mod tests {
         let list = invoke(&main, local, "manual_list", json!({})).unwrap()
             .deserialize::<Value>().unwrap();
         assert_eq!(list["entries"], json!([]));
+        let notes = invoke(&main, local, "private_notebook", json!({"action":"read"})).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_eq!(notes["pages"], json!([]));
+        let add_note = json!({"action":"save","expectedRevision":notes["revision"],
+            "content":{"pages":[{"period":"2026-08","text":"仅本人可见","game":"","character":"","completion":"","regret":""}],"links":[]}});
+        let saved = invoke(&main, local, "private_notebook", add_note.clone()).unwrap()
+            .deserialize::<Value>().unwrap();
+        assert_ne!(notes["revision"], saved["revision"]);
+        assert!(invoke(&main, local, "private_notebook", add_note).is_err());
+        assert!(invoke(&main, local, "private_notebook", json!({"action":"read","path":"x"})).is_err());
         let body = json!({
             "requestId": "isolated-create", "expectedVersion": list["version"], "action": "create",
             "entry": {"title":"测试航线","device":"PC","source":"合成甲","minutes":135,
