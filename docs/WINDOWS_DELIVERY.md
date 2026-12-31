@@ -1,6 +1,6 @@
 # GOdyssey v2 Windows 便携包交付与异机验收
 
-**Replay R2 · 异机物理双击待签收。** [本轮交接与指纹](../HANDOFF_REPLAY_R2.md)记录了交叉构建环境、离线验收结果和 Windows 原生待验项。每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
+**Replay R6 · 异机物理双击待签收。** [本轮交接与指纹](../HANDOFF_REPLAY_R6.md)记录了交叉构建环境、离线验收结果和 Windows 原生待验项。每轮只取 [README 顶部的「便携 ZIP」](../README.md)，按第三节在另一台 Windows 10/11 x64 电脑验收。链接更新后，重新核对包名、ZIP 和 EXE 的 SHA-256，并重跑清单。不要按目录时间猜版本，也不要把旧包记录沿用到新包。
 
 - **给测试人**　只交接原始净 ZIP 和主工程另给的校验值。玩家操作见[速览卡](PLAYER_QUICKSTART.md)。禁止复制、打包或覆盖已运行的体验目录，包括 `Play-*`、个人自用目录和旧解压副本。
 - **给主工程**　第一节说明资产和本机数据边界，第二节用于核对候选。开发机只做静默检查，不启动原生窗口、不读取玩家目录、不外放。原生实测需独立机器或获准的隔离系统会话。
@@ -47,7 +47,7 @@ cargo test --manifest-path app/src-tauri/Cargo.toml --features personal-only --b
 ./tools/check-quiet.ps1 -Journey
 ```
 
-固定还原点保护手填与回顾月卡。平台游戏库保存在独立的本地库中。要保留两者，请在退出程序后备份整个数据目录。已使用过的个人版不能当作空白包分享。
+固定还原点保护手填与回顾月卡。平台库和私人回忆录独立保存。完整保全旧目录请先退出程序。需要把有效记录带到新设备，可使用[档案迁移](PLAYER_QUICKSTART.md#换电脑时怎样带走档案)。`GOdyssey.transfer` 未加密，接收时只在首次初始化前的空白档案上操作。它不会带走原始文件、凭据、诊断日志或旧格式升级前副本。已使用过的个人版不能当作空白包分享。
 
 ### 3. WebView2 缺失时
 
@@ -76,7 +76,9 @@ try {
 } finally { $archive.Dispose() }
 ```
 
-**Replay R2 · 2026-12-31 · 当前本地候选**　程序与打包代码截至 `e443495`，本轮两个 ZIP 均携带 `WebView2Loader.dll`。两个版本的[字节数和 SHA-256](../HANDOFF_REPLAY_R2.md#windows-x64-文件指纹)已经从原包与全新解压副本两端核对。保留[两份 ZIP 的校验清单](../app/.checks/GOdyssey-2026-Replay-R2-SHA256SUMS.txt)。普通版完整播完十二章的无头测试用时 109.0 秒。两版的真实 Windows 启动、保存窗口、系统工具和联接点防护仍待原生验证。
+**Replay R6 · 2026-12-31 · 当前本地候选**　普通与独立个人版均携带 `WebView2Loader.dll`。从[本轮交接](../HANDOFF_REPLAY_R6.md#windows-x64-文件指纹)核对两包、内置 EXE 与 DLL，或使用[本地 ZIP 校验清单](../app/.checks/GOdyssey-2026-Replay-R6-SHA256SUMS.txt)。请在独立 Windows 设备按第三节清单签收。
+
+**历史版 · Replay R2 · 2026-12-31**　程序与打包代码截至 `e443495`，本轮两个 ZIP 均携带 `WebView2Loader.dll`。两个版本的[字节数和 SHA-256](../HANDOFF_REPLAY_R2.md#windows-x64-文件指纹)已经从原包与全新解压副本两端核对。保留[两份 ZIP 的校验清单](../app/.checks/GOdyssey-2026-Replay-R2-SHA256SUMS.txt)。普通版完整播完十二章的无头测试用时 109.0 秒。两版的真实 Windows 启动、保存窗口、系统工具和联接点防护仍待原生验证。
 
 **历史版 · Replay 回顾导入版 · 2026-12-30**　Windows x64，正式资产清单 `2026-e454a7fc7e7f`，沿用 82 个前端文件。新增 Steam 回顾静态解析、按月未展开核对、同月异文冲突与完全重复分账提示、首导可选本机目录离线补名、非空旧档绑号提醒、合并与恢复，同步修复网页 Studio 作品改名/跨源关联隐藏导出同源性，并补充终章「回顾至此」十二印石门共鸣与星盘徽记、日晷门心涟漪、十月墨雨矢量环境层、胶片微距缩放及数据律动微动效。开发目录、个人目录和净包独立，旧版保持原样。
 
@@ -169,7 +171,9 @@ node --input-type=module --eval 'import {writeFileSync} from "node:fs"; import {
 
 加上 `-ZipPath` 会自动创建空白便携目录，并在候选目录之外写一份全新的 ZIP。压缩时只逐项写入已核实的运行文件、说明、字体许可、摘要清单与空目录，再从 ZIP 回读每项长度与 SHA-256。已有同名 ZIP 不会被覆盖。
 
-常规组装还会自动运行[内嵌检查](../app/scripts/release-executable.mjs)，核对 82 份前端内容和演示快照。普通版仅保留全年合成快照，独立个人版不带任何演示快照。两种程序都不带双月试演。若从其他编译环境取得 EXE，请保留同一次的 `app/dist`，使用 `-SkipBuild -ExeSource <路径> -VerifyEmbedded` 复核。只用 `-SkipBuild` 组装时，目录体检不能证明程序中的前端版本正确。
+常规组装还会自动运行[内嵌检查](../app/scripts/release-executable.mjs)，核对 82 份前端内容和演示快照。普通版仅保留全年合成快照，独立个人版不带任何演示快照。两种程序都不带双月试演。若从其他编译环境取得 EXE，请保留同一次的 `app/dist`，使用 `-SkipBuild -ExeSource <路径> -VerifyEmbedded` 复核。只用 `-SkipBuild` 适合合成目录测试，会跳过内嵌文件与 Windows 运行文件核对。
+
+常规组装和 `-VerifyEmbedded` 都会在净机白名单检查中启用 `-VerifyWindowsRuntime`。它只读取 PE 头与导入表，要求 Windows x64 图形程序。普通导入或延迟加载用到 `WebView2Loader.dll` 时必须同级携带该文件。静态链接允许不带。附带时核对 [Cargo.lock](../app/src-tauri/Cargo.lock) 锁定的 `webview2-com-sys 0.39.1` 所带 x64 DLL 的 SHA-256。升级依赖时一并核对来源和摘要。这一步不检查目标机是否装有 WebView2 Runtime。
 
 ```powershell
 git status --short --branch
@@ -201,7 +205,7 @@ Steam 直连采用另一份空白临时档案。系统浏览器登录结果和�
 
 ```powershell
 $bundle = $stage  # 第二次改为新解压副本中 EXE 所在目录
-pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir $bundle -MaxMediaBytes 157286400 -MaxTotalBytes 262144000
+pwsh -NoProfile -File ./tools/check-release-bundle.ps1 -BundleDir $bundle -VerifyWindowsRuntime -MaxMediaBytes 157286400 -MaxTotalBytes 262144000
 if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 ```
 
@@ -271,6 +275,16 @@ if ($LASTEXITCODE -ne 0) { throw '候选包未通过，暂停移交' }
 - [ ] 正常关闭，确认程序退出。该解压目录现已使用，仅留在测试机，不随记录回传。只交接下表中的非个人结论。
 
 **可另行加验**　A1 用 `Tab` 聚焦门心后按 `Enter` 进入，检查回到对应胶片。连续回顾从一月到片尾，逐月查十二幅画面与缩略图。另用合成输入检查 PSN、Xbox 的预览与放弃，详见[四平台首验卡](platforms/FIRST_CHECK.md)。未实测的项目单独留空。
+
+### R6 补充验收（另计时，全程用合成资料）
+
+- [ ] **最近导入**　用新的验收副本导入一批合成回顾月卡。核对回执中实际新增数和作品。先取消，核对数据没变，再确认整批撤回，检查能否重新导入。下一次保存手记或退出后，上一批撤回入口应失效。
+- [ ] **私人回忆录**　补一条月手记和一份年度心选，分别用 Ctrl + S 和「保存手记」保存。修改后切换月份，检查「继续编辑」保留草稿，「保存并继续」写入原页再跳转。重新打开，在「手记目录」里按年份和关键词找回两页。关联一对已核实的合成作品，查看生涯编年史再解除。脱敏文件中不应出现手记内容。
+- [ ] **窄窗和连续回顾**　点「添加」补录，月页从「更多」选择简版。切换每章时长、轻触唤回沉浸工具栏。轻量模式下无视频、声音和画面动效，退出时不自动发声。
+- [ ] **十月声画**　在允许外放的独立测试机上按需戴耳机，主动打开触点音效。观察碰刃和落水，重播时不叠加第一刀，播放中关闭音效后画面继续。确认「减少动效」只显示静帧，切页和隐藏后声音停止。
+- [ ] **精选导出**　用一至三个月分别导出竖版 PNG 和离线 HTML。核对默认隐名、预览与文件一致。断网打开回放，检查暂停、拖动与结束效果。只在本人授权的独立 Windows 环境使用系统保存窗口。
+- [ ] **换机**　从已有四平台合成记录、手记和固定还原点的验收副本导出迁移文件。用另一份同版 ZIP 全新解压，首次启动前将文件复制进空的 `GOdyssey-Data`。先核对并取消，再确认接收。比对条数、已知零与未知值、手记及还原点，断网重开。保留两端目录与原文件，禁止用真实玩家资料验收。
+- [ ] **拒绝覆盖**　在同一份合成副本上尝试再次导出，已有同名文件应得到提示，旧文件的 SHA-256 保持不变。再次启动已接收目录时应直接读取本地档案，不再次提示接收。
 
 ### 异机签收记录（每个 ZIP 独立填写）
 

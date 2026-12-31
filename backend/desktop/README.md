@@ -1,6 +1,6 @@
 # GOdyssey 本机读取与手动补录命令
 
-`godyssey-desktop` 提供 Tauri 2 命令和内存缓存。依赖的默认特性关闭，窗口、WebView2 运行时和前端由主工程提供。开发期用 [Tauri 模拟运行时](tests/ipc.rs) 测试同一组命令。这里没有实际平台、网络同步或文件导入入口。
+`godyssey-desktop` 提供 Tauri 2 命令和内存缓存。依赖的默认特性关闭，窗口、WebView2 运行时和前端由主工程提供。开发期用 [Tauri 模拟运行时](tests/ipc.rs) 测试同一组命令。平台授权、预览与确认写入的边界见[四平台桌面协议](../../docs/backend/PLATFORM_HUB_IPC.md)。合成驱动禁用真实网络与凭据。
 
 ## Rust 宿主
 
@@ -25,9 +25,11 @@ fn register<R: Runtime>(builder: Builder<R>) -> Result<(Builder<R>, DesktopHost)
 
 ## 手动补录
 
-调用 [`manual_list` 和 `manual_apply`](../../docs/backend/manual-ipc.md) 读取或修改本机独立手填库。只有随包主窗口的 `/` 和 `/index.html` 可用。每次调用只接受文档指定的参数，宿主不向 WebView 提供选择目录、执行 SQL、登录、导入文件、平台写入或恢复平台库的命令。
+调用 [`manual_list` 和 `manual_apply`](../../docs/backend/manual-ipc.md) 读取或修改本机独立手填库。只有随包主窗口的 `/` 和 `/index.html` 可用。每次调用只接受文档指定的参数，这两条命令不接受目录、SQL 或任意平台写入请求。
 
-[手填备份命令](../../docs/backend/manual-backup-ipc.md)为 `manual_backup_status`、`manual_backup` 和 `manual_restore`。既有页面权限不会因此自动扩大。恢复只允许当前档案中已核对的固定槽位，需本次状态版本和明确确认。独立文件的导出、预览和恢复仅由可信本机工具执行。自动副本轮换不要求授予新的页面权限。
+[手填备份命令](../../docs/backend/manual-backup-ipc.md)为 `manual_backup_status`、`manual_backup` 和 `manual_restore`。既有页面权限不会因此自动扩大。恢复只允许当前档案中已核对的固定槽位，需本次状态版本和明确确认。单独的手填备份文件由可信本机工具导入导出。自动副本轮换不要求授予新的页面权限。
+
+[回忆录、回执和换机协议](../../docs/backend/manual-ipc.md#replay-r6-个人档案命令)使用 `private_notebook` 与 `private_profile`。迁移文件仅允许在宿主确定的根目录读写。新目标出现 `transferPending` 时先核对，不能初始化或覆盖旧档案。
 
 `manual_list` 成功时，即使平台库仍为 `unbound` 或 `empty`，也可以按返回的手填记录派生个人报告。平台快照与手填列表按各自可用性处理。当前状态不可用时禁止沿用旧档案的数据。手填库与平台库的[持久化边界](../README.md#p0-本机手填档案)各自独立。
 

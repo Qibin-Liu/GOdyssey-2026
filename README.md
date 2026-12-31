@@ -1,16 +1,31 @@
 # GOdyssey v2
 
-**接手入口**　[Replay R2 本地交接与指纹](HANDOFF_REPLAY_R2.md) · [上一版 Replay 与线上版本记录](HANDOFF_2026_12_31.md) · [双向总交接台账](ANTIGRAVITY_HANDOFF.md)
+GOdyssey 是一款面向 Windows 的个人游戏编年史。你可以从一条手填记录开始，也可以导入四个平台的记录，按月份回看、比较年份，再挑出想分享的瞬间。普通版从虚构玩家的演示开始，点「我的报告」进入自己的档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案。
 
-GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的游玩记录按月份串起来，让玩家在生涯总览和不同年份间切换。普通桌面版先展示合成演示，点「我的报告」进入独立的个人档案。[独立个人版](docs/WINDOWS_DELIVERY.md#独立个人版)直接打开程序旁的档案，没有演示入口。
+**Replay R6**　[玩家速览](docs/PLAYER_QUICKSTART.md) · [本轮交接与校验值](HANDOFF_REPLAY_R6.md) · [Windows 组装与异机验收](docs/WINDOWS_DELIVERY.md) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md) · [总交接台账](ANTIGRAVITY_HANDOFF.md)
 
-**Replay R2 · Windows x64 本地候选版**　[便携 ZIP](app/.checks/GOdyssey-2026-Replay-R2.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R2-Personal.zip) · [普通版程序](app/.checks/Play-Replay-R2/GOdyssey-2026-Replay-R2/GOdyssey.exe) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [验收与 SHA-256](HANDOFF_REPLAY_R2.md)。两包均为空档案。请完整解压到新的可写目录，保留同级 DLL 和空的 `GOdyssey-Data`。便携包及样例仅在本次工作区生成，未纳入 Git。Windows 异机双击待签收。
+- **整理记录**　在「数据完整度」按月核对，或用「管理记录」按名称和状态筛选。支持 [Steam 回顾免 Key 导入](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份)与 [PSN 表结构核对](docs/PLAYER_QUICKSTART.md#只看-psn-表结构)。导入后可检查回执，在本次会话内撤回最近一批。
+- **回看**　用「私人回忆录」写手记、选年度游戏、关联跨平台作品，按年月与关键词找回旧手记。在「生涯编年史」翻历年书架、比较年份、查看年度收藏。连续回顾可调节每章时长，轻量模式使用缩略图并关闭声音与动效。
+- **分享**　先[挑选可公开的内容](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)，再导出长图、单文件网页、透明星盘纪念章或脱敏 JSON。还可挑选一至三个月，做成竖图或 30 秒静音回放。分享给朋友只用公开导出物或原始空白 ZIP。
+- **换机与续写**　桌面版用 [档案迁移](docs/PLAYER_QUICKSTART.md#换电脑时怎样带走档案)转入全新目录。网页 Studio 可保存私人工程，下次打开继续编辑。两种文件都含未加密的私人内容，分别使用，不要公开。
 
-- **核对和补录**　在「我的报告 → 数据完整度」选择月份。Steam 免 Key [回顾导入](docs/PLAYER_QUICKSTART.md#用-steam-回顾补齐月份)支持替换文件和取消。PSN 可先[仅核对 Excel 表结构](docs/PLAYER_QUICKSTART.md#只看-psn-表结构)。Studio 的四平台导入支持分批合并，所有记录只存在当前页面。
-- **回看**　「生涯编年史」记录最早月份、跨年重逢、同作的设备轨迹和历年主角。个人年度的石印亮度与胶片标色来自记录，终章只点亮有记录的月份。
-- **分享**　在[「分享我的年度回顾」](docs/PLAYER_QUICKSTART.md#分享我的年度回顾)选择公开月份、作品、平台和指标，预览后可导出长图、单文件离线网页、透明星盘纪念章或脱敏 JSON。转发程序请使用原始空白 ZIP，不要重新打包使用过的目录。
+**离线浏览器版**　完整解压后用桌面 Chrome 或 Edge 打开 `index.html` 看合成年报，或用 `studio.html` 开始自己的报告。无需安装和服务器。保留 `media` 文件夹，关闭页面前下载私人工程。[从源码构建与验收](docs/CLOUDFLARE_DEPLOY.md#离线浏览器版)。
 
-**网页路线**　[双站部署与分享](docs/CLOUDFLARE_DEPLOY.md) · [Cloudflare 路线](docs/CLOUDFLARE_ROADMAP.md) · [四平台网页授权与数据能力](docs/platforms/WEB_LINKING.md)。R2 的只读分享站和零上传 Studio 各 100 个文件。支持 `workers.dev` 双站自动互跳，离开制作台前可先导出，媒体按需分段读取。合成双站已通过离线验收及 `cf` 预演，生产部署待完成。[发布包生成与核对](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站) · [前次线上版本](HANDOFF_2026_12_31.md)。
+**网页进度**　只读分享站和 Studio 支持 `workers.dev` 双站互跳。合成版已通过离线验收和[分站发布预演](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站)，本轮尚未上线。另见 [R2 交接](HANDOFF_REPLAY_R2.md)与[上次线上版本记录](HANDOFF_2026_12_31.md)。
+
+**从源码构建**　在已准备好 Windows 构建环境的仓库根目录运行 [普通版组装步骤](docs/WINDOWS_DELIVERY.md#2-重新组装时只用新目录)或[独立个人版组装步骤](docs/WINDOWS_DELIVERY.md#独立个人版)。两个脚本入口都需要完整的 Git LFS 正式媒体。初次接入平台请先看[四平台首验卡](docs/platforms/FIRST_CHECK.md)。
+
+<details>
+<summary>本地构建产物 · 仅在生成候选包的工作区可用，GitHub 仓库不含二进制包</summary>
+
+[便携 ZIP](app/.checks/GOdyssey-2026-Replay-R6.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R6-Personal.zip) · [离线浏览器版](app/.checks/GOdyssey-2026-Replay-R6-Browser.zip) · [六种分享示例](app/.checks/GOdyssey-2026-Replay-R6-Examples.zip) · [双站合成发布包](app/.checks/GOdyssey-Cloudflare-R6.zip) · [五包校验清单](app/.checks/GOdyssey-2026-Replay-R6-All.sha256)
+
+两份 Windows x64 候选包都从空白档案开始。请完整解压至新的可写目录，保留同级 DLL 和空的 `GOdyssey-Data`。Windows 异机双击和浏览器 `file:` 直接打开待签收。双站发布包仅供维护者使用。
+
+</details>
+
+<details>
+<summary>早期版本与本地验收记录 · 文件路径只适用于各自的构建工作区</summary>
 
 **2026 终验完稿版 · Finale**　[Windows x64 程序](app/.checks/Play-Finale/GOdyssey-2026-Finale/GOdyssey.exe) · [历史版 ZIP](app/.checks/GOdyssey-2026-Finale.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [浏览器只读预览](app/preview/index.html) · [Cloudflare 部署指南](docs/CLOUDFLARE_DEPLOY.md)。采用零跳动统一阅读器与底部常驻胶片时间轴（仅保留沉浸版母版），首屏内置多维年度洞察（12 月可切换律动趋势柱、四平台多维矩阵、跨月常青与重逢高光、月度年度定位与作品贡献条、作品×12 月出勤点阵抽屉），内置全部 **13 首** `-18 LUFS` 立体声原创配乐（年度 + 12 个月）、全年 **29 款**演示游戏独立专属封面（桌面前端白名单 **82 个文件**，正式媒体清单 `2026-e454a7fc7e7f` 共 **43 项 / 31.86 MiB**）、02 月「续写一行」三行归档印章彩蛋与 12 月十二味满席花环彩蛋。解压到新的可写目录并保留空 `GOdyssey-Data`。旧档案没有迁移，请勿交叉使用新旧程序和档案。分享给朋友只发原始 ZIP。真实账号与异机双击待本人验证。
 
@@ -43,6 +58,8 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 - **授权范围**　PSN、Xbox 与 Nintendo 的按钮会在玩家点击后打开[对应官网](docs/platforms/OFFICIAL_GATES.md)，当前均需回到桌面程序选择文件或提供读数。未取得自动读取这三家跨游戏历史的权限。详见[四平台桌面协议](docs/backend/PLATFORM_HUB_IPC.md)。
 - **诚实验收边界**　开发与回归测试全程仅使用合成夹具（含 [32 组对抗证据与日历边界测试向量](docs/platforms/fixtures/adversarial-evidence-vectors.synthetic.json)），**真实账号连接与个人导出文件读取须由玩家本人在本机主动发起**；本机普通版默认静音，可按需开启背景音乐与操作音。十月有正式音视频，其余为原创实时配乐小样。**另一台无开发环境 Windows 10/11 电脑的物理双击验收单独列为发行前最终签收项，未在异机实跑签收前绝不标为已完成**。玩家开箱指引见 [3 分钟玩家速览卡](docs/PLAYER_QUICKSTART.md)，交付打包、白名单体检、异机 10 分钟验收清单与应急回滚步骤见 [Windows 交付与异机验收手册](docs/WINDOWS_DELIVERY.md)。
 
+</details>
+
 ## P0 · 本机手动补录
 
 在[普通 Windows 桌面版](docs/frontend/manual-entry.md)打开「我的报告 → 手动补录」，或从月页「查看全部 → 手动补录」预填年月。无需绑定账号，设备与来源可自填。记录可以精确到日或月，只知道累计时长时仅计入生涯。自定义来源不触发扫描或自动导入。
@@ -55,7 +72,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 恢复前请核对修订号、条数和修改时间。确认后会替换当前档案的**全部手填记录**，平台与演示数据保持原样。原库可读且已成功保全时，可用「回到恢复前」撤回恢复。主库损坏或丢失时无法为它创建新的回退副本。
 
-还原点包含备注，未加密，保存在主库所在目录。同目录副本不能防止整盘丢失。独立文件导入导出由本机维护工具执行，工具不随应用分发。详见[操作与故障处理](docs/backend/MANUAL_BACKUP.md)和[桌面命令协议](docs/backend/manual-backup-ipc.md)。
+还原点包含备注，未加密，保存在主库所在目录。同目录副本不能防止整盘丢失。单独的手填备份文件由本机维护工具导入导出。需要连同平台记录、手记和作品关联一起换机时，可在程序中使用「导入回执与迁移」。详见[操作与故障处理](docs/backend/MANUAL_BACKUP.md)和[桌面命令协议](docs/backend/manual-backup-ipc.md)。
 
 新版首次写入未知时长时会保留一份独立的升级前副本，未加密且不会自动清除。它不占用固定还原点，只能通过新版维护工具从文件恢复。恢复旧内容后主库仍是新版，旧程序和旧工具无法读取。
 
@@ -101,7 +118,7 @@ GOdyssey 是一款面向 Windows 的个人游戏编年史。它把多平台的�
 
 ## 用户在使用电脑时怎样测试
 
-在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认检查合成契约、平台样例、前端类型和单测。加 `-UI` 串行验证 **12 套**无头、断网、静音的 Edge 界面，覆盖演示、穿门、手填、月报、备份、全年触点、音乐、音效响应、四平台导入、编年史与分享、连接和无障碍。加 `-Backend` 跑本机 Rust 测试，限两个构建任务和两个测试线程。加 `-Journey` 用合成档案串起页面、宿主、SQLite、重开与 F8 日志。可组合使用。
+在项目根目录用 PowerShell 7.5 运行 [`./tools/check-quiet.ps1`](tools/check-quiet.ps1)。默认检查合成契约、平台样例、前端类型和单测。加 `-UI` 串行验证 **16 套**无头、断网、静音的 Edge 界面，覆盖演示、穿门、手填、月报、备份、全年触点、音乐、音效响应、四平台导入、编年史与分享、回忆录与迁移、三个瞬间、历年书架、沉浸回顾、连接和无障碍。加 `-Backend` 跑本机 Rust 测试，限两个构建任务和两个测试线程。加 `-Journey` 用合成档案串起页面、宿主、SQLite、整批撤回、双目录迁移、重开与 F8 日志。可组合使用。
 
 构建 Release 后还可加 `-ReleaseUI`，核对 EXE 内的 82 个前端文件与全年快照，再用无头 Edge 验证演示和个人页隔离，并按真实速度播完十二章。Cloudflare 网页双站点（分享站 + 自助工作台）可通过 [`./tools/check-web-quiet.ps1`](tools/check-web-quiet.ps1) 执行离线无头验收。详见[发行版前端检查](docs/WINDOWS_DELIVERY.md)与[Cloudflare 部署手册](docs/CLOUDFLARE_DEPLOY.md)。
 

@@ -1,8 +1,17 @@
 # GOdyssey v2 双向总交接台账（Codex ↔ Antigravity ↔ OpenCode）
 
-**最后更新**　2026-12-31 Replay R2 · GitHub `main` 分支，基线 `dd4c033`。合成分享站与 Studio 已通过新版离线验收和 `cf` 预演。生产发布待完成，沿用下方历史记录直至取得新版本号。详见 [R2 交接与验收](HANDOFF_REPLAY_R2.md)。
+**最后更新**　2026-12-31 · Replay R6 · GitHub `main`。本轮基线为 `de34a9c`。[R6 交接和文件指纹](HANDOFF_REPLAY_R6.md)列出桌面候选包、合成分享示例、双站预演、实测记录与待签收项。**Cloudflare 生产更新仍未完成。** 下方 Version ID 属于历史发布。
 
-### 当前本地候选版 · Replay R2
+### 当前本地候选版 · Replay R6
+
+[玩家速览](docs/PLAYER_QUICKSTART.md) · [Windows 签收清单](docs/WINDOWS_DELIVERY.md) · [Cloudflare 维护者发布步骤](docs/CLOUDFLARE_DEPLOY.md#3-更新已有的-workersdev-合成双站)
+
+- **主工程**　桌面支持导入回执、最近一批整批撤回、私人手记与心选、按年月与文字查找手记、跨平台作品关联、待核对筛选和空目录迁移。Studio 支持保存与打开私人工程、只读示例和离开保护。私人工程与迁移文件只在本人设备保管。桌面接收文件前须保留新的空白程序目录。
+- **阅读与分享**　历年书架、年份比较、年度收藏馆和作品轨迹按已知证据展示。支持四档速度、沉浸工具栏和轻量阅读。十月碰刃与落水跟随当前音效的采样时钟，静音时继续画面。分享增加默认隐名的三幕竖图、30 秒静音离线回放和支持设备上的系统分享。未改动正式媒体。
+- **离线浏览器版**　[组装和验收](docs/CLOUDFLARE_DEPLOY.md#离线浏览器版)使用独立输出目录。打开 `index.html` 看合成回顾，`studio.html` 制作自己的报告。网页与离线 Studio 都在构建时排除桌面诊断、备份和迁移面板。断网内存模拟已通过，受管 Chromium 禁止 `file:` 导航，本机文件直接打开待验。
+- **验收与交接**　已用两个隔离的合成目录核对撤回、迁移、拒绝覆盖和重开。Windows 原生和异机运行仍需签收。真实平台请求与个人资料未触及。合成站点未取得新的生产版本号，待部署环境获得网络和授权后按上方步骤核对。
+
+### 历史本地候选版 · [Replay R2](HANDOFF_REPLAY_R2.md)
 
 [普通版 ZIP](app/.checks/GOdyssey-2026-Replay-R2.zip) · [独立个人版 ZIP](app/.checks/GOdyssey-2026-Replay-R2-Personal.zip) · [玩家速览](docs/PLAYER_QUICKSTART.md) · [Windows 异机清单](docs/WINDOWS_DELIVERY.md)
 
@@ -10,7 +19,7 @@
 - **回看和分享**　新增数据完整度、生涯编年史与年度主角收藏，支持按公开范围生成长图、离线网页、星盘和脱敏 JSON。日晷、胶片和终章与记录同步，跨年更换色调与天气。
 - **交付边界**　包与示例只在本地生成。只用合成数据做验收，Windows 原生及异机测试、真实账号、真实 PSN 导出与个人网页发布仍需另行核验。Wine 未通过项和发行指纹见[专项交接](HANDOFF_REPLAY_R2.md)。
 
-### 上一轮线上记录 · 2026 Replay（Steam 回顾 MHTML + 独立个人版 + 艺术微动效 + Cloudflare 双站已上线）
+### 历史线上记录 · 2026 Replay（Steam 回顾 MHTML + 独立个人版 + 艺术微动效 + Cloudflare 双站已上线）
 
 [专项评审闭环与交接单](HANDOFF_2026_12_31.md) · [2026-12-30 评审输入](GEMINI_REVIEW_2026_12_30.md) · [便携 ZIP](app/.checks/GOdyssey-2026-Replay.zip) · [Windows 交付与校验指纹](docs/WINDOWS_DELIVERY.md) · [Cloudflare 双站部署指南](docs/CLOUDFLARE_DEPLOY.md) · [玩家速览](docs/PLAYER_QUICKSTART.md)
 

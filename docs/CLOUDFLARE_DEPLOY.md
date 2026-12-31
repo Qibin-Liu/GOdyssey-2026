@@ -4,23 +4,42 @@
 
 ---
 
-**Replay R2** 的合成双站已通过离线验收和官方 `cf deploy --prebuilt --dry-run`。本次尚未取得线上新版本号。[上一轮交接](../HANDOFF_2026_12_31.md)记录的是当时的上线版本。构建、打包和预演都不会更改现有 Worker。
+**Replay R6**　[本轮验收和文件指纹](../HANDOFF_REPLAY_R6.md)记录合成版构建和官方 `cf` 预演。当前云环境无法连接部署 API，也没有绑定部署授权，尚未更新生产。上次取得的线上版本见[原始交接](../HANDOFF_2026_12_31.md)。构建、打包和预演都不会更改现有 Worker。
 
-R2 的 Studio 支持同一玩家四平台多批次离线导入，确认后保留其他作品及年份。可以核对新增、更新、重复和手填重叠。Steam 回顾可中途取消或更换文件，个人 Key 与授权入口只在桌面显示。PSN 表结构核对也可单独执行。清空会让旧预览与未提交的手填请求失效。数据只在当前标签页内存中，关闭或刷新前请先保存需要的分享文件。已有记录时，点「查看分享年报」或「切回演示」可以选择继续编辑、先导出或离开并清空。离开时会清掉浏览器后退缓存中的工作台内容。切换标签页不触发清空。
+Studio 支持同一玩家四平台分批导入，确认后保留其他作品及年份。[浏览器专用入口](../web/src/studio-host.ts)在构建时排除桌面诊断、备份和换机组件。Steam 回顾可取消或重选，个人 Key 与授权入口只在桌面提供。PSN 支持单独核对表结构。虚构示例只读，开始自己的报告时会回到空白工作台。导入后可以查看回执和撤回本页最近一批，继续修改或导入后失效。
+
+**离开前选对文件**　「保存工程」下载可继续编辑的 `godyssey-private-project.v1.json`（最大 16 MiB）。含日期、备注和私人手记，未加密，请勿提交、部署或发给朋友。「打开工程」会先检查并预览，确认后替换本页记录。「导出脱敏分享」可生成公开的 `share.v1`，不用于恢复。系统分享只在浏览器支持且用户主动操作时交出所选竖图。
+
+Studio 不自动保存。切换标签页不会清空，离开或刷新会清空当前页面，浏览器后退也不会恢复上一份档案。站内离开前可以先下载工程。关闭页面时系统提示受浏览器限制，下载后请自行核对文件是否保存成功。
+
+## 离线浏览器版
+
+只想在自己的电脑上打开年报、填记录或导出分享，可以使用[离线浏览器包](../app/.checks/GOdyssey-2026-Replay-R6-Browser.zip)。请完整解压，在桌面浏览器打开 `index.html` 或 `studio.html`，保留同级 `media` 目录。工程未加密，另存到私人目录。不要将该包上传到 Worker。
+
+用仓库的 Node.js 24、前端依赖、FFmpeg 和完整的 Git LFS 正式资产，从根目录指定一个尚不存在的目标目录。第二条检查命令需要可无头运行的浏览器。
+
+```powershell
+node ./web/scripts/prepare-browser.mjs ./app/.checks/GOdyssey-Browser
+node ./web/scripts/check-browser.mjs ./app/.checks/GOdyssey-Browser
+```
+
+[离线构建器](../web/scripts/prepare-browser.mjs)只生成合成示例和空白工作台，不接收个人报告。两页使用同一份正式媒体。每页的脚本与样式按内容计算 CSP 摘要，`connect-src 'none'` 禁止发起数据连接。图片和音视频只允许同源或本机文件，绘图素材与字体可内嵌。为避免不同本地文件来源影响画布导出，精选绘图模块直接使用内嵌的 12 张正式月景和 12 张缩略图。
+
+[验收脚本](../web/scripts/check-browser.mjs)先在内存独立构建并逐文件比对，再从 `file:` 地址打开合成包。只用刚构建或刚解压的目录验收。检查包含离线导入、窄屏、工程保存与重开、六种分享导出、返回时清空、内容安全策略和外部请求。若隔离机禁止本地文件，请保留现有安全设置。可在检查命令的目录参数后加 `--memory`，使用独立的断网测试地址和内存响应。它不会启动服务器或改写 HTML、资源及 CSP。该模式只验收产物与交互，不能代替 `file:` 双击签收。
 
 ## 1. 架构与安全隐私边界
 
 | 站点 | 部署配置 | 构建产物目录 | 核心职责与隐私边界 |
 | :--- | :--- | :--- | :--- |
 | **分享站（看我的 2026）** | `web/deploy/share/cloudflare.config.ts`<br>Worker: `godyssey-2026-share` | `web/dist/share/`<br>（100 个白名单文件） | 仅包含经过 `share.v1` 白名单校验与**「先裁剪、后重聚合」**后的年度/月度摘要。零账号 ID、零精确日历日（`YYYY-MM-DD`）、零时间戳、零个人备注、零本机路径。编译期物理剔除全部手填/导入模块。 |
-| **制作站（生成我的报告）** | `web/deploy/studio/cloudflare.config.ts`<br>Worker: `godyssey-2026-studio` | `web/dist/studio/`<br>（100 个白名单文件） | 朋友在自己的浏览器标签页内存中手动补录或离线导入四平台文件（Steam Replay HTML/JSON、PSN Gameplay `.xlsx`/`.csv`、Xbox、Switch），**`connect-src 'none'` 零上传、零数据库、零本地持久化**，支持一键清空内存与导出脱敏 JSON。 |
+| **制作站（生成我的报告）** | `web/deploy/studio/cloudflare.config.ts`<br>Worker: `godyssey-2026-studio` | `web/dist/studio/`<br>（100 个白名单文件） | 朋友在自己的浏览器标签页内存中手动补录或离线导入四平台文件（Steam Replay MHTML/HTML/JSON、PSN Gameplay `.xlsx`/`.csv`、Xbox、Switch），通过 `connect-src 'none'` 限制上传，不建数据库或自动落盘。支持主动下载私人工程、清空内存与导出脱敏文件。 |
 
 ### 关键安全与媒体能力
 - **浏览器音视频兼容**
   - 静态 HTML / JS / CSS / WebP / WOFF2 由 Workers Static Assets 直接提供（配合 `_headers` 施加严格 CSP `style-src 'self'; connect-src 'none'`）。
   - `/media/*.mp4`、`/media/*.m4a`、`/media/*.ogg` 经 `runWorkerFirst` 进入 `web/worker/media-range-worker.mjs`，为单段范围请求返回 `206 Partial Content`。已知长度时按需读取并释放余下的流，`If-Range` 与当前版本不符时传回完整文件。
   - 不支持 Opus 但支持 AAC 时，网页可使用 `+faststart` AAC-LC（`.m4a`）原声与拼刀短采样后备解码。
-- **关闭副入口**　两份 `cloudflare.config.ts` 均显式配置 `workersDev: false` 与 `previewUrls: false`，防止绕过自定义域名或 Cloudflare Access 访问控制。
+- **关闭副入口**　自定义域名默认使用的两份 `cloudflare.config.ts` 均显式配置 `workersDev: false` 与 `previewUrls: false`，防止绕过自定义域名或 Cloudflare Access 访问控制。第三节专供现有的公开 `workers.dev` 双站，单独启用 `workersDev`，继续关闭版本预览。
 - **边缘日志**　已开启 `observability.enabled: true` 与 `observability.traces.enabled: true`。边缘仍可处理页面和媒体请求的标准网络元数据，制作台不会把填入的记录作为业务请求发送。
 
 ---
@@ -33,7 +52,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 ```
 
 ### 方案 B：导出你本人的 2026 脱敏分享年报并构建双站
-1. **方式一（可视化勾选裁剪）**　在 R2 桌面版或 Studio 的年度总览选择「分享我的年度回顾」，也可用 Studio 顶部的「导出脱敏分享」。核对年份、平台、作品、月份和指标。在预览中确认不含私人内容后，下载 `godyssey-share-2026.v1.json`。只需发给朋友离线阅读时，可以直接导出网页、长图或星盘纪念章。构建双站使用以下命令。
+1. **方式一（可视化勾选裁剪）**　在 R6 桌面版或 Studio 的年度总览选择「分享我的年度回顾」，也可用 Studio 顶部的「导出脱敏分享」。核对年份、平台、作品、月份和指标。在预览中确认不含私人内容后，下载 `godyssey-share-2026.v1.json`。只需发给朋友离线阅读时，可以直接导出网页、长图、星盘纪念章、竖版 PNG 或 30 秒静音 HTML 回放。构建双站使用以下命令。
    ```powershell
    node ./tools/export-web-share.mjs `
      --from-share-json D:\path\to\godyssey-share-2026.v1.json `
@@ -73,7 +92,7 @@ pwsh -NoProfile -File ./tools/check-web-quiet.ps1
 **在构建机准备发布包**　使用项目的 Node.js 24、前端依赖、FFmpeg、静音无头浏览器和官方 `cf`，指定一个尚不存在的输出目录。
 
 ```powershell
-node ./web/scripts/prepare-workers.mjs ./app/.checks/GOdyssey-Cloudflare-R2
+node ./web/scripts/prepare-workers.mjs ./app/.checks/GOdyssey-Cloudflare-R6
 ```
 
 命令从合成演示全新构建，重新生成 17 条 AAC 后备音轨，先在断网浏览器中模拟两站往返，再预演两个 Worker。它不读取默认输出目录或个人分享文件。转到另一台发布机时完整复制输出目录即可。发布包仅交给维护者，不能当作静态目录整体上传。

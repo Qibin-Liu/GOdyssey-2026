@@ -19,7 +19,7 @@ let builder = host.install(builder);
 
 首次进入个人视图先调用 `manual_list`，由后台打开档案。没有平台历史时不会创建平台库，`read_library` 仍可能是 `unbound`，此时可独立使用手填数据。目录中已有平台历史时，后台会加载对应的确认版。主动管理平台库的 Rust 宿主可直接用 `host.bind(&root, "local")` 代替 `configure_manual`，它同时指定手填目标。宿主提交新的平台事实后调用 `reload()`，页面重新获取两份数据。切换或刷新期间丢弃旧请求的结果。
 
-## 两个命令
+## 两个手填命令
 
 `invoke("manual_list", {})` 返回 `ManualList`。`invoke("manual_apply", request)` 将下列字段**直接放在参数顶层**，成功返回变更后的同一结构。两端均用 camelCase。可选字段为空时省略。
 
@@ -97,6 +97,38 @@ type ManualList = {
 仅足迹不与已关联的累计做数值比较，仍核对同名候选、同日同月、日月交叉及相交的平台游玩证据。纯解锁不会触发时长冲突。后补分钟用 `update` 编辑原记录，零和未知会产生不同的确认令牌。时长变化后重核累计和平台证据，旧的确认不能沿用。`review` 通过更新原记录重新核对。累计待核对、删除或改为备查时，未受影响的明细可独立计入生涯。重新确认累计后再去重。
 
 同名只提示核对，不自动归成同一作品。对手填来源去除多余空白并忽略大小写比较，设备名称不改变累计的来源范围。对平台按已关联的游戏或同名候选，核对相交的时长、游玩日期、该游戏的正占比和累计证据。没有任何一步从解锁或占比估算时长。未关联的不同译名需要用户主动选择同一作品。
+
+## Replay R6 个人档案命令
+
+两条新命令沿用随包 `main` 页面和严格的 JSON 字段检查。客户端只能指定操作和本次确认值，不能传入路径、SQL 或远程地址。[桌面适配器](../../app/src/desktop.tsx)连接[宿主](../../backend/desktop/src/manual.rs)。Studio 使用独立的内存适配器，公开分享站没有个人档案调用能力。
+
+### 私人回忆录
+
+`private_notebook` 的 `{action: "read"}` 返回 `{revision, pages, links}`。保存时传 `{action: "save", expectedRevision, content: {pages, links}}`，成功返回新版本和内容。首次读取无文件时返回空本。版本过期、格式错误或校验失败时停止写入，不降级为空白覆盖。
+
+- `pages` 最多 2,048 页，同一 `period` 只出现一次。每页包含 `period, text, game, completion, character, regret`。正文最多 2,000 字符。年页 `YYYY` 的四项心选各限 200 字符，月页 `YYYY-MM` 仅写正文，四项为空字符串。
+- `links` 最多 4,096 组，每组 2 至 64 个互不重复的作品标识，同一标识不能跨组。仅用于编年史的关联视图。手记和心选不参与统计，也不传入公开投影。
+- [固定文件](../../backend/src/store/manual/notebook.rs)为档案目录下的 `memories.v1.json`，正文对象上限 4 MiB。它与手填还原点、单条撤销各自独立，完整迁移会包含回忆录。
+
+### 回执与整批撤回
+
+`private_profile` 的 `{action: "lastImport"}` 在当前会话没有可撤回批次时返回 `null`，否则返回 `{token, receipt}`。[回执](../../backend/desktop/src/receipt.rs)对比提交前后实际记录，计数与明细分开，明细最多 40 条。撤回用 `{action: "undoImport", token, confirm: true}`，成功后按 `manual_list → read_library → manual_backup_status` 重读。
+
+作用范围为本次打开档案后最近一次导入。下一次写入、编辑手填、保存回忆录、恢复或关闭档案后，旧票据失效。预览尚未处理、版本变化或票据不匹配时拒绝撤回。回顾月卡恢复之前的手填记录和单条撤销历史，平台批次按新修订发布此前的有效记录。首次导入也能撤回到空白档案。无重做入口。
+
+### 档案迁移
+
+同一 `private_profile` 命令固定操作数据根目录中的 `GOdyssey.transfer`，文件上限 128 MiB。只接收自己导出的未加密文件。校验值用于发现文件变化，不证明文件来源。
+
+| 操作 | 输入 | 返回和边界 |
+| --- | --- | --- |
+| `exportTransfer` | 当前列表的 `expectedVersion` 和 `confirm: true` | 导出前核对手填、平台与还原点，临时重建后再发布文件。已有同名文件时失败。 |
+| `inspectTransfer` | 仅 `action` | 仅当目标档案目录尚不存在。读取、校验并在临时目录重建后丢弃，返回摘要。 |
+| `receiveTransfer` | 上次预览的 `expectedVersion` 和 `confirm: true` | 重新核对文件和目标后，将重建的档案放入全新目录。保留原迁移文件，不接受覆盖或合并。 |
+
+首次 `manual_list` 在新目标发现迁移文件时返回 `transferPending`，前端进入核对流程，不调用备份或读库命令初始化新档案。接收成功后按正常打开顺序重读。[摘要](../../app/src/manual/profile.ts)为 `{version, createdAt, bytes, entries, sources, games, points, pages, links}`。需区分列表版本、迁移预览版本与回忆录修订号。
+
+[迁移实现](../../backend/src/store/manual/archive/transfer.rs)只序列化可验证的记录与当前有效槽位，不复制数据库页、原始导入文件、登录凭据、诊断日志或升级前副本。未知平台游标、不可用还原点、损坏或过大的文件会中止迁移。原设备请保留到新设备完成核对。
 
 ## 本机复核
 
